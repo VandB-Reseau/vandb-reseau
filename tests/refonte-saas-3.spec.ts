@@ -148,6 +148,7 @@ test('27A et 28A : rubrique Siège, Campagnes dans Animation, Équipe en trois o
   if (!isMobile) {
     const menu = page.getByRole('navigation').first()
     await expect(menu.getByText('Siège', { exact: true })).toBeVisible()
+    await menu.getByRole('button', { name: /^Siège/ }).click()
     await expect(menu.getByRole('button', { name: /^Animation/ })).toBeVisible()
   }
   // Choix 213 et 216 (15/11/2026) : Campagnes est un onglet d'Animation ; déploiements et challenges en puces

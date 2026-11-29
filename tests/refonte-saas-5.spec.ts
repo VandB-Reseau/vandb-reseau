@@ -152,7 +152,9 @@ test('51A : dix entrées dans le menu, Équipe et Paramètres au menu du compte,
   await seConnecter(page)
   await page.goto('./#/')
   const nav = page.getByRole('navigation', { name: 'Navigation principale' })
-  await expect(nav.getByRole('button')).toHaveText(['Accueil', 'Tâches', 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Animation', 'Demandes', 'Équipe', 'Paramètres'].map((t) => new RegExp(`^(\\d+)?${t}`)))
+  // 29/11/2026 : Siège et Réglages repliés, ouverts d'un clic
+  for (const r of [/^Siège/, /^Réglages/]) await nav.getByRole('button', { name: r }).click()
+  await expect(nav.getByRole('button')).toHaveText(['Accueil', 'Tâches', 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Siège', 'Animation', 'Demandes', 'Réglages', 'Équipe', 'Paramètres'].map((t) => new RegExp(`^(\\d+)?${t}`)))
   // 309 (18/11/2026) : Paramètres revient dans le menu latéral
   await nav.getByRole('button', { name: 'Paramètres', exact: true }).click()
   await expect(page).toHaveURL(/#\/parametres\/reglages/)

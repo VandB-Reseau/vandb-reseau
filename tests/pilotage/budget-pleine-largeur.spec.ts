@@ -97,7 +97,8 @@ test('le budget prévisionnel a son entrée dans le menu, à côté de Chiffres'
   await connecter(page)
   if (!isMobile) {
     const nav = page.getByRole('navigation', { name: 'Navigation principale' })
-    await expect(nav.getByRole('button')).toHaveText(['Accueil', 'Tâches', 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Animation', 'Demandes', 'Équipe', 'Paramètres'].map((t) => new RegExp(`^(\\d+)?${t}`)))
+    for (const r of [/^Siège/, /^Réglages/]) await nav.getByRole('button', { name: r }).click()
+    await expect(nav.getByRole('button')).toHaveText(['Accueil', 'Tâches', 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Siège', 'Animation', 'Demandes', 'Réglages', 'Équipe', 'Paramètres'].map((t) => new RegExp(`^(\\d+)?${t}`)))
     await nav.getByRole('button', { name: /^Budget prévisionnel/ }).click()
     await expect(page).toHaveURL(/#\/budgets$/)
     await expect(page.getByRole('heading', { level: 1, name: /^(Budget prévisionnel|Mon budget)$/ })).toBeVisible()

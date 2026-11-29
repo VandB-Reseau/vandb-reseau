@@ -19,7 +19,10 @@ test('PC : un tableau des magasins, trié par le titre des colonnes', async ({ p
   await seConnecter(page)
   await page.goto('./#/magasins?vue=liste')
   const tableau = page.getByRole('table', { name: 'Tableau des magasins' })
-  await expect(tableau.getByRole('columnheader')).toHaveText(['', 'Magasin', 'CA du mois', 'vs N-1', '6 mois', 'Extérieur', 'Nine box', 'Dernière visite', 'Tâches', 'Statut', 'Actions'])
+  // 29/11/2026 : pas de colonne Extérieur quand aucun magasin n'a de CA extérieur ; le tableau tient sans défiler sur le côté
+  await expect(tableau.getByRole('columnheader')).toHaveText(['', 'Magasin', 'CA du mois', 'vs N-1', '6 mois', 'Nine box', 'Dernière visite', 'Tâches', 'Statut', 'Actions'])
+  const boite = tableau.locator('xpath=..')
+  expect(await boite.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1)
   const lyon = tableau.getByRole('row').filter({ has: page.getByRole('link', { name: 'Lyon Test', exact: true }) })
   await expect(lyon).toContainText('−30,0 %')
   await expect(lyon).toContainText('Redressement urgent')
