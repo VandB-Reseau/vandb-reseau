@@ -65,6 +65,7 @@ export interface OptionsSimulation {
   ouverturesReseau?: { store_name: string; ouverture: string }[] // 0024 : fiche magasin de l'app réseau
   versionsNommees?: VersionNommeeSimulee[]
   simulations?: SimulationSimulee[] | null   // null : table absente (migration 0031 pas encore passée)
+  sansBilan?: boolean                         // migration 0056 pas encore passée : pas de colonnes du bilan
   panne?: boolean
   panneEcriture?: boolean
   // Lot 39 : paramètres d'autres années (l'année absente reprend « parametres »), contrôle de gestion, journal
@@ -82,7 +83,8 @@ export interface OptionsSimulation {
 export type StockSimule = { store_name: string; annee: number; mois: number; cave: number | null; bar: number | null; exterieur?: number | null }
 export type JournalSimule = { id: number; annee: number; rubrique: string; avant: unknown; apres: unknown; par_email: string | null; le: string }
 
-export type SimulationSimulee = { id: number; store_name: string; type: string; nom: string; donnees: Record<string, unknown>; resume: string; auteur: string; auteur_role: string | null; auteur_nom: string | null; cree_le: string }
+export type SimulationSimulee = { id: number; store_name: string; type: string; nom: string; donnees: Record<string, unknown>; resume: string; auteur: string; auteur_role: string | null; auteur_nom: string | null; cree_le: string
+  evenement?: string | null; edition?: number | null; realise?: Record<string, unknown> | null; realise_nom?: string | null; realise_le?: string | null }
 export type VersionNommeeSimulee = { id: number; store_name: string; annee: number; nom: string; base: unknown; ajustements: Record<string, unknown>; auteur: string | null; auteur_role: string | null; auteur_nom: string | null; cree_le: string }
 
 // Écritures reçues par la base simulée, pour les vérifier dans les tests
@@ -331,7 +333,14 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
       if (table === 'simulations') {
         if (!simulations) return route.fulfill({ status: 404, json: { code: '42P01', message: 'relation does not exist' } })
         if (req.method() === 'DELETE') { const retirer = new Set(filtrer(simulations, url.searchParams)); simulations = simulations.filter((l) => !retirer.has(l)) }
-        else {
+        else if (req.method() === 'PATCH') {
+          // Comme 0056 : seuls le réalisé, l'événement et l'édition changent ; qui a saisi le réalisé, posé par la base
+          if (options.sansBilan) return route.fulfill({ status: 400, json: { code: '42703', message: 'column does not exist' } })
+          const c = corps as Pick<SimulationSimulee, 'evenement' | 'edition' | 'realise'>
+          const viser = new Set(filtrer(simulations, url.searchParams))
+          simulations = simulations.map((l) => (!viser.has(l) ? l : { ...l, evenement: c.evenement ?? null, edition: c.edition ?? null, realise: c.realise ?? null,
+            ...(JSON.stringify(c.realise ?? null) !== JSON.stringify(l.realise ?? null) ? { realise_nom: c.realise ? nomDuRole[options.role ?? 'directeur'] ?? null : null, realise_le: c.realise ? new Date().toISOString() : null } : {}) }))
+        } else {
           // Comme le déclencheur de 0031 : auteur, rôle, nom et date posés par la base
           const v = corps as Pick<SimulationSimulee, 'store_name' | 'type' | 'nom' | 'donnees' | 'resume'>
           simulations.push({ ...v, id: Math.max(0, ...simulations.map((x) => x.id)) + 1, auteur: '00000000-0000-0000-0000-000000000001', auteur_role: options.role ?? 'directeur', auteur_nom: nomDuRole[options.role ?? 'directeur'] ?? null, cree_le: new Date().toISOString() })
@@ -393,6 +402,7 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
     if (table === 'echanges_budget') return route.fulfill({ json: filtrer(messages, url.searchParams).filter((m) => options.role !== 'franchise' || m.equipe !== true).sort((a, b) => a.cree_le.localeCompare(b.cree_le)) })
     if (table === 'versions_budget') return route.fulfill({ json: filtrer(versions, url.searchParams).sort((a, b) => b.cree_le.localeCompare(a.cree_le)) })
     if (table === 'ouvertures') return route.fulfill({ json: ouvertures })
+    if (table === 'simulations' && simulations && options.sansBilan && (url.searchParams.get('select') ?? '').includes('realise')) return route.fulfill({ status: 400, json: { code: '42703', message: 'column simulations.realise does not exist' } })
     if (table === 'simulations') return simulations ? route.fulfill({ json: filtrer(simulations, url.searchParams).sort((a, b) => b.cree_le.localeCompare(a.cree_le)) }) : route.fulfill({ status: 404, json: { code: '42P01', message: 'relation does not exist' } })
     if (table === 'versions_nommees') return route.fulfill({ json: filtrer(versionsNommees, url.searchParams).sort((a, b) => a.cree_le.localeCompare(b.cree_le)) })
     if (table === 'annees' && annees) return route.fulfill({ json: [...annees].sort((a, b) => a.annee - b.annee) })

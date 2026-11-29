@@ -6,7 +6,8 @@
 #   supabase/migrations/pilotage/NNNN_*.sql   historique du schéma pilotage (0001 à 0038), figé le 25/11/2026
 # Trois bases locales :
 #   1. app seule : ses migrations et supabase/tests/regles_acces.sql (comme avant la réunion des dépôts) ;
-#   2. pilotage seul : les fonctions de l'app dont il dépend (pilotage/dependances_reseau.sql), ses migrations et
+#   2. pilotage seul : les fonctions de l'app dont il dépend (pilotage/dependances_reseau.sql), ses migrations (avec celles
+#      de la série unique marquées « -- Schéma : pilotage », 0056 et après) et
 #      supabase/tests/pilotage/regles_acces.sql (comme dans l'ancien dépôt vandb-pilotage) ;
 #   3. les deux séries ensemble, dans l'ordre de passage en ligne (app jusqu'à 0038, pilotage, puis app 0039 et
 #      suivantes), deux fois : prouve qu'elles cohabitent dans la même base.
@@ -33,6 +34,8 @@ psql_() { PGOPTIONS="-c client_min_messages=warning" psql -h "$DOSSIER" -p "$POR
 nouvelle_base() { BASE="$1"; PGOPTIONS="-c client_min_messages=warning" psql -h "$DOSSIER" -p "$PORT" -U postgres -d postgres -q -c "CREATE DATABASE $1" >/dev/null; psql_ -f "$ICI/supabase_minimal.sql" >/dev/null; }
 app() { ls "$MIGRATIONS"/[0-9][0-9][0-9][0-9]_*.sql; }
 pilotage() { ls "$PILOTAGE"/[0-9][0-9][0-9][0-9]_*.sql; }
+# Pilotage seul : son historique, puis les migrations de la série unique qui portent sur lui (« -- Schéma : pilotage »)
+pilotage_seul() { pilotage; grep -l '^-- Schéma : pilotage' "$MIGRATIONS"/[0-9][0-9][0-9][0-9]_*.sql || true; }
 # Ordre de passage en ligne : les migrations 0039 et suivantes de l'app lisent le schéma pilotage
 ensemble() { app | awk -F/ '$NF < "0039"'; pilotage; app | awk -F/ '$NF >= "0039"'; }
 
@@ -63,7 +66,7 @@ echo "App : règles d'accès : OK"
 # 2. Pilotage seul
 nouvelle_base pilotage_seul
 psql_ -f "$ICI/pilotage/dependances_reseau.sql" >/dev/null
-rejouer pilotage "Pilotage"
+rejouer pilotage_seul "Pilotage"
 psql_ -f "$ICI/pilotage/regles_acces.sql" >/dev/null
 echo "Pilotage : règles d'accès : OK"
 

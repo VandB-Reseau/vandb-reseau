@@ -65,6 +65,9 @@ import HomeWorkOutlined from '@mui/icons-material/HomeWorkOutlined'
 import CompareArrowsOutlined from '@mui/icons-material/CompareArrowsOutlined'
 import PriceChangeOutlined from '@mui/icons-material/PriceChangeOutlined'
 import { Aide } from './Aide'
+import { PanneauBilan, resumeBilan, TYPES_EVENEMENT } from './BilanEvenement'
+import { prevuDuSimulateur, type ChiffresEvenement } from '../moteur/bilanEvenement'
+import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined'
 import { ChampMontant } from './ChampMontant'
 import { ChampTaux } from './ChampTaux'
 import { EtatVide } from './EtatVide'
@@ -711,6 +714,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   // ── Calcul et rendu du simulateur choisi : saisies, résultats, phrase gardée avec la simulation
   let saisies: ReactNode = null, resultats: ReactNode = null, phrase = '', nomParDefaut = simulateur.titre, ajout: AjoutBudget | null = null, note: string | null = null
   let mesure: PrioriteProposee['mesure'] = null // 184 : ce que la caisse dira chaque mois, quand le simulateur le sait
+  let prevu: ChiffresEvenement | null = null // Bilan des événements (29/11/2026) : prévu relevé au moment de garder
   const sansBudget = simulateur.budget && (!b || !h)
   if (!sansBudget && choisi === 'levier' && b) {
     const e = etats.levier
@@ -1270,7 +1274,9 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
         </Stack>
       )
       ajout = { tempsForts: tempsFortDeSoiree(e.nom || 'Soirée', e.mois, 'bar', { caHT: ra.caEnPlus }, coutsPropres) }
+      prevu = prevuDuSimulateur({ ca: ra.caEnPlus, marge: ra.marge, redevance: ra.redevance, resultat: ra.gain })
     } else {
+    prevu = prevuDuSimulateur({ ca: r.caHT, marge: r.marge, redevance: r.redevance, resultat: r.gain })
     phrase = `${nomParDefaut}, ${e.participants} participants à ${montant(e.prix)} : ${r.gain >= 0 ? `gain de ${montant(r.gain)}` : `perte de ${montant(-r.gain)}`}${r.caAchats > 0 ? `, dont ${montant(r.caAchats - r.bon)} d’achats en cave` : ''}${r.seuil !== null ? `, à partir de ${r.seuil} participants on ne perd pas d’argent` : ''}.`
     resultats = (
       <Stack spacing={2}>
@@ -1562,6 +1568,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
       </Stack>
     )
     nomParDefaut = `${e.nom || 'Contrat extérieur'}, ${e.futs} fûts`
+    prevu = prevuDuSimulateur({ ca: r.ca, marge: r.ca - r.coutFuts - r.coutOfferts - r.co2.achat, redevance: r.redevance, resultat: r.gain })
     phrase = r.netParFut <= 0
       ? `${nomParDefaut} : chaque fût fait perdre ${centimes(-r.netParFut)}, le prix ne couvre pas l’achat et la redevance.`
       : `${nomParDefaut} : ${centimes(r.netParFut)} nets par fût, ${montant(r.coutFixe)} de coûts fixes${r.locationsFacturees ? `, ${montant(r.locationsFacturees)} de locations facturées` : ''}, équilibre à ${r.equilibre} fûts ; ${r.gain >= 0 ? `gain de ${montant(r.gain)}` : `perte de ${montant(-r.gain)}`} au volume prévu.${contratCourt ? ` Tireuse payée sur les ${ans(e.dureeContrat)} du contrat : ${montant(r.resteNonAmorti)} non amortis si le client part${r.equilibreDureeVie !== null ? `, équilibre à ${r.equilibreDureeVie} fûts si elle ressert ailleurs` : ''}.` : ''}${r.consignes.bloque > 0 ? ` Consignes : ${montant(r.consignes.bloque)} de trésorerie bloqués au plus fort.` : ''}`
@@ -1722,6 +1729,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
       resultats = <EtatVide titre={e.futs <= 0 ? 'Aucun fût prévu' : 'Marge impossible'} texte={e.futs <= 0 ? 'Saisis le nombre de fûts prévus par an : les coûts du marché se répartissent sur eux.' : 'Baisse la part du CA souhaitée : avec la redevance et la publicité, le total dépasse 100 % du prix.'} />
     } else {
       const pf = r.parFut!
+      prevu = prevuDuSimulateur({ ca: r.ca, marge: r.ca - r.achats, redevance: r.redevance, resultat: r.masseMarge })
       phrase = `${nomParDefaut} : fût à ${centimes(r.prixHT)} HT (${centimes(r.prixTTC!)} TTC)${e.reversement > 0 ? `, dont ${centimes(e.reversement)} reversés au client,` : ''} pour couvrir ${montant(r.coutsFixes)} de coûts par an et dégager ${montant(r.masseMarge)} de masse de marge par an${r.tauxMasse !== null ? ` (${taux(r.tauxMasse)} du CA HT)` : ''}${r.masseContrat !== null ? `, ${montant(r.masseContrat)} sur les ${ans(e.dureeContrat)} du contrat` : ''} ; prix plancher ${centimes(r.prixPlancher!)}, perte sous ${r.equilibre ?? 0} fûts vendus.${r.consignes.bloque > 0 ? ` Consignes : ${montant(r.consignes.bloque)} de trésorerie bloqués au plus fort.` : ''}`
       resultats = (
         <Stack spacing={2}>
@@ -2418,6 +2426,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
       </Stack>
     )
     nomParDefaut = `Ouverture ${e.jour === 'dimanche' ? 'un dimanche' : 'un jour férié'}, ${montant(r.ca)} de CA`
+    prevu = prevuDuSimulateur({ ca: r.caNouveau, marge: r.marge, redevance: r.redevance, resultat: r.gain })
     phrase = `${nomParDefaut} : ${r.gain >= 0 ? `gain de ${montant(r.gain)}` : `perte de ${montant(-r.gain)}`}${r.seuil !== null ? `, rentable à partir de ${montant(r.seuil)} de CA HT dans la journée` : ''}.`
     resultats = (
       <Stack spacing={2}>
@@ -2862,7 +2871,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   const garder = async () => {
     setOccupe(true); setMessage(null)
     try {
-      await garderSimulation(magasin, choisi, nom.trim() || nomParDefaut, { ...etats[choisi], _indicateurs: indicateursDe(resultats).slice(0, 12) } as Record<string, unknown>, phrase)
+      await garderSimulation(magasin, choisi, nom.trim() || nomParDefaut, { ...etats[choisi], _indicateurs: indicateursDe(resultats).slice(0, 12), ...(prevu ? { _prevu: prevu } : {}) } as Record<string, unknown>, phrase)
       setNom(''); setMessage({ texte: 'Simulation gardée.', bon: true })
       await recharger()
     } catch (e) {
@@ -2905,6 +2914,9 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
       setCopie(null); setCible(null)
     } finally { setOccupe(false) }
   }
+  // Bilan d'un événement gardé : réalisé, prévu et édition précédente (Joseph, 29/11/2026)
+  const [bilan, setBilan] = useState<SimulationGardee | null>(null)
+  const peutBilan = peutGarder && !profil?.apercu
   const retirer = async (g: SimulationGardee) => {
     try { await retirerSimulation(g.id); await recharger() } catch { setMessage({ texte: 'La simulation n’a pas été retirée. Vérifie ta connexion, puis réessaie.', bon: false }) }
   }
@@ -3020,6 +3032,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
           <Button variant="contained" startIcon={<ContentCopyOutlined />} onClick={() => void copier()} disabled={!cible || occupe} sx={{ minHeight: 48 }}>Copier</Button>
         </DialogActions>
       </Dialog>
+      {bilan && gardees && <PanneauBilan simulation={bilan} toutes={gardees} parametres={p} peutSaisir={peutBilan} fermer={() => setBilan(null)} enregistre={recharger} />}
       {gardees !== null && (
         <Stack spacing={1.5} component="section" aria-label="Simulations gardées">
           <Typography variant="h2">Simulations gardées</Typography>
@@ -3037,6 +3050,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                       <Typography sx={{ fontWeight: 700 }}>{g.nom}</Typography>
                       <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>{libelleSimulation(g.type)} · {g.auteurNom ?? 'Siège'} · {dateHeure(g.creeLe)}</Typography>
                       {g.resume && <Typography sx={{ fontSize: '0.875rem', mt: 0.5 }}>{g.resume}</Typography>}
+                      {TYPES_EVENEMENT.has(g.type) && g.bilanPossible && (() => { const r = resumeBilan(g, gardees, p); return r && <Typography sx={{ fontSize: '0.875rem', mt: 0.5, fontWeight: 600 }}>{r}</Typography> })()}
                     </Box>
                     {gardees.length > 1 && (
                       <FormControlLabel label="Comparer" sx={{ minHeight: 48, mr: 0 }} control={
@@ -3045,6 +3059,9 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                       } />
                     )}
                     <Button startIcon={<ReplayOutlined />} onClick={() => rouvrir(g)} sx={{ minHeight: 48 }}>Rouvrir</Button>
+                    {TYPES_EVENEMENT.has(g.type) && g.bilanPossible && (peutBilan || g.realise) && (
+                      <Button startIcon={<FactCheckOutlined />} onClick={() => setBilan(g)} aria-label={`${g.realise ? 'Bilan de' : 'Saisir le réalisé de'} ${g.nom}`} sx={{ minHeight: 48 }}>{g.realise ? 'Bilan' : 'Saisir le réalisé'}</Button>
+                    )}
                     {peutCopier && <Button startIcon={<ContentCopyOutlined />} onClick={() => { setCopie(g); setCible(null) }} aria-label={`Copier ${g.nom} vers un autre magasin`} sx={{ minHeight: 48 }}>Copier vers…</Button>}
                     {(g.auteur === profil?.id || profil?.role === 'directeur') && !profil?.apercu && (
                       <Button color="inherit" startIcon={<DeleteOutlineOutlined />} onClick={() => void retirer(g)} aria-label={`Retirer ${g.nom}`} sx={{ minHeight: 48 }}>Retirer</Button>

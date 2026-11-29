@@ -90,6 +90,13 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Hors taxes pour les ventes aux entreprises, TTC pour les particuliers. Perte standard des fûts 7 %. Dons et mécénat :
   réduction d'impôt de 60 %, reçu Cerfa demandé, case par don. Remises au bar : conformité loi Évin.
 - Un simulateur gardé est une ligne de `pilotage.simulations` (un type par simulateur).
+- Bilan des événements (Joseph, 29/11/2026) : soirée, contrat extérieur, prix du fût d'un gros marché, dimanche ou jour
+  férié se comparent après coup au réalisé. Quatre chiffres HT pour tous : CA, marge (CA − achats), coûts de l'événement
+  (tout le reste : personnel, location, tireuse, livraisons, don net de réduction d'impôt), résultat = marge − redevance
+  et publicité − coûts. Le CA comparé : CA en plus d'un soir normal pour une soirée animée, CA gagné hors ventes reportées
+  pour un dimanche ou un férié, CA de l'année pour un contrat ou un marché. Même événement d'une année à l'autre : même
+  nom (sans majuscules, accents ni année écrite) ; l'édition précédente est la plus proche année d'avant, son réalisé ou
+  à défaut son prévu. Saisi par ceux qui gardent (Directeur, RR, Coach, franchisé sur ses magasins), pas la Direction.
 
 ## Écrans
 

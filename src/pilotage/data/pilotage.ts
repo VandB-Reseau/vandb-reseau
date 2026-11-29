@@ -845,13 +845,27 @@ export type TypeSimulation = 'embauche' | 'prix' | 'tresorerie' | 'vente_additio
   | 'remuneration' | 'loyer' | 'mix' // 287, 291, 292, migration pilotage 0034
   | 'formation' // Former un collaborateur (Joseph, 18/11/2026), migration pilotage 0035
   | 'prix_fut' // Prix du fût d'un gros marché extérieur (Joseph, 20/11/2026), migration pilotage 0036
-export interface SimulationGardee { id: number; type: TypeSimulation; nom: string; donnees: Record<string, unknown>; resume: string; auteur: string | null; auteurRole: Role | null; auteurNom: string | null; creeLe: string }
+// Bilan des événements (Joseph, 29/11/2026, migration 0056) : réalisé, nom de l'événement et année de l'édition s'écrivent
+// après coup ; qui a saisi le réalisé est posé par la base. Avant la migration : lus sans ces colonnes, bilanPossible faux.
+export interface SimulationGardee {
+  id: number; type: TypeSimulation; nom: string; donnees: Record<string, unknown>; resume: string; auteur: string | null; auteurRole: Role | null; auteurNom: string | null; creeLe: string
+  evenement: string | null; edition: number | null; realise: Record<string, unknown> | null; realiseNom: string | null; realiseLe: string | null; bilanPossible: boolean
+}
+type LigneSimulation = { id: number; type: TypeSimulation; nom: string; donnees: Record<string, unknown> | null; resume: string | null; auteur: string | null; auteur_role: Role | null; auteur_nom: string | null; cree_le: string
+  evenement?: string | null; edition?: number | null; realise?: Record<string, unknown> | null; realise_nom?: string | null; realise_le?: string | null }
+const COLONNES_SIMULATION = 'id, type, nom, donnees, resume, auteur, auteur_role, auteur_nom, cree_le'
 export async function chargerSimulations(magasin: string): Promise<SimulationGardee[] | null> {
-  const { data, error } = await pilotage().from('simulations').select('id, type, nom, donnees, resume, auteur, auteur_role, auteur_nom, cree_le')
-    .eq('store_name', magasin).order('cree_le', { ascending: false })
+  const lire = (colonnes: string) => pilotage().from('simulations').select(colonnes).eq('store_name', magasin).order('cree_le', { ascending: false })
+  let bilanPossible = true
+  let { data, error } = await lire(`${COLONNES_SIMULATION}, evenement, edition, realise, realise_nom, realise_le`)
+  if (error && (error as { code?: string }).code !== '42P01') { bilanPossible = false; ({ data, error } = await lire(COLONNES_SIMULATION)) }
   if (error) return null
-  return (data as { id: number; type: TypeSimulation; nom: string; donnees: Record<string, unknown> | null; resume: string | null; auteur: string | null; auteur_role: Role | null; auteur_nom: string | null; cree_le: string }[])
-    .map((x) => ({ id: x.id, type: x.type, nom: x.nom, donnees: x.donnees ?? {}, resume: x.resume ?? '', auteur: x.auteur, auteurRole: x.auteur_role, auteurNom: x.auteur_nom, creeLe: x.cree_le }))
+  return (data as unknown as LigneSimulation[])
+    .map((x) => ({ id: x.id, type: x.type, nom: x.nom, donnees: x.donnees ?? {}, resume: x.resume ?? '', auteur: x.auteur, auteurRole: x.auteur_role, auteurNom: x.auteur_nom, creeLe: x.cree_le,
+      evenement: x.evenement ?? null, edition: x.edition ?? null, realise: x.realise ?? null, realiseNom: x.realise_nom ?? null, realiseLe: x.realise_le ?? null, bilanPossible }))
+}
+export async function enregistrerBilan(id: number, v: { evenement: string | null; edition: number | null; realise: Record<string, unknown> | null }) {
+  verifier(await pilotage().from('simulations').update({ evenement: v.evenement?.trim().slice(0, 80) || null, edition: v.edition, realise: v.realise }).eq('id', id))
 }
 // Base pas encore à jour (migration 0032 pas passée) : un simulateur de la vague 9 refusé par la règle de la table
 export class SimulationPasEncoreGardable extends Error {}
