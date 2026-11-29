@@ -46,6 +46,30 @@ const ACTIONS: { choix: Choix | 'message'; libelle: string; avecMagasin: string;
   { choix: 'evenement', libelle: 'Ajouter un événement', avecMagasin: '', mots: 'événement evenement agenda formation' },
 ]
 
+// Geste et magasin tapés ensemble (Joseph, 29/11/2026, proposition 5 de la navigation) : « visite agde »,
+// « tache manosque », « carnet sete », « budget sete ». Le premier mot reconnu donne le geste, le reste cherche le magasin.
+type Geste = { mots: string[]; libelle: (m: string) => string; faire?: Choix | 'message'; vue?: string }
+const GESTES: Geste[] = [
+  { mots: ['visite', 'visiter'], libelle: (m) => `Saisir une visite à ${m}`, faire: 'visite' },
+  { mots: ['appel', 'appeler', 'telephone'], libelle: (m) => `Noter un appel à ${m}`, faire: 'appel' },
+  { mots: ['tache', 'action'], libelle: (m) => `Ajouter une tâche à ${m}`, faire: 'tache' },
+  { mots: ['carnet', 'note'], libelle: (m) => `Carnet de ${m}`, vue: 'carnet' },
+  { mots: ['budget'], libelle: (m) => `Budget de ${m}`, vue: 'budget' },
+  { mots: ['chiffres', 'ca'], libelle: (m) => `Chiffres de ${m}`, vue: 'chiffres' },
+  { mots: ['simuler', 'simulateur', 'simulateurs'], libelle: (m) => `Simuler pour ${m}`, vue: 'simulateurs&partie=simulateurs' },
+]
+// Un mot tapé désigne un geste s'il en est le début (trois lettres au moins, « ca » mis à part)
+const gesteDu = (mot: string) => GESTES.find((g) => g.mots.some((x) => x === mot || (mot.length >= 3 && x.startsWith(mot))))
+function lireGeste(t: string): { geste: Geste; reste: string } | null {
+  const mots = t.split(/\s+/).filter(Boolean)
+  if (mots.length < 2) return null
+  for (let i = 0; i < mots.length; i++) {
+    const geste = gesteDu(mots[i])
+    if (geste) return { geste, reste: mots.filter((_, j) => j !== i).join(' ') }
+  }
+  return null
+}
+
 // court : téléphone, champ étroit entre le logo et les icônes ; la liste des résultats prend toute la largeur
 // menu : PC, en haut du menu latéral, avec le raccourci Ctrl K (ou Cmd K) qui place le curseur dans le champ
 export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean; court?: boolean; menu?: boolean }) {
@@ -104,6 +128,16 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
         const actions: Resultat[] = !avecActions ? [] : ACTIONS.filter((a) => !t || normaliser(`${a.libelle} ${a.mots}`).includes(t))
           .map((a) => ({ type: 'Actions' as const, libelle: a.libelle, detail: '', cible: '', cle: `a-${a.choix}`, faire: { choix: a.choix } }))
         if (!t) return [...enTete, ...actions.slice(0, 3)]
+        // « visite agde » : le geste sur les magasins trouvés, puis ce que la recherche trouve pour « agde »
+        const lu = avecActions ? lireGeste(t) : null
+        if (lu) {
+          const magasins = opts.filter((o) => o.type === 'Magasins' && normaliser(`${o.libelle} ${o.detail}`).includes(lu.reste))
+            .sort((a, b) => Number(!normaliser(a.libelle).includes(lu.reste)) - Number(!normaliser(b.libelle).includes(lu.reste))).slice(0, 3)
+          if (magasins.length) {
+            return magasins.map((m) => ({ type: 'Actions' as const, libelle: lu.geste.libelle(m.libelle), detail: m.detail, cible: lu.geste.vue ? `${lienFiche(m.libelle)}?vue=${lu.geste.vue}` : '',
+              cle: `g-${lu.geste.mots[0]}-${m.libelle}`, faire: lu.geste.faire ? { choix: lu.geste.faire, magasin: m.libelle } : undefined }))
+          }
+        }
         // Le nom trouvé passe avant ce qui ne le cite qu'en détail : la fiche d'un Coach avant ses magasins
         const rang = (o: Resultat) => (normaliser(o.libelle).includes(t) ? 0 : 1)
         const trouves = opts.filter((o) => o.type !== 'Favoris' && o.type !== 'Consultés récemment' && normaliser(`${o.libelle} ${o.detail}`).includes(t))
@@ -115,6 +149,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
         const premier = tries.find((o) => o.type === 'Magasins')
         const surMagasin: Resultat[] = avecActions && premier ? [...ACTIONS.filter((a) => a.avecMagasin)
           .map((a) => ({ type: 'Actions' as const, libelle: `${a.avecMagasin} ${premier.libelle}`, detail: '', cible: '', cle: `a-${a.choix}-${premier.libelle}`, faire: { choix: a.choix, magasin: premier.libelle } })),
+          { type: 'Actions' as const, libelle: `Carnet de ${premier.libelle}`, detail: '', cible: `${lienFiche(premier.libelle)}?vue=carnet`, cle: `a-carnet-${premier.libelle}` },
           { type: 'Actions' as const, libelle: `Simuler pour ${premier.libelle}`, detail: '', cible: `${lienFiche(premier.libelle)}?vue=simulateurs&partie=simulateurs`, cle: `a-simuler-${premier.libelle}` }] : []
         const messages: Resultat[] = []
         if (reseau && messagerie && t.length >= 3) {

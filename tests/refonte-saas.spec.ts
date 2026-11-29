@@ -43,13 +43,13 @@ test('PC : menu clair en quatre rubriques, tête noire ; téléphone : barre du 
   if (isMobile) {
     const fond = await page.getByRole('banner').evaluate((e) => getComputedStyle(e).backgroundColor)
     expect(fond).toBe('rgb(0, 0, 0)')
-    await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button')).toHaveText(['Accueil', 'Magasins', 'Visites', 'Carnet', /Tâches$/])
+    await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button')).toHaveText(['Accueil', 'Magasins', /Visites$/, /Carnet$/, /Tâches$/])
     expect(await zonesTropPetites(page)).toEqual([])
   } else {
     await expect(page.getByRole('banner')).toHaveCount(0)
     const menu = page.getByRole('navigation', { name: 'Navigation principale' })
     for (const r of ['Mon travail', 'Réseau', 'Performance', 'Siège']) await expect(menu.getByText(r, { exact: true })).toBeVisible()
-    await expect(menu.getByRole('button')).toHaveText(['Accueil', /^Tâches/, 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', /^Animation/, /^Demandes/, 'Équipe', 'Paramètres'])
+    await expect(menu.getByRole('button')).toHaveText(['Accueil', /^Tâches/, 'Agenda', 'Magasins', 'Santé du parc', /Visites$/, /Carnet$/, 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', /^Animation/, /^Demandes/, 'Équipe', 'Paramètres'])
     // Choix 213 (15/11/2026) : Actualités et Campagnes réunies dans Animation ; l'ancienne adresse y mène
     await expect(menu.getByRole('button', { name: 'Campagnes' })).toHaveCount(0)
     await page.goto('./#/animation')

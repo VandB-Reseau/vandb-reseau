@@ -112,6 +112,11 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   carnet (alertes que personne n'a prises, mentions sans réponse), magasins à visiter (à préparer, pas vus au-delà du
   délai de leur case). Cinq lignes par famille, une famille vide n'apparaît pas. Le Coach voit chaque ligne ; le RR et
   le Directeur voient les leurs une par une, et une ligne par personne pour celles de leur équipe.
+- **Compteurs du menu** (29/11/2026) : un seul compteur par entrée, qui dit ce qui attend et jamais un total. Tâches :
+  mes tâches en retard ou nouvelles ; Visites : magasins pas vus dans le délai de leur case ; Carnet : notes (alertes
+  et points à surveiller) encore ouvertes. Visites et Carnet suivent le périmètre choisi dans le menu.
+- **Recherche (Ctrl K)** : elle trouve et elle agit. Un geste et un magasin tapés ensemble (« visite agde », « tache
+  manosque », « carnet sete », « budget sete », « chiffres sete ») proposent directement ce geste sur ce magasin.
 - **Barre du bas sur téléphone** : Accueil, Magasins, Visites, Carnet, Tâches pour l'équipe ; l'Agenda est dans le menu
   du compte. Le franchisé a sa propre barre.
 
