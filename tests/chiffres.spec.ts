@@ -69,7 +69,7 @@ test('la visite rappelle les chiffres de la caisse sans les faire saisir, et not
   await page.goto('./#/magasins/Annecy%20Test?vue=visites')
   await page.getByRole('button', { name: 'Saisir', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Saisir une visite' })
-  await d.getByRole('region', { name: 'Visite' }).getByRole('button', { name: 'Modifier' }).click()
+  await d.getByRole('region', { name: 'Visite', exact: true }).getByRole('button', { name: 'Modifier' }).click()
   await d.getByLabel('Type').click()
   await page.getByRole('option', { name: 'Audit hygiène' }).click()
   await d.getByLabel('Résultat de l’audit').click()

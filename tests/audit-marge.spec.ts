@@ -23,7 +23,7 @@ test('244 : grille « Audit de marge » dans Paramètres et dans la visite', asy
   await page.goto('./#/magasins/Annecy%20Test?vue=visites')
   await page.getByRole('button', { name: 'Saisir', exact: true }).click()
   const d = page.getByRole('dialog', { name: 'Saisir une visite' })
-  await d.getByRole('region', { name: 'Visite' }).getByRole('button', { name: 'Modifier' }).click()
+  await d.getByRole('region', { name: 'Visite', exact: true }).getByRole('button', { name: 'Modifier' }).click()
   await d.getByLabel('Type').click()
   await page.getByRole('option', { name: 'Audit de marge' }).click()
   const grille = d.getByRole('region', { name: 'Grille audit de marge' })

@@ -138,7 +138,7 @@ test('F1 : au magasin, l’accueil propose de saisir la visite', async ({ page, 
   await page.screenshot({ path: `captures/${info.project.name}-au-magasin.png` })
   await bandeau.getByRole('button', { name: 'Commencer la visite' }).click()
   const d = page.getByRole('dialog', { name: 'Saisir une visite' })
-  await expect(d.getByRole('region', { name: 'Visite' })).toContainText('Nantes Test')
+  await expect(d.getByRole('region', { name: 'Visite', exact: true })).toContainText('Nantes Test')
 })
 
 test('F1 : loin de tout magasin, rien ne s’affiche sans demande', async ({ page, context, isMobile }) => {
