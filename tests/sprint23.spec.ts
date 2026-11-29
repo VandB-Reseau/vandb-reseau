@@ -17,7 +17,7 @@ test.afterEach(async ({ page }) => {
 test('S1 : depuis la fiche, magasin, date, type et visiteur tiennent sur une ligne', async ({ page }, info) => {
   await seConnecter(page)
   const d = await saisirVisiteNonPrevue(page, 'Lyon Test')
-  const resume = d.getByRole('region', { name: 'Visite' })
+  const resume = d.getByRole('region', { name: 'Visite', exact: true })
   await expect(resume).toContainText('Lyon Test · aujourd’hui')
   await expect(resume).toContainText('Visite terrain · Noé MODELE')
   await expect(d.getByLabel('Magasins visités')).toHaveCount(0)
@@ -27,7 +27,7 @@ test('S1 : depuis la fiche, magasin, date, type et visiteur tiennent sur une lig
   await resume.getByRole('button', { name: 'Modifier' }).click()
   await expect(d.getByLabel('Magasins visités')).toBeVisible()
   await expect(d.getByLabel('Visité par')).toBeVisible()
-  await expect(d.getByRole('region', { name: 'Visite' })).toHaveCount(0)
+  await expect(d.getByRole('region', { name: 'Visite', exact: true })).toHaveCount(0)
 })
 
 test('S1 : saisie libre (bouton Créer), tous les champs restent ouverts', async ({ page }) => {
@@ -36,7 +36,7 @@ test('S1 : saisie libre (bouton Créer), tous les champs restent ouverts', async
   await creerDepuisMenu(page, 'Visite')
   const d = page.getByRole('dialog', { name: 'Saisir une visite' })
   await expect(d.getByLabel('Magasins visités')).toBeVisible()
-  await expect(d.getByRole('region', { name: 'Visite' })).toHaveCount(0)
+  await expect(d.getByRole('region', { name: 'Visite', exact: true })).toHaveCount(0)
 })
 
 test('S2 : Ma semaine se résume en trois chiffres', async ({ page }, info) => {

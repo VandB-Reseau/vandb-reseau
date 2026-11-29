@@ -45,7 +45,7 @@ test('saisir une tournée crée une visite par magasin', async ({ page }, info) 
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures })
   const d = await saisirVisiteNonPrevue(page, 'Nantes Test')
-  await d.getByRole('region', { name: 'Visite' }).getByRole('button', { name: 'Modifier' }).click()
+  await d.getByRole('region', { name: 'Visite', exact: true }).getByRole('button', { name: 'Modifier' }).click()
   await d.getByLabel('Magasins visités').fill('Rennes')
   await page.getByRole('option', { name: 'Rennes Test' }).click()
   await page.keyboard.press('Escape')

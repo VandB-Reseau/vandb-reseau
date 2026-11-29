@@ -9,6 +9,12 @@ Les sprints 0 à 4 (14/10/2026) ont précédé le transfert du dépôt et n'ont 
 
 ## À venir
 
+- Bilan des événements (Joseph, 29/11/2026) : une simulation gardée de soirée, contrat extérieur, gros marché, dimanche
+  ou jour férié reçoit son réalisé après l'événement (CA HT, taux de marge, coûts HT, ce qu'on retient), comparé au
+  prévu (CA, marge, taux, coûts, résultat, écarts) et à l'édition de l'an passé du même événement (même nom, année
+  d'avant). Le prévu est relevé au moment de « Garder » ; pour une simulation gardée avant, il se reprend à la main.
+  **Migration à passer : `0056_bilan_evenements.sql`** (sans elle, les simulateurs marchent, sans bilan).
+
 - Barre du bas de l'équipe sur téléphone (Joseph, 25/11/2026) : Accueil, Magasins, Visites, Carnet, Tâches. L'Agenda
   passe dans le menu du compte (rubrique « Mon travail ») ; Visites et Carnet en sortent. Barre du franchisé inchangée.
   Sans migration.

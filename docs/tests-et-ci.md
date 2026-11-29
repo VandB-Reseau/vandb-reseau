@@ -23,7 +23,8 @@ Il monte trois bases locales :
    reproduction de l'incident du 21/10/2026 (un ancien script qui rouvrait tout, `ancien_verrouillage.sql`), puis
    chacune seule dans l'ordre inverse (rien ne doit se rouvrir) ; enfin les contrôles de `regles_acces.sql` ;
 2. **pilotage seul** : les fonctions de l'app dont il dépend (`pilotage/dependances_reseau.sql`), l'historique
-   `supabase/migrations/pilotage/`, puis les contrôles de `pilotage/regles_acces.sql` ;
+   `supabase/migrations/pilotage/` et les migrations de la série unique marquées `-- Schéma : pilotage` (0056 et
+   après), puis les contrôles de `pilotage/regles_acces.sql` ;
 3. **les deux ensemble**, dans l'ordre de passage en ligne (app jusqu'à 0038, pilotage, app 0039 et suivantes) : prouve
    que les deux séries cohabitent dans la même base.
 

@@ -36,7 +36,7 @@ Playwright. Site statique sur GitHub Pages : pas de serveur à nous, toute la s�
 | --- | --- |
 | `src/pages/`, `src/components/`, `src/data/` | App du réseau : écrans, composants, accès aux données |
 | `src/pilotage/` | Pilotage financier : budgets, suivi, saisies, imports, simulateurs ; moteur de calcul pur dans `src/pilotage/moteur/` |
-| `supabase/migrations/` | Série unique des migrations (prochaine libre : **0055**) ; `pilotage/` = historique figé du schéma `pilotage` |
+| `supabase/migrations/` | Série unique des migrations (prochaine libre : **0057**) ; `pilotage/` = historique figé du schéma `pilotage` |
 | `supabase/functions/` | Fonctions Supabase (notifications, comptes des franchisés, agenda) |
 | `supabase/tests/` | Contrôle de la base (`verifier.sh`) |
 | `tests/` | Tests Playwright (`tests/pilotage/` pour le pilotage financier) |

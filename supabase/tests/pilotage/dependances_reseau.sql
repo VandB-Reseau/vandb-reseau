@@ -109,3 +109,11 @@ ALTER TABLE public.store_finance ADD COLUMN IF NOT EXISTS pm_bar    numeric;
 ALTER TABLE public.store_finance ADD COLUMN IF NOT EXISTS flux_bar  numeric;
 ALTER TABLE public.store_finance ADD COLUMN IF NOT EXISTS marge     numeric;
 ALTER TABLE public.store_finance ENABLE ROW LEVEL SECURITY;
+
+-- Journal des migrations de l'app (0012) : les migrations de la série unique sur le schéma pilotage (0056 et après,
+-- marquées « Schéma : pilotage ») y ajoutent leur ligne
+CREATE TABLE IF NOT EXISTS public.journal_migrations (
+  numero    text PRIMARY KEY,
+  nom       text NOT NULL,
+  passee_le timestamptz NOT NULL DEFAULT now()
+);
