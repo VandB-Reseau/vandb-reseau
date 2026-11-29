@@ -27,7 +27,12 @@ const pratiques = [
 // Téléphone : dans le menu du compte (vague 8, 110A) ; PC : en bas du menu latéral (refonte 09/11/2026)
 const telephone = (page: Page) => (page.viewportSize()?.width ?? 1440) < 900
 const infos = async (page: Page) => {
-  if (!telephone(page)) return page.locator('.MuiDrawer-paper').getByRole('button', { name: /^Animation/ }).filter({ visible: true }).first()
+  if (!telephone(page)) {
+    // Siège est replié par défaut dans le menu PC : on le déplie pour lire Animation
+    const siege = page.locator('.MuiDrawer-paper').getByRole('button', { name: /^Siège/ }).filter({ visible: true }).first()
+    if ((await siege.getAttribute('aria-expanded')) === 'false') await siege.click()
+    return page.locator('.MuiDrawer-paper').getByRole('button', { name: /^Animation/ }).filter({ visible: true }).first()
+  }
   if (!(await page.getByRole('menu').count())) await page.getByRole('button', { name: /^Mon compte/ }).click()
   return page.getByRole('menuitem', { name: /^Animation/ })
 }
