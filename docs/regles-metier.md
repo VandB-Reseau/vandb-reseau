@@ -10,8 +10,8 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - **Rôles** (`src/auth/roles.ts`, lus en base par `mon_acces()`) :
   - Directeur : tout le réseau, seul à écrire les référentiels (magasins, affectations, équipe, campagnes, grilles,
     réglages) et les paramètres ;
-  - RR et Coach : les magasins de leur périmètre (`perimetre_equipe`), écrivent visites, chiffres, suivi, bonnes
-    pratiques, agenda, messages ; pas de Paramètres ;
+  - RR et Coach : les magasins de leur périmètre (`perimetre_equipe`), écrivent visites, tâches, carnet, suivi, bonnes
+    pratiques, agenda et budgets de leurs magasins ; pas de Paramètres ;
   - Franchisé : ses magasins seulement, par `espace_franchise()` (aucune table lue directement), sauf dans le schéma
     `pilotage` où il lit et écrit les lignes de ses magasins ; ne voit jamais les médianes ni les comparaisons du réseau ;
   - Direction (24/11/2026) : lecture de tout le réseau comme le Directeur, écrit seulement dans le carnet du magasin ;
@@ -23,31 +23,30 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   d'`app_config`. Une seule liste de tâches pour tout (visites, campagnes, budget, marché extérieur).
 - Date d'ouverture d'un magasin : `store_overrides.open_date` (fiche magasin).
 
-## Carnet et commentaires
+## Carnet, comptes rendus et commentaires
 
-- **Carnet** (25/11/2026) : réservé à l'équipe par définition, sans mention « Équipe seule » à l'écran. Page « Carnet »
-  (rubrique Réseau) : toutes les notes du périmètre, tout le réseau pour le Directeur et la Direction, le secteur pour un
-  RR, ses magasins pour un Coach. Les alertes et points à surveiller ouverts en tête ; « Je m'en occupe » met son nom
-  sur la note (champ `prise`) jusqu'à la clôture.
-- **Écrire une note** (25/11/2026) : style messagerie, une barre compacte (texte, micro, envoyer) ; le ton (Alerte,
-  À surveiller, Positif, Info, « Info » par défaut) se choisit dans une pastille, thèmes et collègues prévenus dans des
-  menus ou en tapant « @ ». Depuis une visite (étapes Visite et Après), « Au carnet du magasin » ajoute des notes liées à
-  la visite (champ `visite`), qui remplacent les « remarques internes » et leur appréciation.
-- **Plus de note à la volée** (25/11/2026) : une note s'écrit dans le carnet ; « Note » quitte le « + » général et la
-  recherche, le « + » de la fiche propose « Note au carnet » (le carnet s'ouvre, prêt à écrire). Les notes déjà saisies
-  étaient rangées au même endroit : rien à reprendre.
-- **Compte rendu d'échange** (25/11/2026) : « Appel » ouvre une petite fenêtre (Appel ou Point, date, ce qui s'est dit),
-  sans titre, sans signature, sans envoi. Rangé comme une visite de type `appel` ou `point`, lu dans le carnet et
-  l'historique du magasin. Accessible au franchisé comme un compte rendu de visite, lu sur place sans PDF (Joseph,
-  25/11/2026, migration 0055) ; ni notification, ni J'aime, ni commentaire.
-- **Commentaires du budget** (25/11/2026) : toujours lus par le franchisé, plus de choix « Équipe seule ». Ceux écrits
-  ainsi avant restent cachés au franchisé.
+- **Carnet du magasin** : notes de l'équipe, jamais lues par le franchisé (aucune mention à l'écran, c'est sa nature).
+  Ton au choix (Alerte, À surveiller, Positif, Info ; « Info » par défaut), thèmes, collègues prévenus (« @ »), réponses,
+  clôture. Écriture en style messagerie : une barre compacte (texte, micro, envoyer).
+- **Page Carnet** (rubrique Réseau) : les notes du périmètre (tout le réseau pour le Directeur et la Direction, le
+  secteur pour un RR, ses magasins pour un Coach). Alertes et points à surveiller ouverts en tête ; « Je m'en occupe »
+  met son nom sur la note (champ `prise`) jusqu'à la clôture.
+- **Notes depuis une visite**, prévue ou non : le bloc « Au carnet du magasin » ajoute des notes liées à la visite
+  (champ `visite`). Une note s'écrit toujours dans le carnet (« Note au carnet » depuis le « + » de la fiche).
+- **Compte rendu de visite** : rédigé par l'équipe, partagé avec le franchisé.
+- **Compte rendu d'échange** (appel ou point) : date et texte libre, sans titre, sans signature, jamais envoyé par
+  courriel. Rangé comme une visite de type `appel` ou `point`, lu dans le carnet et l'historique du magasin, et par le
+  franchisé dans son espace, sur place, sans PDF ; ni notification, ni J'aime, ni commentaire.
+- **Commentaires du budget** : toujours partagés avec le franchisé, posés dans la marge à côté de leur ligne sur PC ;
+  mentions dans la cloche.
+- **Échanges avec les franchisés** : par WhatsApp, hors de l'app. La messagerie de l'app n'est pas dans les menus (ses
+  données restent en base).
 
 ## Chiffres de vente
 
 - **Source unique du CA : la caisse** (03/11/2026). Le CA mensuel est importé chaque mois depuis l'export de la DSI
-  (format : [import-caisse.md](import-caisse.md)), par univers (Cave, Bar, Extérieur) et famille. L'ancienne saisie
-  manuelle (`store_finance`) est archivée puis fermée (migrations 0040, 0041).
+  (format : [import-caisse.md](import-caisse.md)), par univers (Cave, Bar, Extérieur) et famille. Aucune saisie
+  manuelle du CA dans l'app.
 - **Cave et Bar ne s'additionnent jamais** pour les tickets et le panier moyen (ce sont deux clientèles).
 - Modèles d'import téléchargeables depuis l'app ; le code magasin `EXEMPLE` n'est jamais importé.
 
@@ -105,17 +104,15 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Aucune erreur technique à l'écran : un message humain, un état vide qui propose l'action.
 - Couleurs et polices de la charte V and B (`src/theme/theme.ts`), icônes `@mui/icons-material`, pas d'emojis.
 - Statuts : 4 tons (rouge Agir, orange Surveiller, vert Bon, gris Neutre) et un lexique fermé (`LEXIQUE_STATUTS`).
-- L'action terrain d'abord (Joseph, 25/11/2026) : ce qui se suit au quotidien, ce sont les visites, les comptes rendus,
-  les tâches et le carnet. Le chiffre d'affaires, le budget (une fois par an) et le prévisionnel relèvent du pilotage :
-  ils restent dans leurs pages et ne remontent ni dans « Mon point du jour » ni dans la colonne « Aujourd'hui ».
-- « Mon point du jour » et « Aujourd'hui » (choix 429 à 436) : ma journée (visites d'aujourd'hui et de demain), puis
-  comptes rendus (visites jamais closes, comptes rendus à écrire, signatures), tâches (en retard, bloquées, dues dans la
-  semaine), carnet (alertes que personne n'a prises, mentions sans réponse), magasins à visiter (à préparer, pas vus
-  au-delà du délai de leur case). Cinq lignes par famille, une famille vide n'apparaît pas. Le Coach voit chaque ligne ;
-  le RR et le Directeur voient les leurs une par une, et une ligne par personne pour celles des autres.
-- Barre du bas de l'équipe sur téléphone (Joseph, 25/11/2026) : Accueil, Magasins, Visites, Carnet, Tâches. L'Agenda
-  est dans le menu du compte. La barre du franchisé ne change pas.
-- Notes au carnet depuis une visite non prévue aussi (Joseph, 25/11/2026), enregistrées avec la visite. La fiche du
-  magasin ne propose plus d'écrire un message (messagerie non utilisée).
+- **L'action terrain d'abord** (25/11/2026) : ce qui se suit au quotidien, ce sont les visites, les comptes rendus,
+  les tâches et le carnet. Le chiffre d'affaires, le budget (annuel) et le prévisionnel relèvent du pilotage : ils
+  restent dans leurs pages et ne remontent ni en notification, ni dans « Mon point du jour », ni dans « Aujourd'hui ».
+- **« Mon point du jour » et « Aujourd'hui »** : ma journée (visites d'aujourd'hui et de demain), puis comptes rendus
+  (visites jamais closes, comptes rendus à écrire, signatures), tâches (en retard, bloquées, dues dans la semaine),
+  carnet (alertes que personne n'a prises, mentions sans réponse), magasins à visiter (à préparer, pas vus au-delà du
+  délai de leur case). Cinq lignes par famille, une famille vide n'apparaît pas. Le Coach voit chaque ligne ; le RR et
+  le Directeur voient les leurs une par une, et une ligne par personne pour celles de leur équipe.
+- **Barre du bas sur téléphone** : Accueil, Magasins, Visites, Carnet, Tâches pour l'équipe ; l'Agenda est dans le menu
+  du compte. Le franchisé a sa propre barre.
 
 Le détail des règles d'interface et de code est dans [CLAUDE.md](../CLAUDE.md) et [architecture.md](architecture.md).

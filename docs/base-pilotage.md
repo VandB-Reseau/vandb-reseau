@@ -148,9 +148,9 @@ réalisé du magasin (évolution nulle, marge réalisée, démarque nulle). Lot 
 
 ## Préparation de la fusion avec l'app réseau (0028)
 
-Décisions de Joseph (03/11/2026) : la caisse devient la seule source du CA ; les chiffres saisis dans l'app réseau
-(`store_finance`) seront retirés après la bascule, une fois `concordance_ca` sans mois manquant (ils alimentent aussi,
-dans l'app réseau, les repères réseau, le classement des challenges et l'espace du franchisé, à réécrire sur la caisse).
+La caisse est la seule source du CA. Les anciens chiffres saisis dans l'app réseau (`store_finance`) ont été archivés
+(`archive_store_finance`, 0040) puis vidés et fermés (0041) ; repères du réseau, challenges et espace du franchisé lisent
+la caisse depuis 0039.
 
 Accès du franchisé : dans l'app réseau, il ne lit aucune table et tout passe par `espace_franchise()`. Dans le pilotage,
 il lit les tables du schéma `pilotage` filtrées par `mes_magasins()`, chaque règle contrôlée dans

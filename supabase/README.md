@@ -9,7 +9,7 @@ changement, numérotée dans l'ordre où elle s'applique. Carte du schéma : [do
 
 | Dossier | Contenu | Journal en base |
 | --- | --- | --- |
-| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0055, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0057** | `public.journal_migrations` |
+| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0056, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0057** | `public.journal_migrations` |
 | `migrations/pilotage/NNNN_*.sql` | Historique du schéma `pilotage` (0001 à 0038), venu du dépôt `vandb-pilotage` à l'identique ; déjà passé en ligne, **figé** : on n'y ajoute plus rien | `pilotage.journal_migrations` |
 
 Les deux séries ont des numéros communs (0001 à 0038) : on désigne une migration historique du pilotage par
@@ -62,7 +62,7 @@ pilotage 0001 à 0038, puis app 0039 et suivantes (0039 et 0040 lisent le schém
 | `0042_objectifs_magasins` | Rubrique `objectifs` dans `suivi_magasins` (objectifs chiffrés par magasin, équipe seulement) | 10/11/2026 |
 | `0043_animation_vague4` | Rubrique `plan` de `suivi_magasins` et `plans_franchise()` ; `statut_action_franchise` ; table `entretiens` (RR–Coach) et `remarque_entretien` ; sondages à réponse libre (`chiffre`, `texte`) pour les remontées ; table `demandes` fermée et ses fonctions (`creer_demande`, `mes_demandes`, `completer_demande`, `repondre_demande`) | 10/11/2026 |
 | `0044_actualites_vague5` | Prise de connaissance des communications (colonne `connaissance`, table `communications_connaissances` fermée, `demander_connaissance`, `prendre_connaissance`, `connaissances`) ; rubrique `integration` de `suivi_magasins` ; `animation_franchise()` (temps forts, parcours et suivi d'intégration du franchisé) | 10/11/2026 |
-| `0045_messagerie_vague6` | Messagerie, refonte vague 6 | 10/11/2026 |
+| `0045_messagerie_vague6` | Messagerie, refonte vague 6 (messagerie retirée des menus depuis 0053, données gardées) | 10/11/2026 |
 | `0046_equipements_magasins` | Rubrique `equipements` de `suivi_magasins` ; `animation_franchise()` renvoie aussi les équipements des magasins du franchisé, qui les modifie par `ecrire_equipements()` | 14/11/2026 |
 | `0047_operations_mesure_priorites` | Rubrique `operations` de `suivi_magasins` (journal des opérations commerciales) ; `animation_franchise()` la renvoie au franchisé, qui la modifie par `ecrire_operations()` ; `plans_franchise()` renvoie aussi la mesure en caisse des priorités | 15/11/2026 |
 | `0048_marche_exterieur` | Rubrique `exterieur` de `suivi_magasins` (plan d'action marché extérieur) ; `animation_franchise()` la renvoie au franchisé, qui la modifie par `ecrire_exterieur()` | 16/11/2026 |
@@ -70,10 +70,10 @@ pilotage 0001 à 0038, puis app 0039 et suivantes (0039 et 0040 lisent le schém
 | `0050_rapports_pilotage` | Rapports de l'onglet « Pilotage » (graphes, tableaux croisés, favoris, modèles) | 17/11/2026 |
 | `0051_taches_campagnes` | Points des campagnes rangés en tâches du magasin | 18/11/2026 |
 | `0052_ajout_coach` | Ajout d'un Coach réparé (numéro automatique de `cs_overrides`) | 18/11/2026 |
-| `0053_notes_equipe` | Carnet du magasin et commentaires du budget « équipe seule » | 24/11/2026 |
+| `0053_notes_equipe` | Carnet du magasin (notes de l'équipe) et commentaires du budget dans la marge | 24/11/2026 |
 | `0054_acces_direction` | Accès « Direction » en lecture (avec pilotage 0038) | 24/11/2026 |
-| `0055_echanges_franchise` | Comptes rendus d'échange (appels, points) lus par le franchisé dans `espace_franchise()` | 25/11/2026 |
-| `0056_bilan_evenements` | Schéma `pilotage` : réalisé, nom de l'événement et édition sur les simulations gardées | 29/11/2026 |
+| `0055_echanges_franchise` | Comptes rendus d'échange (appels, points) lus par le franchisé dans `espace_franchise()` — **à passer** | 25/11/2026 |
+| `0056_bilan_evenements` | Schéma `pilotage` : réalisé, nom de l'événement et édition sur les simulations gardées — **à passer** | 29/11/2026 |
 
 ## Historique du pilotage (`migrations/pilotage/`)
 
@@ -111,7 +111,7 @@ pilotage 0001 à 0038, puis app 0039 et suivantes (0039 et 0040 lisent le schém
 | `0030_stock_exterieur` | Stock de l'Extérieur en fin de mois | 09/11/2026 |
 | `0031_simulations` | Simulations gardées (`pilotage.simulations`) | 13/11/2026 |
 | `0032_simulations_boite_a_outils` à `0036_simulations_prix_fut` | Types de simulateurs ajoutés un à un | 14 au 20/11/2026 |
-| `0037_commentaires_equipe` | Commentaires du budget « équipe seule » et mentions | 24/11/2026 |
+| `0037_commentaires_equipe` | Commentaires du budget : mentions et réservation à l'équipe (option retirée à l'écran : les commentaires sont toujours partagés) | 24/11/2026 |
 | `0038_acces_direction` | Accès « Direction » en lecture | 24/11/2026 |
 
 ## Règles
@@ -159,4 +159,4 @@ les règles par « tout compte connecté ». Ils sont archivés dans le dossier 
 
 
 Supabase > SQL Editor > coller le fichier > Run. La dernière requête de certaines migrations affiche un contrôle.
-Noter la migration passée dans le [journal](../CHANGELOG.md) (colonne « Base »).
+Vérifier qu'elle est notée : `SELECT * FROM public.journal_migrations ORDER BY numero DESC LIMIT 5;`

@@ -18,7 +18,7 @@ Mettre en ligne, c'est fusionner dans `main` ; changer la base, c'est passer une
 1. Une branche, une demande de fusion vers `main`. Le modèle de description (`.github/pull_request_template.md`) rappelle
    les points à cocher : `CHANGELOG.md` (section « À venir »), migration éventuelle, tests `pc` et `telephone`.
 2. La CI repasse la base, la construction et toute la suite de tests ([tests-et-ci.md](tests-et-ci.md)).
-3. Après fusion, la publication part seule (environ 2 min). Elle n'a lieu que si la base et la construction passent.
+3. Après fusion, la publication part seule (environ 5 min). Elle n'a lieu que si la base et la construction passent.
 4. **S'il y a une migration**, la passer dans Supabase (ci-dessous) au moment de la fusion : avant si la nouvelle version
    de l'app en a besoin pour s'ouvrir, sinon juste après. Le `CHANGELOG.md` dit laquelle passer.
 
@@ -31,7 +31,8 @@ migration ne se défait pas par un retour de code : écrire une nouvelle migrati
 2. La dernière requête affiche parfois un contrôle. En cas d'erreur, s'arrêter et lire l'en-tête de la migration avant
    de relancer.
 3. Vérifier : `SELECT * FROM public.journal_migrations ORDER BY numero DESC LIMIT 5;`
-4. Noter dans le fil du projet la migration passée et l'heure.
+4. Retirer la mention « à passer » de la migration dans `supabase/README.md` et `docs/reprise.md` à la prochaine
+   demande de fusion.
 
 Règles :
 
