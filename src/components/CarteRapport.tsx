@@ -86,7 +86,7 @@ export default function CarteRapport({ ctx, def, surPC }: { ctx: Contexte; def: 
         {points.sansPosition > 0 && <Typography variant="caption" color="text.secondary">{points.sansPosition} magasin{points.sansPosition > 1 ? 's' : ''} sans position ne {points.sansPosition > 1 ? 'sont' : 'est'} pas sur la carte.</Typography>}
       </Box>
       {/* Liste lisible par les lecteurs d'écran et pour les tests : la carte seule ne se lit pas */}
-      <Box component="ul" aria-label="Magasins sur la carte" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', m: 0, p: 0 }}>
+      <Box component="ul" aria-label="Magasins sur la carte" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', m: 0, p: 0 }}>
         {points.liste.map((p) => <li key={p.nom}>{`${p.nom} : ${p.texte}`}</li>)}
       </Box>
     </Card>

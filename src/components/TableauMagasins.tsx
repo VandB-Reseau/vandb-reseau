@@ -154,10 +154,14 @@ export function TableauMagasins({ magasins, tri, trier }: { magasins: Magasin[];
     const ext = tries.reduce((a, m) => a + (infos.get(m.nom)?.ext ?? 0), 0)
     return { ca: n ? ca : null, ecart: ref ? ((ca - ref) / ref) * 100 : null, ext }
   }, [tries, infos])
+  // Joseph (29/11/2026) : la colonne Extérieur n'apparaît que si un magasin a un CA extérieur ; le tableau tient sans
+  // défiler sur le côté (la colonne Statut était coupée sur un PC de 1440 px)
+  const avecExt = useMemo(() => magasins.some((m) => !!infos.get(m.nom)?.ext), [magasins, infos])
   const ouvrir = (nom: string) => setChoisi((c) => (c === nom ? null : nom))
   // Refonte vague 2 (16A) : cocher plusieurs magasins et leur créer une même tâche
   const { apercu: voirComme, equipe: voirEquipe } = useApercu()
   const avecSelection = !voirComme && !voirEquipe
+  const nbColonnes = (avecSelection ? 11 : 10) - (avecExt ? 0 : 1)
   const cles = useMemo(() => tries.map((m) => m.nom), [tries])
   const sel = useSelection(cles)
   const [tacheSerie, setTacheSerie] = useState(false)
@@ -175,11 +179,11 @@ export function TableauMagasins({ magasins, tri, trier }: { magasins: Magasin[];
                 <Entete t={t} cle="mois" align="right" sx={{ width: 104 }}>CA du mois</Entete>
                 <Entete t={t} cle="ecart" align="right" sx={{ width: 88 }}>vs N-1</Entete>
                 <TableCell sx={{ width: 84 }}>6 mois</TableCell>
-                <Entete t={t} cle="ext" align="right" sx={{ width: 104 }}>Extérieur</Entete>
-                <Entete t={t} cle="case" sx={{ width: 150 }}>Nine box</Entete>
-                <Entete t={t} cle="visite" align="right" sx={{ width: 112 }}>Dernière visite</Entete>
-                <Entete t={t} cle="taches" align="right" sx={{ width: 76 }}>Tâches</Entete>
-                <Entete t={t} cle="statut" sx={{ width: 132 }}>Statut</Entete>
+                {avecExt && <Entete t={t} cle="ext" align="right" sx={{ width: 96 }}>Extérieur</Entete>}
+                <Entete t={t} cle="case">Nine box</Entete>
+                <Entete t={t} cle="visite" align="right" sx={{ width: 104 }}>Dernière visite</Entete>
+                <Entete t={t} cle="taches" align="right" sx={{ width: 64 }}>Tâches</Entete>
+                <Entete t={t} cle="statut" sx={{ width: 132, whiteSpace: 'nowrap' }}>Statut</Entete>
                 <TableCell sx={{ width: 48, '&&': { px: 0.5 } }}><Box component="span" sx={visuellementCache}>Actions</Box></TableCell>
               </TableRow>
             </TableHead>
@@ -206,33 +210,33 @@ export function TableauMagasins({ magasins, tri, trier }: { magasins: Magasin[];
                     </TableCell>
                     {/* 367 : la tendance du CA sur 6 mois, d'un coup d'œil */}
                     <TableCell sx={{ py: 0 }}><MiniCourbe valeurs={x?.courbe ?? []} couleur={x?.ecart != null && x.ecart < 0 ? brand.brique : brand.vertFonce} largeur={64} hauteur={24} label={x?.courbe.length ? `CA de ${m.nom} sur 6 mois` : undefined} /></TableCell>
-                    <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: x?.ext ? 'text.primary' : 'text.secondary' }}>{x?.ext ? formatKEuros(x.ext) : '—'}</TableCell>
+                    {avecExt && <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', color: x?.ext ? 'text.primary' : 'text.secondary' }}>{x?.ext ? formatKEuros(x.ext) : '—'}</TableCell>}
                     <TableCell sx={{ whiteSpace: 'nowrap', color: x?.caseLibelle ? 'text.primary' : 'text.secondary' }}>{x?.caseLibelle || 'Non classé'}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: x?.alerteVisite ? 'warning.dark' : 'text.secondary', fontWeight: x?.alerteVisite ? 600 : 400 }}>
                       {x?.depuis === null || x?.depuis === undefined ? 'jamais' : `il y a ${x.depuis} j`}
                     </TableCell>
                     <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{x?.taches || ''}</TableCell>
-                    <TableCell>{(() => { const st = statutDe(m, x); return st ? <Pastille ton={st.ton}>{st.libelle}</Pastille> : null })()}</TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>{(() => { const st = statutDe(m, x); return st ? <Pastille ton={st.ton}>{st.libelle}</Pastille> : null })()}</TableCell>
                     <TableCell sx={{ '&&': { px: 0.5 } }} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}><MenuLigne m={m} /></TableCell>
                   </TableRow>
                 )
               })}
               {sansCA.length > 0 && avecCA.length > 0 && (
                 <TableRow sx={{ '&&': { cursor: 'default', height: 48 }, '&&:hover': { bgcolor: 'transparent' } }}>
-                  <TableCell colSpan={avecSelection ? 11 : 10}>
+                  <TableCell colSpan={nbColonnes}>
                     <Button onClick={() => setVoirSans((v) => !v)} aria-expanded={voirSans} sx={{ minHeight: 40 }}>
                       {voirSans ? `Masquer les ${sansCA.length} sans chiffres` : `Afficher les ${sansCA.length} sans chiffres`}
                     </Button>
                   </TableCell>
                 </TableRow>
               )}
-              <LigneSansResultat t={t} colSpan={avecSelection ? 11 : 10} quoi="Aucun magasin ne correspond" />
+              <LigneSansResultat t={t} colSpan={nbColonnes} quoi="Aucun magasin ne correspond" />
               <TableRow sx={{ '&&': { cursor: 'default', height: 44 }, '&&:hover': { bgcolor: 'transparent' }, '& td': { borderBottom: 0, fontWeight: 700 } }}>
                 <TableCell colSpan={avecSelection ? 2 : 1} sx={{ color: 'text.secondary' }}>{tries.length < magasins.length ? `${tries.length} sur ${magasins.length} magasins` : `${magasins.length} magasin${magasins.length > 1 ? 's' : ''}`}</TableCell>
                 <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{formatKEuros(total.ca)}</TableCell>
                 <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{total.ecart === null ? '—' : formatPourcent(total.ecart)}</TableCell>
                 <TableCell />
-                <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{total.ext ? formatKEuros(total.ext) : '—'}</TableCell>
+                {avecExt && <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{total.ext ? formatKEuros(total.ext) : '—'}</TableCell>}
                 <TableCell colSpan={5} />
               </TableRow>
             </TableBody>
@@ -254,7 +258,7 @@ export function TableauMagasins({ magasins, tri, trier }: { magasins: Magasin[];
   )
 }
 
-const visuellementCache = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
+const visuellementCache = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
 // 367 (Joseph, 23/11/2026) : les gestes courants d'une ligne dans « ⋯ », au bout de la ligne
 function MenuLigne({ m }: { m: Magasin }) {

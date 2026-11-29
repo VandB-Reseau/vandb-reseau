@@ -115,6 +115,8 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - **Compteurs du menu** (29/11/2026) : un seul compteur par entrée, qui dit ce qui attend et jamais un total. Tâches :
   mes tâches en retard ou nouvelles ; Visites : magasins pas vus dans le délai de leur case ; Carnet : notes (alertes
   et points à surveiller) encore ouvertes. Visites et Carnet suivent le périmètre choisi dans le menu.
+- **Menu PC** (29/11/2026) : les compteurs se lisent en bout de ligne ; les rubriques Siège et Réglages sont repliées
+  (ouvertes d'un clic, ou d'elles-mêmes quand la page ouverte en fait partie) pour que le menu tienne sans défiler.
 - **Recherche (Ctrl K)** : elle trouve et elle agit. Un geste et un magasin tapés ensemble (« visite agde », « tache
   manosque », « carnet sete », « budget sete », « chiffres sete ») proposent directement ce geste sur ce magasin.
 - **Barre du bas sur téléphone** : Accueil, Magasins, Visites, Carnet, Tâches pour l'équipe ; l'Agenda est dans le menu

@@ -51,6 +51,8 @@ test('chaque destination est accessible depuis la navigation', async ({ page, is
     await expect(titre).toBeAttached()
     if (nom !== 'Accueil') await expect(titre).toBeVisible()
   }
+  // 29/11/2026 : sur PC, la rubrique Réglages est repliée
+  if (!isMobile) await nav.getByRole('button', { name: /^Réglages/ }).click()
   for (const nom of isMobile ? ['Agenda', ...secondaires] : secondaires) {
     // 309 (18/11/2026) : sur PC, Équipe et Paramètres reviennent dans le menu latéral (rubrique Réglages) ;
     // sur téléphone, ils restent dans le menu du compte
@@ -123,7 +125,9 @@ test('le menu a deux parties : la partie classique et Paramètres', async ({ pag
   }
   const nav = page.getByRole('navigation', { name: 'Navigation principale' })
   await expect(nav.getByRole('button', { name: 'Accueil' })).toBeVisible()
-  // 309 (18/11/2026) : Équipe et Paramètres dans le menu latéral, rubrique Réglages
+  // 309 (18/11/2026) : Équipe et Paramètres dans le menu latéral, rubrique Réglages (repliée, 29/11/2026)
+  await expect(nav.getByRole('button', { name: 'Paramètres', exact: true })).toHaveCount(0)
+  await nav.getByRole('button', { name: /^Réglages/ }).click()
   await expect(nav.getByRole('button', { name: 'Paramètres', exact: true })).toBeVisible()
   // Franchisés est un onglet de l'Équipe, et l'ancienne adresse y mène
   await page.goto('./#/parametres/franchises')
@@ -145,6 +149,8 @@ test('Équipe ouvre le groupe Réglages', async ({ page, isMobile }) => {
   } else {
     // 309 (18/11/2026) : la rubrique Réglages est en bas du menu latéral, Équipe en premier
     const reglages = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('list').filter({ hasText: /^Réglages/ })
-    await expect(reglages.getByRole('button').first()).toHaveText('Équipe')
+    // 29/11/2026 : rubrique repliée ; son titre est un bouton qui l'ouvre, Équipe vient juste après
+    await reglages.getByRole('button', { name: /^Réglages/ }).click()
+    await expect(reglages.getByRole('button').nth(1)).toHaveText('Équipe')
   }
 })

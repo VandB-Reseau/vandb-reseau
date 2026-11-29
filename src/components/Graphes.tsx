@@ -96,7 +96,7 @@ export function Barres({ barres, format, label, hauteur = 150, ouvrir, libelleOu
           <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="span" sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: brand.beige }} />L’an dernier</Box>
         </Box>
       )}
-      <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{barres.map((b) => `${b.libelle} : ${b.valeur == null ? 'pas de chiffre' : format(b.valeur)}`).join(', ')}</Box>
+      <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{barres.map((b) => `${b.libelle} : ${b.valeur == null ? 'pas de chiffre' : format(b.valeur)}`).join(', ')}</Box>
     </Box>
   )
 }
@@ -139,7 +139,7 @@ export function BarresEmpilees({ colonnes, series, label, hauteur = 150, ouvrir,
       <Box aria-hidden sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2, rowGap: 0.5, mt: 1, fontSize: '0.75rem', color: 'text.secondary' }}>
         {visibles.map((s) => <Box key={s.libelle} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="span" sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: s.couleur }} />{s.libelle}</Box>)}
       </Box>
-      <Box component="span" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+      <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
         {colonnes.map((c) => `${c.libelle} : ${visibles.filter((s) => c.valeurs[s.i]).map((s) => `${s.libelle} ${c.valeurs[s.i]}`).join(', ') || 'rien'}`).join(' ; ')}
       </Box>
     </Box>

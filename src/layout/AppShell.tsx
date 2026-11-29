@@ -5,6 +5,8 @@ import AppBar from '@mui/material/AppBar'
 import Avatar from '@mui/material/Avatar'
 import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
+import ExpandLessOutlined from '@mui/icons-material/ExpandLessOutlined'
+import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
 import Divider from '@mui/material/Divider'
 import Drawer from '@mui/material/Drawer'
 import IconButton from '@mui/material/IconButton'
@@ -38,7 +40,7 @@ import { useTotalEchanges } from '../data/echanges'
 import { BoutonCreer } from '../components/Creer'
 import { useInstallation } from '../lib/installation'
 import { brandStripe } from '../theme/theme'
-import { barreFranchise, barreTelephone, rubriquesFranchise, menuTelephoneRubriques, parametres, plusFranchise, rubriquesMenu, type Destination } from '../navigation/destinations'
+import { barreFranchise, barreTelephone, rubriquesFranchise, menuTelephoneRubriques, parametres, plusFranchise, rubriquesMenu, type Destination, type Rubrique } from '../navigation/destinations'
 import { CreerProvider } from '../components/Creer'
 import { SelecteurPerimetre } from '../components/SelecteurPerimetre'
 import { SelecteurMonMagasin } from '../components/SelecteurMonMagasin'
@@ -196,18 +198,55 @@ const libelleAccessible = (d: Destination, c: Compteurs) => {
 // Menu latéral clair (refonte, Joseph 09/11/2026, choix 1A et 2A) : logo et recherche en haut, quatre rubriques titrées,
 // le compte en bas. Plus de barre noire au-dessus des pages.
 const titreRubrique = { bgcolor: 'transparent', px: 1.5, lineHeight: '24px', fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'text.secondary' } as const
+// Joseph (29/11/2026) : sur PC, le compteur se lit en bout de ligne (il ne recouvre plus l'icône) ; Siège et Réglages,
+// moins fréquentés, sont repliés pour que le menu tienne sans défiler. Une rubrique s'ouvre d'elle-même quand on y est.
+const REPLIABLES = ['Siège', 'Réglages']
+const CLE_DEPLIEES = 'vandb-menu-deplie'
+function lireDepliees(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(CLE_DEPLIEES) ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [] } catch { return [] }
+}
+const compteur = { ml: 1, fontSize: '0.75rem', fontWeight: 700, color: 'error.main', fontVariantNumeric: 'tabular-nums' } as const
 function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: Destination[]; sansParametres?: boolean; sansCompteur?: boolean }) {
   const { pathname } = useLocation()
   const naviguer = useNavigate()
   const c = useCompteurs(sansCompteur)
+  const [depliees, setDepliees] = useState<string[]>(lireDepliees)
+  const basculer = (titre: string) => setDepliees((l) => {
+    const n = l.includes(titre) ? l.filter((x) => x !== titre) : [...l, titre]
+    try { localStorage.setItem(CLE_DEPLIEES, JSON.stringify(n)) } catch { /* stockage indisponible : gardé pour la session */ }
+    return n
+  })
   const item = (d: Destination) => {
     const actif = estActive(d, pathname, !!franchise)
+    const n = compteDe(d, c)
     return (
       <ListItemButton key={d.chemin} selected={actif} onClick={() => naviguer(d.chemin)} aria-label={libelleAccessible(d, c)} aria-current={actif ? 'page' : undefined}
         sx={{ mb: 0.125, minHeight: 32, py: 0.375, px: 1.5, borderRadius: 2, '&.Mui-selected': { bgcolor: 'action.selected', boxShadow: (t) => `inset 3px 0 0 ${t.palette.secondary.main}` } }}>
-        <ListItemIcon sx={{ minWidth: 34, color: actif ? 'text.primary' : 'text.secondary', '& svg': { fontSize: 20 } }}><Icone d={d} actif={actif} c={c} /></ListItemIcon>
+        <ListItemIcon sx={{ minWidth: 34, color: actif ? 'text.primary' : 'text.secondary', '& svg': { fontSize: 20 } }}>{actif ? d.iconeActive ?? d.icone : d.icone}</ListItemIcon>
         <ListItemText primary={d.libelle} slotProps={{ primary: { sx: { fontWeight: actif ? 700 : 500, fontSize: '0.875rem' } } }} />
+        {n > 0 && <Box component="span" aria-hidden sx={compteur}>{n > 99 ? '99+' : n}</Box>}
       </ListItemButton>
+    )
+  }
+  const rubrique = (r: Rubrique) => {
+    const repliable = !franchise && REPLIABLES.includes(r.titre)
+    const ici = r.destinations.some((d) => estActive(d, pathname, !!franchise))
+    const ouverte = !repliable || ici || depliees.includes(r.titre)
+    const n = r.destinations.reduce((t, d) => t + compteDe(d, c), 0)
+    const titre = repliable
+      ? <ListSubheader disableSticky sx={{ ...titreRubrique, px: 0 }}>
+          <ButtonBase onClick={() => basculer(r.titre)} aria-expanded={ouverte} disabled={ici}
+            sx={{ width: '100%', px: 1.5, borderRadius: 2, justifyContent: 'flex-start', gap: 0.5, font: 'inherit', letterSpacing: 'inherit', textTransform: 'inherit', color: 'inherit', '&:hover': { color: 'text.primary' }, '&.Mui-disabled': { color: 'inherit' } }}>
+            {r.titre}
+            {ouverte ? <ExpandLessOutlined sx={{ fontSize: 18 }} /> : <ExpandMoreOutlined sx={{ fontSize: 18 }} />}
+            {!ouverte && n > 0 && <Box component="span" sx={{ ...compteur, ml: 'auto', letterSpacing: 0 }}>{n > 99 ? '99+' : n}</Box>}
+          </ButtonBase>
+        </ListSubheader>
+      : <ListSubheader disableSticky sx={titreRubrique}>{r.titre}</ListSubheader>
+    return (
+      <List key={r.titre} disablePadding sx={{ mb: 0.25 }} subheader={titre}>
+        {ouverte && r.destinations.map(item)}
+      </List>
     )
   }
   return (
@@ -234,11 +273,7 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
       {!franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurPerimetre /></Box>}
       {franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurMonMagasin /></Box>}
       <Box component="nav" aria-label="Navigation principale" sx={{ px: 1, flex: 1, overflowY: 'auto' }}>
-        {(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres)).map((r) => (
-            <List key={r.titre} disablePadding sx={{ mb: 0.25 }} subheader={<ListSubheader disableSticky sx={titreRubrique}>{r.titre}</ListSubheader>}>
-              {r.destinations.map(item)}
-            </List>
-          ))}
+        {(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres)).map(rubrique)}
       </Box>
       <Box sx={{ px: 1, pb: 1.5, pt: 1, borderTop: '1px solid', borderColor: 'divider', display: 'grid', gap: 0.5 }}>
         <MenuCompte ligne liens={[]} />

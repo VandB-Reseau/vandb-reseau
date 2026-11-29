@@ -41,6 +41,9 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 21 : menu qui dit ce qui attend (Visites : magasins pas vus à temps ; Carnet : notes à clore, selon le
   périmètre choisi) ; recherche Ctrl K qui comprend le geste et le magasin tapés ensemble (« visite agde »,
   « carnet sete », « budget sete »). Sans migration.
+- Sprint 21 : menu PC plus lisible (compteurs en bout de ligne, rubriques Siège et Réglages repliées, ouvertes d'un
+  clic ou d'elles-mêmes quand on y est) ; tableau des magasins sans colonne coupée (Extérieur affichée seulement si un
+  magasin a un CA extérieur). Sans migration.
 
 ---
 
