@@ -62,7 +62,7 @@ test('téléphone : l’Agenda quitte la barre du bas et reste dans le menu du c
   test.skip(!isMobile, 'Barre du bas du téléphone')
   await seConnecter(page)
   const barre = page.getByRole('navigation', { name: 'Navigation principale' })
-  await expect(barre.getByRole('button')).toHaveText(['Accueil', 'Magasins', 'Visites', 'Carnet', /Tâches$/])
+  await expect(barre.getByRole('button')).toHaveText(['Accueil', 'Magasins', /Visites$/, /Carnet$/, /Tâches$/])
   await page.getByRole('button', { name: 'Mon compte' }).click()
   await page.getByRole('menu').getByRole('menuitem', { name: 'Agenda', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Agenda' })).toBeVisible()

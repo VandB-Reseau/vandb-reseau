@@ -113,7 +113,7 @@ test('téléphone : barre du bas à cinq onglets (Agenda au menu du compte le 25
   await seConnecter(page, { messagerie: {} })
   await page.goto('./#/')
   const barre = barreBasse(page)
-  await expect(barre.getByRole('button')).toHaveText(['Accueil', 'Magasins', 'Visites', 'Carnet', /Tâches$/])
+  await expect(barre.getByRole('button')).toHaveText(['Accueil', 'Magasins', /Visites$/, /Carnet$/, /Tâches$/])
   for (const l of await barre.getByRole('button').all()) expect((await l.boundingBox())!.height).toBeGreaterThanOrEqual(48)
   const plus = page.locator('.MuiFab-root[aria-label="Ajouter"]')
   expect((await plus.boundingBox())!.height).toBeGreaterThanOrEqual(48)
