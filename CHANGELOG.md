@@ -35,8 +35,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 
 ## À venir
 
-Rien pour l'instant. Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a
-une) ; la ligne est rangée sous son sprint quand le sprint se termine.
+Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
+rangée sous son sprint quand le sprint se termine.
+
+- Sprint 21 : menu qui dit ce qui attend (Visites : magasins pas vus à temps ; Carnet : notes à clore, selon le
+  périmètre choisi) ; recherche Ctrl K qui comprend le geste et le magasin tapés ensemble (« visite agde »,
+  « carnet sete », « budget sete »). Sans migration.
 
 ---
 

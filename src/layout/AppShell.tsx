@@ -43,6 +43,7 @@ import { CreerProvider } from '../components/Creer'
 import { SelecteurPerimetre } from '../components/SelecteurPerimetre'
 import { SelecteurMonMagasin } from '../components/SelecteurMonMagasin'
 import { useCompteurTaches } from '../data/tachesVues'
+import { useCompteursTerrain } from '../data/compteursMenu'
 import { useNouveautesInfos } from '../data/infosVues'
 import { useAuth } from '../auth/AuthContext'
 import { useReprise } from '../lib/reprise'
@@ -167,11 +168,14 @@ function MenuCompte({ liens = [], ligne = false }: { liens?: { titre?: string; d
 }
 
 // Icône d'une destination ; Messages porte le nombre de nouveautés, Tâches celui des tâches en retard ou nouvelles,
-// Infos réseau celui des communications et bonnes pratiques pas encore vues (l'équipe aussi depuis la vague 3, 27A)
-interface Compteurs { messages: number; taches: number; infos: number }
-const compteDe = (d: Destination, c: Compteurs) => (d.chemin === '/echanges' ? c.messages : d.chemin === '/taches' ? c.taches : d.chemin === '/infos' ? c.infos : 0)
+// Infos réseau celui des communications et bonnes pratiques pas encore vues (l'équipe aussi depuis la vague 3, 27A).
+// Joseph (29/11/2026) : Visites porte les magasins pas vus à temps, Carnet les notes à clore, dans le périmètre choisi.
+interface Compteurs { messages: number; taches: number; infos: number; visites: number; carnet: number }
+const compteDe = (d: Destination, c: Compteurs) => (d.chemin === '/echanges' ? c.messages : d.chemin === '/taches' ? c.taches : d.chemin === '/infos' ? c.infos
+  : d.chemin === '/visites' ? c.visites : d.chemin === '/carnet' ? c.carnet : 0)
 function useCompteurs(sansCompteur?: boolean): Compteurs {
-  return { messages: useTotalEchanges(sansCompteur), taches: useCompteurTaches(sansCompteur), infos: useNouveautesInfos(sansCompteur) }
+  const terrain = useCompteursTerrain(sansCompteur)
+  return { messages: useTotalEchanges(sansCompteur), taches: useCompteurTaches(sansCompteur), infos: useNouveautesInfos(sansCompteur), ...terrain }
 }
 function Icone({ d, actif, c }: { d: Destination; actif: boolean; c: Compteurs }) {
   const icone = actif ? d.iconeActive ?? d.icone : d.icone
@@ -182,7 +186,11 @@ function Icone({ d, actif, c }: { d: Destination; actif: boolean; c: Compteurs }
 const libelleAccessible = (d: Destination, c: Compteurs) => {
   const n = compteDe(d, c)
   if (!n) return undefined
-  return d.chemin === '/taches' ? `${d.libelle} : ${n} en retard ou nouvelle${n > 1 ? 's' : ''}` : `${d.libelle} : ${n} nouveauté${n > 1 ? 's' : ''}`
+  const s = n > 1 ? 's' : ''
+  if (d.chemin === '/taches') return `${d.libelle} : ${n} en retard ou nouvelle${s}`
+  if (d.chemin === '/visites') return `${d.libelle} : ${n} à voir`
+  if (d.chemin === '/carnet') return `${d.libelle} : ${n} à clore`
+  return `${d.libelle} : ${n} nouveauté${s}`
 }
 
 // Menu latéral clair (refonte, Joseph 09/11/2026, choix 1A et 2A) : logo et recherche en haut, quatre rubriques titrées,
