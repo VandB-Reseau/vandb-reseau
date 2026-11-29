@@ -46,6 +46,7 @@ Playwright. Site statique sur GitHub Pages : pas de serveur à nous, toute la s�
 
 | Document | Contenu |
 | --- | --- |
+| [docs/reprise.md](docs/reprise.md) | **Point d'entrée pour reprendre le projet** : rôles, où vit quoi, cycle d'une évolution, passer un SQL, ce qui reste à faire |
 | [docs/architecture.md](docs/architecture.md) | Pile, dossiers, flux des données, rôles, comment ajouter un écran ou une donnée |
 | [docs/regles-metier.md](docs/regles-metier.md) | Décisions métier à respecter (rôles, CA, budget, trésorerie, simulateurs, écrans) |
 | [docs/base-de-donnees.md](docs/base-de-donnees.md) | Schéma `public` : tables, clés d'`app_config`, fonctions, fichiers, règles d'accès |
@@ -54,7 +55,7 @@ Playwright. Site statique sur GitHub Pages : pas de serveur à nous, toute la s�
 | [supabase/README.md](supabase/README.md) | Liste des migrations, règles d'écriture, fonctions Supabase |
 | [docs/deploiement.md](docs/deploiement.md) | Mise en ligne, passage d'une migration, réglages GitHub et Supabase, retour arrière |
 | [docs/tests-et-ci.md](docs/tests-et-ci.md) | Les trois familles de tests et ce que fait la CI |
-| [CHANGELOG.md](CHANGELOG.md) | Journal des versions, avec les migrations à passer |
+| [CHANGELOG.md](CHANGELOG.md) | Historique en 20 sprints datés, avec leurs demandes de fusion et leurs migrations |
 | [CLAUDE.md](CLAUDE.md) | Conventions de l'interface et du code (lues aussi par l'assistant de code) |
 
 ## Travailler sur le projet
@@ -63,11 +64,11 @@ Playwright. Site statique sur GitHub Pages : pas de serveur à nous, toute la s�
 2. Dans la même demande : la ligne du `CHANGELOG.md` (section « À venir »), les tests `pc` et `telephone`, et pour
    un changement de base une **nouvelle** migration réexécutable + `docs/base-*.md` à jour + contrôle d'accès si un
    accès change.
-3. La CI doit être verte ; après fusion, l'app est en ligne en 2 minutes. La migration éventuelle se passe à la main
+3. La CI doit être verte ; après fusion, l'app est en ligne en 5 minutes environ. La migration éventuelle se passe à la main
    dans Supabase ([docs/deploiement.md](docs/deploiement.md)).
 
-Le Directeur de réseau (Joseph Perreau) décide du produit : les choix sont datés dans `CLAUDE.md`,
-`docs/regles-metier.md` et le `CHANGELOG.md`.
+Le Directeur de réseau décide du produit : ses choix sont datés dans `docs/regles-metier.md` (règles métier) et
+`CLAUDE.md` (interface et code).
 
 ## Données
 

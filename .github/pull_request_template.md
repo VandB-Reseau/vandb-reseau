@@ -9,7 +9,7 @@
 
 ## À vérifier
 
-- [ ] Ligne ajoutée dans `CHANGELOG.md` (« À venir »), avec la migration s'il y en a une
+- [ ] Ligne ajoutée dans `CHANGELOG.md` (« À venir »), avec la migration s'il y en a une ; étiquette du sprint posée
 - [ ] Tests Playwright sur `pc` et `telephone` pour ce qui change
 - [ ] Migration nouvelle, réexécutable, ligne dans `public.journal_migrations`, `docs/base-*.md` à jour, `npm run test:base` vert
 - [ ] Contrôle d'accès ajouté si un accès change
