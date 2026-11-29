@@ -19,11 +19,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 | 5 | 19-20/10 | Messagerie, tâches et fil d'activité | #44, #49 à #70 |
 | 6 | 21/10 | Base sécurisée et priorités du terrain | #71 à #94 |
 | 7 | 22-23/10 | Échanges, leviers du CA, Infos réseau | #95 à #122 |
-| 8 | 23-24/10 | Animation du réseau et charte V and B | #123 à #136 |
-| 9 | 24-27/10 | Agenda, ouvertures, exploitation et contrats | #137 à #149 |
+| 8 | 23-24/10 | Animation du réseau et charte V and B | #123 à #134 |
+| 9 | 24-27/10 | Agenda, ouvertures, exploitation et contrats | #135 à #149 |
 | 10 | 26-28/10 | Pilotage financier : socle du budget | P#1 à P#8 |
-| 11 | 28/10 | Pilotage financier : trésorerie, quadrimestres, alertes | P#9 à P#17 |
-| 12 | 28-29/10 | Pilotage financier : économie du franchisé, hypothèses par univers | P#18 à P#23 |
+| 11 | 28/10 | Pilotage financier : trésorerie, quadrimestres, alertes | P#9 à P#11 |
+| 12 | 28-29/10 | Pilotage financier : économie du franchisé, hypothèses par univers | P#12 à P#23 |
 | 13 | 02-03/11 | Pilotage financier : budget simplifié et paramétrage | P#24 à P#47 |
 | 14 | 03-04/11 | Pilotage financier : passage d'année, préparation de la fusion | P#48 à P#51 |
 | 15 | 04-09/11 | Fusion : le pilotage financier entre dans l'app | #150 à #156, P#52 |
@@ -214,7 +214,7 @@ Objectif : un budget qui parle le langage du franchisé, univers par univers.
 - Hypothèses du budget par univers ; modèles d'import ; frais depuis le FEC, résultat mensuel, BFR, **validation par le
   RR** ; équipe et frais dans l'année en cours (P#20 à P#23).
 
-Base : pilotage 0017, pilotage 0018.
+Base : pilotage 0013 à pilotage 0018.
 
 ## Sprint 11 — Pilotage financier : trésorerie, quadrimestres, alertes (28/10/2026)
 
@@ -226,7 +226,7 @@ Objectif : passer du budget au suivi du réel, avec la trésorerie et les alerte
   trésorerie glissante ; espace franchisé (P#10).
 - Import du FEC ; échanges sur le budget ; plan d'action relié aux alertes (P#11).
 
-Base : pilotage 0007 à pilotage 0016.
+Base : pilotage 0007 à pilotage 0012.
 
 ## Sprint 10 — Pilotage financier : socle du budget (26-28/10/2026)
 
