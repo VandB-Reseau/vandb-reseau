@@ -9,7 +9,7 @@ import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined'
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
-import { tonDe } from '../data/sante'
+import { concerne, tonDe } from '../data/sante'
 import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined'
 import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined'
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
@@ -243,7 +243,7 @@ function DernierEchange({ reseau, m }: { reseau: Reseau; m: Magasin }) {
 const EtatBudgetMagasin = chargementDiffere(() => import('../pilotage/components/EtatBudgetMagasin'))
 
 function TuileDeploiements({ reseau, m }: { reseau: Reseau; m: Magasin }) {
-  const ths = reseau.deploiements.thematiques
+  const ths = reseau.deploiements.thematiques.filter((t) => concerne(t, m.nom))
   const valeurs = reseau.deploiements.valeurs[m.nom] ?? {}
   const n = (ton: string) => ths.filter((t) => tonDe(t, valeurs[t.id]) === ton).length
   const partiel = n('partiel')

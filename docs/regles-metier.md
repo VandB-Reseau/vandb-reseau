@@ -22,6 +22,14 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé
   d'`app_config`. Une seule liste de tâches pour tout (visites, campagnes, budget, marché extérieur).
 - Date d'ouverture d'un magasin : `store_overrides.open_date` (fiche magasin).
+- **Déploiements** (Joseph, 07/12/2026) : un chantier (concept 2.0, corner, équipement) a ses magasins concernés (par
+  défaut tous), ses étapes dans l'ordre, une date de début et une fin visée. Le Directeur crée et modifie les chantiers ;
+  l'équipe du magasin date les étapes (prévue, faite) et choisit le porteur (par défaut son Coach, sinon son RR). Une
+  étape prévue et pas faite à sa date est en retard ; un magasin est « Fait » quand toutes ses étapes le sont. La
+  prochaine étape est une tâche du magasin, jamais pour le franchisé. Un chantier partagé se lit par le franchisé, en
+  lecture seule, sans la liste des autres magasins. Impact : évolution du CA face à l'an passé, 3 mois avant contre 3
+  mois après la fin (mois de la fin écarté), comparée aux magasins ouverts qui ne l'ont pas ; affiché à partir de 3
+  magasins mesurés, c'est une comparaison, pas une preuve.
 
 ## Carnet, comptes rendus et commentaires
 

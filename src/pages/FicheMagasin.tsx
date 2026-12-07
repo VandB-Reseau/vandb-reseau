@@ -51,7 +51,7 @@ import GridViewOutlined from '@mui/icons-material/GridViewOutlined'
 import { texteSur, styleIntertitre } from '../theme/theme'
 import { PastilleCase, PastilleTendance } from '../components/Sante'
 import { journalDansLeFil, useEditionJournal } from '../components/Journal'
-import { ANCIENNE_NOTE_FRANCHISE, caseDe, couleurTon, criteresAxe, historiqueSante, libelleAncienneNote, libelleAxe, libelleNote, niveauAxe, nineBox, scoreAxe, tendance, tonDe, type Axe, type Ton as TonDeploiement } from '../data/sante'
+import { ANCIENNE_NOTE_FRANCHISE, caseDe, concerne, couleurTon, criteresAxe, historiqueSante, libelleAncienneNote, libelleAxe, libelleNote, niveauAxe, nineBox, scoreAxe, tendance, tonDe, type Axe, type Ton as TonDeploiement } from '../data/sante'
 import { AvecReseau } from '../components/EtatDonnees'
 import { ReaffecterDialog } from '../components/ReaffecterDialog'
 import Snackbar from '@mui/material/Snackbar'
@@ -326,7 +326,7 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
                 pour ne plus laisser de vide ; sur téléphone, l'ordre d'avant (nine box, santé, déploiements) */}
             <Box sx={{ display: { xs: 'contents', lg: 'grid' }, gap: 2, minWidth: 0 }}>
               <Box sx={{ minWidth: 0, order: { xs: 1, lg: 0 } }}><GrilleMagasin reseau={reseau} m={m} /></Box>
-              <Box sx={{ minWidth: 0, order: { xs: 3, lg: 0 } }}><SectionDeploiements reseau={reseau} m={m} modifier={() => naviguer(`/infos?vue=deploiements&magasin=${encodeURIComponent(m.nom)}`)} /></Box>
+              <Box sx={{ minWidth: 0, order: { xs: 3, lg: 0 } }}><SectionDeploiements reseau={reseau} m={m} modifier={() => naviguer(`/deploiements?vue=magasins&magasin=${encodeURIComponent(m.nom)}`)} /></Box>
             </Box>
             <Box sx={{ minWidth: 0, order: { xs: 2, lg: 0 } }}><SectionSante reseau={reseau} m={m} modifier={() => naviguer(`/plus/sante?vue=evaluer&magasin=${encodeURIComponent(m.nom)}`)} /></Box>
           </Box>
@@ -540,7 +540,8 @@ const etatsDeploiement: { ton: TonDeploiement | null; titre: string }[] = [
 ]
 
 function SectionDeploiements({ reseau, m, modifier }: { reseau: Reseau; m: Magasin; modifier: () => void }) {
-  const ths = reseau.deploiements.thematiques
+  // Seulement les chantiers qui concernent le magasin (07/12/2026)
+  const ths = reseau.deploiements.thematiques.filter((t) => concerne(t, m.nom))
   const valeurs = reseau.deploiements.valeurs[m.nom] ?? {}
   const groupes = etatsDeploiement.map((g) => ({ ...g, ths: ths.filter((t) => tonDe(t, valeurs[t.id]) === g.ton) })).filter((g) => g.ths.length)
   const n = (ton: TonDeploiement) => groupes.find((g) => g.ton === ton)?.ths.length ?? 0

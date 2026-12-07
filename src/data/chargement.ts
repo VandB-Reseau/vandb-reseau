@@ -9,7 +9,7 @@ import { normaliserInterlocuteurs } from './demandes'
 import { renommerAccesCoach } from './accesEquipe'
 import { supabase } from '../lib/supabase'
 import { construireReseau, type DonneesBrutes, type Parametres } from './construction'
-import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
+import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type DatesEtape, type Ton, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
 import type { ActionLibre, ActionPlan, Coach, ResponsableRegional, StatutTache, Evenement, Situation, Figure, NoteMagasin, PreparationVisite, Reseau, SuiviOuverture, Topographie, Visite } from './modele'
 import { normaliserConcurrence, suiviEstVide, suiviVide, type ListeLue, type SuiviConcurrence } from './concurrence'
 import { normaliserObjectifs, type Objectif } from './objectifs'
@@ -247,7 +247,7 @@ export function assemblerReseau(tables: Tables, jour = new Date().toISOString().
   const brut = params as Record<string, unknown>
   reseau.delaisVisite = Object.fromEntries(Object.entries(delaisVisiteParDefaut).map(([k, d]) => [k, Number(brut[`alerteVisite_${k}`]) > 0 ? Number(brut[`alerteVisite_${k}`]) : d]))
   const dep = json<Partial<Deploiements>>(cle('deploiements'), {})
-  reseau.deploiements = { thematiques: dep.thematiques?.length ? dep.thematiques : thematiquesParDefaut, valeurs: dep.valeurs ?? {}, journal: dep.journal ?? {} }
+  reseau.deploiements = { thematiques: dep.thematiques?.length ? dep.thematiques : thematiquesParDefaut, valeurs: dep.valeurs ?? {}, journal: dep.journal ?? {}, etapes: dep.etapes ?? {}, porteurs: dep.porteurs ?? {} }
   type L = Ligne
   const t = (v: unknown) => (v === null || v === undefined ? '' : String(v))
   reseau.visites = (visites as L[]).map((v) => ({
@@ -1144,7 +1144,7 @@ function modifierDeploiements(changer: (d: Deploiements) => void) {
   return enFile(async () => {
     const lu = await lireSuivi<Partial<Deploiements>>('deploiements', {})
     const { valeur } = lu
-    const d: Deploiements = { thematiques: valeur.thematiques?.length ? valeur.thematiques : thematiquesParDefaut, valeurs: valeur.valeurs ?? {}, journal: valeur.journal ?? {} }
+    const d: Deploiements = { thematiques: valeur.thematiques?.length ? valeur.thematiques : thematiquesParDefaut, valeurs: valeur.valeurs ?? {}, journal: valeur.journal ?? {}, etapes: valeur.etapes ?? {}, porteurs: valeur.porteurs ?? {} }
     changer(d)
     await ecrireSuivi('deploiements', d, lu)
   })
@@ -1176,6 +1176,63 @@ export async function enregistrerThematiques(thematiques: Thematique[]) {
     const ids = new Set(thematiques.map((t) => t.id))
     for (const m of Object.keys(d.valeurs)) for (const k of Object.keys(d.valeurs[m])) if (!ids.has(k)) delete d.valeurs[m][k]
     for (const m of Object.keys(d.journal ?? {})) d.journal![m] = d.journal![m].filter((c) => ids.has(c.thematique))
+    for (const parM of [d.etapes ?? {}, d.porteurs ?? {}]) for (const m of Object.keys(parM)) for (const k of Object.keys(parM[m])) if (!ids.has(k)) delete parM[m][k]
+  })
+}
+
+// ── Chantiers de déploiement (Joseph, 07/12/2026) ──
+// Un chantier ajouté, modifié ou supprimé (Directeur seul : partie commune d'app_config) ; les autres ne changent pas
+export function enregistrerChantier(id: string, chantier: Thematique | null) {
+  return modifierDeploiements((d) => {
+    const i = d.thematiques.findIndex((t) => t.id === id)
+    if (!chantier) {
+      d.thematiques = d.thematiques.filter((t) => t.id !== id)
+      for (const m of Object.keys(d.valeurs)) delete d.valeurs[m][id]
+      for (const m of Object.keys(d.journal ?? {})) d.journal![m] = d.journal![m].filter((c) => c.thematique !== id)
+      for (const parM of [d.etapes ?? {}, d.porteurs ?? {}]) for (const m of Object.keys(parM)) delete parM[m][id]
+      return
+    }
+    if (i >= 0) d.thematiques[i] = chantier
+    else d.thematiques.push(chantier)
+  })
+}
+
+// Étapes datées et porteur d'un chantier dans un magasin (équipe du magasin). Quand le chantier a des étapes, son état
+// suit : toutes faites = premier état « fait » ; au moins une faite = premier état « en partie », s'il y en a un.
+export function enregistrerAvancement(lot: { magasin: string; chantier: string; etapes?: Record<string, DatesEtape>; porteur?: string }[], jour: string) {
+  return modifierDeploiements((d) => {
+    const etats: { magasin: string; thematique: string; etat: string; date: string }[] = []
+    for (const l of lot) {
+      const t = d.thematiques.find((x) => x.id === l.chantier)
+      if (!t) continue
+      if (l.etapes) {
+        const propres = Object.fromEntries(Object.entries(l.etapes).map(([k, v]) => [k, { ...(v.prevu ? { prevu: v.prevu } : {}), ...(v.fait ? { fait: v.fait } : {}) }]).filter(([, v]) => Object.keys(v).length))
+        const parM = ((d.etapes ??= {})[l.magasin] ??= {})
+        if (Object.keys(propres).length) parM[l.chantier] = propres
+        else delete parM[l.chantier]
+        if (!Object.keys(parM).length) delete d.etapes[l.magasin]
+        const liste = t.etapes ?? []
+        if (liste.length) {
+          const faites = liste.filter((e) => propres[e.id]?.fait).length
+          const ton: Ton | null = faites === liste.length ? 'positif' : faites > 0 ? 'partiel' : null
+          const etat = ton ? t.options.find((o) => o.ton === ton)?.libelle : undefined
+          // Daté du dernier jour fait : c'est la date de mise en place, lue par l'impact sur le chiffre
+          const date = liste.map((e) => propres[e.id]?.fait ?? '').filter((x) => x && x <= jour).sort().at(-1) || jour
+          if (etat && d.valeurs[l.magasin]?.[l.chantier] !== etat) etats.push({ magasin: l.magasin, thematique: l.chantier, etat, date })
+        }
+      }
+      if (l.porteur !== undefined) {
+        const parM = ((d.porteurs ??= {})[l.magasin] ??= {})
+        if (l.porteur.trim()) parM[l.chantier] = l.porteur.trim()
+        else delete parM[l.chantier]
+        if (!Object.keys(parM).length) delete d.porteurs[l.magasin]
+      }
+    }
+    // Même règle que la saisie de l'état : un changement daté par jour
+    for (const e of etats) {
+      d.journal![e.magasin] = [...(d.journal![e.magasin] ?? []).filter((c) => !(c.date === e.date && c.thematique === e.thematique)), { date: e.date, thematique: e.thematique, etat: e.etat }].sort((a, b) => a.date.localeCompare(b.date))
+      d.valeurs[e.magasin] = { ...(d.valeurs[e.magasin] ?? {}), [e.thematique]: e.etat }
+    }
   })
 }
 

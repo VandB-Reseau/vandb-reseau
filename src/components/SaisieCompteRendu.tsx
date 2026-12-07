@@ -13,7 +13,7 @@ import MenuItem from '@mui/material/MenuItem'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import { PARTIES } from '../data/compteRendu'
-import { actionsEnCours, echeanceDate, enRetard, type ActionSuivie } from '../data/actions'
+import { actionsEnCours, tacheLue, echeanceDate, enRetard, type ActionSuivie } from '../data/actions'
 import type { ActionPlan, Reseau, Visite } from '../data/modele'
 import { dateCourte } from '../lib/format'
 import { ChampPorteur } from './Actions'
@@ -128,7 +128,7 @@ export function RevuePlan({ reseau, visite, magasin, plan, setPlan, revues, setR
   priorites: RevuesPriorites; setPriorites: (f: (x: RevuesPriorites) => RevuesPriorites) => void
 }) {
   const actives = prioritesActives(reseau, magasin)
-  const ouvertes = actionsEnCours(reseau, new Set([magasin])).filter((x) => !x.campagne && (!x.visite || x.visite.id !== (visite?.id ?? null)))
+  const ouvertes = actionsEnCours(reseau, new Set([magasin])).filter((x) => !tacheLue(x) && (!x.visite || x.visite.id !== (visite?.id ?? null)))
   const changerRevue = (cle: string) => (r: RevueTache | undefined) => setRevues((x) => { const n = { ...x }; if (r) n[cle] = r; else delete n[cle]; return n })
   const ligne = (a: ActionPlan, i: number) => (
     <LigneNouvelleTache key={i} reseau={reseau} magasin={magasin} a={a} rang={i + 1} priorites={actives}

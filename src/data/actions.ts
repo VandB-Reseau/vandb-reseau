@@ -7,14 +7,32 @@ import { associesEnPlace } from './associes'
 import { coachA } from './charge'
 import { champsSuivi } from './compteRendu'
 import { magasinsConcernes, type Constat } from './campagnes'
+import { etapesAFaire } from './deploiements'
 
 // campagne : tâche née d'un point d'une campagne (Joseph, 18/11/2026) ; son état est le constat du point dans le magasin
 export interface TacheCampagne { id: string; point: string; nom: string; debut: string; fin: string; constat?: Constat }
-export interface ActionSuivie { visite: Visite | null; libre: ActionLibre | null; magasin: string; date: string; index: number; a: ActionPlan; cle: string; campagne?: TacheCampagne }
+// deploiement : prochaine étape d'un chantier de déploiement dans le magasin (Joseph, 07/12/2026), lue dans le chantier
+export interface TacheDeploiement { id: string; etape: string; nom: string }
+export interface ActionSuivie { visite: Visite | null; libre: ActionLibre | null; magasin: string; date: string; index: number; a: ActionPlan; cle: string; campagne?: TacheCampagne; deploiement?: TacheDeploiement }
+// Tâche lue ailleurs (campagne, déploiement) : ni statut, ni revue en visite, ni ordre du jour
+export const tacheLue = (x: ActionSuivie) => !!x.campagne || !!x.deploiement
 
 export const cleAction = (visiteId: number | null, index: number) => `${visiteId ?? 'x'}:${index}`
 export const cleLibre = (id: string) => `l:${id}`
 export const cleCampagne = (campagne: string, point: string) => `c:${campagne}:${point}`
+export const cleDeploiement = (chantier: string, etape: string) => `d:${chantier}:${etape}`
+
+// Tâches des déploiements (Joseph, 07/12/2026) : la prochaine étape de chaque chantier en cours devient une tâche du
+// magasin, portée par le porteur du chantier, pour sa date prévue. « Fait » date l'étape ; la suivante prend sa place.
+// Rien n'est recopié ; jamais pour le franchisé (il lit son chantier, il ne le tient pas).
+export function tachesDeploiements(reseau: Reseau, magasins: Set<string> | null): ActionSuivie[] {
+  if (reseau.espace) return []
+  return etapesAFaire(reseau, magasins).map((x) => ({
+    visite: null, libre: null, magasin: x.m.nom, date: x.t.debut || '', index: -1,
+    a: { action: `${x.t.libelle} : ${x.e.libelle}`, porteur: x.porteur, echeance: x.prevu },
+    cle: cleDeploiement(x.t.id, x.e.id), deploiement: { id: x.t.id, etape: x.e.id, nom: x.t.libelle },
+  }))
+}
 
 // Une campagne donne ses tâches de son premier jour jusqu'à 30 jours après sa fin (le temps de constater)
 export const JOURS_APRES_CAMPAGNE = 30
@@ -101,7 +119,7 @@ export function actionsDes(reseau: Reseau, magasins: Set<string> | null): Action
     if (magasins && !magasins.has(magasin)) continue
     for (const a of liste) l.push({ visite: null, libre: a, magasin, date: a.creeLe, index: -1, a, cle: cleLibre(a.id) })
   }
-  l.push(...tachesCampagnes(reseau, magasins))
+  l.push(...tachesCampagnes(reseau, magasins), ...tachesDeploiements(reseau, magasins))
   const fin = '9999-12-31'
   return l.sort((x, y) => Number(!!x.a.faite) - Number(!!y.a.faite)
     || (x.a.faite ? (y.a.faite ?? '').localeCompare(x.a.faite) : (echeanceDate(x.a) || fin).localeCompare(echeanceDate(y.a) || fin))

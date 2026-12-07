@@ -1,0 +1,527 @@
+// Déploiements du réseau (Joseph, 07/12/2026) : concept 2.0, corners, équipements… Une entrée du menu, une carte par
+// chantier (avancement, retards, date visée), puis la fiche du chantier : ses magasins et leur étape, le planning sur PC,
+// l'impact sur le chiffre avant et après la mise en place. Le Directeur crée les chantiers (magasins concernés, étapes,
+// dates, partage avec les franchisés) ; l'équipe date les étapes et choisit le porteur sur ses magasins.
+import { useMemo, useRef, useState } from 'react'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+import Autocomplete from '@mui/material/Autocomplete'
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import ButtonBase from '@mui/material/ButtonBase'
+import Card from '@mui/material/Card'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import IconButton from '@mui/material/IconButton'
+import MenuItem from '@mui/material/MenuItem'
+import Switch from '@mui/material/Switch'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableContainer from '@mui/material/TableContainer'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import TextField from '@mui/material/TextField'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import Typography from '@mui/material/Typography'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useTheme } from '@mui/material/styles'
+import AddOutlined from '@mui/icons-material/AddOutlined'
+import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
+import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined'
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined'
+import EditOutlined from '@mui/icons-material/EditOutlined'
+import EventOutlined from '@mui/icons-material/EventOutlined'
+import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
+import { PageHeader } from '../components/PageHeader'
+import { AvecReseau } from '../components/EtatDonnees'
+import { EmptyState } from '../components/EmptyState'
+import { Onglets } from '../components/Onglets'
+import { CarteLignes, Initiales, LigneCompacte, Pastille, Puces, TitreSection } from '../components/Social'
+import { Fenetre } from '../components/EditionEquipe'
+import { ChampDate } from '../components/ChampDate'
+import { BarreSelection, CaseEntete, CaseLigne, useSelection } from '../components/Selection'
+import { useMessageAnnulable } from '../components/Annulable'
+import { TableauDeploiements } from './SanteParc'
+import { useAuth } from '../auth/AuthContext'
+import { useDroits } from '../auth/Droits'
+import { useReseau } from '../data/ReseauContext'
+import { porteursDu } from '../data/actions'
+import { coachA } from '../data/charge'
+import { enregistrerAvancement, enregistrerChantier } from '../data/chargement'
+import { formatPourcent, decalerMois, libelleMoisCourt } from '../data/chiffres'
+import { datesEtapes, etapesParDefaut, impactChantier, IMPACT_MINIMUM, IMPACT_MOIS, libelleEtatMagasin, magasinsDuChantier, nouvelId, resumeChantier, suiviMagasin, tonEtatMagasin, type EtatMagasin, type ResumeChantier, type SuiviMagasin } from '../data/deploiements'
+import { magasinsDu } from '../data/perimetre'
+import type { Magasin, Reseau } from '../data/modele'
+import type { DatesEtape, EtapeChantier, Thematique } from '../data/sante'
+import { dateCourte, lienFiche } from '../lib/format'
+
+type Vue = 'chantiers' | 'magasins'
+type VueChantier = 'magasins' | 'planning' | 'impact'
+
+export function Deploiements() {
+  return <AvecReseau>{(reseau) => <Contenu reseau={reseau} />}</AvecReseau>
+}
+
+// Écrire l'avancement : l'équipe (Directeur, RR, Coach) ; créer un chantier : le Directeur
+function useDroitsDeploiements() {
+  const { profil } = useAuth()
+  const { referentiels } = useDroits()
+  const role = profil?.role ?? ''
+  return { avancement: ['directeur', 'rr', 'coach'].includes(role), chantiers: role === 'directeur' && referentiels }
+}
+
+function Contenu({ reseau }: { reseau: Reseau }) {
+  const [params, setParams] = useSearchParams()
+  const droits = useDroitsDeploiements()
+  const { signaler, bandeau } = useMessageAnnulable()
+  const [edition, setEdition] = useState<Thematique | null | undefined>(undefined)
+  const id = params.get('chantier')
+  const t = id ? reseau.deploiements.thematiques.find((x) => x.id === id) : undefined
+  const vue: Vue = params.get('vue') === 'magasins' ? 'magasins' : 'chantiers'
+  const fermer = (msg?: string) => { setEdition(undefined); if (msg) signaler(msg) }
+  const panneau = edition !== undefined && <PanneauChantier chantier={edition} onFermer={(msg, supprime) => { fermer(msg); if (supprime) setParams({}, { replace: true }) }} />
+
+  if (t) {
+    return (
+      <>
+        <FicheChantier reseau={reseau} t={t} droits={droits} modifier={() => setEdition(t)} signaler={signaler} retour={() => setParams({}, { replace: false })} />
+        {panneau}
+        {bandeau}
+      </>
+    )
+  }
+  const chantiers = reseau.deploiements.thematiques
+  return (
+    <Box>
+      <PageHeader titre="Déploiements" sousTitre={`${chantiers.length} chantier${chantiers.length > 1 ? 's' : ''}`}
+        actions={droits.chantiers ? <Button variant="contained" startIcon={<AddOutlined />} onClick={() => setEdition(null)} sx={{ minHeight: 48 }}>Nouveau chantier</Button> : undefined} />
+      <Onglets valeur={vue} onChange={(v) => setParams(v === 'chantiers' ? {} : { vue: v }, { replace: true })} libelle="Déploiements" rubriques={[
+        { vue: 'chantiers', libelle: 'Chantiers', icone: <RocketLaunchOutlined /> },
+        { vue: 'magasins', libelle: 'Par magasin', court: 'Magasins', icone: <EventOutlined /> },
+      ]} />
+      <Box sx={{ mt: 2 }}>
+        {vue === 'magasins' ? <TableauDeploiements reseau={reseau} /> : <ListeChantiers reseau={reseau} ouvrir={(c) => setParams({ chantier: c.id })} />}
+      </Box>
+      {panneau}
+      {bandeau}
+    </Box>
+  )
+}
+
+// ── Cartes des chantiers ──
+function BarreAvancement({ r, hauteur = 8 }: { r: ResumeChantier; hauteur?: number }) {
+  const part = (n: number) => (r.total ? (n / r.total) * 100 : 0)
+  return (
+    <Box role="img" aria-label={`${r.termines} faits, ${r.encours} en cours, ${r.retard} en retard, ${r.afaire} à venir sur ${r.total}`}
+      sx={{ display: 'flex', height: hauteur, borderRadius: hauteur / 2, overflow: 'hidden', bgcolor: 'action.hover' }}>
+      <Box sx={{ width: `${part(r.termines)}%`, bgcolor: 'success.main' }} />
+      <Box sx={{ width: `${part(r.encours)}%`, bgcolor: 'primary.light' }} />
+      <Box sx={{ width: `${part(r.retard)}%`, bgcolor: 'error.main' }} />
+    </Box>
+  )
+}
+
+const periode = (t: Thematique) => (t.debut && t.cible ? `Du ${dateCourte(t.debut)} au ${dateCourte(t.cible)}` : t.cible ? `Pour le ${dateCourte(t.cible)}` : t.debut ? `Depuis le ${dateCourte(t.debut)}` : 'Sans date visée')
+
+function ListeChantiers({ reseau, ouvrir }: { reseau: Reseau; ouvrir: (t: Thematique) => void }) {
+  const lignes = useMemo(() => reseau.deploiements.thematiques.map((t) => ({ t, r: resumeChantier(reseau, t) }))
+    // En retard d'abord, puis les moins avancés ; les chantiers finis à la fin
+    .sort((a, b) => Number(a.r.pct === 100) - Number(b.r.pct === 100) || b.r.retard - a.r.retard || a.r.pct - b.r.pct), [reseau])
+  if (!lignes.length) return <EmptyState icone={<RocketLaunchOutlined />} titre="Aucun chantier de déploiement" texte="Un chantier suit la mise en place d’un concept, d’un corner ou d’un équipement dans les magasins concernés." />
+  return (
+    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' } }}>
+      {lignes.map(({ t, r }) => (
+        <Card key={t.id} component="article" aria-label={t.libelle} sx={{ display: 'flex' }}>
+          <ButtonBase onClick={() => ouvrir(t)} aria-label={`Ouvrir ${t.libelle}`} sx={{ display: 'block', textAlign: 'left', width: '100%', p: 2, fontFamily: 'inherit', '&:hover': { bgcolor: 'action.hover' } }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.0625rem' }} noWrap>{t.libelle}</Typography>
+                <Typography variant="body2" color="text.secondary">{periode(t)}</Typography>
+              </Box>
+              {r.retard > 0 ? <Pastille ton="rouge">{r.retard} en retard</Pastille> : r.total && r.pct === 100 ? <Pastille ton="vert">Fait</Pastille> : null}
+            </Box>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.75 }}>
+              <Typography sx={{ fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.1 }}>{r.pct} %</Typography>
+              <Typography variant="body2" color="text.secondary">{r.termines} magasin{r.termines > 1 ? 's' : ''} sur {r.total}</Typography>
+            </Box>
+            <BarreAvancement r={r} />
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+              {[r.encours && `${r.encours} en cours`, r.afaire && `${r.afaire} à venir`, r.prochaine && `prochaine étape le ${dateCourte(r.prochaine)}`, t.etapes?.length && `${t.etapes.length} étapes`].filter(Boolean).join(' · ') || 'Aucune étape à venir'}
+            </Typography>
+          </ButtonBase>
+        </Card>
+      ))}
+    </Box>
+  )
+}
+
+// ── Fiche d'un chantier ──
+const FILTRES: { v: 'tous' | EtatMagasin; libelle: string }[] = [
+  { v: 'tous', libelle: 'Tous' }, { v: 'retard', libelle: 'En retard' }, { v: 'encours', libelle: 'En cours' }, { v: 'afaire', libelle: 'À venir' }, { v: 'termine', libelle: 'Fait' },
+]
+
+function FicheChantier({ reseau, t, droits, modifier, signaler, retour }: { reseau: Reseau; t: Thematique; droits: { avancement: boolean; chantiers: boolean }; modifier: () => void; signaler: (m: string) => void; retour: () => void }) {
+  const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
+  const [vue, setVue] = useState<VueChantier>('magasins')
+  const suivis = useMemo(() => magasinsDuChantier(reseau, t).map((m) => suiviMagasin(reseau, m, t)), [reseau, t])
+  const r = resumeChantier(reseau, t, suivis)
+  const chiffre = (libelle: string, n: number, couleur: string) => (
+    <Box>
+      <Typography sx={{ fontSize: '1.5rem', fontWeight: 700, color: couleur, lineHeight: 1.2 }}>{n}</Typography>
+      <Typography variant="body2" color="text.secondary">{libelle}</Typography>
+    </Box>
+  )
+  const vueVisible = vue === 'planning' && !surPC ? 'magasins' : vue
+  return (
+    <Box>
+      <Button startIcon={<ArrowBackOutlined />} onClick={retour} sx={{ minHeight: 48, mb: 0.5, ml: -1 }}>Tous les chantiers</Button>
+      <PageHeader titre={t.libelle} sousTitre={periode(t)}
+        actions={droits.chantiers ? <Button variant="outlined" startIcon={<EditOutlined />} onClick={modifier} sx={{ minHeight: 48 }}>Modifier</Button> : undefined} />
+      {t.description && <Typography color="text.secondary" sx={{ mb: 2, whiteSpace: 'pre-line' }}>{t.description}</Typography>}
+      <Card component="section" aria-label="Avancement du chantier" sx={{ p: 2, mb: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(5, minmax(0, 1fr))' }, gap: 2, mb: 1.5 }}>
+          <Box>
+            <Typography sx={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.2 }}>{r.pct} %</Typography>
+            <Typography variant="body2" color="text.secondary">{r.total} magasin{r.total > 1 ? 's' : ''} concerné{r.total > 1 ? 's' : ''}</Typography>
+          </Box>
+          {chiffre('Faits', r.termines, 'success.main')}
+          {chiffre('En cours', r.encours, 'text.primary')}
+          {chiffre('En retard', r.retard, r.retard ? 'error.main' : 'text.primary')}
+          {chiffre('À venir', r.afaire, 'text.primary')}
+        </Box>
+        <BarreAvancement r={r} hauteur={10} />
+        {t.franchise && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Partagé avec les franchisés concernés</Typography>}
+      </Card>
+      <Onglets valeur={vueVisible} onChange={setVue} libelle={`Parties de ${t.libelle}`} rubriques={[
+        { vue: 'magasins' as const, libelle: 'Magasins', icone: <RocketLaunchOutlined /> },
+        ...(surPC ? [{ vue: 'planning' as const, libelle: 'Planning', icone: <EventOutlined /> }] : []),
+        { vue: 'impact' as const, libelle: 'Impact sur le chiffre', court: 'Impact', icone: <EventOutlined /> },
+      ]} />
+      <Box sx={{ mt: 2 }}>
+        {vueVisible === 'magasins' && <MagasinsChantier reseau={reseau} t={t} suivis={suivis} ecrire={droits.avancement} signaler={signaler} />}
+        {vueVisible === 'planning' && <Planning reseau={reseau} t={t} suivis={suivis} />}
+        {vueVisible === 'impact' && <Impact reseau={reseau} t={t} />}
+      </Box>
+    </Box>
+  )
+}
+
+function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Reseau; t: Thematique; suivis: SuiviMagasin[]; ecrire: boolean; signaler: (m: string) => void }) {
+  const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
+  const [filtre, setFiltre] = useState<'tous' | EtatMagasin>('tous')
+  const [ouvert, setOuvert] = useState<Magasin | null>(null)
+  const [dater, setDater] = useState(false)
+  const rang: Record<EtatMagasin, number> = { retard: 0, encours: 1, afaire: 2, termine: 3 }
+  const visibles = suivis.filter((s) => filtre === 'tous' || s.etat === filtre)
+    .sort((a, b) => rang[a.etat] - rang[b.etat] || (a.prevue || '9999').localeCompare(b.prevue || '9999') || a.m.nom.localeCompare(b.m.nom, 'fr'))
+  const cles = useMemo(() => visibles.map((s) => s.m.nom), [visibles])
+  const sel = useSelection(cles)
+  const avecEtapes = !!t.etapes?.length
+  const etape = (s: SuiviMagasin) => (s.etat === 'termine' ? `Fait${s.fin ? ` le ${dateCourte(s.fin)}` : ''}` : s.courante?.libelle ?? (reseau.deploiements.valeurs[s.m.nom]?.[t.id] || 'Non renseigné'))
+  if (!suivis.length) return <EmptyState icone={<RocketLaunchOutlined />} titre="Aucun magasin concerné" texte="Les magasins concernés se choisissent en modifiant le chantier." taille="carte" />
+  return (
+    <>
+      <Puces label="Filtrer les magasins" valeur={filtre} onChange={setFiltre} options={FILTRES.map((f) => ({ ...f, libelle: `${f.libelle} · ${f.v === 'tous' ? suivis.length : suivis.filter((s) => s.etat === f.v).length}` }))} />
+      <Box sx={{ mt: 1.5 }}>
+        {!visibles.length ? <EmptyState titre="Aucun magasin dans ce filtre" texte="Choisis un autre filtre pour voir les magasins du chantier." taille="ligne" /> : surPC ? (
+          <>
+            {ecrire && avecEtapes && (
+              <BarreSelection s={sel} quoi="magasin sélectionné">
+                <Button variant="contained" startIcon={<EventOutlined />} onClick={() => setDater(true)} sx={{ minHeight: 40 }}>Dater une étape</Button>
+              </BarreSelection>
+            )}
+            <TableContainer component={Card}>
+              <Table size="small" aria-label={`Magasins de ${t.libelle}`}>
+                <TableHead>
+                  <TableRow>
+                    {ecrire && avecEtapes && <TableCell padding="checkbox"><CaseEntete s={sel} /></TableCell>}
+                    <TableCell>Magasin</TableCell>
+                    <TableCell>Porteur</TableCell>
+                    <TableCell>{avecEtapes ? 'Étape en cours' : 'État'}</TableCell>
+                    <TableCell>Prévue le</TableCell>
+                    {avecEtapes && <TableCell align="right">Étapes</TableCell>}
+                    <TableCell align="right">Statut</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {visibles.map((s) => (
+                    <TableRow key={s.m.nom} hover onClick={ecrire ? () => setOuvert(s.m) : undefined} sx={{ cursor: ecrire ? 'pointer' : undefined, height: 48 }}>
+                      {ecrire && avecEtapes && <TableCell padding="checkbox"><CaseLigne s={sel} cle={s.m.nom} nom={s.m.nom} /></TableCell>}
+                      <TableCell sx={{ fontWeight: 600 }}><Box component={RouterLink} to={lienFiche(s.m.nom)} onClick={(e) => e.stopPropagation()} sx={{ color: 'inherit' }}>{s.m.nom}</Box></TableCell>
+                      <TableCell>{s.porteur || '—'}</TableCell>
+                      <TableCell>{etape(s)}</TableCell>
+                      <TableCell sx={{ color: s.retards.length ? 'error.main' : undefined, fontWeight: s.retards.length ? 600 : undefined }}>{s.etat === 'termine' ? '—' : s.retards.length ? dateCourte(s.retards[0].prevu) : s.prevue ? dateCourte(s.prevue) : '—'}</TableCell>
+                      {avecEtapes && <TableCell align="right">{s.faites} / {s.total}</TableCell>}
+                      <TableCell align="right"><Pastille ton={tonEtatMagasin[s.etat]}>{libelleEtatMagasin[s.etat]}</Pastille></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </>
+        ) : (
+          <CarteLignes label={`Magasins de ${t.libelle}`}>
+            {visibles.map((s) => (
+              <LigneCompacte key={s.m.nom} avatar={<Initiales nom={s.m.nom} />} titre={s.m.nom} onClick={ecrire ? () => setOuvert(s.m) : undefined} lien={ecrire ? undefined : lienFiche(s.m.nom)}
+                detail={[etape(s), s.etat !== 'termine' && s.prevue && `prévue le ${dateCourte(s.prevue)}`, s.porteur].filter(Boolean).join(' · ')}
+                fin={<Pastille ton={tonEtatMagasin[s.etat]}>{libelleEtatMagasin[s.etat]}</Pastille>} />
+            ))}
+          </CarteLignes>
+        )}
+      </Box>
+      {ouvert && <PanneauAvancement reseau={reseau} t={t} m={ouvert} onFermer={(msg) => { setOuvert(null); if (msg) signaler(msg) }} />}
+      {dater && <PanneauDater reseau={reseau} t={t} magasins={sel.liste} onFermer={(msg) => { setDater(false); if (msg) { sel.vider(); signaler(msg) } }} />}
+    </>
+  )
+}
+
+// Étapes et porteur d'un magasin : dates prévues et faites, une ligne par étape
+function PanneauAvancement({ reseau, t, m, onFermer }: { reseau: Reseau; t: Thematique; m: Magasin; onFermer: (msg?: string) => void }) {
+  const [dates, setDates] = useState<Record<string, DatesEtape>>(() => ({ ...datesEtapes(reseau, m.nom, t) }))
+  const enPlace = reseau.deploiements.porteurs?.[m.nom]?.[t.id] ?? ''
+  const [porteur, setPorteur] = useState(enPlace)
+  const porteurs = porteursDu(reseau, m.nom)
+  const changer = (id: string, champ: keyof DatesEtape, v: string) => setDates((d) => ({ ...d, [id]: { ...d[id], [champ]: v || undefined } }))
+  const parDefaut = coachA(m, reseau.jour) || m.rr?.nom || ''
+  return (
+    <Fenetre titre={`${t.libelle} · ${m.nom}`} ouvert onFermer={onFermer} valide
+      enregistrer={async () => {
+        await enregistrerAvancement([{ magasin: m.nom, chantier: t.id, ...(t.etapes?.length ? { etapes: dates } : {}), porteur }], reseau.jour)
+        return `Avancement de ${m.nom} enregistré.`
+      }}>
+      <TextField select label="Porteur" value={porteur} onChange={(e) => setPorteur(e.target.value)} helperText={porteur ? undefined : `Par défaut : ${parDefaut || 'personne'}`}>
+        <MenuItem value="">Par défaut</MenuItem>
+        {porteurs.map((p) => <MenuItem key={p.nom} value={p.nom}>{p.nom} · {p.role}</MenuItem>)}
+      </TextField>
+      {!t.etapes?.length ? (
+        <Typography color="text.secondary">Ce chantier n’a pas d’étapes : son état se change dans la vue « Par magasin ».</Typography>
+      ) : t.etapes.map((e, i) => (
+        <Box key={e.id} role="group" aria-label={e.libelle} sx={{ display: 'grid', gap: 1 }}>
+          <Typography sx={{ fontWeight: 600 }}>{i + 1}. {e.libelle}</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
+            <ChampDate label="Prévue le" value={dates[e.id]?.prevu ?? ''} onChange={(ev) => changer(e.id, 'prevu', ev.target.value)} />
+            <ChampDate label="Faite le" value={dates[e.id]?.fait ?? ''} onChange={(ev) => changer(e.id, 'fait', ev.target.value)} slotProps={{ htmlInput: { max: reseau.jour } }} />
+          </Box>
+        </Box>
+      ))}
+    </Fenetre>
+  )
+}
+
+// Même date prévue (ou faite) pour une étape, sur tous les magasins sélectionnés
+function PanneauDater({ reseau, t, magasins, onFermer }: { reseau: Reseau; t: Thematique; magasins: string[]; onFermer: (msg?: string) => void }) {
+  const etapes = t.etapes ?? []
+  const [etape, setEtape] = useState(etapes[0]?.id ?? '')
+  const [champ, setChamp] = useState<keyof DatesEtape>('prevu')
+  const [date, setDate] = useState('')
+  return (
+    <Fenetre titre={`Dater une étape · ${magasins.length} magasin${magasins.length > 1 ? 's' : ''}`} ouvert onFermer={onFermer} valide={!!etape && !!date}
+      enregistrer={async () => {
+        await enregistrerAvancement(magasins.map((nom) => {
+          const d = { ...datesEtapes(reseau, nom, t) }
+          d[etape] = { ...d[etape], [champ]: date }
+          return { magasin: nom, chantier: t.id, etapes: d }
+        }), reseau.jour)
+        return `Étape datée sur ${magasins.length} magasin${magasins.length > 1 ? 's' : ''}.`
+      }}>
+      <TextField select label="Étape" value={etape} onChange={(e) => setEtape(e.target.value)} required>
+        {etapes.map((e) => <MenuItem key={e.id} value={e.id}>{e.libelle}</MenuItem>)}
+      </TextField>
+      <ToggleButtonGroup exclusive value={champ} onChange={(_, v: keyof DatesEtape | null) => v && setChamp(v)} aria-label="Date à poser">
+        <ToggleButton value="prevu" sx={{ minHeight: 48, px: 2 }}>Prévue</ToggleButton>
+        <ToggleButton value="fait" sx={{ minHeight: 48, px: 2 }}>Faite</ToggleButton>
+      </ToggleButtonGroup>
+      <ChampDate label={champ === 'prevu' ? 'Prévue le' : 'Faite le'} value={date} onChange={(e) => setDate(e.target.value)} required slotProps={champ === 'fait' ? { htmlInput: { max: reseau.jour } } : undefined} />
+    </Fenetre>
+  )
+}
+
+// ── Planning (PC) : un magasin par ligne, les mois en colonnes, chaque étape à son mois ──
+const MAX_MOIS = 18
+function Planning({ reseau, t, suivis }: { reseau: Reseau; t: Thematique; suivis: SuiviMagasin[] }) {
+  const etapes = t.etapes ?? []
+  const lignes = suivis.map((s) => ({ s, dates: datesEtapes(reseau, s.m.nom, t) }))
+  const toutes = lignes.flatMap((l) => Object.values(l.dates).flatMap((d) => [d.prevu, d.fait])).filter((d): d is string => !!d)
+  if (t.debut) toutes.push(t.debut)
+  if (t.cible) toutes.push(t.cible)
+  if (!etapes.length || !toutes.length) return <EmptyState icone={<EventOutlined />} titre="Planning à construire" texte="Le planning se remplit quand les étapes du chantier ont des dates prévues dans les magasins." taille="carte" />
+  toutes.sort()
+  const debut = toutes[0].slice(0, 7)
+  const mois: string[] = []
+  for (let m = debut; m <= toutes[toutes.length - 1].slice(0, 7) && mois.length < MAX_MOIS; m = decalerMois(m, 1)) mois.push(m)
+  const moisCourant = reseau.jour.slice(0, 7)
+  const tri = lignes.sort((a, b) => (Object.values(a.dates).map((d) => d.prevu ?? d.fait ?? '').filter(Boolean).sort()[0] ?? '9999').localeCompare(Object.values(b.dates).map((d) => d.prevu ?? d.fait ?? '').filter(Boolean).sort()[0] ?? '9999'))
+  const point = (e: EtapeChantier, i: number, d: DatesEtape | undefined) => {
+    const fait = !!d?.fait
+    const retard = !fait && !!d?.prevu && d.prevu < reseau.jour
+    return (
+      <Box key={e.id} component="span" title={`${e.libelle} · ${fait ? `faite le ${dateCourte(d!.fait!)}` : `prévue le ${dateCourte(d!.prevu!)}`}`}
+        sx={{ display: 'inline-grid', placeItems: 'center', width: 22, height: 22, borderRadius: '50%', fontSize: 12, fontWeight: 700, color: fait || retard ? 'common.white' : 'text.primary',
+          bgcolor: fait ? 'success.main' : retard ? 'error.main' : 'action.selected' }}>{i + 1}</Box>
+    )
+  }
+  return (
+    <>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{etapes.map((e, i) => `${i + 1}. ${e.libelle}`).join(' · ')}</Typography>
+      <TableContainer component={Card}>
+        <Table size="small" aria-label={`Planning de ${t.libelle}`} sx={{ '& td, & th': { px: 0.75 } }}>
+          <TableHead>
+            <TableRow>
+              <TableCell sx={{ minWidth: 180, position: 'sticky', left: 0, zIndex: 1 }}>Magasin</TableCell>
+              {mois.map((m) => <TableCell key={m} align="center" sx={{ minWidth: 64, fontWeight: m === moisCourant ? 700 : undefined }}>{libelleMoisCourt(m)}</TableCell>)}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {tri.map(({ s, dates }) => (
+              <TableRow key={s.m.nom} sx={{ height: 48 }}>
+                <TableCell sx={{ fontWeight: 600, position: 'sticky', left: 0, bgcolor: 'background.paper' }}>{s.m.nom}</TableCell>
+                {mois.map((m) => (
+                  <TableCell key={m} align="center" sx={{ bgcolor: m === moisCourant ? 'action.hover' : undefined, ...(t.cible && t.cible.slice(0, 7) === m ? { borderRight: '2px solid', borderRightColor: 'primary.main' } : {}) }}>
+                    <Box sx={{ display: 'flex', gap: 0.25, justifyContent: 'center', flexWrap: 'wrap' }}>
+                      {etapes.map((e, i) => { const d = dates[e.id]; const quand = d?.fait ?? d?.prevu; return quand && quand.slice(0, 7) === m ? point(e, i, d) : null })}
+                    </Box>
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </>
+  )
+}
+
+// ── Impact sur le chiffre : avant et après la mise en place, face aux magasins qui ne l'ont pas ──
+function Impact({ reseau, t }: { reseau: Reseau; t: Thematique }) {
+  const i = useMemo(() => impactChantier(reseau, t), [reseau, t])
+  const ligne = (libelle: string, avant: number | null, apres: number | null) => (
+    <TableRow sx={{ height: 48 }}>
+      <TableCell sx={{ fontWeight: 600 }}>{libelle}</TableCell>
+      <TableCell align="right">{formatPourcent(avant)}</TableCell>
+      <TableCell align="right">{formatPourcent(apres)}</TableCell>
+      <TableCell align="right" sx={{ fontWeight: 700 }}>{avant !== null && apres !== null ? formatPourcent(apres - avant).replace(' %', ' pt') : '—'}</TableCell>
+    </TableRow>
+  )
+  return (
+    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gap: 2 }}>
+        <Card sx={{ p: 2 }}>
+          <Typography color="text.secondary" variant="body2">Gain estimé sur l’évolution du CA</Typography>
+          {i.gain !== null ? (
+            <Typography sx={{ fontSize: '2rem', fontWeight: 700, color: i.gain >= 0 ? 'success.main' : 'error.main' }}>{formatPourcent(i.gain).replace(' %', ' pt')}</Typography>
+          ) : (
+            <Typography sx={{ fontWeight: 700, mt: 0.5 }}>Pas encore assez de magasins pour conclure</Typography>
+          )}
+          <Typography variant="body2" color="text.secondary">
+            {i.magasins.length} magasin{i.magasins.length > 1 ? 's' : ''} mesuré{i.magasins.length > 1 ? 's' : ''}{i.attente ? `, ${i.attente} en attente de ${IMPACT_MOIS} mois de recul` : ''} · {i.temoins} magasins témoins. Il en faut {IMPACT_MINIMUM} mesurés.
+          </Typography>
+        </Card>
+        <TableContainer component={Card}>
+          <Table size="small" aria-label="Évolution du CA face à l’an dernier">
+            <TableHead>
+              <TableRow>
+                <TableCell>Évolution du CA face à l’an dernier</TableCell>
+                <TableCell align="right">{IMPACT_MOIS} mois avant</TableCell>
+                <TableCell align="right">{IMPACT_MOIS} mois après</TableCell>
+                <TableCell align="right">Écart</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {ligne('Magasins déployés', i.avant, i.apres)}
+              {ligne('Magasins témoins, mêmes mois', i.temoinsAvant, i.temoinsApres)}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <Typography variant="body2" color="text.secondary">Le mois de la mise en place est écarté. Un magasin qui va bien déploie souvent plus vite : c’est une comparaison, pas une preuve.</Typography>
+      </Box>
+      <Box component="section" aria-label="Magasins mesurés">
+        <TitreSection nombre={i.magasins.length || undefined}>Magasins mesurés</TitreSection>
+        {!i.magasins.length ? <EmptyState titre="Aucun magasin mesuré" texte={`Un magasin se mesure ${IMPACT_MOIS} mois après la fin du chantier, avec les chiffres de l’an dernier.`} taille="ligne" /> : (
+          <CarteLignes>
+            {i.magasins.map((x) => (
+              <LigneCompacte key={x.m.nom} titre={x.m.nom} lien={lienFiche(x.m.nom)} detail={`Fait le ${dateCourte(x.fin)} · avant ${formatPourcent(x.avant)}, après ${formatPourcent(x.apres)}`}
+                fin={<Typography sx={{ fontWeight: 700, color: x.apres - x.avant >= 0 ? 'success.main' : 'error.main' }}>{formatPourcent(x.apres - x.avant).replace(' %', ' pt')}</Typography>} />
+            ))}
+          </CarteLignes>
+        )}
+      </Box>
+    </Box>
+  )
+}
+
+// ── Créer ou modifier un chantier (Directeur) ──
+const optionsParDefaut: Thematique['options'] = [{ libelle: 'Fait', ton: 'positif' }, { libelle: 'En cours', ton: 'partiel' }, { libelle: 'Pas commencé', ton: 'negatif' }]
+
+function PanneauChantier({ chantier, onFermer }: { chantier: Thematique | null; onFermer: (msg?: string, supprime?: boolean) => void }) {
+  const { reseau: tout } = useReseau()
+  const reseau = tout!
+  const [libelle, setLibelle] = useState(chantier?.libelle ?? '')
+  const [description, setDescription] = useState(chantier?.description ?? '')
+  const [debut, setDebut] = useState(chantier?.debut ?? '')
+  const [cible, setCible] = useState(chantier?.cible ?? '')
+  const [etapes, setEtapes] = useState<EtapeChantier[]>(() => chantier ? (chantier.etapes ?? []).map((e) => ({ ...e })) : etapesParDefaut())
+  const [tous, setTous] = useState(!Array.isArray(chantier?.magasins))
+  const [choisis, setChoisis] = useState<string[]>(chantier?.magasins ?? [])
+  const [franchise, setFranchise] = useState(!!chantier?.franchise)
+  const supprime = useRef(false)
+  const noms = useMemo(() => reseau.magasins.map((m) => m.nom).sort((a, b) => a.localeCompare(b, 'fr')), [reseau])
+  const ajouterRegion = (id: string) => setChoisis((l) => [...new Set([...l, ...magasinsDu(reseau, { type: 'rr', id }).filter((m) => m.statut !== 'avenir').map((m) => m.nom)])])
+  const deplacer = (i: number) => setEtapes((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n })
+  const valide = !!libelle.trim() && etapes.every((e) => e.libelle.trim()) && (tous || choisis.length > 0) && (!debut || !cible || debut <= cible)
+  return (
+    <Fenetre large titre={chantier ? `Modifier ${chantier.libelle}` : 'Nouveau chantier'} ouvert onFermer={(m) => onFermer(m, supprime.current)} valide={valide}
+      enregistrer={async () => {
+        const id = chantier?.id ?? nouvelId('d')
+        const t: Thematique = {
+          ...(chantier ?? {}), id, libelle: libelle.trim(), options: chantier?.options?.length ? chantier.options : optionsParDefaut,
+          etapes: etapes.map((e) => ({ id: e.id, libelle: e.libelle.trim() })),
+        }
+        for (const [k, v] of [['description', description.trim()], ['debut', debut], ['cible', cible]] as const) { if (v) t[k] = v; else delete t[k] }
+        if (tous) delete t.magasins; else t.magasins = choisis
+        if (franchise) t.franchise = true; else delete t.franchise
+        await enregistrerChantier(id, t)
+        return chantier ? `${t.libelle} est mis à jour.` : `${t.libelle} est créé.`
+      }}
+      supprimer={chantier ? async () => { await enregistrerChantier(chantier.id, null); supprime.current = true; return `${chantier.libelle} est supprimé.` } : undefined}
+      libelleSuppression="Le chantier, ses étapes et l’avancement de tous les magasins seront supprimés.">
+      <TextField label="Nom du chantier" value={libelle} onChange={(e) => setLibelle(e.target.value)} required autoFocus placeholder="Concept 2.0" />
+      <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline minRows={2} />
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
+        <ChampDate label="Début" value={debut} onChange={(e) => setDebut(e.target.value)} />
+        <ChampDate label="Fin visée" value={cible} onChange={(e) => setCible(e.target.value)} error={!!debut && !!cible && cible < debut} helperText={debut && cible && cible < debut ? 'Après le début' : undefined} />
+      </Box>
+      <Box role="group" aria-label="Étapes">
+        <Typography sx={{ fontWeight: 600, mb: 1 }}>Étapes</Typography>
+        <Box sx={{ display: 'grid', gap: 1 }}>
+          {etapes.map((e, i) => (
+            <Box key={e.id} sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+              <TextField size="small" label={`Étape ${i + 1}`} value={e.libelle} required onChange={(ev) => setEtapes((l) => l.map((x, j) => (j === i ? { ...x, libelle: ev.target.value } : x)))} sx={{ flex: 1, '& .MuiInputBase-root': { minHeight: 48 } }} />
+              <IconButton aria-label={`Monter ${e.libelle || `l’étape ${i + 1}`}`} onClick={() => deplacer(i)} disabled={i === 0} sx={{ width: 48, height: 48 }}><ArrowUpwardOutlined /></IconButton>
+              <IconButton aria-label={`Retirer ${e.libelle || `l’étape ${i + 1}`}`} onClick={() => setEtapes((l) => l.filter((_, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlined /></IconButton>
+            </Box>
+          ))}
+        </Box>
+        <Button startIcon={<AddOutlined />} onClick={() => setEtapes((l) => [...l, { id: nouvelId('e'), libelle: '' }])} sx={{ minHeight: 48, mt: 0.5 }}>Ajouter une étape</Button>
+      </Box>
+      <Box role="group" aria-label="Magasins concernés">
+        <Typography sx={{ fontWeight: 600, mb: 1 }}>Magasins concernés</Typography>
+        <ToggleButtonGroup exclusive value={tous ? 'tous' : 'choix'} onChange={(_, v: string | null) => v && setTous(v === 'tous')} aria-label="Magasins concernés">
+          <ToggleButton value="tous" sx={{ minHeight: 48, px: 2 }}>Tous les magasins</ToggleButton>
+          <ToggleButton value="choix" sx={{ minHeight: 48, px: 2 }}>Une sélection</ToggleButton>
+        </ToggleButtonGroup>
+        {!tous && (
+          <Box sx={{ display: 'grid', gap: 1.5, mt: 1.5 }}>
+            <Autocomplete multiple options={noms} value={choisis} onChange={(_, v) => setChoisis(v)} disableCloseOnSelect limitTags={8}
+              renderInput={(p) => <TextField {...p} label={`Magasins (${choisis.length})`} />} />
+            {reseau.rrs.length > 0 && (
+              <TextField select size="small" label="Ajouter une région" value="" onChange={(e) => ajouterRegion(e.target.value)} sx={{ maxWidth: 320, '& .MuiInputBase-root': { minHeight: 48 } }}>
+                {reseau.rrs.map((r) => <MenuItem key={r.id} value={r.id}>Région de {r.nom}</MenuItem>)}
+              </TextField>
+            )}
+          </Box>
+        )}
+      </Box>
+      <FormControlLabel control={<Switch checked={franchise} onChange={(e) => setFranchise(e.target.checked)} />} label="Partager avec les franchisés concernés" sx={{ minHeight: 48 }} />
+    </Fenetre>
+  )
+}

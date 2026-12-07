@@ -23,11 +23,12 @@ const vide = (v: unknown) => v === undefined || v === null || (Array.isArray(v) 
 export function eclater(cle: CleSuivie, valeur: unknown): { commun: unknown; parMagasin: Objet } {
   const v = objet(valeur)
   if (cle === 'deploiements') {
-    const valeurs = objet(v.valeurs), journal = objet(v.journal)
+    const valeurs = objet(v.valeurs), journal = objet(v.journal), etapes = objet(v.etapes), porteurs = objet(v.porteurs)
     const parMagasin: Objet = {}
-    for (const m of new Set([...Object.keys(valeurs), ...Object.keys(journal)])) {
-      if (vide(valeurs[m]) && vide(journal[m])) continue
-      parMagasin[m] = { valeurs: valeurs[m] ?? {}, journal: journal[m] ?? [] }
+    for (const m of new Set([...Object.keys(valeurs), ...Object.keys(journal), ...Object.keys(etapes), ...Object.keys(porteurs)])) {
+      if (vide(valeurs[m]) && vide(journal[m]) && vide(etapes[m]) && vide(porteurs[m])) continue
+      // Étapes et porteur (07/12/2026) : écrits seulement s'il y en a, les lignes déjà en base ne changent pas
+      parMagasin[m] = { valeurs: valeurs[m] ?? {}, journal: journal[m] ?? [], ...(vide(etapes[m]) ? {} : { etapes: etapes[m] }), ...(vide(porteurs[m]) ? {} : { porteurs: porteurs[m] }) }
     }
     return { commun: { thematiques: Array.isArray(v.thematiques) ? v.thematiques : [] }, parMagasin }
   }
@@ -44,13 +45,15 @@ export function eclater(cle: CleSuivie, valeur: unknown): { commun: unknown; par
 export function assembler(cle: CleSuivie, commun: unknown, parMagasin: Objet): unknown {
   if (cle === 'deploiements') {
     const c = objet(commun)
-    const valeurs: Objet = {}, journal: Objet = {}
+    const valeurs: Objet = {}, journal: Objet = {}, etapes: Objet = {}, porteurs: Objet = {}
     for (const [m, x] of Object.entries(parMagasin)) {
       const d = objet(x)
       if (!vide(d.valeurs)) valeurs[m] = d.valeurs
       if (!vide(d.journal)) journal[m] = d.journal
+      if (!vide(d.etapes)) etapes[m] = d.etapes
+      if (!vide(d.porteurs)) porteurs[m] = d.porteurs
     }
-    return { thematiques: Array.isArray(c.thematiques) ? c.thematiques : [], valeurs, journal }
+    return { thematiques: Array.isArray(c.thematiques) ? c.thematiques : [], valeurs, journal, etapes, porteurs }
   }
   if (cle === 'campagnes') {
     const constats: Record<string, Objet> = {}

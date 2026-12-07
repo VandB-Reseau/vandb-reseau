@@ -23,7 +23,7 @@ import ExpandLessOutlined from '@mui/icons-material/ExpandLessOutlined'
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
 import type { ReactNode } from 'react'
 import { ordreDuJour, visitePlanifieeProche } from '../data/ordreDuJour'
-import { actionsEnCours } from '../data/actions'
+import { actionsEnCours, tacheLue } from '../data/actions'
 import { prioritesDu } from '../data/planAction'
 import { enregistrerAudit, enregistrerConstats, enregistrerPlan, enregistrerPreparation, enregistrerVisites, revoirTaches, supprimerVisite, type CibleTache } from '../data/chargement'
 import { useSaisieChiffres } from './Chiffres'
@@ -157,7 +157,7 @@ export function DialogVisite({ reseau, visite, magasinsInitiaux = [], typeInitia
   const avecPlan = unSeul && !contact && !!magasins[0]
   // Une visite déjà enregistrée a son bloc « Au carnet du magasin » sur sa page ; ici, seulement une saisie nouvelle
   const avecCarnet = avecPlan && !cible?.id
-  const nbOuvertes = avecPlan ? actionsEnCours(reseau, new Set([magasins[0]])).filter((x) => !x.campagne && (!x.visite || x.visite.id !== (visite?.id ?? null))).length : 0
+  const nbOuvertes = avecPlan ? actionsEnCours(reseau, new Set([magasins[0]])).filter((x) => !tacheLue(x) && (!x.visite || x.visite.id !== (visite?.id ?? null))).length : 0
   const valide = magasins.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date) && !(audit && !grilleRemplie && scoreInvalide)
   const noms = reseau.magasins.map((m) => m.nom)
   // Depuis un magasin (ou le compte rendu d'une visite prévue) : magasin, date, type et visiteurs déjà connus, sur une ligne
