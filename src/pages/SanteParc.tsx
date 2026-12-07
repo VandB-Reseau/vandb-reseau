@@ -807,6 +807,21 @@ export function SanteParc() {
   )
 }
 
+// Déploiements, vue par magasin (Joseph, 07/12/2026) : le tableau des états, repris dans la page Déploiements
+export function TableauDeploiements({ reseau }: { reseau: Reseau }) {
+  const theme = useTheme()
+  const surPC = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true })
+  const [message, setMessage] = useState('')
+  const [date, setDate] = useState(reseau.jour)
+  const saisie = useSaisieSante(reseau, setMessage, date)
+  return (
+    <>
+      <VueDeploiements reseau={reseau} saisie={saisie} surPC={surPC} date={<ChampDate valeur={date} max={reseau.jour} onChange={setDate} />} />
+      <Snackbar open={!!message} autoHideDuration={4000} onClose={() => setMessage('')} message={message} />
+    </>
+  )
+}
+
 // Choix 213 et 216 (Joseph, 15/11/2026) : campagnes, déploiements et challenges forment l'onglet « Campagnes » de la page
 // Animation ; le type se choisit par des puces. L'ancien onglet « Sondages et rendez-vous » disparaît (214).
 export const TYPES_CAMPAGNES = ['campagnes', 'deploiements', 'challenges'] as const
@@ -820,8 +835,9 @@ export function RubriqueCampagnes({ reseau, type, choisir }: { reseau: Reseau; t
   const champDate = <ChampDate valeur={date} max={reseau.jour} onChange={setDate} />
   return (
     <>
+      {/* Déploiements (Joseph, 07/12/2026) : sortis des campagnes, ils ont leur page dans le menu */}
       <Puces label="Type de campagne" valeur={type} onChange={choisir} options={[
-        { v: 'campagnes' as const, libelle: 'Campagnes' }, { v: 'deploiements' as const, libelle: 'Déploiements' }, { v: 'challenges' as const, libelle: 'Challenges' },
+        { v: 'campagnes' as const, libelle: 'Campagnes' }, { v: 'challenges' as const, libelle: 'Challenges' },
       ]} />
       {type === 'deploiements' && <VueDeploiements reseau={reseau} saisie={saisie} surPC={surPC} date={champDate} />}
       {type === 'campagnes' && <VueCampagnes reseau={reseau} />}

@@ -44,6 +44,12 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 21 : menu PC plus lisible (compteurs en bout de ligne, rubriques Siège et Réglages repliées, ouvertes d'un
   clic ou d'elles-mêmes quand on y est) ; tableau des magasins sans colonne coupée (Extérieur affichée seulement si un
   magasin a un CA extérieur). Sans migration.
+- Sprint 21 : **suivi des déploiements** (concept 2.0, corners, équipements). Entrée « Déploiements » du menu (rubrique
+  Réseau), sortie des Campagnes : une carte par chantier (avancement, retards, date visée), fiche du chantier avec ses
+  magasins concernés, étapes datées (prévue, faite) et porteur par magasin, saisie en masse d'une date, planning sur PC,
+  impact sur le CA avant et après la mise en place face aux magasins témoins. La prochaine étape devient une tâche du
+  magasin (« Fait » la date), un retard arrive dans la cloche de son porteur. Un chantier partagé se lit dans l'espace du
+  franchisé. **Migration à passer : 0057** (sans elle, le franchisé ne voit pas les chantiers ; le reste marche).
 
 ---
 

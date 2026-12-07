@@ -16,7 +16,7 @@ import { ChampDate } from './ChampDate'
 import { ChampMois, premierDuMois } from './ChampMois'
 import { enregistrerCoach, enregistrerFichePersonne, enregistrerRR, organiserDepart, rattacherCoach, type Reprise } from '../data/chargement'
 import { coachA } from '../data/charge'
-import { actionsDes, portePar } from '../data/actions'
+import { actionsDes, portePar, tacheLue } from '../data/actions'
 import { departDe, ficheVide, nomComplet, type RefPersonne } from '../data/personnes'
 import { dateCourte } from '../lib/format'
 import type { Coach, Reseau, ResponsableRegional } from '../data/modele'
@@ -37,7 +37,7 @@ export function aReprendre(reseau: Reseau, personne: RefPersonne, nom: string, d
     : reseau.magasins.filter((m) => m.rr?.id === personne.cle && m.rrEnDirect)).map((m) => m.nom)
   const coachs = coach ? [] : reseau.equipe.filter((c) => c.rr?.id === personne.cle).map((c) => c.nom)
   const visites = reseau.visites.filter((v) => v.id !== null && v.date > depart && v.visiteurs.includes(nom)).map((v) => ({ id: v.id as number, visiteurs: v.visiteurs }))
-  const taches = actionsDes(reseau, null).filter((x) => !x.a.faite && !x.campagne && portePar(x.a, nom))
+  const taches = actionsDes(reseau, null).filter((x) => !x.a.faite && !tacheLue(x) && portePar(x.a, nom))
   return { magasins, coachs, visites, taches }
 }
 

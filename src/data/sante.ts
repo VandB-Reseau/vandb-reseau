@@ -192,9 +192,20 @@ export function sansPoint(e: (Evaluation & { historique?: PointSante[] }) | unde
 // ── Déploiements : thématiques libres, chaque magasin a un état par thématique ──
 export type Ton = 'positif' | 'partiel' | 'negatif'
 export interface OptionDeploiement { libelle: string; ton: Ton }
-export interface Thematique { id: string; libelle: string; options: OptionDeploiement[] }
+// Chantier de déploiement (Joseph, 07/12/2026) : une thématique peut porter des étapes ordonnées, les magasins concernés
+// (absent : tous), des dates de début et de fin visée, une description, et être partagée avec les franchisés concernés
+export interface EtapeChantier { id: string; libelle: string }
+export interface Thematique { id: string; libelle: string; options: OptionDeploiement[]; etapes?: EtapeChantier[]; magasins?: string[]; debut?: string; cible?: string; description?: string; franchise?: boolean }
 export interface ChangementDeploiement { date: string; thematique: string; etat: string }
-export interface Deploiements { thematiques: Thematique[]; valeurs: Record<string, Record<string, string>>; journal?: Record<string, ChangementDeploiement[]> }
+// Dates d'une étape dans un magasin : prévue, faite (AAAA-MM-JJ)
+export interface DatesEtape { prevu?: string; fait?: string }
+export interface Deploiements {
+  thematiques: Thematique[]; valeurs: Record<string, Record<string, string>>; journal?: Record<string, ChangementDeploiement[]>
+  // Par magasin, puis par chantier : dates de chaque étape, porteur du chantier dans le magasin
+  etapes?: Record<string, Record<string, Record<string, DatesEtape>>>; porteurs?: Record<string, Record<string, string>>
+}
+// Un magasin est concerné par un chantier sans liste de magasins, ou s'il y figure
+export const concerne = (t: Thematique, magasin: string) => !Array.isArray(t.magasins) || t.magasins.includes(magasin)
 
 // Même règle pour les déploiements : un seul changement par jour et par thématique, le dernier l'emporte
 export function unChangementParJour(changements: ChangementDeploiement[]): ChangementDeploiement[] {
@@ -228,7 +239,7 @@ export function tonDe(t: Thematique, valeur: string | undefined): Ton | null {
 }
 
 export function avancement(reseau: Reseau, t: Thematique) {
-  const actifs = reseau.magasins.filter((m) => m.statut !== 'avenir')
+  const actifs = reseau.magasins.filter((m) => m.statut !== 'avenir' && concerne(t, m.nom))
   const v = actifs.map((m) => tonDe(t, reseau.deploiements.valeurs[m.nom]?.[t.id]))
   return { total: actifs.length, positif: v.filter((x) => x === 'positif').length, partiel: v.filter((x) => x === 'partiel').length, negatif: v.filter((x) => x === 'negatif').length, inconnu: v.filter((x) => x === null).length }
 }

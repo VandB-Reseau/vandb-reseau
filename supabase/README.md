@@ -9,7 +9,7 @@ changement, numérotée dans l'ordre où elle s'applique. Carte du schéma : [do
 
 | Dossier | Contenu | Journal en base |
 | --- | --- | --- |
-| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0056, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0057** | `public.journal_migrations` |
+| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0057, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0058** | `public.journal_migrations` |
 | `migrations/pilotage/NNNN_*.sql` | Historique du schéma `pilotage` (0001 à 0038), venu du dépôt `vandb-pilotage` à l'identique ; déjà passé en ligne, **figé** : on n'y ajoute plus rien | `pilotage.journal_migrations` |
 
 Les deux séries ont des numéros communs (0001 à 0038) : on désigne une migration historique du pilotage par
@@ -74,6 +74,7 @@ pilotage 0001 à 0038, puis app 0039 et suivantes (0039 et 0040 lisent le schém
 | `0054_acces_direction` | Accès « Direction » en lecture (avec pilotage 0038) | 24/11/2026 |
 | `0055_echanges_franchise` | Comptes rendus d'échange (appels, points) lus par le franchisé dans `espace_franchise()` — **à passer** | 25/11/2026 |
 | `0056_bilan_evenements` | Schéma `pilotage` : réalisé, nom de l'événement et édition sur les simulations gardées — **à passer** | 29/11/2026 |
+| `0057_deploiements_chantiers` | Chantiers de déploiement partagés lus par le franchisé (`animation_franchise()`, clé `deploiements`) — **à passer** | 07/12/2026 |
 
 ## Historique du pilotage (`migrations/pilotage/`)
 

@@ -41,8 +41,9 @@ export async function chargerEspaceFranchise(apercu: Apercu | null, jour = new D
 // modifiées par ecrire_operations().
 // En aperçu, le Directeur lit les clés et la rubrique lui-même. Base d'avant 0044 : rien, sans erreur.
 async function chargerAnimationFranchise(apercu: Apercu | null): Promise<Tables['config']> {
-  const lignes = (v: { temps_forts?: unknown; parcours_integration?: unknown; integration?: unknown; equipements?: unknown; operations?: unknown; exterieur?: unknown }) => [
+  const lignes = (v: { temps_forts?: unknown; parcours_integration?: unknown; integration?: unknown; equipements?: unknown; operations?: unknown; exterieur?: unknown; deploiements?: unknown }) => [
     { key: 'temps_forts', value: JSON.stringify(v.temps_forts ?? []) },
+    { key: 'deploiements', value: JSON.stringify(deploiementsFranchise(v.deploiements)) },
     ...(v.parcours_integration ? [{ key: 'parcours_integration', value: JSON.stringify(v.parcours_integration) }] : []),
     { key: 'integration_magasins', value: JSON.stringify(v.integration ?? {}) },
     { key: 'equipements_magasins', value: JSON.stringify(v.equipements ?? {}) },
@@ -51,15 +52,39 @@ async function chargerAnimationFranchise(apercu: Apercu | null): Promise<Tables[
   ]
   if (apercu) {
     const [config, suivi] = await Promise.all([
-      supabase.from('app_config').select('key,value').in('key', ['temps_forts', 'parcours_integration']),
-      supabase.from('suivi_magasins').select('store_name,cle,valeur').in('cle', ['integration', 'equipements', 'operations', 'exterieur']).in('store_name', apercu.magasins),
+      supabase.from('app_config').select('key,value').in('key', ['temps_forts', 'parcours_integration', 'deploiements']),
+      supabase.from('suivi_magasins').select('store_name,cle,valeur').in('cle', ['integration', 'equipements', 'operations', 'exterieur', 'deploiements']).in('store_name', apercu.magasins),
     ])
     if (config.error) return []
     const cle = (k: string) => { const l = (config.data ?? []).find((x) => x.key === k); try { return l ? JSON.parse(String(l.value)) : undefined } catch { return undefined } }
-    return lignes({ temps_forts: cle('temps_forts'), parcours_integration: cle('parcours_integration'), ...Object.fromEntries((['integration', 'equipements', 'operations', 'exterieur'] as const).map((r) => [r, suivi.error ? {} : Object.fromEntries((suivi.data ?? []).filter((l) => l.cle === r).map((l) => [l.store_name, l.valeur]))])) })
+    const parRubrique = (r: string) => (suivi.error ? {} : Object.fromEntries((suivi.data ?? []).filter((l) => l.cle === r).map((l) => [l.store_name, l.valeur])))
+    return lignes({ temps_forts: cle('temps_forts'), parcours_integration: cle('parcours_integration'), ...Object.fromEntries((['integration', 'equipements', 'operations', 'exterieur'] as const).map((r) => [r, parRubrique(r)])),
+      deploiements: apercuDeploiements(cle('deploiements'), parRubrique('deploiements') as Record<string, unknown>, apercu.magasins) })
   }
   const { data, error } = await supabase.rpc('animation_franchise')
   return error || !data || typeof data !== 'object' ? [] : lignes(data as Record<string, unknown>)
+}
+
+// Déploiements partagés avec le franchisé (0057) : chantiers marqués « franchise » qui concernent l'un de ses magasins,
+// sans la liste des magasins concernés ; pour ses magasins, l'état, les étapes et le porteur de ces chantiers seulement.
+// Remis au format de la clé « deploiements » (thematiques, valeurs, etapes, porteurs). Base d'avant 0057 : aucun.
+type Objet = Record<string, unknown>
+const objet = (v: unknown): Objet => (v && typeof v === 'object' && !Array.isArray(v) ? v as Objet : {})
+function deploiementsFranchise(v: unknown) {
+  const d = objet(v)
+  const chantiers = Array.isArray(d.chantiers) ? d.chantiers.filter((t) => objet(t).id) : []
+  const parMagasin = objet(d.magasins)
+  const champ = (k: string) => Object.fromEntries(Object.entries(parMagasin).map(([m, x]) => [m, objet(objet(x)[k])]))
+  return { thematiques: chantiers, valeurs: champ('valeurs'), etapes: champ('etapes'), porteurs: champ('porteurs'), journal: {} }
+}
+// Aperçu par le Directeur : le même tri, fait ici
+function apercuDeploiements(config: unknown, lignes: Objet, magasins: string[]) {
+  const ths = Array.isArray(objet(config).thematiques) ? (objet(config).thematiques as unknown[]).map(objet) : []
+  const chantiers = ths.filter((t) => t.franchise === true && (!Array.isArray(t.magasins) || (t.magasins as unknown[]).some((m) => magasins.includes(String(m)))))
+    .map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'magasins')))
+  const ids = new Set(chantiers.map((t) => String(t.id)))
+  const garder = (o: unknown) => Object.fromEntries(Object.entries(objet(o)).filter(([k]) => ids.has(k)))
+  return { chantiers, magasins: Object.fromEntries(Object.entries(lignes).map(([m, x]) => [m, { valeurs: garder(objet(x).valeurs), etapes: garder(objet(x).etapes), porteurs: garder(objet(x).porteurs) }])) }
 }
 
 // Plan d'action de ses magasins (0043) : titres et statuts, jamais l'objectif chiffré. En aperçu, le Directeur lit la
