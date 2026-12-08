@@ -50,6 +50,16 @@ rangée sous son sprint quand le sprint se termine.
   impact sur le CA avant et après la mise en place face aux magasins témoins. La prochaine étape devient une tâche du
   magasin (« Fait » la date), un retard arrive dans la cloche de son porteur. Un chantier partagé se lit dans l'espace du
   franchisé. **Migration à passer : 0057** (sans elle, le franchisé ne voit pas les chantiers ; le reste marche).
+- Sprint 22 : **analyse de la concurrence**. Le bloc « Concurrents à 2 km » (carte OpenStreetMap, sans réponse le plus
+  souvent) quitte la fiche magasin et la préparation de visite. Nouvel onglet « Concurrence » de la fiche : repérage dans
+  l'Annuaire des entreprises (rayon 2, 5 ou 10 km) en quatre familles (grande distribution, caves indépendantes, caves en
+  réseau reconnues par leur enseigne, bars), distance, CA toujours marqué selon son origine (saisi, moyenne d'une boutique
+  de l'enseigne, publié pour une entreprise à un seul établissement, estimé par l'effectif du site), menace notée sur cinq
+  critères et la proximité, bar « complémentaire », riposte en tâche du magasin. Page « Concurrence » (rubrique
+  Performance) : magasins exposés, enseignes les plus présentes, repères réglés par le Directeur (CA par salarié, CA moyen
+  d'une boutique par enseigne). Marché extérieur : le CA de l'Annuaire est signalé comme celui de toute l'entreprise
+  quand elle a plusieurs sites et ne sert plus au tri ni au conseil ; salariés et CA du site, licenciés et événements par
+  an se saisissent. Sans migration.
 
 ---
 

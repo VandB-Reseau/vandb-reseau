@@ -51,7 +51,7 @@ test('PC : menu clair en quatre rubriques, tête noire ; téléphone : barre du 
     for (const r of ['Mon travail', 'Réseau', 'Performance', 'Siège']) await expect(menu.getByText(r, { exact: true })).toBeVisible()
     // 29/11/2026 : Siège et Réglages repliés, ouverts d'un clic
     for (const r of [/^Siège/, /^Réglages/]) await menu.getByRole('button', { name: r }).click()
-    await expect(menu.getByRole('button')).toHaveText(['Accueil', /^Tâches/, 'Agenda', 'Magasins', 'Santé du parc', /Visites/, /Carnet/, 'Déploiements', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Siège', /^Animation/, /^Demandes/, 'Réglages', 'Équipe', 'Paramètres'])
+    await expect(menu.getByRole('button')).toHaveText(['Accueil', /^Tâches/, 'Agenda', 'Magasins', 'Santé du parc', /Visites/, /Carnet/, 'Déploiements', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Concurrence', 'Siège', /^Animation/, /^Demandes/, 'Réglages', 'Équipe', 'Paramètres'])
     // Choix 213 (15/11/2026) : Actualités et Campagnes réunies dans Animation ; l'ancienne adresse y mène
     await expect(menu.getByRole('button', { name: 'Campagnes' })).toHaveCount(0)
     await page.goto('./#/animation')
@@ -89,7 +89,7 @@ test('la fiche du magasin tient en cinq onglets et deux niveaux ; le suivi, la s
   await connecter(page)
   await page.goto(fiche())
   const onglets = page.getByRole('tablist', { name: `Rubriques de ${M}` })
-  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Vue d’ensemble', /^Carnet/, 'Tâches', 'Chiffres', 'Budget', 'Simulateurs', 'Marché extérieur', 'Nine box', 'Équipements', 'Historique'])
+  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Vue d’ensemble', /^Carnet/, 'Tâches', 'Chiffres', 'Budget', 'Simulateurs', 'Marché extérieur', 'Concurrence', 'Nine box', 'Équipements', 'Historique'])
   // Activité : un seul fil, filtré par des puces (vague 3, 23A)
   await page.goto(fiche('?vue=visites'))
   const filtres = page.getByRole('group', { name: 'Filtrer l’activité' })

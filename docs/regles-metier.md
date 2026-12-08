@@ -105,6 +105,19 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   nom (sans majuscules, accents ni année écrite) ; l'édition précédente est la plus proche année d'avant, son réalisé ou
   à défaut son prévu. Saisi par ceux qui gardent (Directeur, RR, Coach, franchisé sur ses magasins), pas la Direction.
 
+## Marché extérieur et concurrence
+
+- **Chiffres du site, pas du groupe** (Joseph, 08/12/2026) : le CA publié dans l'Annuaire des entreprises couvre toute
+  l'entreprise. Il ne vaut pour le site que si l'entreprise n'a qu'un établissement ouvert ; sinon il est affiché
+  « toute l'entreprise, N sites » et ne sert ni au tri ni au conseil. L'équipe saisit les salariés et le CA du site ; pour
+  une association, ses licenciés ou adhérents et son nombre d'événements par an (aucune source publique par club).
+- **Analyse de la concurrence** (Joseph, 08/12/2026) : quatre familles, grande distribution, caves indépendantes, caves
+  en réseau (My Beers, La Cervoiserie, La Vignerie, Nicolas…) et bars. Un bar peut être complémentaire (bar de nuit plus
+  cher : on fait le before chez V and B). CA d'un concurrent par ordre de préférence : saisi, CA moyen d'une boutique de
+  son enseigne (jamais celui du groupe), publié (un seul établissement), estimé (effectif du site × CA par salarié de la
+  famille, repère réglé par le Directeur). Événements et soirées des concurrents non suivis : aucune source automatique.
+  Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+
 ## Écrans
 
 - PC d'abord (menu latéral, tableaux complets), téléphone soigné (barre basse, zones tactiles ≥ 48 px).

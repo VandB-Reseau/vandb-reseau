@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase'
 import { construireReseau, type DonneesBrutes, type Parametres } from './construction'
 import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type DatesEtape, type Ton, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
 import type { ActionLibre, ActionPlan, Coach, ResponsableRegional, StatutTache, Evenement, Situation, Figure, NoteMagasin, PreparationVisite, Reseau, SuiviOuverture, Topographie, Visite } from './modele'
-import { normaliserConcurrence, suiviEstVide, suiviVide, type ListeLue, type SuiviConcurrence } from './concurrence'
+import { normaliserConcurrence, normaliserReperes, type AnalyseConcurrence, type Reperes as ReperesConcurrence } from './concurrence'
 import { normaliserObjectifs, type Objectif } from './objectifs'
 import { normaliserPlans, type Priorite } from './planAction'
 import { normaliserMots } from './motFranchise'
@@ -91,7 +91,7 @@ type LuConfig = { data: { key: string; value: unknown }[] | null; error: { messa
 interface Lectures { config: LuConfig; surcharges: Lu; affectations: Lu; coachs: Lu; recrues: Lu; visites: Tout; evenements: Lu; finances: Tout; suivi: Tout; regions: Lu; fiches: Tout; fermes: boolean }
 type Partie = keyof Lectures
 
-const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins']
+const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins', 'concurrence_reperes']
 const SUIVI = 'store_name,cle,valeur'
 const lectures: { [P in Partie]: () => Promise<Lectures[P]> } = {
   config: async () => await supabase.from('app_config').select('key,value').in('key', CLES_CONFIG) as LuConfig,
@@ -225,6 +225,7 @@ export function assemblerReseau(tables: Tables, jour = new Date().toISOString().
   reseau.preparations = json<Record<string, PreparationVisite>>(cle('preparations_visites'), {})
   reseau.ouvertures = normaliserOuvertures(json<unknown>(cle('ouvertures_magasins'), {}))
   reseau.concurrence = normaliserConcurrence(json<unknown>(cle('concurrents_magasins'), {}))
+  reseau.reperesConcurrence = normaliserReperes(json<unknown>(cle('concurrence_reperes'), null))
   reseau.objectifs = normaliserObjectifs(json<unknown>(cle('objectifs_magasins'), {}))
   reseau.plans = normaliserPlans(json<unknown>(cle('plans_magasins'), {}))
   reseau.rituels = normaliserRituels(json<unknown>(cle('rituels'), null))
@@ -1309,26 +1310,20 @@ export function enregistrerOuverture(magasin: string, suivi: SuiviOuverture | nu
   })
 }
 
-// Concurrents notés par l'équipe autour d'un magasin (sprint 27, F3, 0038)
-export function enregistrerConcurrence(magasin: string, suivi: SuiviConcurrence) {
+// Analyse de la concurrence d'un magasin (08/12/2026), rubrique « concurrence » (0038, équipe seule) : objet entier réécrit
+export function enregistrerConcurrence(magasin: string, analyse: AnalyseConcurrence) {
   return enFile(async () => {
-    const lu = await lireSuivi<Record<string, SuiviConcurrence>>('concurrents_magasins', {})
+    const lu = await lireSuivi<Record<string, unknown>>('concurrents_magasins', {})
     const { valeur } = lu
-    // La liste lue sur la carte est gardée telle quelle quand l'écran n'en avait pas encore connaissance
-    const complet = { ...suivi, ...(suivi.lus ?? valeur[magasin]?.lus ? { lus: suivi.lus ?? valeur[magasin]?.lus } : {}) }
-    if (suiviEstVide(complet)) delete valeur[magasin]
-    else valeur[magasin] = complet
+    if (analyse.concurrents.length) valeur[magasin] = analyse
+    else delete valeur[magasin]
     await ecrireSuivi('concurrents_magasins', valeur, lu)
   })
 }
-// Liste des commerces lue sur la carte, partagée avec toute l'équipe (15/11/2026) ; le reste du suivi n'est pas touché
-export function enregistrerListeLue(magasin: string, lus: ListeLue) {
-  return enFile(async () => {
-    const lu = await lireSuivi<Record<string, SuiviConcurrence>>('concurrents_magasins', {})
-    const { valeur } = lu
-    valeur[magasin] = { ...(valeur[magasin] ?? suiviVide()), lus }
-    await ecrireSuivi('concurrents_magasins', valeur, lu)
-  })
+// Repères de la concurrence (CA par salarié, enseignes et leur CA moyen par boutique), réglés par le Directeur
+export async function enregistrerReperesConcurrence(r: ReperesConcurrence) {
+  const { existe } = await lireCle<unknown>('concurrence_reperes', null)
+  await ecrireCle('concurrence_reperes', r, existe)
 }
 
 // Objectifs chiffrés d'un magasin (refonte vague 3, 26A, 0042) : la liste entière du magasin est réécrite

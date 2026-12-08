@@ -102,7 +102,8 @@ export function Onglets<V extends string>({ valeur, onChange, rubriques, libelle
     <Tabs ref={dansBande ? undefined : bande} className={fiche ? 'onglets-fiche' : undefined} value={ouverteAilleurs ? PLUS : rubriques.some((r) => r.vue === valeur) ? valeur : false} onChange={(_e, v) => { if (v !== PLUS) onChange(v as V) }} variant="scrollable" scrollButtons={false} aria-label={libelle}
       slotProps={{ indicator: { sx: { bgcolor: 'secondary.main', height: 3, borderRadius: '3px 3px 0 0' } } }}
       sx={{
-        mb: dansBande ? 0 : { xs: 1.5, md: 2.5 }, minHeight: 48, ...(dansBande ? { flex: 1, minWidth: 0 } : {}), mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 }, '& .MuiTabs-flexContainer, & .MuiTabs-list': { gap: { xs: 0.25, md: 3 } },
+        mb: dansBande ? 0 : { xs: 1.5, md: 2.5 }, minHeight: 48, ...(dansBande ? { flex: 1, minWidth: 0 } : {}), mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 }, // Fiche magasin (08/12/2026) : onze onglets avec Concurrence, un peu moins d'écart pour qu'ils tiennent dès 1280 px
+        '& .MuiTabs-flexContainer, & .MuiTabs-list': { gap: fiche ? { xs: 0.25, md: 2, xl: 3 } : { xs: 0.25, md: 3 } },
         boxShadow: dansBande ? 'none' : (t) => `inset 0 -1px 0 ${t.palette.divider}`,
         // Sous la barre du haut (64 px téléphone, 72 px PC), sur le fond de la page
         ...(libres || dansBande ? {} : { position: 'sticky', top: sousBandes(), zIndex: 4, bgcolor: 'background.default' }),

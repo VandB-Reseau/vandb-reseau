@@ -33,14 +33,14 @@ async function annuaire(page: Page) {
       return r.fulfill({ json: { total_pages: 1, results: [
         { siren: '000000001', nom_complet: 'ATELIERS FICTIFS DU LAC', tranche_effectif_salarie: '21', matching_etablissements: [etab('00000000100011', '28.29B', '21', 0.01)] },
         { siren: '000000002', nom_complet: 'V AND B EXEMPLE', tranche_effectif_salarie: '12', matching_etablissements: [etab('00000000200011', '47.25Z', '12', 0.005)] },
-        { siren: '000000004', nom_complet: 'GROUPE AERONAUTIQUE FICTIF', tranche_effectif_salarie: '53', matching_etablissements: [etab('00000000400011', '26.51A', '41', 0.04), etab('00000000400029', '26.51A', '32', 0.5)] },
+        { siren: '000000004', nom_complet: 'GROUPE AERONAUTIQUE FICTIF', tranche_effectif_salarie: '53', nombre_etablissements_ouverts: 40, finances: { '2023': { ca: 5200000000 } }, matching_etablissements: [etab('00000000400011', '26.51A', '41', 0.04), etab('00000000400029', '26.51A', '32', 0.5)] },
         { siren: '000000005', nom_complet: 'BANQUE FICTIVE', tranche_effectif_salarie: '53', matching_etablissements: [etab('00000000500011', '64.19Z', '02', 0.001)] },
         { siren: '000000006', nom_complet: 'LOGISTIQUE DISCRETE', tranche_effectif_salarie: '22', matching_etablissements: [etab('00000000600011', '52.29A', null, 0.02)] },
       ] } })
     }
     if ((u.searchParams.get('activite_principale') ?? '').includes('56.21Z')) {
       return r.fulfill({ json: { total_pages: 1, results: [
-        { siren: '000000003', nom_complet: 'SAVEURS SIMULEES', finances: { '2022': { ca: 900000 }, '2023': { ca: 1400000 } }, matching_etablissements: [etab('00000000300011', '56.21Z', '03', 0.02, 'TRAITEUR DU TEST')] },
+        { siren: '000000003', nom_complet: 'SAVEURS SIMULEES', nombre_etablissements_ouverts: 1, finances: { '2022': { ca: 900000 }, '2023': { ca: 1400000 } }, matching_etablissements: [etab('00000000300011', '56.21Z', '03', 0.02, 'TRAITEUR DU TEST')] },
       ] } })
     }
     return r.fulfill({ json: vide })
@@ -90,6 +90,9 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   await expect(page.getByRole('img', { name: /^Conseillée : / })).toHaveCount(3)
   await expect(page.getByRole('img', { name: 'Conseillée : Grand prescripteur : volume d’événements' })).toBeVisible()
   await expect(page.getByText('1,4 M€ (2023)').first()).toBeVisible()
+  // Joseph (08/12/2026) : le CA d'une entreprise à plusieurs sites est celui de toute l'entreprise, signalé comme tel
+  await expect(page.getByText(/toute l’entreprise, 40 sites/).first()).toBeVisible()
+  await expect(page.getByText(/un seul site/).first()).toBeVisible()
   await expect(page.getByLabel(/^Retenir /).last()).toHaveAttribute('aria-label', 'Retenir Logistique Discrete')
   await page.getByRole('button', { name: 'Conseillées · 3' }).click()
   await expect(page.getByLabel('Retenir Logistique Discrete')).toHaveCount(0)
@@ -133,10 +136,12 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   await page.getByRole('button', { name: 'Ajouter une cible' }).click()
   const d = page.getByRole('dialog', { name: 'Ajouter une cible' })
   await d.getByRole('textbox', { name: 'Nom', exact: true }).fill('Club des entrepreneurs fictifs')
-  await d.getByLabel('Salariés, licenciés ou adhérents').fill('120')
+  await d.getByLabel('Membres du club').fill('120')
+  await d.getByLabel('Événements par an').fill('6')
   await d.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(page.getByRole('heading', { name: 'Mes cibles · 3' })).toBeVisible()
-  await expect(page.getByText(isMobile ? /120 membres ou salariés/ : '120', { exact: !isMobile })).toBeVisible()
+  await expect(page.getByText(/120 membres/).first()).toBeVisible()
+  await expect(page.getByText(/6 événements par an/).first()).toBeVisible()
   // Joseph (17/11/2026) : une cible déjà sous contrat avant l'app, CA annuel facultatif, contrat souvent non écrit
   await page.getByRole('button', { name: 'Modifier Club des entrepreneurs fictifs' }).click()
   const k = page.getByRole('dialog', { name: 'Modifier Club des entrepreneurs fictifs' })
@@ -209,7 +214,7 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   await expect.poll(() => traiteurEcrit()?.caVise).toBe(8000)
   expect(derniere(ecritures, 'exterieur_magasins')[NOM].cibles).toHaveLength(3)
   const traiteur = derniere(ecritures, 'exterieur_magasins')[NOM].cibles.find((c: { nom: string }) => c.nom.startsWith('Traiteur'))
-  expect(derniere(ecritures, 'exterieur_magasins')[NOM].cibles.find((c: { nom: string }) => c.nom.startsWith('Club')).membres).toBe(120)
+  expect(derniere(ecritures, 'exterieur_magasins')[NOM].cibles.find((c: { nom: string }) => c.nom.startsWith('Club'))).toMatchObject({ membres: 120, evenements: 6, caSite: null })
   expect(traiteur).toMatchObject({ categorie: 'prescripteur', source: 'annuaire', caVise: 8000, offre: 'exterieur', notes: { potentiel: 4, cause: 4 } })
   expect(await textesTropPetits(page)).toEqual([])
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
