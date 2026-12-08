@@ -89,7 +89,8 @@ export interface Magasin {
 }
 
 // Changements de situation d'un magasin, datés, saisis par le Directeur (Joseph, 24/10/2026) : simple, pas un outil
-// de développement immobilier. Une reprise par un autre franchisé se gère avec les associés (entrée, sortie, mandats).
+// de développement immobilier. Une reprise par un autre franchisé se gère avec les associés (entrée, sortie, mandats) ;
+// ses étapes se suivent depuis le 08/12/2026 (src/data/ouvertures.ts).
 //  - travaux : fermeture provisoire (travaux, lifting…), du … au …, le magasin reste dans le réseau
 //  - integre / franchise : le magasin passe intégré ou franchisé à cette date
 //  - sortie : le magasin quitte le réseau (fermeture, liquidation, tombée d'enseigne, cession hors réseau)
@@ -149,6 +150,8 @@ export interface Reseau {
   interlocuteursDemandes?: Record<string, string> // thème de demande → interlocuteur (vague 4, 37A), clé demandes_themes
   plans?: Record<string, import('./planAction').Priorite[]> // plan d'action par magasin (refonte vague 4, 31A, 0043)
   tempsForts?: import('./tempsForts').TempsFort[] // temps forts de l'année (vague 5, 48A), clé temps_forts d'app_config
+  parcoursOuverture?: import('./ouvertures').EtapeModele[] // étapes d'une ouverture réglées par le Directeur (08/12/2026)
+  parcoursReprise?: import('./ouvertures').EtapeModele[] // étapes d'une reprise réglées par le Directeur (08/12/2026)
   parcoursIntegration?: import('./integration').EtapeParcours[] // étapes du parcours des nouveaux magasins (vague 5, 50A)
   equipements?: Record<string, import('./equipements').Equipement[]> // équipements mis à disposition, par magasin (rubrique equipements, 0046)
   exterieur?: Record<string, import('./marcheExterieur').PlanExterieur> // plan d'action marché extérieur, par magasin (rubrique exterieur, 0048)
@@ -248,13 +251,14 @@ export interface PreparationVisite { notes: string; heure: string; par: string; 
 
 // Ouverture suivie par étapes (sprint 25, F3) : date prévue et date faite de chaque étape ; la dernière étape,
 // l'ouverture, est la date d'ouverture du magasin
-export type IdEtape = 'contrat' | 'local' | 'travaux' | 'recrutement' | 'formation'
-export const etapesOuverture: { id: IdEtape; libelle: string }[] = [
-  { id: 'contrat', libelle: 'Contrat' }, { id: 'local', libelle: 'Local' }, { id: 'travaux', libelle: 'Travaux' },
-  { id: 'recrutement', libelle: 'Recrutement de l’équipe' }, { id: 'formation', libelle: 'Formation du franchisé' },
-]
-export interface EtapeOuverture { prevu: string; fait: string }
-export interface SuiviOuverture { etapes: Partial<Record<IdEtape, EtapeOuverture>>; par: string; maj: string }
+// Étapes d'une ouverture ou d'une reprise (Joseph, 08/12/2026) : réglées par le Directeur dans Paramètres (clés
+// « parcours_ouverture » et « parcours_reprise » d'app_config), chacune avec un délai type en jours avant la date visée
+// (rétroplanning) et un responsable par défaut. Les identifiants des cinq premières étapes d'ouverture sont gardés.
+export type IdEtape = string
+export interface EtapeOuverture { prevu: string; fait: string; qui?: import('./integration').ResponsableEtape; note?: string }
+// Reprise par un autre franchisé : date de reprise, repreneur et étapes, rangées dans la même ligne du magasin
+export interface RepriseMagasin { date: string; repreneur: string; etapes: Record<string, EtapeOuverture> }
+export interface SuiviOuverture { etapes: Record<string, EtapeOuverture>; reprise?: RepriseMagasin; par: string; maj: string }
 
 // invites : magasins invités à une réunion ou une formation (script 0025_reunions.sql) ; absent = événement sans invités
 // type : event, reunion ou formation ; heure (HH:MM, heure de Paris) et html (contenu mis en forme) : script 0030_animation_reseau.sql

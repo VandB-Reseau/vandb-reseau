@@ -2,7 +2,7 @@
 // Règles communes : une cellule vide ne change rien, une ligne inconnue est ajoutée quand le référentiel le permet,
 // une ligne absente du fichier est supprimée quand le référentiel le permet.
 import type { ActionLibre, Reseau, Situation, SuiviOuverture, TypeEvenement, TypeFermeture, TypeSituation, Visite } from './modele'
-import { etapesOuverture, libelleFermeture, libelleSituation, libellesTypeEvenement, libelleTypeVisite, lireVisiteurs, typeEvenement, typesVisite } from './modele'
+import { libelleFermeture, libelleSituation, libellesTypeEvenement, libelleTypeVisite, lireVisiteurs, typeEvenement, typesVisite } from './modele'
 import { champsSaisis, completerChiffres, libellesChiffres, lireNombre, type ChampChiffre } from './chiffres'
 import { lireMois } from './importChiffres'
 import { lireCSV, lireDate, normaliser } from './import'
@@ -19,7 +19,7 @@ import { associesDu, mandatEffectif, type Associe } from './associes'
 import { PARTIES } from './compteRendu'
 import { MAX_POINTS, perimetres } from './campagnes'
 import { themesPratiques, type BonnePratique } from './bonnesPratiques'
-import { aOuvrir } from './ouvertures'
+import { aOuvrir, modeleDe } from './ouvertures'
 import { JOURS, exploitationVide, libellesJour, libellesLicence, libellesTypologie, libellesZone, plageValide } from './exploitation'
 
 export type TypeColonne = 'texte' | 'date' | 'mois' | 'nombre' | 'ouiNon' | 'choix' | 'liste'
@@ -971,11 +971,12 @@ const etapes: Referentiel = {
   id: 'ouvertures', libelle: 'Étapes d’ouverture', groupe: 'Suivi des magasins', feuille: 'Étapes d’ouverture',
   colonnes: [
     colCode(), colNomMagasin,
-    { id: 'etape', entete: 'Étape', type: 'choix', choix: [...etapesOuverture.map((e) => e.libelle), IMPLANTATION], cle: true, largeur: 26 },
+    // Étapes réglées par le Directeur (08/12/2026) : libellé du modèle, une étape inconnue est ignorée à l'import
+    { id: 'etape', entete: 'Étape', cle: true, largeur: 26 },
     { id: 'prevu', entete: 'Prévue le', type: 'date' },
     { id: 'fait', entete: 'Faite le', type: 'date' },
   ],
-  lignes: (r) => tousMagasins(r).filter((m) => m.code && (r.ouvertures[m.nom] || aOuvrir(m, r.jour))).flatMap((m) => [...etapesOuverture.map((e) => {
+  lignes: (r) => tousMagasins(r).filter((m) => m.code && (r.ouvertures[m.nom] || aOuvrir(m, r.jour))).flatMap((m) => [...modeleDe(r, 'ouverture').map((e) => {
     const x = r.ouvertures[m.nom]?.etapes[e.id]
     return { ...leMagasin(r, m.nom), etape: e.libelle, prevu: x?.prevu ?? '', fait: x?.fait ?? '' }
   }), implantation(r, m)]),
@@ -999,12 +1000,12 @@ async function ecrireEtapes(r: Reseau, changements: Changement[], suppressions: 
   }
   changements = changements.filter((ch) => ch.apres.etape !== IMPLANTATION)
   suppressions = suppressions.filter((ch) => ch.avant!.etape !== IMPLANTATION)
-  const id = (libelle: string) => etapesOuverture.find((e) => e.libelle === libelle)!.id
+  const id = (libelle: string) => modeleDe(r, 'ouverture').find((e) => e.libelle === libelle)?.id
   for (const code of parCode([...changements, ...suppressions])) {
     const nom = nomDuCode(r, code)
-    const suivi: SuiviOuverture = { etapes: { ...(r.ouvertures[nom]?.etapes ?? {}) }, par: r.directeur.nom, maj: r.jour }
-    for (const ch of suppressions.filter((c) => c.apres.code === code)) delete suivi.etapes[id(ch.avant!.etape)]
-    for (const ch of changements.filter((c) => c.apres.code === code)) suivi.etapes[id(ch.apres.etape)] = { prevu: ch.apres.prevu ?? '', fait: ch.apres.fait ?? '' }
+    const suivi: SuiviOuverture = { ...(r.ouvertures[nom] ?? {}), etapes: { ...(r.ouvertures[nom]?.etapes ?? {}) }, par: r.directeur.nom, maj: r.jour }
+    for (const ch of suppressions.filter((c) => (c.avant ?? c.apres).code === code)) { const i = id(ch.avant!.etape); if (i) delete suivi.etapes[i] }
+    for (const ch of changements.filter((c) => c.apres.code === code)) { const i = id(ch.apres.etape); if (i) suivi.etapes[i] = { ...suivi.etapes[i], prevu: ch.apres.prevu ?? '', fait: ch.apres.fait ?? '' } }
     await enregistrerOuverture(nom, suivi)
   }
 }

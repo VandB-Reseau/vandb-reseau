@@ -19,7 +19,8 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import AddOutlined from '@mui/icons-material/AddOutlined'
 import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined'
-import { enregistrerParcours, enregistrerTempsForts } from '../data/chargement'
+import { enregistrerModeleEtapes, enregistrerParcours, enregistrerTempsForts } from '../data/chargement'
+import { AVANT_MAX, modeleDe, type EtapeModele, type GenreParcours } from '../data/ouvertures'
 import { ANNONCE_PAR_DEFAUT, type TempsFort } from '../data/tempsForts'
 import { libellesResponsable, parcoursParDefaut, type EtapeParcours, type ResponsableEtape } from '../data/integration'
 import type { Reseau } from '../data/modele'
@@ -168,6 +169,45 @@ export function RegleParcours({ reseau, signaler }: { reseau: Reseau; signaler: 
           </Box>
         ))}
         <Button startIcon={<AddOutlined />} onClick={() => setListe((l) => [...l, { id: nouvelId('e'), libelle: '', jour: (l.at(-1)?.jour ?? 0) + 15, responsable: 'coach' }])} sx={{ minHeight: 48, mt: 1 }}>Ajouter une étape</Button>
+        <Pied modifie={modifie && valide} envoi={envoi} annuler={() => setListe(initiaux())} enregistrer={() => void enregistrer()} />
+      </Box>
+    </Card>
+  )
+}
+
+// Étapes d'une ouverture ou d'une reprise (Joseph, 08/12/2026) : délai type en jours avant la date visée (rétroplanning)
+// et responsable par défaut ; réglées par le Directeur
+export function RegleEtapes({ reseau, genre, signaler }: { reseau: Reseau; genre: GenreParcours; signaler: (m: string) => void }) {
+  const { recharger } = useReseau()
+  const initiaux = () => modeleDe(reseau, genre)
+  const [liste, setListe] = useState<EtapeModele[]>(initiaux)
+  const [envoi, setEnvoi] = useState(false)
+  const modifie = JSON.stringify(liste) !== JSON.stringify(initiaux())
+  const changer = (i: number, f: Partial<EtapeModele>) => setListe((l) => l.map((e, j) => (j === i ? { ...e, ...f } : e)))
+  const valide = liste.every((e) => e.libelle.trim())
+  const titre = genre === 'ouverture' ? 'Étapes d’une ouverture' : 'Étapes d’une reprise'
+  const enregistrer = async () => {
+    setEnvoi(true)
+    try { await enregistrerModeleEtapes(genre, liste.map((e) => ({ ...e, libelle: e.libelle.trim() })).sort((a, b) => b.avant - a.avant)); await recharger(); signaler(`${titre} enregistrées.`) }
+    catch { signaler('Les étapes n’ont pas pu être enregistrées. Vérifie ta connexion et réessaie.') }
+    finally { setEnvoi(false) }
+  }
+  return (
+    <Card>
+      <Box sx={styleBloc}>
+        <Box sx={styleEnteteBloc}><Typography component="h2" sx={cartouche}>{titre}</Typography></Box>
+        {!liste.length && <LigneVide>Aucune étape. Chaque étape se date à partir de la date {genre === 'ouverture' ? 'd’ouverture' : 'de reprise'}.</LigneVide>}
+        {liste.map((e, i) => (
+          <Box key={e.id} sx={ligneReglage} role="group" aria-label={e.libelle || 'Nouvelle étape'}>
+            <TextField type="number" label="Jours avant" value={e.avant} onChange={(x) => changer(i, { avant: Math.max(0, Math.min(AVANT_MAX, Math.round(Number(x.target.value) || 0))) })} sx={{ width: 130 }} slotProps={{ htmlInput: { min: 0, max: AVANT_MAX } }} />
+            <TextField label="Étape" value={e.libelle} onChange={(x) => changer(i, { libelle: x.target.value })} sx={{ flex: 1, minWidth: 240 }} slotProps={{ htmlInput: { maxLength: 120 } }} />
+            <TextField select label="Qui" value={e.responsable} onChange={(x) => changer(i, { responsable: x.target.value as ResponsableEtape })} sx={{ width: 220 }}>
+              {(Object.keys(libellesResponsable) as ResponsableEtape[]).map((r) => <MenuItem key={r} value={r}>{genre === 'reprise' && r === 'franchise' ? 'Repreneur' : libellesResponsable[r]}</MenuItem>)}
+            </TextField>
+            <Tooltip title="Retirer"><IconButton aria-label={`Retirer ${e.libelle || 'cette étape'}`} onClick={() => setListe((l) => l.filter((_x, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlineOutlined /></IconButton></Tooltip>
+          </Box>
+        ))}
+        <Button startIcon={<AddOutlined />} onClick={() => setListe((l) => [...l, { id: nouvelId('e'), libelle: '', avant: Math.max(0, (l.at(-1)?.avant ?? 30) - 15), responsable: 'rr' }])} sx={{ minHeight: 48, mt: 1 }}>Ajouter une étape</Button>
         <Pied modifie={modifie && valide} envoi={envoi} annuler={() => setListe(initiaux())} enregistrer={() => void enregistrer()} />
       </Box>
     </Card>

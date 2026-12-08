@@ -11,6 +11,7 @@ import { brancher, preferenceChangee } from '../lib/preferences'
 import { pilotage } from '../pilotage/lib/supabase'
 import { evenementsCarnet } from './carnet'
 import { etapesAFaire } from './deploiements'
+import { projetsDuReseau } from './ouvertures'
 
 export type GenreNotification = 'commentaire' | 'tache' | 'retard' | 'compteRendu' | 'rapport' | 'cloture' | 'note'
 export interface NotificationApp { id: string; genre: GenreNotification; titre: string; detail: string; quand: string; lien: string }
@@ -70,6 +71,19 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
       for (const x of etapesAFaire(reseau, null)) {
         if (x.porteur !== moi || !x.prevu || x.prevu >= reseau.jour || x.prevu < depuis) continue
         r.push({ id: `dep:${x.t.id}:${x.m.nom}:${x.e.id}`, genre: 'retard', titre: 'Étape de déploiement en retard', detail: `${x.t.libelle} : ${x.e.libelle} · ${x.m.nom}`, quand: x.prevu, lien: `/deploiements?chantier=${encodeURIComponent(x.t.id)}` })
+      }
+    }
+  }
+  // Ouvertures et reprises (Joseph, 08/12/2026) : une étape vient de dépasser sa date prévue, pour le RR (ses magasins,
+  // la base ne lui renvoie qu'eux) et le Directeur
+  if ((profil?.role === 'rr' || profil?.role === 'directeur') && !reseau.espace) {
+    const { ouvertures, reprises } = projetsDuReseau(reseau)
+    for (const p of [...ouvertures, ...reprises]) {
+      for (const x of p.e.etapes) {
+        if (x.etat !== 'retard' || x.prevu < depuis) continue
+        const genre = p.e.genre === 'ouverture' ? 'd’ouverture' : 'de reprise'
+        r.push({ id: `ouv:${p.e.genre}:${p.m.nom}:${x.id}:${x.prevu}`, genre: 'retard', titre: `Étape ${genre} en retard`, detail: `${x.libelle} · ${p.m.nom}`, quand: x.prevu,
+          lien: profil.role === 'directeur' ? '/evolution?vue=projets' : `/magasins/${encodeURIComponent(p.m.nom)}` })
       }
     }
   }

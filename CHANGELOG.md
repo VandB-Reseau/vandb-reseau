@@ -38,6 +38,13 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **étapes d'ouverture et de reprise**. Rétroplanning : les étapes se règlent dans Paramètres (« Étapes
+  d'ouverture et de reprise » : libellé, jours avant la date visée, responsable par défaut) et chaque magasin reçoit des
+  dates prévues calculées, ajustables. Par étape : qui la porte et un commentaire. Le Coach du magasin saisit aussi les
+  étapes. Reprise par un autre franchisé : lancée par le Directeur (date, repreneur), suivie sur la fiche du magasin
+  jusqu'à 30 jours après la reprise. Évolution du parc : onglet « Ouvertures et reprises » (tableau de tous les projets,
+  une colonne par étape), panneau de saisie au clic, reprises dans « À venir ». Une étape en retard arrive dans la cloche
+  du RR et du Directeur. Sans migration.
 - Sprint 22 : tableaux, l'entonnoir de filtre a une seule place : toujours juste après le libellé de la colonne, à sa
   droite, quel que soit l'alignement (fini l'entonnoir collé au bord de la colonne voisine). Sans migration.
 - Sprint 22 : Évolution du parc simplifiée : trois chiffres en tête (ouverts aujourd'hui, solde de l'année, dans

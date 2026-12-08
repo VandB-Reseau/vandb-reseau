@@ -7,6 +7,8 @@ import { Aide } from '../pilotage/components/Aide'
 import { ton } from '../theme/theme'
 import { Link as RouterLink } from 'react-router-dom'
 import Button from '@mui/material/Button'
+import ButtonBase from '@mui/material/ButtonBase'
+import Snackbar from '@mui/material/Snackbar'
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import Link from '@mui/material/Link'
@@ -31,10 +33,17 @@ import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined'
 import { CarteLignes, ChoixAffichage, Initiales, LigneCompacte, useAffichage, cartouche } from '../components/Social'
-import { LigneOuverture } from '../components/Ouverture'
+import { DialogEtapes, DialogLancerReprise, LigneOuverture, LigneProjet, libelleEtat } from '../components/Ouverture'
+import { Onglets } from '../components/Onglets'
+import { useDroits } from '../auth/Droits'
+import { etatReprise, projetsDuReseau, type EtatOuverture, type GenreParcours, type ProjetMagasin } from '../data/ouvertures'
+import { useSearchParams } from 'react-router-dom'
+import AddOutlined from '@mui/icons-material/AddOutlined'
+import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOutlined'
+import Tooltip from '@mui/material/Tooltip'
 import { PageHeader } from '../components/PageHeader'
 import { AvecReseau } from '../components/EtatDonnees'
-import { dateLongue, lienFiche } from '../lib/format'
+import { dateCourte, dateLongue, lienFiche } from '../lib/format'
 import { mandatsARenouveler } from '../data/associes'
 import { texteSituation } from '../data/situations'
 import type { Magasin, Reseau, TypeSituation } from '../data/modele'
@@ -77,9 +86,9 @@ function lignes(reseau: Reseau) {
 type Annee = ReturnType<typeof lignes>[number]
 
 // À venir sur 12 mois : ouvertures, inaugurations, fins de mandat, passages intégré ou franchisé, sorties, fermetures provisoires
-type Genre = TypeSituation | 'ouverture' | 'mandat'
+type Genre = TypeSituation | 'ouverture' | 'mandat' | 'reprise'
 const icones: Record<Genre, ReactNode> = {
-  ouverture: <StorefrontOutlined />, inauguration: <CelebrationOutlined />, mandat: <HandshakeOutlined />, integre: <SwapHorizOutlined />,
+  ouverture: <StorefrontOutlined />, reprise: <HandshakeOutlined />, inauguration: <CelebrationOutlined />, mandat: <HandshakeOutlined />, integre: <SwapHorizOutlined />,
   franchise: <SwapHorizOutlined />, sortie: <DoNotDisturbOnOutlined />, travaux: <ConstructionOutlined />,
 }
 function aVenir(reseau: Reseau) {
@@ -87,6 +96,8 @@ function aVenir(reseau: Reseau) {
   const l: { date: string; genre: Genre; m: Magasin; texte: string }[] = []
   for (const m of [...reseau.magasins, ...reseau.fermes]) {
     if (m.ouverture > reseau.jour && m.ouverture <= limite) l.push({ date: m.ouverture, genre: 'ouverture', m, texte: `Ouverture le ${dateLongue(m.ouverture)}` })
+    const rp = reseau.ouvertures[m.nom]?.reprise
+    if (rp && rp.date > reseau.jour && rp.date <= limite) l.push({ date: rp.date, genre: 'reprise', m, texte: `Reprise le ${dateLongue(rp.date)}` })
     for (const s of m.situations) {
       const enCours = s.type === 'travaux' && s.date <= reseau.jour && (s.fin ?? s.date) >= reseau.jour
       if ((s.date > reseau.jour || enCours) && s.date <= limite) l.push({ date: enCours ? reseau.jour : s.date, genre: s.type, m, texte: texteSituation(s) })
@@ -127,6 +138,10 @@ function Barre({ total, prevues, max, couleur }: { total: number; prevues: numbe
 const pastille = (couleur: string, clair = false) => <Box component="span" aria-hidden sx={{ width: 12, height: 12, borderRadius: '3px', bgcolor: couleur, opacity: clair ? 0.35 : 1, flexShrink: 0 }} />
 
 function Contenu({ reseau, integre }: { reseau: Reseau; integre?: boolean }) {
+  const [params, setParams] = useSearchParams()
+  const vue = params.get('vue') === 'projets' ? 'projets' : 'parc'
+  const [panneau, setPanneau] = useState<{ m: Magasin; genre: GenreParcours } | null>(null)
+  const [confirmation, setConfirmation] = useState('')
   const l = lignes(reseau)
   const recentes = l.slice(-8)
   const max = Math.max(1, ...recentes.map((x) => Math.max(x.ouvertures.length, x.sorties.length)))
@@ -204,17 +219,37 @@ function Contenu({ reseau, integre }: { reseau: Reseau; integre?: boolean }) {
   const groupes = [
     { titre: 'Ouvertures', l: prochains.filter((x) => x.genre === 'ouverture' && x.m.ouvertureConnue) },
     { titre: 'Projets sans date d’ouverture', l: prochains.filter((x) => x.genre === 'ouverture' && !x.m.ouvertureConnue) },
+    { titre: 'Reprises', l: prochains.filter((x) => x.genre === 'reprise') },
     { titre: 'Sorties', l: prochains.filter((x) => x.genre === 'sortie') },
-    { titre: 'Autres changements', l: prochains.filter((x) => x.genre !== 'ouverture' && x.genre !== 'sortie') },
+    { titre: 'Autres changements', l: prochains.filter((x) => x.genre !== 'ouverture' && x.genre !== 'sortie' && x.genre !== 'reprise') },
   ].filter((g) => g.l.length)
 
   const visibles = [...l].reverse()
   const affichees = historique ? visibles : visibles.slice(0, 5)
   const cache = visibles.length - affichees.length
 
+  const saisie = panneau && <DialogEtapes reseau={reseau} m={panneau.m} genre={panneau.genre} avecLien onFermer={(msg) => { setPanneau(null); if (msg) setConfirmation(msg) }} />
+  const message = confirmation && <Snackbar open autoHideDuration={4000} onClose={() => setConfirmation('')} message={confirmation} />
+  const onglets = integre ? null : (
+    <Onglets valeur={vue} onChange={(v) => setParams(v === 'parc' ? {} : { vue: v }, { replace: true })} libelle="Évolution du parc" rubriques={[
+      { vue: 'parc', libelle: 'Le parc', icone: <TimelineOutlined /> },
+      { vue: 'projets', libelle: 'Ouvertures et reprises', court: 'Projets', icone: <AssignmentTurnedInOutlined /> },
+    ]} />
+  )
+  if (vue === 'projets' && !integre) return (
+    <>
+      <PageHeader titre="Évolution du parc" />
+      {onglets}
+      <Box sx={{ mt: 2 }}><Projets reseau={reseau} ouvrir={(m, genre) => setPanneau({ m, genre })} signaler={setConfirmation} /></Box>
+      {saisie}{message}
+    </>
+  )
   return (
     <>
       {integre ? null : <PageHeader titre="Évolution du parc" />}
+      {onglets}
+      {onglets && <Box sx={{ mt: 2 }} />}
+      {saisie}{message}
       {presenter && <Presentation titre="Évolution du parc" periode={`${ouverts} magasins ouverts aujourd’hui`} lecture={lecture} fermer={() => setPresenter(false)}>{graphe}</Presentation>}
       {chiffres}
       {!presenter && graphe}
@@ -227,7 +262,9 @@ function Contenu({ reseau, integre }: { reseau: Reseau; integre?: boolean }) {
                 <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 700, mb: 0.75 }}>{`${g.titre} · ${g.l.length}`}</Typography>
                 <CarteLignes label={`${g.titre} à venir`}>
                   {g.l.map((x) => x.genre === 'ouverture'
-                    ? <LigneOuverture key={`${x.genre}-${x.m.nom}-${x.date}`} reseau={reseau} m={x.m} lien={lienFiche(x.m.nom)} avatar={<Initiales nom={x.m.nom} icone={icones[x.genre]} couleur={NEUTRE} />} />
+                    ? <LigneOuverture key={`${x.genre}-${x.m.nom}-${x.date}`} reseau={reseau} m={x.m} lien={lienFiche(x.m.nom)} ouvrir={() => setPanneau({ m: x.m, genre: 'ouverture' })} avatar={<Initiales nom={x.m.nom} icone={icones[x.genre]} couleur={NEUTRE} />} />
+                    : x.genre === 'reprise'
+                    ? <LigneProjet key={`${x.genre}-${x.m.nom}-${x.date}`} reseau={reseau} m={x.m} e={etatReprise(reseau, x.m)!} lien={lienFiche(x.m.nom)} ouvrir={() => setPanneau({ m: x.m, genre: 'reprise' })} avatar={<Initiales nom={x.m.nom} icone={icones[x.genre]} couleur={NEUTRE} />} />
                     : <LigneCompacte key={`${x.genre}-${x.m.nom}-${x.date}-${x.texte}`} lien={lienFiche(x.m.nom)} avatar={<Initiales nom={x.m.nom} icone={icones[x.genre]} couleur={NEUTRE} />}
                       titre={x.m.nom} detail={x.texte} />)}
                 </CarteLignes>
@@ -294,6 +331,73 @@ function Contenu({ reseau, integre }: { reseau: Reseau; integre?: boolean }) {
           {historique ? 'Voir les 5 dernières années' : `Voir tout l’historique (depuis ${visibles[visibles.length - 1].a})`}
         </Button>
       )}
+    </>
+  )
+}
+
+// Ouvertures et reprises du réseau (Joseph, 08/12/2026) : rétroplanning de tous les projets, une colonne par étape,
+// panneau de saisie au clic ; le Directeur lance une reprise
+const couleurEtat = { faite: 'success.main', retard: 'error.main', prevue: 'text.secondary', vide: 'text.secondary' } as const
+function CaseEtape({ x }: { x: EtatOuverture['etapes'][number] }) {
+  const court = x.etat === 'faite' ? `Fait ${dateCourte(x.fait)}` : x.prevu ? dateCourte(x.prevu) : '—'
+  return (
+    <Tooltip title={[libelleEtat(x), x.nomQui, x.note].filter(Boolean).join(' · ')}>
+      <Box component="span" sx={{ color: couleurEtat[x.etat], fontWeight: x.etat === 'retard' ? 700 : 400, whiteSpace: 'nowrap' }}>{court}</Box>
+    </Tooltip>
+  )
+}
+
+function TableauProjets({ titre, projets, ouvrir }: { titre: string; projets: ProjetMagasin[]; ouvrir: (p: ProjetMagasin) => void }) {
+  const colonnes = projets[0].e.etapes.map((x) => ({ id: x.id, libelle: x.libelle }))
+  return (
+    <TableContainer component={Card}>
+      <Table size="small" aria-label={titre} sx={styleListe}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Magasin</TableCell>
+            {colonnes.map((c) => <TableCell key={c.id}>{c.libelle}</TableCell>)}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {projets.map((p) => (
+            <TableRow key={p.m.nom} hover onClick={() => ouvrir(p)} sx={{ cursor: 'pointer' }}>
+              <TableCell sx={{ fontWeight: 600 }}>
+                <ButtonBase onClick={(ev) => { ev.stopPropagation(); ouvrir(p) }} aria-label={`${p.e.genre === 'ouverture' ? 'Ouverture' : 'Reprise'} de ${p.m.nom}`} sx={{ font: 'inherit', textAlign: 'left', minHeight: 36 }}>{p.m.nom}</ButtonBase>
+                {p.e.retard && <Typography variant="body2" sx={{ color: 'error.main' }}>{`${p.e.retard.libelle} en retard`}</Typography>}
+              </TableCell>
+              {p.e.etapes.map((x) => <TableCell key={x.id}><CaseEtape x={x} /></TableCell>)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  )
+}
+
+function Projets({ reseau, ouvrir, signaler }: { reseau: Reseau; ouvrir: (m: Magasin, genre: GenreParcours) => void; signaler: (m: string) => void }) {
+  const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
+  const { referentiels } = useDroits()
+  const [lancer, setLancer] = useState(false)
+  const { ouvertures, reprises } = projetsDuReseau(reseau)
+  const bloc = (titre: string, genre: GenreParcours, l: ProjetMagasin[], videTexte: string, action?: ReactNode) => (
+    <Box component="section" aria-label={titre} sx={{ mb: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+        <Typography component="h2" sx={[cartouche, { flex: 1 }]}>{`${titre} · ${l.length}`}</Typography>
+        {action}
+      </Box>
+      {!l.length ? <Card><Typography color="text.secondary" sx={{ p: 2 }}>{videTexte}</Typography></Card>
+        : surPC ? <TableauProjets titre={titre} projets={l} ouvrir={(p) => ouvrir(p.m, genre)} />
+        : <CarteLignes label={`${titre}, magasins`}>
+          {l.map((p) => <LigneProjet key={p.m.nom} reseau={reseau} m={p.m} e={p.e} lien={lienFiche(p.m.nom)} ouvrir={() => ouvrir(p.m, genre)} avatar={<Initiales nom={p.m.nom} icone={genre === 'ouverture' ? <StorefrontOutlined /> : <HandshakeOutlined />} couleur={NEUTRE} />} />)}
+        </CarteLignes>}
+    </Box>
+  )
+  return (
+    <>
+      {bloc('Ouvertures en préparation', 'ouverture', ouvertures, 'Aucune ouverture en préparation. Un magasin ajouté avec une date d’ouverture à venir arrive ici avec ses étapes.')}
+      {bloc('Reprises', 'reprise', reprises, 'Aucune reprise en cours.',
+        referentiels ? <Button variant="outlined" startIcon={<AddOutlined />} onClick={() => setLancer(true)} sx={{ minHeight: 48 }}>Lancer une reprise</Button> : undefined)}
+      {lancer && <DialogLancerReprise reseau={reseau} onFermer={(msg) => { setLancer(false); if (msg) signaler(msg) }} />}
     </>
   )
 }

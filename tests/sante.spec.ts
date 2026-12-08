@@ -274,7 +274,7 @@ test('l’évolution du parc se lit en trois chiffres, un graphe et les 5 derni�
   await expect(page.getByText('1 projet sans date d’ouverture : pas encore compté.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Projets sans date d’ouverture à venir' })).toContainText('Vichy Test')
   // À venir rangé par type
-  await expect(page.getByRole('region', { name: 'Ouvertures à venir' }).getByRole('link')).toHaveCount(2)
+  await expect(page.getByRole('region', { name: 'Ouvertures à venir' }).getByRole('button')).toHaveCount(2)
   // 5 dernières années, puis tout l'historique
   const annees = page.getByRole('region', { name: 'Évolution par année' })
   if (isMobile) {

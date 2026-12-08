@@ -97,8 +97,9 @@ test('Chiffres des magasins : phrase, place face à la médiane, carte et prése
 test('Évolution du parc : phrase de l’année et présentation', async ({ page }) => {
   await seConnecter(page, { reel })
   await page.goto('./#/evolution')
-  await expect(page.locator('[data-lecture]')).toContainText(/magasins en fin d’année/)
+  // Depuis #284, la phrase de l'année ne s'affiche qu'en présentation
   await page.getByRole('button', { name: 'Présenter' }).click()
+  await expect(page.getByRole('dialog', { name: 'Évolution du parc' })).toContainText(/magasins attendus au 31 décembre/)
   await expect(page.getByRole('dialog', { name: 'Évolution du parc' })).toContainText('Ouvertures')
   await page.getByRole('button', { name: 'Quitter la présentation' }).click()
 })
