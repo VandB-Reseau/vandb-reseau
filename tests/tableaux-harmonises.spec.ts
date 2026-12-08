@@ -117,3 +117,22 @@ test('les tableaux financiers gardent l’ordre de leurs lignes : pas de tri ni 
   await expect(compte).toBeVisible()
   await expect(compte.getByRole('button', { name: /^Trier par|^Filtrer/ })).toHaveCount(0)
 })
+
+// Place unique de l'entonnoir (Joseph, 08/12/2026, « parfois à gauche, parfois à droite ») : toujours juste après le
+// libellé, à sa droite, dans sa propre colonne, quel que soit l'alignement (texte à gauche, chiffres à droite)
+test('Magasins : l\'entonnoir suit toujours le libellé, à sa droite, dans sa colonne', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Tableau du PC')
+  await seConnecter(page)
+  await page.goto('./#/magasins?vue=liste')
+  const tableau = page.getByRole('table', { name: 'Tableau des magasins' })
+  await expect(tableau.locator('tbody tr').first()).toBeVisible()
+  const places = await tableau.locator('thead th').evaluateAll((ths) => ths.flatMap((th) => {
+    const filtre = th.querySelector('.filtre-colonne'), tri = th.querySelector('.MuiTableSortLabel-root')
+    if (!filtre || !tri) return []
+    const f = filtre.getBoundingClientRect(), l = tri.getBoundingClientRect(), c = th.getBoundingClientRect()
+    return [{ apres: f.left >= l.right - 1, dedans: f.left >= c.left - 1 && f.right <= c.right + 1, droite: getComputedStyle(th).textAlign }]
+  }))
+  expect(places.length).toBeGreaterThan(3)
+  expect(places.some((p) => p.droite === 'right')).toBe(true)
+  expect(places.filter((p) => !p.apres || !p.dedans)).toEqual([])
+})

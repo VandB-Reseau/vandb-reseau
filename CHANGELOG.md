@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : tableaux, l'entonnoir de filtre a une seule place : toujours juste après le libellé de la colonne, à sa
+  droite, quel que soit l'alignement (fini l'entonnoir collé au bord de la colonne voisine). Sans migration.
 - Sprint 22 : Évolution du parc simplifiée : trois chiffres en tête (ouverts aujourd'hui, solde de l'année, dans
   12 mois), un seul graphe ouvertures/sorties (plus de courbe), réalisé et prévu séparés, parc au 31/12 calculé depuis
   les magasins ouverts aujourd'hui, « À venir » rangé par type, 5 dernières années puis tout l'historique, explication

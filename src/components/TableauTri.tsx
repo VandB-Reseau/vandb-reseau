@@ -150,7 +150,8 @@ export const styleListe = {
   '& tbody tr': { height: 44 },
 } as const
 
-// Titre de colonne : libellé et flèche de tri (comme la liste des magasins), entonnoir de filtre à droite
+// Titre de colonne : libellé et flèche de tri (comme la liste des magasins), entonnoir de filtre toujours juste après le
+// libellé, à sa droite, quel que soit l'alignement de la colonne (une seule place, un seul entonnoir par colonne)
 export function Entete<T>({ t, cle, children, align, sx, sansFiltre, avant }: { t: Tableau<T>; cle: string; children?: ReactNode; align?: 'left' | 'right' | 'center'; sx?: SxProps<Theme>; sansFiltre?: boolean; avant?: ReactNode }) {
   const c = t.colonne(cle)
   const [ancre, setAncre] = useState<HTMLElement | null>(null)
@@ -163,7 +164,7 @@ export function Entete<T>({ t, cle, children, align, sx, sansFiltre, avant }: { 
   return (
     <TableCell align={align} sortDirection={actif ? t.tri!.sens : false}
       sx={[{ position: 'relative', '&:hover .filtre-colonne, & .filtre-colonne:focus-visible': { opacity: 1 }, '@media (hover: none)': { '& .filtre-colonne': { opacity: 1 } } }, ...(Array.isArray(sx) ? sx : [sx])]}>
-      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, flexDirection: align === 'right' ? 'row-reverse' : 'row', maxWidth: '100%' }}>
+      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, maxWidth: '100%' }}>
         {avant}
         {c.tri === false ? <span>{libelle}</span> : (
           <TableSortLabel active={actif} direction={actif ? t.tri!.sens : t.premierDe(c)} onClick={() => t.trier(cle)} aria-label={`Trier par ${c.libelle}`}
@@ -174,11 +175,9 @@ export function Entete<T>({ t, cle, children, align, sx, sansFiltre, avant }: { 
         {genre && (
           <Tooltip title={filtreActif ? 'Filtre posé' : 'Filtrer'}>
             <IconButton className="filtre-colonne pas-a-l-impression" aria-label={`Filtrer ${c.libelle}`} onClick={(e) => setAncre(e.currentTarget)}
-              // Sur PC, l'entonnoir caché ne prend pas de place : il se pose au bord du titre au survol, et ne prend sa
-              // place dans le titre qu'une fois un filtre posé (la largeur des colonnes ne bouge pas)
-              sx={{ width: { xs: 48, md: 28 }, height: { xs: 48, md: 28 }, my: { xs: -1, md: filtreActif ? -1 : 0 }, color: filtreActif ? 'text.primary' : 'text.secondary',
-                opacity: filtreActif || ancre ? 1 : 0, transition: 'opacity 120ms',
-                ...(!filtreActif && { position: { md: 'absolute' }, top: { md: '50%' }, transform: { md: 'translateY(-50%)' }, [align === 'right' ? 'left' : 'right']: { md: 2 }, bgcolor: { md: 'background.paper' } }) }}>
+              // Sa place est gardée même caché : il apparaît au survol sans faire bouger la largeur des colonnes
+              sx={{ flexShrink: 0, width: { xs: 48, md: 28 }, height: { xs: 48, md: 28 }, my: -1, color: filtreActif ? 'text.primary' : 'text.secondary',
+                opacity: filtreActif || ancre ? 1 : 0, transition: 'opacity 120ms' }}>
               {filtreActif ? <FilterAlt sx={{ fontSize: 18 }} /> : <FilterAltOutlined sx={{ fontSize: 18 }} />}
             </IconButton>
           </Tooltip>
