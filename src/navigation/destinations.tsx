@@ -3,6 +3,8 @@ import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import Storefront from '@mui/icons-material/Storefront'
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import Handshake from '@mui/icons-material/Handshake'
+import StoreMallDirectoryOutlined from '@mui/icons-material/StoreMallDirectoryOutlined'
+import StoreMallDirectory from '@mui/icons-material/StoreMallDirectory'
 import EventNoteOutlined from '@mui/icons-material/EventNoteOutlined'
 import EventNote from '@mui/icons-material/EventNote'
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined'
@@ -35,6 +37,8 @@ import InsightsOutlined from '@mui/icons-material/InsightsOutlined'
 import Insights from '@mui/icons-material/Insights'
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined'
 import MenuBook from '@mui/icons-material/MenuBook'
+import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
+import RocketLaunch from '@mui/icons-material/RocketLaunch'
 
 export interface Destination {
   chemin: string
@@ -58,6 +62,8 @@ export const visites: Destination = { chemin: '/visites', libelle: 'Visites', de
 export const sante: Destination = { chemin: '/plus/sante', libelle: 'Santé du parc', court: 'Santé', description: 'Nine box et évaluation des magasins', icone: <MonitorHeartOutlined />, iconeActive: <MonitorHeart />, sprint: 'Sprint 4' }
 // Carnet du réseau (Joseph, 25/11/2026) : les notes de l'équipe sur tous les magasins du périmètre, jamais le franchisé
 export const carnetReseau: Destination = { chemin: '/carnet', libelle: 'Carnet', description: 'Les notes de l’équipe sur les magasins, ce qui reste à traiter', icone: <MenuBookOutlined />, iconeActive: <MenuBook />, sprint: 'Carnet 25/11' }
+// Déploiements (Joseph, 07/12/2026) : concept 2.0, corners, équipements ; sortis de l'onglet Campagnes d'Animation
+export const deploiements: Destination = { chemin: '/deploiements', libelle: 'Déploiements', description: 'Chantiers du réseau : magasins concernés, étapes, retards et impact', icone: <RocketLaunchOutlined />, iconeActive: <RocketLaunch />, sprint: 'Sprint 21' }
 export const principales: Destination[] = [accueil, magasins, visites, messages, taches, sante]
 
 // Performance (refonte vague 2, Joseph 09/11/2026, 15A) : les chiffres du réseau en une page
@@ -87,7 +93,9 @@ export const simulateursEquipe: Destination = { chemin: '/simulateurs', libelle:
 export const marcheExterieur: Destination = { chemin: '/marche-exterieur', libelle: 'Marché extérieur', court: 'Extérieur', description: 'Repérer les entreprises et prescripteurs autour d’un magasin, bâtir son plan d’action', icone: <HandshakeOutlined />, iconeActive: <Handshake />, sprint: 'Marché extérieur' }
 // Pilotage (Joseph, 17/11/2026, propositions 286 à 292) : rapports, graphes et tableaux croisés sur tous les sujets
 export const pilotageRapports: Destination = { chemin: '/pilotage', libelle: 'Pilotage', court: 'Pilotage', description: 'Rapports, graphes et tableaux croisés sur tous les indicateurs', icone: <InsightsOutlined />, iconeActive: <Insights />, sprint: 'Pilotage' }
-export const secondaires: Destination[] = [demandes, chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, agenda]
+// Concurrence (Joseph, 08/12/2026) : magasins exposés, enseignes concurrentes, repères des estimations de CA
+export const concurrence: Destination = { chemin: '/concurrence', libelle: 'Concurrence', description: 'Concurrents suivis autour des magasins : menaces, enseignes, CA estimé', icone: <StoreMallDirectoryOutlined />, iconeActive: <StoreMallDirectory />, sprint: 'Sprint 22' }
+export const secondaires: Destination[] = [demandes, chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence, agenda]
 export const pourRole = (liste: Destination[], role: string | undefined) => liste.filter((d) => !d.roles || (!!role && d.roles.includes(role)))
 
 // Évolution du parc (Joseph, 23/11/2026) : quitte les onglets de Chiffres pour la rubrique Réseau, sous Visites.
@@ -107,8 +115,8 @@ export function rubriquesMenu(sansParametres?: boolean): Rubrique[] {
   return [
     { titre: 'Mon travail', destinations: [accueil, taches, agenda] },
     // Joseph (17/11/2026) : Réseau = Magasins, Santé du parc, Visites ; les chiffres et outils passent sous Performance
-    { titre: 'Réseau', destinations: [magasins, sante, visites, carnetReseau, ...(sansParametres ? [] : [evolution])] },
-    { titre: 'Performance', destinations: [chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur] },
+    { titre: 'Réseau', destinations: [magasins, sante, visites, carnetReseau, deploiements, ...(sansParametres ? [] : [evolution])] },
+    { titre: 'Performance', destinations: [chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence] },
     { titre: 'Siège', destinations: [infosReseau, demandes] },
     // 309 (Joseph, 18/11/2026) : Équipe et Paramètres visibles dans le menu du Directeur, plus seulement dans le menu du compte
     ...(sansParametres ? [] : [{ titre: 'Réglages', destinations: parametres }]),
@@ -123,9 +131,9 @@ export const menuTelephone = (role: string | undefined) => menuTelephoneRubrique
 // 25/11/2026 : sans Visites ni Carnet (dans la barre du bas) ; l'Agenda y arrive, sous « Mon travail »
 export const menuTelephoneRubriques = (role: string | undefined, sansEvolution = false): Rubrique[] => [
   { titre: 'Mon travail', destinations: pourRole([agenda], role) },
-  { titre: 'Réseau', destinations: pourRole([sante, ...(sansEvolution ? [] : [evolution])], role) },
+  { titre: 'Réseau', destinations: pourRole([sante, deploiements, ...(sansEvolution ? [] : [evolution])], role) },
   { titre: 'Siège', destinations: pourRole([infosReseau, demandes], role) },
-  { titre: 'Performance', destinations: pourRole([chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur], role) },
+  { titre: 'Performance', destinations: pourRole([chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence], role) },
 ].filter((r) => r.destinations.length)
 
 // Espace d'un franchisé : ses magasins seulement, sans Paramètres
@@ -156,7 +164,7 @@ export const plus: Destination = {
 }
 
 export function destinationCourante(pathname: string): Destination {
-  const toutes = [...secondaires, performance, sante, infosReseau, animation, evolution, ...parametres, ...principales.slice(1)]
+  const toutes = [...secondaires, performance, sante, infosReseau, animation, evolution, deploiements, ...parametres, ...principales.slice(1)]
   // Rubriques de Paramètres ouvertes sur leur propre écran
   if (pathname.startsWith('/parametres/charge') || pathname.startsWith('/parametres/donnees')) return parametres[1]
   return toutes.find((d) => pathname.startsWith(d.chemin)) ?? (pathname.startsWith('/plus') || pathname.startsWith('/parametres') ? plus : principales[0])

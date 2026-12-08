@@ -51,7 +51,7 @@ import GridViewOutlined from '@mui/icons-material/GridViewOutlined'
 import { texteSur, styleIntertitre } from '../theme/theme'
 import { PastilleCase, PastilleTendance } from '../components/Sante'
 import { journalDansLeFil, useEditionJournal } from '../components/Journal'
-import { ANCIENNE_NOTE_FRANCHISE, caseDe, couleurTon, criteresAxe, historiqueSante, libelleAncienneNote, libelleAxe, libelleNote, niveauAxe, nineBox, scoreAxe, tendance, tonDe, type Axe, type Ton as TonDeploiement } from '../data/sante'
+import { ANCIENNE_NOTE_FRANCHISE, caseDe, concerne, couleurTon, criteresAxe, historiqueSante, libelleAncienneNote, libelleAxe, libelleNote, niveauAxe, nineBox, scoreAxe, tendance, tonDe, type Axe, type Ton as TonDeploiement } from '../data/sante'
 import { AvecReseau } from '../components/EtatDonnees'
 import { ReaffecterDialog } from '../components/ReaffecterDialog'
 import Snackbar from '@mui/material/Snackbar'
@@ -96,9 +96,10 @@ import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
 import { filRetenu, ongletRetenu, retenirFil, retenirOnglet } from '../lib/ficheMemoire'
 import { SectionExterieur, SectionRedressement } from '../components/ExterieurRedressement'
 import { SectionReunionsMagasin } from '../components/Reunions'
-import { SectionConcurrents } from '../components/Concurrents'
 import { SectionEquipements } from '../components/Equipements'
 import { MarcheExterieur } from '../components/MarcheExterieur'
+import { AnalyseConcurrence } from '../components/AnalyseConcurrence'
+import StoreMallDirectoryOutlined from '@mui/icons-material/StoreMallDirectoryOutlined'
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import { SectionObjectifsPlan } from '../components/PlanAction'
 import { MontrerAuFranchise } from '../components/MontrerAuFranchise'
@@ -118,8 +119,8 @@ const lienAvisGoogle = (nom: string) => `https://www.google.com/search?q=${encod
 // visites et journal ; Chiffres regroupe le suivi face au budget, la santé, les leviers et les saisies (une seule source,
 // la caisse) ; Budget ne garde que les étapes du budget. Les bonnes pratiques sont dans l'Activité (Joseph, 14/11/2026 :
 // plus d'onglet « Ressources » ; anciens liens « ?vue=pratiques » ouverts sur le filtre Bonnes pratiques).
-type VueFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'actions' | 'visites' | 'journal' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'exterieur' | 'pratiques' | 'equipements'
-type OngletFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'exterieur' | 'equipements'
+type VueFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'actions' | 'visites' | 'journal' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'exterieur' | 'concurrence' | 'pratiques' | 'equipements'
+type OngletFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'exterieur' | 'concurrence' | 'equipements'
 const rubriquesFiche: Rubrique<OngletFiche>[] = [
   { vue: 'fiche', libelle: 'Vue d’ensemble', icone: <StorefrontOutlined /> },
   // Joseph (24/11/2026, proposition A) : le carnet de l'équipe, notes en off et comptes rendus, jamais lu par le franchisé
@@ -132,6 +133,8 @@ const rubriquesFiche: Rubrique<OngletFiche>[] = [
   { vue: 'simulateurs', libelle: 'Simulateurs', icone: <CalculateOutlined /> },
   // Joseph (16/11/2026) : plan d'action marché extérieur en 6 étapes, pour l'équipe et le franchisé
   { vue: 'exterieur', libelle: 'Marché extérieur', icone: <HandshakeOutlined /> },
+  // Joseph (08/12/2026) : l'analyse de la concurrence remplace le bloc « Concurrents à 2 km »
+  { vue: 'concurrence', libelle: 'Concurrence', icone: <StoreMallDirectoryOutlined /> },
   // Joseph (13/11/2026) : la nine box du magasin a son onglet, avec son évolution
   // Joseph (17/11/2026) : les déploiements, rangés avec la nine box, se trouvaient mal ; l'onglet les nomme
   { vue: 'ninebox', libelle: 'Nine box', icone: <GridViewOutlined /> },
@@ -143,7 +146,7 @@ const rubriquesFiche: Rubrique<OngletFiche>[] = [
 // Vague 3 (23A) : plus de sous-onglets dans Activité ; les anciennes adresses (actions, visites, journal) ouvrent le fil
 // sur le bon filtre
 const ongletDe = (v: VueFiche): OngletFiche => (v === 'actions' ? 'taches' : v === 'visites' || v === 'journal' || v === 'activite' || v === 'pratiques' ? 'activite' : v)
-const VUES: VueFiche[] = ['fiche', 'carnet', 'activite', 'taches', 'actions', 'visites', 'journal', 'chiffres', 'ninebox', 'budget', 'simulateurs', 'exterieur', 'pratiques', 'equipements']
+const VUES: VueFiche[] = ['fiche', 'carnet', 'activite', 'taches', 'actions', 'visites', 'journal', 'chiffres', 'ninebox', 'budget', 'simulateurs', 'exterieur', 'concurrence', 'pratiques', 'equipements']
 // Anciens liens vers un onglet regroupé : l'onglet qui l'accueille, ouvert sur sa partie
 const anciennesVues: Record<string, VueFiche> = { sante: 'ninebox', campagnes: 'actions', fil: 'journal' }
 const filtreActivite = (v: VueFiche, fil: string | null): FiltreActivite =>
@@ -279,7 +282,6 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
           </Section>
           <Repliee.Provider value>
             <SectionExploitation m={m} />
-            <SectionConcurrents reseau={reseau} m={m} signaler={setConfirmation} />
           </Repliee.Provider>
         </Box>
       </Drawer>
@@ -318,6 +320,7 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
         {vue === 'budget' && <OngletBudget nom={m.nom} mode="budget" />}
         {vue === 'simulateurs' && <OngletBudget nom={m.nom} mode="simulateurs" />}
         {vue === 'exterieur' && <MarcheExterieur key={m.nom} reseau={reseau} m={m} />}
+        {vue === 'concurrence' && <AnalyseConcurrence key={m.nom} reseau={reseau} m={m} />}
         {vue === 'equipements' && <SectionEquipements reseau={reseau} m={m} signaler={setConfirmation} />}
 
         {vue === 'ninebox' && (
@@ -326,7 +329,7 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
                 pour ne plus laisser de vide ; sur téléphone, l'ordre d'avant (nine box, santé, déploiements) */}
             <Box sx={{ display: { xs: 'contents', lg: 'grid' }, gap: 2, minWidth: 0 }}>
               <Box sx={{ minWidth: 0, order: { xs: 1, lg: 0 } }}><GrilleMagasin reseau={reseau} m={m} /></Box>
-              <Box sx={{ minWidth: 0, order: { xs: 3, lg: 0 } }}><SectionDeploiements reseau={reseau} m={m} modifier={() => naviguer(`/infos?vue=deploiements&magasin=${encodeURIComponent(m.nom)}`)} /></Box>
+              <Box sx={{ minWidth: 0, order: { xs: 3, lg: 0 } }}><SectionDeploiements reseau={reseau} m={m} modifier={() => naviguer(`/deploiements?vue=magasins&magasin=${encodeURIComponent(m.nom)}`)} /></Box>
             </Box>
             <Box sx={{ minWidth: 0, order: { xs: 2, lg: 0 } }}><SectionSante reseau={reseau} m={m} modifier={() => naviguer(`/plus/sante?vue=evaluer&magasin=${encodeURIComponent(m.nom)}`)} /></Box>
           </Box>
@@ -540,7 +543,8 @@ const etatsDeploiement: { ton: TonDeploiement | null; titre: string }[] = [
 ]
 
 function SectionDeploiements({ reseau, m, modifier }: { reseau: Reseau; m: Magasin; modifier: () => void }) {
-  const ths = reseau.deploiements.thematiques
+  // Seulement les chantiers qui concernent le magasin (07/12/2026)
+  const ths = reseau.deploiements.thematiques.filter((t) => concerne(t, m.nom))
   const valeurs = reseau.deploiements.valeurs[m.nom] ?? {}
   const groupes = etatsDeploiement.map((g) => ({ ...g, ths: ths.filter((t) => tonDe(t, valeurs[t.id]) === g.ton) })).filter((g) => g.ths.length)
   const n = (ton: TonDeploiement) => groupes.find((g) => g.ton === ton)?.ths.length ?? 0

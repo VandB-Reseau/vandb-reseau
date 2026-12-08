@@ -102,6 +102,8 @@ function Contenu({ reseau }: { reseau: Reseau }) {
   </>
   // Choix 212 : l'ancien onglet « Fil » renvoie à l'Accueil
   if (demandee === 'fil') return <Navigate to="/" replace />
+  // Déploiements (Joseph, 07/12/2026) : leur propre page, entrée du menu
+  if (demandee === 'deploiements' && !franchise) return <Navigate to={`/deploiements?vue=magasins${params.get('magasin') ? `&magasin=${encodeURIComponent(params.get('magasin')!)}` : ''}`} replace />
   const titre = franchise ? (vue === 'communications' ? 'Communications' : 'Bonnes pratiques') : 'Animation'
   return (
     <>

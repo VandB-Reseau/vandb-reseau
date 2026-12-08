@@ -42,12 +42,48 @@ rangée sous son sprint quand le sprint se termine.
   12 mois), un seul graphe ouvertures/sorties (plus de courbe), réalisé et prévu séparés, parc au 31/12 calculé depuis
   les magasins ouverts aujourd'hui, « À venir » rangé par type, 5 dernières années puis tout l'historique, explication
   derrière le (i). Sans migration.
+- Sprint 22 : Pilotage, le tableau du rapport prend le rendu des autres listes (composant commun : titres triables,
+  entonnoir de filtre par colonne, nom du magasin en gras, colonnes de texte à gauche, total caché sous filtre). Sans migration.
 - Sprint 21 : menu qui dit ce qui attend (Visites : magasins pas vus à temps ; Carnet : notes à clore, selon le
   périmètre choisi) ; recherche Ctrl K qui comprend le geste et le magasin tapés ensemble (« visite agde »,
   « carnet sete », « budget sete »). Sans migration.
 - Sprint 21 : menu PC plus lisible (compteurs en bout de ligne, rubriques Siège et Réglages repliées, ouvertes d'un
   clic ou d'elles-mêmes quand on y est) ; tableau des magasins sans colonne coupée (Extérieur affichée seulement si un
   magasin a un CA extérieur). Sans migration.
+- Sprint 21 : **suivi des déploiements** (concept 2.0, corners, équipements). Entrée « Déploiements » du menu (rubrique
+  Réseau), sortie des Campagnes : une carte par chantier (avancement, retards, date visée), fiche du chantier avec ses
+  magasins concernés, étapes datées (prévue, faite) et porteur par magasin, saisie en masse d'une date, planning sur PC,
+  impact sur le CA avant et après la mise en place face aux magasins témoins. La prochaine étape devient une tâche du
+  magasin (« Fait » la date), un retard arrive dans la cloche de son porteur. Un chantier partagé se lit dans l'espace du
+  franchisé. **Migration à passer : 0057** (sans elle, le franchisé ne voit pas les chantiers ; le reste marche).
+- Sprint 22 : concurrence, liste des enseignes complétée (Chope et Compagnie, Orge & Houblon, Beer's Corner,
+  Beer O'Clock, Beers & Co, Inter Caves, Nysa, Le Repaire de Bacchus…, « La Vignerie » devient La Vignery) avec un CA
+  moyen d'une boutique et sa source (annoncé par l'enseigne ou estimé). Les repères déjà saisis par le Directeur ne sont
+  pas écrasés ; une enseigne retirée ne revient pas. Sans migration.
+- Sprint 22 : **analyse de la concurrence**. Le bloc « Concurrents à 2 km » (carte OpenStreetMap, sans réponse le plus
+  souvent) quitte la fiche magasin et la préparation de visite. Nouvel onglet « Concurrence » de la fiche : repérage dans
+  l'Annuaire des entreprises (rayon 2, 5 ou 10 km) en quatre familles (grande distribution, caves indépendantes, caves en
+  réseau reconnues par leur enseigne, bars), distance, CA toujours marqué selon son origine (saisi, moyenne d'une boutique
+  de l'enseigne, publié pour une entreprise à un seul établissement, estimé par l'effectif du site), menace notée sur cinq
+  critères et la proximité, bar « complémentaire », riposte en tâche du magasin. Page « Concurrence » (rubrique
+  Performance) : magasins exposés, enseignes les plus présentes, repères réglés par le Directeur (CA par salarié, CA moyen
+  d'une boutique par enseigne). Marché extérieur : le CA de l'Annuaire est signalé comme celui de toute l'entreprise
+  quand elle a plusieurs sites et ne sert plus au tri ni au conseil ; salariés et CA du site, licenciés et événements par
+  an se saisissent. Sans migration.
+- Sprint 22 : **adhésion des magasins aux déploiements**. Dans la fiche d'un chantier, chaque magasin a son adhésion
+  (Partant, En attente, Réticent), la raison de l'attente, une date cible propre et un commentaire, saisis dans son
+  panneau, lus dans le tableau (ou la ligne sur téléphone) et filtrés par des puces. La date cible du magasin compte
+  pour le retard et la tâche. Jamais lu par le franchisé. Sans migration.
+- Sprint 22 : **concurrence, repérage plus fiable** (Cervoiserie de Castres absente). Recherche dans le cercle du rayon
+  autour du magasin et non plus par codes postaux (une ville dense dépassait les pages lues), appels à l'Annuaire
+  étalés avec un second essai (une page refusée faisait disparaître ses concurrents sans bruit), chaque enseigne du
+  réseau cherchée aussi par son nom quel que soit son code d'activité, et une enseigne reconnue reste « cave en réseau »
+  même déclarée en bar. Limite : une boutique dont l'enseigne n'est pas déclarée à l'INSEE sort sous le nom de sa
+  société, à renommer et ranger à la main. Sans migration.
+- Sprint 22 : **déploiements, filtres dans les colonnes**. Dans la fiche d'un chantier, sur PC, les deux rangées de puces
+  (état, adhésion) laissent la place au tri et à l'entonnoir de chaque colonne, comme les autres tableaux : porteur,
+  étape, prévue le et date cible (par mois), adhésion, statut, avec le nombre de magasins par valeur. Puces gardées sur
+  téléphone (pas de tableau). Sans migration.
 
 ---
 

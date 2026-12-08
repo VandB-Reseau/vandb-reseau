@@ -49,7 +49,7 @@ import { enregistrerExterieur, enregistrerExterieurFranchise } from '../data/cha
 import { chiffresDuMagasin, formatEuros } from '../data/chiffres'
 import {
   CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, SEUIL, TAILLES, actionProposee, axes, chercher, cibleDepuis, codesPostauxAutour, trierParPotentiel, estNotee,
-  libelleCA, libelleCategorie, libelleDistance, nouvelId, ordrePlan, planVide, quadrant, synthese, tachesDuPlan,
+  caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, planVide, quadrant, synthese, tachesDuPlan,
   type Categorie, type Cible, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
 } from '../data/marcheExterieur'
 import type { ActionLibre, Magasin, Reseau } from '../data/modele'
@@ -246,7 +246,7 @@ function EtapeMagasin({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m
 // ── 2 · Repérage ────────────────────────────────────────────────────
 const TRANCHE_COURTE = (t: Trouvee) => t.libelleEffectif.replace(' sur le site', '')
 type EtatRecherche = { etat: 'repos' } | { etat: 'chargement'; fait: number } | { etat: 'pret'; liste: Trouvee[]; echecs: number }
-const CLE_CACHE = 'vandb-reperage-exterieur-3'
+const CLE_CACHE = 'vandb-reperage-exterieur-4'
 const JOURS_CACHE = 30
 function lireCache(cle: string): Trouvee[] | null {
   try {
@@ -283,7 +283,7 @@ function ordonner(l: Trouvee[], o: OrdreReperage): Trouvee[] {
   if (o === 'pertinence') return l
   const x = [...l]
   if (o === 'effectif') return x.sort((a, b) => (b.effectif ?? -1) - (a.effectif ?? -1) || a.distance - b.distance)
-  if (o === 'ca') return x.sort((a, b) => (b.ca?.montant ?? -1) - (a.ca?.montant ?? -1) || a.distance - b.distance)
+  if (o === 'ca') return x.sort((a, b) => (caDuSite(b) ?? -1) - (caDuSite(a) ?? -1) || a.distance - b.distance)
   if (o === 'distance') return x.sort((a, b) => a.distance - b.distance)
   return x.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
 }
@@ -292,7 +292,8 @@ const COLONNES_REPERAGE: ColonneTri<Trouvee>[] = [
   { cle: 'type', libelle: 'Type', valeur: (t) => libelleCategorie(t.categorie) },
   { cle: 'activite', libelle: 'Activité', valeur: (t) => t.activite },
   { cle: 'effectif', libelle: 'Effectif du site', valeur: (t) => t.effectif, filtre: 'nombre', unite: 'salariés', premier: 'desc' },
-  { cle: 'ca', libelle: 'Chiffre d’affaires', valeur: (t) => t.ca?.montant ?? null, nombre: (t) => (t.ca ? t.ca.montant / 1000 : null), filtre: 'nombre', unite: 'k€', premier: 'desc' },
+  // Tri et filtre sur le CA du site seulement : celui de toute l'entreprise (groupe, plusieurs sites) ne dit rien du site (08/12/2026)
+  { cle: 'ca', libelle: 'CA du site', valeur: (t) => caDuSite(t), nombre: (t) => { const v = caDuSite(t); return v === null ? null : v / 1000 }, filtre: 'nombre', unite: 'k€', premier: 'desc' },
   { cle: 'adresse', libelle: 'Adresse', valeur: (t) => t.adresse, filtre: false },
   { cle: 'distance', libelle: 'Distance', valeur: (t) => t.distance, nombre: (t) => t.distance / 1000, filtre: 'nombre', unite: 'km', premier: 'asc' },
 ]
@@ -317,8 +318,10 @@ function TableauReperage({ vues, retenues, basculer, lecture, parId }: { vues: T
                 <TableCell><NomConseil t={x} cible={parId.get(x.id)} /></TableCell>
                 <TableCell><Pastille ton="type">{libelleCategorie(x.categorie)}</Pastille></TableCell>
                 <TableCell>{x.activite}</TableCell>
-                <TableCell sx={{ color: x.effectif === null ? 'text.secondary' : undefined, fontWeight: (x.effectif ?? 0) >= 100 ? 700 : undefined }}>{x.effectif === null ? ['Non publié', x.taille && `entreprise : ${x.taille}`].filter(Boolean).join(' · ') : TRANCHE_COURTE(x)}</TableCell>
-                <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: x.ca ? undefined : 'text.secondary', fontWeight: (x.ca?.montant ?? 0) >= 500_000 ? 700 : undefined }}>{x.ca ? libelleCA(x.ca) : 'Non publié'}</TableCell>
+                <TableCell sx={{ color: x.effectif === null ? 'text.secondary' : undefined, fontWeight: (x.effectif ?? 0) >= 100 ? 700 : undefined }}>{x.effectif === null ? ['Non publié', x.taille && `toute l’entreprise : ${x.taille}`].filter(Boolean).join(' · ') : TRANCHE_COURTE(x)}</TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: x.caDuSite && x.ca ? undefined : 'text.secondary', fontWeight: (caDuSite(x) ?? 0) >= 500_000 ? 700 : undefined }}>
+                  {!x.ca ? 'Non publié' : <>{libelleCA(x.ca)}<Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'normal' }}>{porteeCA(x)}</Typography></>}
+                </TableCell>
                 <TableCell sx={{ color: 'text.secondary' }}>{x.adresse}</TableCell>
                 <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{libelleDistance(x.distance)}</TableCell>
               </TableRow>
@@ -433,7 +436,7 @@ function EtapeReperage({ m, plan, changer, lecture, par, le }: { m: Magasin; pla
                   <Checkbox checked={retenues.has(t.id)} onChange={() => basculer(t)} disabled={lecture} slotProps={{ input: { 'aria-label': `Retenir ${t.nom}` } }} sx={{ width: 48, height: 48 }} />
                   <Box sx={{ minWidth: 0 }}>
                     <NomConseil t={t} cible={parId.get(t.id)} />
-                    <Typography variant="body2" color="text.secondary">{[libelleCategorie(t.categorie), t.activite, t.effectif === null ? 'effectif non publié' : TRANCHE_COURTE(t), t.ca && `CA ${libelleCA(t.ca)}`, libelleDistance(t.distance)].filter(Boolean).join(' · ')}</Typography>
+                    <Typography variant="body2" color="text.secondary">{[libelleCategorie(t.categorie), t.activite, t.effectif === null ? 'effectif du site non publié' : TRANCHE_COURTE(t), t.ca && `CA ${libelleCA(t.ca)}, ${porteeCA(t)}`, libelleDistance(t.distance)].filter(Boolean).join(' · ')}</Typography>
                   </Box>
                 </Box>
               ))}
@@ -460,13 +463,13 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
       ) : surPC ? (
         <TableContainer>
           <Table size="small" aria-label="Mes cibles">
-            <TableHead><TableRow><TableCell>Cible</TableCell><TableCell>Type</TableCell><TableCell align="right">Salariés, licenciés</TableCell><TableCell>Contact</TableCell><TableCell align="right">Distance</TableCell><TableCell>Diagnostic</TableCell><TableCell /></TableRow></TableHead>
+            <TableHead><TableRow><TableCell>Cible</TableCell><TableCell>Type</TableCell><TableCell align="right">Taille</TableCell><TableCell>Contact</TableCell><TableCell align="right">Distance</TableCell><TableCell>Diagnostic</TableCell><TableCell /></TableRow></TableHead>
             <TableBody>
               {plan.cibles.map((c) => (
                 <TableRow key={c.id} hover>
                   <TableCell><Typography sx={{ fontWeight: 600 }}>{c.nom}</Typography><Typography variant="body2" color="text.secondary">{c.detail}</Typography>{c.contrat && <Box sx={{ mt: 0.5 }}><Contrat c={c} /></Box>}</TableCell>
                   <TableCell><Pastille ton="type">{libelleCategorie(c.categorie)}</Pastille></TableCell>
-                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{c.membres !== null ? formatNombre(c.membres) : <Typography component="span" variant="body2" color="text.secondary">À compléter</Typography>}</TableCell>
+                  <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{tailleCible(c).length ? tailleCible(c).map((l) => <Typography key={l} variant="body2">{l}</Typography>) : <Typography component="span" variant="body2" color="text.secondary">{`${libelleMembres(c.categorie)} à compléter`}</Typography>}</TableCell>
                   <TableCell>{c.contact || <Typography component="span" variant="body2" color="text.secondary">À compléter</Typography>}</TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{libelleDistance(c.distance)}</TableCell>
                   <TableCell><Pastille ton={tonQuadrant(quadrant(c))}>{libelleQuadrant(quadrant(c))}</Pastille></TableCell>
@@ -482,7 +485,7 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
             <Box component="li" key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600 }}>{c.nom}</Typography>
-                <Typography variant="body2" color="text.secondary">{[libelleCategorie(c.categorie), c.membres !== null ? `${formatNombre(c.membres)} membres ou salariés` : '', c.contact, libelleDistance(c.distance)].filter(Boolean).join(' · ')}</Typography>
+                <Typography variant="body2" color="text.secondary">{[libelleCategorie(c.categorie), ...tailleCible(c), c.contact, libelleDistance(c.distance)].filter(Boolean).join(' · ')}</Typography>
                 {c.contrat && <Box sx={{ mt: 0.5 }}><Contrat c={c} /></Box>}
               </Box>
               {!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
@@ -496,25 +499,38 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
   )
 }
 
+// Taille saisie d'une cible (Joseph, 08/12/2026) : salariés du site et CA du site, ou licenciés et événements par an
+function tailleCible(c: Cible): string[] {
+  return [
+    c.membres !== null && `${formatNombre(c.membres)} ${uniteMembres(c.categorie, c.membres)}`,
+    c.evenements !== null && `${formatNombre(c.evenements)} événement${c.evenements > 1 ? 's' : ''} par an`,
+    c.caSite !== null && `CA du site ${formatEuros(c.caSite)} HT`,
+  ].filter((x): x is string => !!x)
+}
+
 // Cible déjà sous contrat (Joseph, 17/11/2026) : visible du coach au repérage, aux cibles et au plan
 function Contrat({ c }: { c: Pick<Cible, 'contrat'> }) {
   if (!c.contrat) return null
   return <Pastille ton="vert">{['Contrat en cours', c.contrat.ca !== null && `${formatEuros(c.contrat.ca)} HT par an`, !c.contrat.ecrit && 'non écrit'].filter(Boolean).join(' · ')}</Pastille>
 }
 
+const entier = (v: string) => (v.trim() && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : null)
 function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: Cible | null; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; par: string; le: string; onFermer: (msg?: string) => void }) {
   const [nom, setNom] = useState(c?.nom ?? '')
   const [categorie, setCategorie] = useState<Categorie>(c?.categorie ?? 'club')
   const [detail, setDetail] = useState(c?.detail ?? '')
   const [contact, setContact] = useState(c?.contact ?? '')
   const [membres, setMembres] = useState(c?.membres != null ? String(c.membres) : '')
+  const [evenements, setEvenements] = useState(c?.evenements != null ? String(c.evenements) : '')
+  const [caSite, setCaSite] = useState(c?.caSite != null ? String(c.caSite) : '')
   const [enContrat, setEnContrat] = useState(!!c?.contrat)
   const [caContrat, setCaContrat] = useState(c?.contrat?.ca != null ? String(c.contrat.ca) : '')
   const [ecrit, setEcrit] = useState(!!c?.contrat?.ecrit)
   const enregistrer = async () => {
-    const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', contact: '', membres: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
+    const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
     const ca = caContrat.trim() ? Number(caContrat.replace(',', '.')) : NaN
-    const ligne: Cible = { ...base, contrat: enContrat ? { ca: Number.isFinite(ca) && ca >= 0 ? Math.round(ca) : null, ecrit } : null, nom: nom.trim().slice(0, 160), categorie, detail: detail.trim().slice(0, 200), contact: contact.trim().slice(0, 200), membres: membres.trim() && Number.isFinite(Number(membres)) && Number(membres) >= 0 ? Math.round(Number(membres)) : null }
+    const ligne: Cible = { ...base, contrat: enContrat ? { ca: Number.isFinite(ca) && ca >= 0 ? Math.round(ca) : null, ecrit } : null, nom: nom.trim().slice(0, 160), categorie, detail: detail.trim().slice(0, 200), contact: contact.trim().slice(0, 200), membres: entier(membres),
+      evenements: categorie === 'association' || categorie === 'club' ? entier(evenements) : null, caSite: categorie === 'association' || categorie === 'club' ? null : entier(caSite) }
     changer({ ...plan, cibles: c ? plan.cibles.map((x) => (x.id === c.id ? ligne : x)) : [...plan.cibles, ligne] }, true)
     return c ? 'Cible enregistrée.' : 'Cible ajoutée.'
   }
@@ -527,7 +543,11 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
         {CATEGORIES.map((x) => <MenuItem key={x.cle} value={x.cle} sx={{ minHeight: 48 }}>{x.libelle}</MenuItem>)}
       </TextField>
       <TextField label="Activité, taille" value={detail} onChange={(e) => setDetail(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
-      <TextField label="Salariés, licenciés ou adhérents" value={membres} onChange={(e) => setMembres(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 7 } }} />
+      <TextField label={libelleMembres(categorie)} value={membres} onChange={(e) => setMembres(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 7 } }}
+        helperText={categorie === 'association' || categorie === 'club' ? undefined : 'Celui du site, pas de toute l’entreprise ni du groupe'} />
+      {categorie === 'association' || categorie === 'club'
+        ? <TextField label="Événements par an" value={evenements} onChange={(e) => setEvenements(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }} />
+        : <TextField label="CA du site (€ HT par an)" value={caSite} onChange={(e) => setCaSite(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 11 } }} />}
       <TextField label="Contact (nom, téléphone, email)" value={contact} onChange={(e) => setContact(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
       <FormControlLabel control={<Switch checked={enContrat} onChange={(e) => setEnContrat(e.target.checked)} />} label="Contrat en cours" sx={{ minHeight: 48, ml: 0 }} />
       {enContrat && <>

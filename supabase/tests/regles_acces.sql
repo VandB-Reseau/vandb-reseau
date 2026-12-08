@@ -1348,3 +1348,33 @@ SELECT pg_temp.attendre('Échange : toujours pas de réaction sur un appel', pg_
 RESET ROLE;
 RESET request.jwt.claim.sub;
 DELETE FROM public.visits WHERE notes = 'Appel Nice confidentiel';
+
+-- Déploiements partagés avec le franchisé (0057, Joseph 07/12/2026) : seulement les chantiers partagés qui concernent
+-- son magasin, sans la liste des autres magasins, et l'avancement de son magasin seulement
+\ir ../migrations/0057_deploiements_chantiers.sql
+\ir ../migrations/0057_deploiements_chantiers.sql
+SELECT pg_temp.attendre('Journal : 0057 notée', (SELECT count(*) FROM public.journal_migrations WHERE numero = '0057'), 1);
+INSERT INTO public.app_config (key, value) VALUES ('deploiements', '{"thematiques":[{"id":"c20","libelle":"Concept 2.0","franchise":true,"magasins":["Lille","Nice"],"options":[]},{"id":"secret","libelle":"Chantier interne","options":[]},{"id":"sud","libelle":"Corner sud","franchise":true,"magasins":["Nice"],"options":[]}]}')
+ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+INSERT INTO public.suivi_magasins (store_name, cle, valeur) VALUES
+  ('Lille', 'deploiements', '{"valeurs":{"c20":"En cours","secret":"Oui"},"etapes":{"c20":{"e1":{"prevu":"2026-12-01"}},"secret":{"e1":{"prevu":"2026-12-02"}}},"porteurs":{"c20":"Coach Lille"}}'),
+  ('Nice', 'deploiements', '{"valeurs":{"c20":"Fait"},"etapes":{"c20":{"e1":{"fait":"2026-11-01"}}}}')
+ON CONFLICT (store_name, cle) DO UPDATE SET valeur = excluded.valeur;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Déploiements : le franchisé lit le chantier partagé de son magasin', jsonb_array_length(public.animation_franchise()->'deploiements'->'chantiers'), 1);
+SELECT pg_temp.attendre('Déploiements : jamais la liste des magasins concernés', (public.animation_franchise()->'deploiements'->'chantiers'->0 ? 'magasins')::int, 0);
+SELECT pg_temp.attendre('Déploiements : il lit les étapes de son magasin', (public.animation_franchise()->'deploiements'->'magasins'->'Lille'->'etapes' ? 'c20')::int, 1);
+SELECT pg_temp.attendre('Déploiements : jamais un chantier non partagé', position('secret' IN (public.animation_franchise()->'deploiements')::text), 0);
+SELECT pg_temp.attendre('Déploiements : jamais un autre magasin', (SELECT count(*) FROM jsonb_object_keys(public.animation_franchise()->'deploiements'->'magasins') k WHERE k = 'Nice'), 0);
+SELECT pg_temp.attendre('Déploiements : pas d''écriture directe par le franchisé',
+  pg_temp.refuse('INSERT INTO public.suivi_magasins (store_name, cle, valeur) VALUES (''Lille'', ''deploiements'', ''{}'') ON CONFLICT (store_name, cle) DO UPDATE SET valeur = excluded.valeur'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Déploiements : l''équipe n''appelle pas animation_franchise', pg_temp.refuse('SELECT public.animation_franchise()'), 1);
+SELECT pg_temp.attendre('Déploiements : le Coach date une étape sur son magasin',
+  pg_temp.refuse('UPDATE public.suivi_magasins SET valeur = valeur || ''{"porteurs":{"c20":"Moi"}}'' WHERE store_name = ''Lille'' AND cle = ''deploiements'''), 0);
+UPDATE public.app_config SET value = '{}' WHERE key = 'deploiements';
+RESET ROLE;
+RESET request.jwt.claim.sub;
+SELECT pg_temp.attendre('Déploiements : le Coach ne modifie pas les chantiers', jsonb_array_length(public.json_sur((SELECT value FROM public.app_config WHERE key = 'deploiements'))->'thematiques'), 3);
+DELETE FROM public.suivi_magasins WHERE cle = 'deploiements' AND store_name IN ('Lille', 'Nice');

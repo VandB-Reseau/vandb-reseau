@@ -9,9 +9,9 @@ import { normaliserInterlocuteurs } from './demandes'
 import { renommerAccesCoach } from './accesEquipe'
 import { supabase } from '../lib/supabase'
 import { construireReseau, type DonneesBrutes, type Parametres } from './construction'
-import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
+import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type DatesEtape, type AdhesionChantier, type Ton, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
 import type { ActionLibre, ActionPlan, Coach, ResponsableRegional, StatutTache, Evenement, Situation, Figure, NoteMagasin, PreparationVisite, Reseau, SuiviOuverture, Topographie, Visite } from './modele'
-import { normaliserConcurrence, suiviEstVide, suiviVide, type ListeLue, type SuiviConcurrence } from './concurrence'
+import { normaliserConcurrence, normaliserReperes, type AnalyseConcurrence, type Reperes as ReperesConcurrence } from './concurrence'
 import { normaliserObjectifs, type Objectif } from './objectifs'
 import { normaliserPlans, type Priorite } from './planAction'
 import { normaliserMots } from './motFranchise'
@@ -91,7 +91,7 @@ type LuConfig = { data: { key: string; value: unknown }[] | null; error: { messa
 interface Lectures { config: LuConfig; surcharges: Lu; affectations: Lu; coachs: Lu; recrues: Lu; visites: Tout; evenements: Lu; finances: Tout; suivi: Tout; regions: Lu; fiches: Tout; fermes: boolean }
 type Partie = keyof Lectures
 
-const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins']
+const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins', 'concurrence_reperes']
 const SUIVI = 'store_name,cle,valeur'
 const lectures: { [P in Partie]: () => Promise<Lectures[P]> } = {
   config: async () => await supabase.from('app_config').select('key,value').in('key', CLES_CONFIG) as LuConfig,
@@ -225,6 +225,7 @@ export function assemblerReseau(tables: Tables, jour = new Date().toISOString().
   reseau.preparations = json<Record<string, PreparationVisite>>(cle('preparations_visites'), {})
   reseau.ouvertures = normaliserOuvertures(json<unknown>(cle('ouvertures_magasins'), {}))
   reseau.concurrence = normaliserConcurrence(json<unknown>(cle('concurrents_magasins'), {}))
+  reseau.reperesConcurrence = normaliserReperes(json<unknown>(cle('concurrence_reperes'), null))
   reseau.objectifs = normaliserObjectifs(json<unknown>(cle('objectifs_magasins'), {}))
   reseau.plans = normaliserPlans(json<unknown>(cle('plans_magasins'), {}))
   reseau.rituels = normaliserRituels(json<unknown>(cle('rituels'), null))
@@ -247,7 +248,7 @@ export function assemblerReseau(tables: Tables, jour = new Date().toISOString().
   const brut = params as Record<string, unknown>
   reseau.delaisVisite = Object.fromEntries(Object.entries(delaisVisiteParDefaut).map(([k, d]) => [k, Number(brut[`alerteVisite_${k}`]) > 0 ? Number(brut[`alerteVisite_${k}`]) : d]))
   const dep = json<Partial<Deploiements>>(cle('deploiements'), {})
-  reseau.deploiements = { thematiques: dep.thematiques?.length ? dep.thematiques : thematiquesParDefaut, valeurs: dep.valeurs ?? {}, journal: dep.journal ?? {} }
+  reseau.deploiements = { thematiques: dep.thematiques?.length ? dep.thematiques : thematiquesParDefaut, valeurs: dep.valeurs ?? {}, journal: dep.journal ?? {}, etapes: dep.etapes ?? {}, porteurs: dep.porteurs ?? {}, adhesions: dep.adhesions ?? {} }
   type L = Ligne
   const t = (v: unknown) => (v === null || v === undefined ? '' : String(v))
   reseau.visites = (visites as L[]).map((v) => ({
@@ -1144,7 +1145,7 @@ function modifierDeploiements(changer: (d: Deploiements) => void) {
   return enFile(async () => {
     const lu = await lireSuivi<Partial<Deploiements>>('deploiements', {})
     const { valeur } = lu
-    const d: Deploiements = { thematiques: valeur.thematiques?.length ? valeur.thematiques : thematiquesParDefaut, valeurs: valeur.valeurs ?? {}, journal: valeur.journal ?? {} }
+    const d: Deploiements = { thematiques: valeur.thematiques?.length ? valeur.thematiques : thematiquesParDefaut, valeurs: valeur.valeurs ?? {}, journal: valeur.journal ?? {}, etapes: valeur.etapes ?? {}, porteurs: valeur.porteurs ?? {}, adhesions: valeur.adhesions ?? {} }
     changer(d)
     await ecrireSuivi('deploiements', d, lu)
   })
@@ -1176,6 +1177,74 @@ export async function enregistrerThematiques(thematiques: Thematique[]) {
     const ids = new Set(thematiques.map((t) => t.id))
     for (const m of Object.keys(d.valeurs)) for (const k of Object.keys(d.valeurs[m])) if (!ids.has(k)) delete d.valeurs[m][k]
     for (const m of Object.keys(d.journal ?? {})) d.journal![m] = d.journal![m].filter((c) => ids.has(c.thematique))
+    for (const parM of [d.etapes ?? {}, d.porteurs ?? {}, d.adhesions ?? {}] as Record<string, Record<string, unknown>>[]) for (const m of Object.keys(parM)) for (const k of Object.keys(parM[m])) if (!ids.has(k)) delete parM[m][k]
+  })
+}
+
+// ── Chantiers de déploiement (Joseph, 07/12/2026) ──
+// Un chantier ajouté, modifié ou supprimé (Directeur seul : partie commune d'app_config) ; les autres ne changent pas
+export function enregistrerChantier(id: string, chantier: Thematique | null) {
+  return modifierDeploiements((d) => {
+    const i = d.thematiques.findIndex((t) => t.id === id)
+    if (!chantier) {
+      d.thematiques = d.thematiques.filter((t) => t.id !== id)
+      for (const m of Object.keys(d.valeurs)) delete d.valeurs[m][id]
+      for (const m of Object.keys(d.journal ?? {})) d.journal![m] = d.journal![m].filter((c) => c.thematique !== id)
+      for (const parM of [d.etapes ?? {}, d.porteurs ?? {}, d.adhesions ?? {}] as Record<string, Record<string, unknown>>[]) for (const m of Object.keys(parM)) delete parM[m][id]
+      return
+    }
+    if (i >= 0) d.thematiques[i] = chantier
+    else d.thematiques.push(chantier)
+  })
+}
+
+// Étapes datées et porteur d'un chantier dans un magasin (équipe du magasin). Quand le chantier a des étapes, son état
+// suit : toutes faites = premier état « fait » ; au moins une faite = premier état « en partie », s'il y en a un.
+export function enregistrerAvancement(lot: { magasin: string; chantier: string; etapes?: Record<string, DatesEtape>; porteur?: string; adhesion?: AdhesionChantier }[], jour: string) {
+  return modifierDeploiements((d) => {
+    const etats: { magasin: string; thematique: string; etat: string; date: string }[] = []
+    for (const l of lot) {
+      const t = d.thematiques.find((x) => x.id === l.chantier)
+      if (!t) continue
+      if (l.etapes) {
+        const propres = Object.fromEntries(Object.entries(l.etapes).map(([k, v]) => [k, { ...(v.prevu ? { prevu: v.prevu } : {}), ...(v.fait ? { fait: v.fait } : {}) }]).filter(([, v]) => Object.keys(v).length))
+        const parM = ((d.etapes ??= {})[l.magasin] ??= {})
+        if (Object.keys(propres).length) parM[l.chantier] = propres
+        else delete parM[l.chantier]
+        if (!Object.keys(parM).length) delete d.etapes[l.magasin]
+        const liste = t.etapes ?? []
+        if (liste.length) {
+          const faites = liste.filter((e) => propres[e.id]?.fait).length
+          const ton: Ton | null = faites === liste.length ? 'positif' : faites > 0 ? 'partiel' : null
+          const etat = ton ? t.options.find((o) => o.ton === ton)?.libelle : undefined
+          // Daté du dernier jour fait : c'est la date de mise en place, lue par l'impact sur le chiffre
+          const date = liste.map((e) => propres[e.id]?.fait ?? '').filter((x) => x && x <= jour).sort().at(-1) || jour
+          if (etat && d.valeurs[l.magasin]?.[l.chantier] !== etat) etats.push({ magasin: l.magasin, thematique: l.chantier, etat, date })
+        }
+      }
+      if (l.porteur !== undefined) {
+        const parM = ((d.porteurs ??= {})[l.magasin] ??= {})
+        if (l.porteur.trim()) parM[l.chantier] = l.porteur.trim()
+        else delete parM[l.chantier]
+        if (!Object.keys(parM).length) delete d.porteurs[l.magasin]
+      }
+      if (l.adhesion !== undefined) {
+        // Adhésion, raison, date cible et commentaire : champs vides retirés, datés du jour de la saisie
+        const a = l.adhesion
+        const propre: AdhesionChantier = Object.fromEntries(Object.entries({ adhesion: a.adhesion, raison: a.adhesion === 'partant' ? '' : a.raison?.trim(), cible: a.cible, commentaire: a.commentaire?.trim() }).filter(([, v]) => v)) as AdhesionChantier
+        const parM = ((d.adhesions ??= {})[l.magasin] ??= {})
+        const avant = parM[l.chantier]
+        const memes = JSON.stringify({ ...avant, le: undefined }) === JSON.stringify({ ...propre, le: undefined })
+        if (Object.keys(propre).length) parM[l.chantier] = memes && avant ? avant : { ...propre, le: jour }
+        else delete parM[l.chantier]
+        if (!Object.keys(parM).length) delete d.adhesions[l.magasin]
+      }
+    }
+    // Même règle que la saisie de l'état : un changement daté par jour
+    for (const e of etats) {
+      d.journal![e.magasin] = [...(d.journal![e.magasin] ?? []).filter((c) => !(c.date === e.date && c.thematique === e.thematique)), { date: e.date, thematique: e.thematique, etat: e.etat }].sort((a, b) => a.date.localeCompare(b.date))
+      d.valeurs[e.magasin] = { ...(d.valeurs[e.magasin] ?? {}), [e.thematique]: e.etat }
+    }
   })
 }
 
@@ -1252,26 +1321,20 @@ export function enregistrerOuverture(magasin: string, suivi: SuiviOuverture | nu
   })
 }
 
-// Concurrents notés par l'équipe autour d'un magasin (sprint 27, F3, 0038)
-export function enregistrerConcurrence(magasin: string, suivi: SuiviConcurrence) {
+// Analyse de la concurrence d'un magasin (08/12/2026), rubrique « concurrence » (0038, équipe seule) : objet entier réécrit
+export function enregistrerConcurrence(magasin: string, analyse: AnalyseConcurrence) {
   return enFile(async () => {
-    const lu = await lireSuivi<Record<string, SuiviConcurrence>>('concurrents_magasins', {})
+    const lu = await lireSuivi<Record<string, unknown>>('concurrents_magasins', {})
     const { valeur } = lu
-    // La liste lue sur la carte est gardée telle quelle quand l'écran n'en avait pas encore connaissance
-    const complet = { ...suivi, ...(suivi.lus ?? valeur[magasin]?.lus ? { lus: suivi.lus ?? valeur[magasin]?.lus } : {}) }
-    if (suiviEstVide(complet)) delete valeur[magasin]
-    else valeur[magasin] = complet
+    if (analyse.concurrents.length) valeur[magasin] = analyse
+    else delete valeur[magasin]
     await ecrireSuivi('concurrents_magasins', valeur, lu)
   })
 }
-// Liste des commerces lue sur la carte, partagée avec toute l'équipe (15/11/2026) ; le reste du suivi n'est pas touché
-export function enregistrerListeLue(magasin: string, lus: ListeLue) {
-  return enFile(async () => {
-    const lu = await lireSuivi<Record<string, SuiviConcurrence>>('concurrents_magasins', {})
-    const { valeur } = lu
-    valeur[magasin] = { ...(valeur[magasin] ?? suiviVide()), lus }
-    await ecrireSuivi('concurrents_magasins', valeur, lu)
-  })
+// Repères de la concurrence (CA par salarié, enseignes et leur CA moyen par boutique), réglés par le Directeur
+export async function enregistrerReperesConcurrence(r: ReperesConcurrence) {
+  const { existe } = await lireCle<unknown>('concurrence_reperes', null)
+  await ecrireCle('concurrence_reperes', r, existe)
 }
 
 // Objectifs chiffrés d'un magasin (refonte vague 3, 26A, 0042) : la liste entière du magasin est réécrite

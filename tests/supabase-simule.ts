@@ -540,7 +540,15 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         const lire = (k: string) => (configEcrite.has(k) ? JSON.parse(configEcrite.get(k)!) : undefined)
         const rubrique = (r: string) => Object.fromEntries(suiviCourant.filter((l) => l.cle === r && (acces.magasins ?? []).includes(l.store_name)).map((l) => [l.store_name, l.valeur]))
         // Équipements du magasin, en lecture seule (script 0046_equipements_magasins.sql)
-        return route.fulfill({ json: { temps_forts: lire('temps_forts') ?? [], parcours_integration: lire('parcours_integration') ?? null, integration: rubrique('integration'), equipements: rubrique('equipements'), operations: rubrique('operations'), exterieur: rubrique('exterieur') } })
+        // Déploiements partagés (0057) : chantiers « franchise » qui concernent ses magasins, sans la liste des magasins
+        const mesMag = acces.magasins ?? []
+        const chantiers = ((lire('deploiements')?.thematiques ?? []) as Record<string, unknown>[])
+          .filter((t) => t.franchise === true && (!Array.isArray(t.magasins) || (t.magasins as string[]).some((m) => mesMag.includes(m))))
+          .map(({ magasins: _m, ...t }) => t)
+        const ids = new Set(chantiers.map((t) => String(t.id)))
+        const garder = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).filter(([k]) => ids.has(k)))
+        const deploiements = { chantiers, magasins: Object.fromEntries(Object.entries(rubrique('deploiements')).map(([m, v]) => { const x = v as Record<string, unknown>; return [m, { valeurs: garder(x.valeurs), etapes: garder(x.etapes), porteurs: garder(x.porteurs) }] })) }
+        return route.fulfill({ json: { temps_forts: lire('temps_forts') ?? [], parcours_integration: lire('parcours_integration') ?? null, integration: rubrique('integration'), equipements: rubrique('equipements'), operations: rubrique('operations'), exterieur: rubrique('exterieur'), deploiements } })
       }
       if (['communications', 'publier_communication', 'supprimer_communication', 'basculer_pouce_communication', 'commenter_communication', 'supprimer_commentaire_communication', 'lectures_communications', 'lire_communications', 'a_la_une', 'mettre_a_la_une', 'connaissances', 'prendre_connaissance', 'demander_connaissance'].includes(fn)) {
         if (options.communications === null) return absente()

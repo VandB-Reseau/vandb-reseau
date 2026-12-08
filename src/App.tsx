@@ -52,6 +52,7 @@ const chargeurs = {
   personnes: () => import('./pages/FichePersonne'),
   visites: () => import('./pages/Visites').then((m) => ({ default: m.Visites })),
   carnet: () => import('./pages/CarnetReseau').then((m) => ({ default: m.CarnetReseau })),
+  deploiements: () => import('./pages/Deploiements').then((m) => ({ default: m.Deploiements })),
   agenda: () => import('./pages/Agenda').then((m) => ({ default: m.Agenda })),
   sante: () => import('./pages/SanteParc').then((m) => ({ default: m.SanteParc })),
   echanges: () => import('./pages/Echanges'),
@@ -67,6 +68,7 @@ const pilotage = () => import('./pilotage/Pilotage')
 const PagesBudgets = chargementDiffere(() => pilotage().then((m) => ({ default: m.PagesBudgets })))
 const PageSimulateurs = chargementDiffere(() => pilotage().then((m) => ({ default: m.PageSimulateurs })))
 const PagePilotage = chargementDiffere(() => import('./pages/PilotageRapports').then((m) => ({ default: m.PilotageRapports })))
+const PageConcurrence = chargementDiffere(() => import('./pages/Concurrence').then((m) => ({ default: m.PageConcurrence })))
 const PageMarcheExterieur = chargementDiffere(() => import('./pages/MarcheExterieurEquipe').then((m) => ({ default: m.PageMarcheExterieur })))
 const ExterieurFranchise = chargementDiffere(() => espace().then((m) => ({ default: m.ExterieurFranchise })))
 const SelonControleGestion = chargementDiffere(() => import('./pilotage/ControleGestion').then((m) => ({ default: m.SelonControleGestion })))
@@ -88,6 +90,7 @@ const FicheDirecteur = chargementDiffere(() => chargeurs.personnes().then((m) =>
 const FicheFranchise = chargementDiffere(() => chargeurs.personnes().then((m) => ({ default: m.FicheFranchise })))
 const Visites = chargementDiffere(chargeurs.visites)
 const CarnetReseau = chargementDiffere(chargeurs.carnet)
+const Deploiements = chargementDiffere(chargeurs.deploiements)
 const Agenda = chargementDiffere(chargeurs.agenda)
 const SanteParc = chargementDiffere(chargeurs.sante)
 const Echanges = chargementDiffere(() => chargeurs.echanges().then((m) => ({ default: m.Echanges })))
@@ -176,6 +179,7 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
         <Route path="/parametres/franchises" element={<Navigate to="/equipe?vue=franchises" replace />} />
         <Route path="/visites" element={<Visites />} />
         <Route path="/carnet" element={<CarnetReseau />} />
+        <Route path="/deploiements" element={<Deploiements />} />
         <Route path="/echanges" element={<Echanges />} />
         <Route path="/taches" element={<PageTaches />} />
         <Route path="/demandes" element={<PageDemandes />} />
@@ -201,6 +205,7 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
         <Route path="/budgets/*" element={<PagesBudgets />} />
         <Route path="/simulateurs" element={<PageSimulateurs />} />
         <Route path="/marche-exterieur" element={<PageMarcheExterieur />} />
+        <Route path="/concurrence" element={<PageConcurrence />} />
         <Route path="/pilotage" element={<PagePilotage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

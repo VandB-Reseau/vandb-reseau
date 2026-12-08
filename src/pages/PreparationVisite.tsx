@@ -19,7 +19,7 @@ import { caseDe } from '../data/sante'
 import { anneeDe, libellePasVu, lienCompteRendu, suiviRythme } from '../data/visites'
 import { preparationDe } from '../data/semaine'
 import { avancement, formatIndicateur, libelleAvancement, objectifsDu, phraseObjectif } from '../data/objectifs'
-import { actionsDuMagasin, echeanceDate, enRetard } from '../data/actions'
+import { actionsDuMagasin, tacheLue, echeanceDate, enRetard } from '../data/actions'
 import { campagnesDuMagasin } from '../data/campagnes'
 import { associesEnPlace } from '../data/associes'
 import { ecarts } from '../data/grilles'
@@ -27,7 +27,6 @@ import { horodatage, messagesDu } from '../data/messagerie'
 import { useMessagerie } from '../data/MessagerieContext'
 import { chargerReperesEquipe, type IndicateurRepere, type Reperes } from '../data/espaceFranchise'
 import { motDe, partiesMot, prochaineVisite } from '../data/motFranchise'
-import { libelleDistance, lignesConcurrents, suiviVide, useCommercesProches } from '../data/concurrence'
 import { styleChiffre } from '../theme/theme'
 
 // Fiche avant visite : tout ce qu'il faut savoir d'un magasin sur une page, lisible au téléphone
@@ -112,21 +111,6 @@ function MotDuFranchise({ reseau, m }: { reseau: Reseau; m: Magasin }) {
   )
 }
 
-// Concurrents à moins de 2 km (sprint 27, F3) : les six plus proches, puis ceux ajoutés par l'équipe
-function Concurrents({ reseau, m }: { reseau: Reseau; m: Magasin }) {
-  const suivi = reseau.concurrence[m.nom] ?? suiviVide()
-  const { commerces } = useCommercesProches(m, suivi.lus)
-  const lignes = lignesConcurrents(commerces.etat === 'pret' ? commerces.liste : [], suivi)
-  const vus = [...lignes.filter((l) => !l.ajoute).slice(0, 6), ...lignes.filter((l) => l.ajoute)]
-  if (!vus.length) return <Vide>{commerces.etat === 'chargement' ? 'Recherche des commerces alentour…' : 'Aucun concurrent connu à moins de 2 km.'}</Vide>
-  return (
-    <Box component="table" sx={tableau} aria-label="Concurrents à 2 km">
-      <thead><tr><th>Commerce</th><th>Note</th><th className="nombre">Distance</th></tr></thead>
-      <tbody>{vus.map((l) => <tr key={l.id}><td><strong>{l.nom}</strong>{l.detail ? <><br />{l.detail}</> : null}</td><td>{l.note}</td><td className="nombre" style={{ whiteSpace: 'nowrap' }}>{l.distance === null ? '' : libelleDistance(l.distance)}</td></tr>)}</tbody>
-    </Box>
-  )
-}
-
 function Reperes({ reseau, m, r }: { reseau: Reseau; m: Magasin; r: Reperes | null | undefined }) {
   if (r === undefined) return <Vide>Chargement des repères…</Vide>
   const indicateurs = r ? ordreReperes.filter((i) => r.indicateurs[i]) : []
@@ -168,7 +152,7 @@ export function Fiche({ reseau, m, integre = false }: { reseau: Reseau; m: Magas
   const preparation = preparationDe(reseau, m.nom)
   const c = caseDe(reseau.evaluations[m.nom])
   const associes = associesEnPlace(reseau, m).map((a) => a.nom)
-  const actions = actionsDuMagasin(reseau, m.nom).filter((x) => !x.a.faite && !x.campagne)
+  const actions = actionsDuMagasin(reseau, m.nom).filter((x) => !x.a.faite && !tacheLue(x))
     .sort((x, y) => Number(enRetard(y.a, reseau.jour)) - Number(enRetard(x.a, reseau.jour)) || (echeanceDate(x.a) || '9999').localeCompare(echeanceDate(y.a) || '9999'))
   const audits = (['hygiene', 'excellence'] as const).map((t) => ({ t, r: dernierAudit(reseau, m.nom, t) }))
   const campagnes = campagnesDuMagasin(reseau, m.nom, reseau.jour)
@@ -226,7 +210,6 @@ export function Fiche({ reseau, m, integre = false }: { reseau: Reseau; m: Magas
             </Bloc>
           )}
           <Bloc titre="Repères réseau"><Reperes reseau={reseau} m={m} r={reperes} /></Bloc>
-          <Bloc titre="Concurrents à 2 km"><Concurrents reseau={reseau} m={m} /></Bloc>
 
           <Bloc titre={`Tâches en cours (${actions.length})`}>
             {!actions.length ? <Vide>Aucune tâche en cours.</Vide> : (

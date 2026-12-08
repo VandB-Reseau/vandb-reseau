@@ -22,6 +22,9 @@ export const CATEGORIES: { cle: Categorie; libelle: string; pluriel: string }[] 
   { cle: 'chr', libelle: 'Café, hôtel, restaurant', pluriel: 'Cafés, hôtels, restaurants' },
 ]
 export const libelleCategorie = (c: Categorie) => CATEGORIES.find((x) => x.cle === c)?.libelle ?? 'Entreprise'
+// Ce que compte le champ « membres » selon le type de cible : les salariés du site, pas ceux de toute l'entreprise
+export const libelleMembres = (c: Categorie) => (c === 'association' ? 'Licenciés ou adhérents' : c === 'club' ? 'Membres du club' : 'Salariés du site')
+export const uniteMembres = (c: Categorie, n: number) => (c === 'association' ? (n > 1 ? 'licenciés ou adhérents' : 'licencié ou adhérent') : c === 'club' ? (n > 1 ? 'membres' : 'membre') : (n > 1 ? 'salariés sur le site' : 'salarié sur le site'))
 
 export type Critere = 'potentiel' | 'visibilite' | 'prescription' | 'recurrence' | 'cause'
 export const CRITERES: { cle: Critere; libelle: string; question: string }[] = [
@@ -54,7 +57,11 @@ export interface Cible {
   siren: string
   source: 'annuaire' | 'saisie'
   contact: string
-  membres: number | null // salariés, licenciés ou adhérents, saisi
+  membres: number | null // salariés du site, licenciés ou membres, saisi (libellé selon le type : libelleMembres)
+  // Joseph (08/12/2026) : l'Annuaire donne le chiffre de toute l'entreprise, pas celui du site ; le CA du site se saisit.
+  // Pour une association, le nombre d'événements dans l'année compte autant que ses licenciés.
+  caSite: number | null // € HT par an, saisi
+  evenements: number | null // événements par an, saisi
   // Contrat déjà en cours, souvent antérieur à l'app (Joseph, 17/11/2026) : CA annuel facultatif (€ HT), écrit ou non
   contrat: { ca: number | null; ecrit: boolean } | null
   notes: Partial<Record<Critere, number>> // 1 à 5
@@ -76,6 +83,7 @@ export const planVide = (): PlanExterieur => ({ rayon: 10, objectif: null, cible
 
 const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const nombre = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const entier = (v: unknown) => { const n = nombre(v); return n !== null && n >= 0 ? Math.round(n) : null }
 const dans = <T extends string>(v: unknown, liste: readonly T[], defaut: T): T => (liste.includes(v as T) ? v as T : defaut)
 
 export function normaliserCible(x: Record<string, unknown>): Cible | null {
@@ -89,7 +97,7 @@ export function normaliserCible(x: Record<string, unknown>): Cible | null {
   return {
     id, nom, categorie: dans(x.categorie, CATEGORIES.map((c) => c.cle), 'entreprise'), detail: texte(x.detail, 200), adresse: texte(x.adresse, 200),
     distance: d !== null && d >= 0 ? Math.round(d) : null, siren: texte(x.siren, 14), source: x.source === 'annuaire' ? 'annuaire' : 'saisie',
-    contact: texte(x.contact, 200), membres: (() => { const v = nombre(x.membres); return v !== null && v >= 0 ? Math.round(v) : null })(), notes, action: texte(x.action, 300), qui: texte(x.qui, 80),
+    contact: texte(x.contact, 200), membres: entier(x.membres), caSite: entier(x.caSite), evenements: entier(x.evenements), notes, action: texte(x.action, 300), qui: texte(x.qui, 80),
     contrat: (() => { const k = x.contrat; if (!k || typeof k !== 'object' || Array.isArray(k)) return null; const o = k as Record<string, unknown>; const v = nombre(o.ca); return { ca: v !== null && v >= 0 ? v : null, ecrit: o.ecrit === true } })(),
     echeance: /^\d{4}-\d{2}-\d{2}$/.test(String(x.echeance)) ? String(x.echeance) : '', caVise: ca !== null && ca >= 0 ? ca : null,
     statut: dans(x.statut, STATUTS.map(([k]) => k), 'a_faire'), offre: dans(x.offre, OFFRES.map(([k]) => k), ''), par: texte(x.par, 80), le: texte(x.le, 10),
@@ -195,10 +203,13 @@ const libelleNaf = (code: string) => {
 }
 
 // effectif : effectif minimal du site (null s'il n'est pas publié) ; taille : tranche de l'entreprise entière
-// ca : chiffre d'affaires de l'entreprise, dernière année publiée (comptes déposés) ; conseil : pourquoi l'app la met en avant
-export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; conseil: string }
+// ca : chiffre d'affaires de l'entreprise, dernière année publiée (comptes déposés) ; il couvre tous ses sites. Il ne vaut
+// pour le site que si l'entreprise n'a qu'un établissement ouvert (caDuSite). Correctif Joseph (08/12/2026) : le CA et
+// l'effectif repris étaient souvent ceux de tout le groupe ; ils sont maintenant signalés comme tels et ne servent ni au
+// conseil ni au tri. sites : établissements ouverts de l'entreprise. conseil : pourquoi l'app la met en avant.
+export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; caDuSite: boolean; sites: number | null; conseil: string }
 type Etablissement = { siret?: string; adresse?: string; latitude?: string | number | null; longitude?: string | number | null; activite_principale?: string; tranche_effectif_salarie?: string | null; liste_enseignes?: string[] | null; etat_administratif?: string }
-type Resultat = { siren?: string; nom_complet?: string; nom_raison_sociale?: string; activite_principale?: string; tranche_effectif_salarie?: string | null; matching_etablissements?: Etablissement[]; siege?: Etablissement; finances?: Record<string, { ca?: number | null } | null> | null }
+type Resultat = { siren?: string; nombre_etablissements_ouverts?: number | null; nom_complet?: string; nom_raison_sociale?: string; activite_principale?: string; tranche_effectif_salarie?: string | null; matching_etablissements?: Etablissement[]; siege?: Etablissement; finances?: Record<string, { ca?: number | null } | null> | null }
 
 // Dernier chiffre d'affaires publié
 export function dernierCA(f: Resultat['finances']): Trouvee['ca'] {
@@ -206,11 +217,15 @@ export function dernierCA(f: Resultat['finances']): Trouvee['ca'] {
   return annees.length ? { montant: annees[0][1]!.ca as number, annee: annees[0][0] } : null
 }
 export const libelleCA = (ca: Trouvee['ca']) => !ca ? '' : `${ca.montant >= 1e6 ? `${(ca.montant / 1e6).toFixed(1).replace('.', ',')} M€` : `${Math.round(ca.montant / 1000).toLocaleString('fr-FR')} k€`} (${ca.annee})`
+// Où porte le chiffre lu : le site lui-même, ou toute l'entreprise (plusieurs sites, souvent un groupe)
+export const porteeCA = (t: Pick<Trouvee, 'caDuSite' | 'sites'>) => (t.caDuSite ? 'un seul site' : t.sites ? `toute l’entreprise, ${t.sites.toLocaleString('fr-FR')} sites` : 'toute l’entreprise')
+// CA retenu pour le tri, les filtres et le conseil : seulement celui du site
+export const caDuSite = (t: Pick<Trouvee, 'ca' | 'caDuSite'>) => (t.caDuSite && t.ca ? t.ca.montant : null)
 
 // Cibles mises en avant (Joseph, 17/11/2026) : toutes restent listées ; l'app signale les plus prometteuses et dit pourquoi.
 // Règles simples, assumées : la taille du site ou le chiffre d'affaires d'abord, le rôle de relais pour les business clubs.
-export function conseil(t: Pick<Trouvee, 'categorie' | 'effectif' | 'ca' | 'activite'>): string {
-  const e = t.effectif ?? 0, ca = t.ca?.montant ?? 0
+export function conseil(t: Pick<Trouvee, 'categorie' | 'effectif' | 'ca' | 'caDuSite' | 'activite'>): string {
+  const e = t.effectif ?? 0, ca = caDuSite(t) ?? 0
   switch (t.categorie) {
     case 'entreprise':
       if (e >= 50) return 'Grand site : comité social et économique, cadeaux d’affaires, pots'
@@ -264,17 +279,19 @@ export function lireResultats(j: { results?: Resultat[] }, depuis: { lat: number
         const cat: Categorie = categorie === 'entreprise' ? 'entreprise' : lu?.categorie ?? categorie
         const activite = lu?.libelle ?? (naf ? `Activité ${naf}` : '')
         const libelleEffectif = t ? `${t.libelle} sur le site` : 'Effectif du site non publié'
-        const detail = [activite, libelleEffectif, taille && !t ? `entreprise : ${taille}` : ''].filter(Boolean).join(' · ')
+        const sites = typeof r.nombre_etablissements_ouverts === 'number' && r.nombre_etablissements_ouverts > 0 ? r.nombre_etablissements_ouverts : null
+        const unSite = sites === 1
+        const detail = [activite, libelleEffectif, taille && !t ? `toute l’entreprise : ${taille}` : ''].filter(Boolean).join(' · ')
         const ca = dernierCA(r.finances)
         const effectif = t ? t.min : null
-        const detailCA = ca ? `${detail} · CA ${libelleCA(ca)}` : detail
-        return [{ id: `siret/${e.siret ?? r.siren}`, nom: nom.slice(0, 160), categorie: cat, activite, effectif, libelleEffectif, taille, detail: detailCA.slice(0, 200), adresse: majuscules(e.adresse ?? '').slice(0, 200), distance: Math.round(d), siren: r.siren ?? '', ca, conseil: conseil({ categorie: cat, effectif, ca, activite }) }]
+        const detailCA = ca ? `${detail} · CA ${unSite ? 'du site' : 'de toute l’entreprise'} ${libelleCA(ca)}` : detail
+        return [{ id: `siret/${e.siret ?? r.siren}`, nom: nom.slice(0, 160), categorie: cat, activite, effectif, libelleEffectif, taille, detail: detailCA.slice(0, 200), adresse: majuscules(e.adresse ?? '').slice(0, 200), distance: Math.round(d), siren: r.siren ?? '', ca, caDuSite: unSite, sites, conseil: conseil({ categorie: cat, effectif, ca, caDuSite: unSite, activite }) }]
       })
   })
 }
 
 // Les plus gros sites d'abord, effectif inconnu ensuite, puis du plus proche au plus loin
-export const trierParPotentiel = (a: Trouvee, b: Trouvee) => Number(!!b.conseil) - Number(!!a.conseil) || (b.effectif ?? -1) - (a.effectif ?? -1) || (b.ca?.montant ?? 0) - (a.ca?.montant ?? 0) || a.distance - b.distance
+export const trierParPotentiel = (a: Trouvee, b: Trouvee) => Number(!!b.conseil) - Number(!!a.conseil) || (b.effectif ?? -1) - (a.effectif ?? -1) || (caDuSite(b) ?? 0) - (caDuSite(a) ?? 0) || a.distance - b.distance
 
 // Points du cercle (centre et 8 directions) : leurs départements, pour un magasin près d'une limite
 export function pointsDuCercle(lat: number, lon: number, rayonKm: number): { lat: number; lon: number }[] {
@@ -296,7 +313,7 @@ export function codesDansLeRayon(communes: CommuneGeo[], lat: number, lon: numbe
 }
 
 const ATTENTE = 15000
-async function lire<T>(url: string): Promise<T> {
+export async function lire<T>(url: string): Promise<T> {
   const ctrl = new AbortController()
   const minuterie = setTimeout(() => ctrl.abort(), ATTENTE)
   try {
@@ -339,7 +356,7 @@ export async function chercher(categorie: Categorie, codesPostaux: string[], lat
 }
 
 export function cibleDepuis(t: Trouvee, par: string, le: string): Cible {
-  return { id: t.id, nom: t.nom, categorie: t.categorie, detail: t.detail, adresse: t.adresse, distance: t.distance, siren: t.siren, source: 'annuaire', contact: '', membres: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
+  return { id: t.id, nom: t.nom, categorie: t.categorie, detail: t.detail, adresse: t.adresse, distance: t.distance, siren: t.siren, source: 'annuaire', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
 }
 export const nouvelId = () => `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 export const libelleDistance = (d: number | null) => (d === null ? '' : d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`)

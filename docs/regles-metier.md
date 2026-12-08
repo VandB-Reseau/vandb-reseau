@@ -25,9 +25,21 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Parc au 31/12 (Joseph, 08/12/2026) : calculé depuis les magasins ouverts aujourd'hui, en retirant ou ajoutant les
   ouvertures et sorties datées, pour que l'Évolution du parc affiche partout le même chiffre. Un magasin ouvert sans
   date compte dans le parc, dans aucune année ; un projet sans date n'est pas encore compté.
+- **Déploiements** (Joseph, 07/12/2026) : un chantier (concept 2.0, corner, équipement) a ses magasins concernés (par
+  défaut tous), ses étapes dans l'ordre, une date de début et une fin visée. Le Directeur crée et modifie les chantiers ;
+  l'équipe du magasin date les étapes (prévue, faite) et choisit le porteur (par défaut son Coach, sinon son RR). Une
+  étape prévue et pas faite à sa date est en retard ; un magasin est « Fait » quand toutes ses étapes le sont. La
+  prochaine étape est une tâche du magasin, jamais pour le franchisé. Un chantier partagé se lit par le franchisé, en
+  lecture seule, sans la liste des autres magasins. Impact : évolution du CA face à l'an passé, 3 mois avant contre 3
+  mois après la fin (mois de la fin écarté), comparée aux magasins ouverts qui ne l'ont pas ; affiché à partir de 3
+  magasins mesurés, c'est une comparaison, pas une preuve.
 
 ## Carnet, comptes rendus et commentaires
 
+- **Adhésion au déploiement** (Joseph, 08/12/2026) : pour chaque magasin d'un chantier, l'équipe note où il en est
+  (Partant, En attente, Réticent), la raison de l'attente ou de la réticence (liste courte ou raison libre), une date
+  cible propre au magasin et un commentaire. La date cible du magasin remplace celle du chantier pour le retard et la
+  tâche. Ces notes restent à l'équipe : le franchisé ne les lit jamais.
 - **Carnet du magasin** : notes de l'équipe, jamais lues par le franchisé (aucune mention à l'écran, c'est sa nature).
   Ton au choix (Alerte, À surveiller, Positif, Info ; « Info » par défaut), thèmes, collègues prévenus (« @ »), réponses,
   clôture. Écriture en style messagerie : une barre compacte (texte, micro, envoyer).
@@ -99,6 +111,24 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   pour un dimanche ou un férié, CA de l'année pour un contrat ou un marché. Même événement d'une année à l'autre : même
   nom (sans majuscules, accents ni année écrite) ; l'édition précédente est la plus proche année d'avant, son réalisé ou
   à défaut son prévu. Saisi par ceux qui gardent (Directeur, RR, Coach, franchisé sur ses magasins), pas la Direction.
+
+## Marché extérieur et concurrence
+
+- **Chiffres du site, pas du groupe** (Joseph, 08/12/2026) : le CA publié dans l'Annuaire des entreprises couvre toute
+  l'entreprise. Il ne vaut pour le site que si l'entreprise n'a qu'un établissement ouvert ; sinon il est affiché
+  « toute l'entreprise, N sites » et ne sert ni au tri ni au conseil. L'équipe saisit les salariés et le CA du site ; pour
+  une association, ses licenciés ou adhérents et son nombre d'événements par an (aucune source publique par club).
+- **Analyse de la concurrence** (Joseph, 08/12/2026) : quatre familles, grande distribution, caves indépendantes, caves
+  en réseau (My Beers, La Cervoiserie, La Vignery, Nicolas…) et bars. Un bar peut être complémentaire (bar de nuit plus
+  cher : on fait le before chez V and B). CA d'un concurrent par ordre de préférence : saisi, CA moyen d'une boutique de
+  son enseigne (jamais celui du groupe), publié (un seul établissement), estimé (effectif du site × CA par salarié de la
+  famille, repère réglé par le Directeur). Événements et soirées des concurrents non suivis : aucune source automatique.
+  Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+- **Enseignes proposées et leur CA moyen** (Joseph, 08/12/2026) : 14 réseaux de caves, caves-bars et bars à bières
+  (dont Chope et Compagnie, Orge & Houblon, Beer's Corner, Inter Caves, Nysa, Le Repaire de Bacchus), chacun avec un CA
+  moyen d'une boutique et sa source : « annoncé » (CA potentiel affiché par l'enseigne, souvent optimiste) ou
+  « estimation » (CA du réseau ÷ boutiques). Les repères déjà enregistrés gardent la main : un CA saisi par le Directeur
+  n'est jamais remplacé, les nouvelles enseignes s'ajoutent, une enseigne retirée ne revient pas.
 
 ## Écrans
 

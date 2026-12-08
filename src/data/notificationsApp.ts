@@ -10,6 +10,7 @@ import { caDe, decalerMois, libelleMois } from './chiffres'
 import { brancher, preferenceChangee } from '../lib/preferences'
 import { pilotage } from '../pilotage/lib/supabase'
 import { evenementsCarnet } from './carnet'
+import { etapesAFaire } from './deploiements'
 
 export type GenreNotification = 'commentaire' | 'tache' | 'retard' | 'compteRendu' | 'rapport' | 'cloture' | 'note'
 export interface NotificationApp { id: string; genre: GenreNotification; titre: string; detail: string; quand: string; lien: string }
@@ -63,6 +64,13 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
       const date = x.libre?.creeLe ?? x.visite?.date ?? x.date
       if (confiee && date >= depuis) r.push({ id: `t:${x.cle}`, genre: 'tache', titre: 'Tâche confiée', detail: `${x.libre?.auteur ? `${x.libre.auteur} · ` : ''}${x.a.action} · ${x.magasin}`, quand: date, lien: '/taches' })
       // Refonte vague 4 (38B) : la cloche dit ce qui s'est passé ; une tâche en retard est à faire, elle vit dans À traiter
+    }
+    // Déploiements (Joseph, 07/12/2026) : une étape que je porte vient de dépasser sa date prévue
+    if (!reseau.espace) {
+      for (const x of etapesAFaire(reseau, null)) {
+        if (x.porteur !== moi || !x.prevu || x.prevu >= reseau.jour || x.prevu < depuis) continue
+        r.push({ id: `dep:${x.t.id}:${x.m.nom}:${x.e.id}`, genre: 'retard', titre: 'Étape de déploiement en retard', detail: `${x.t.libelle} : ${x.e.libelle} · ${x.m.nom}`, quand: x.prevu, lien: `/deploiements?chantier=${encodeURIComponent(x.t.id)}` })
+      }
     }
   }
   if (profil?.role !== 'franchise' && !reseau.espace) {
