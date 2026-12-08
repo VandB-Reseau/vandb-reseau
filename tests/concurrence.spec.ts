@@ -18,10 +18,17 @@ async function annuaire(page: Page) {
   })
   await page.route(/^https:\/\/recherche-entreprises\.api\.gouv\.fr\//, (r: Route) => {
     const u = new URL(r.request().url())
+    // Recherche autour du point : le cercle est donné par lat, long et radius ; recherche des enseignes : par nom (q)
+    if (u.pathname === '/near_point') { expect(u.searchParams.get('radius')).toBe('5'); points.push({ lat: Number(u.searchParams.get('lat')), lon: Number(u.searchParams.get('long')) }) }
     const { lat, lon } = centre()
-    const etab = (siret: string, naf: string, tranche: string | null, dlat: number) => ({ siret, activite_principale: naf, tranche_effectif_salarie: tranche, latitude: String(lat + dlat), longitude: String(lon), adresse: '2 RUE DES ESSAIS 74000 ANNECY', etat_administratif: 'A' })
+    const etab = (siret: string, naf: string, tranche: string | null, dlat: number, enseignes: string[] | null = null) => ({ siret, activite_principale: naf, tranche_effectif_salarie: tranche, latitude: String(lat + dlat), longitude: String(lon), adresse: '2 RUE DES ESSAIS 74000 ANNECY', etat_administratif: 'A', liste_enseignes: enseignes })
     const naf = u.searchParams.get('activite_principale') ?? ''
-    const results = naf.includes('47.11F') ? [
+    const q = u.searchParams.get('q') ?? ''
+    // Une Cervoiserie déclarée en débit de boissons, sous le nom de sa société : trouvée par son enseigne
+    const cervoiserie = { siren: '000000016', nom_complet: 'LES 3 C FICTIVE', nombre_etablissements_ouverts: 1, matching_etablissements: [etab('00000001600011', '56.30Z', '01', 0.002, ['LA CERVOISERIE'])] }
+    const results = q ? (q === 'La Cervoiserie' ? [cervoiserie] : q === 'Nicolas' ? [
+      { siren: '000000017', nom_complet: 'NICOLAS FOURNIL FICTIF', nombre_etablissements_ouverts: 1, matching_etablissements: [etab('00000001700011', '10.71C', '01', 0.001)] },
+    ] : []) : naf.includes('47.11F') ? [
       { siren: '000000011', nom_complet: 'HYPER FICTIF DU LAC', nombre_etablissements_ouverts: 120, finances: { '2023': { ca: 9000000000 } }, matching_etablissements: [etab('00000001100011', '47.11F', '22', 0.02)] },
     ] : naf.includes('47.25Z') ? [
       { siren: '000000012', nom_complet: 'MY BEERS ANNECY', nombre_etablissements_ouverts: 1, matching_etablissements: [etab('00000001200011', '47.25Z', '01', 0.003)] },
@@ -29,6 +36,8 @@ async function annuaire(page: Page) {
       { siren: '000000014', nom_complet: 'V AND B EXEMPLE', nombre_etablissements_ouverts: 1, matching_etablissements: [etab('00000001400011', '47.25Z', '12', 0.001)] },
     ] : naf.includes('56.30Z') ? [
       { siren: '000000015', nom_complet: 'LE BAR DE NUIT FICTIF', nombre_etablissements_ouverts: 1, matching_etablissements: [etab('00000001500011', '56.30Z', '02', 0.004)] },
+      { siren: '000000018', nom_complet: 'BAR CHEZ NICOLAS FICTIF', nombre_etablissements_ouverts: 1, matching_etablissements: [etab('00000001800011', '56.30Z', '01', 0.005)] },
+      cervoiserie,
     ] : []
     return r.fulfill({ json: { total_pages: 1, results } })
   })
@@ -59,13 +68,17 @@ test('Concurrence : repérage des quatre familles, CA marqué selon son origine,
   await page.goto(fiche)
   await expect(page.getByText('Aucun concurrent suivi pour le moment.')).toBeVisible()
   await page.getByRole('button', { name: 'Chercher les concurrents' }).click()
-  // Le V and B n'est jamais un concurrent ; My Beers est reconnue comme cave en réseau
+  // Le V and B n'est jamais un concurrent ; My Beers est reconnue comme cave en réseau, la Cervoiserie aussi malgré son
+  // code de bar et le nom de sa société ; « Bar chez Nicolas » reste un bar, la boulangerie « Nicolas » n'apparaît pas
   const reperage = page.getByRole('list', { name: 'Repérage des concurrents' })
-  await expect(reperage.getByRole('listitem')).toHaveCount(4)
+  await expect(reperage.getByRole('listitem')).toHaveCount(6)
   await expect(page.getByText(/V And B/)).toHaveCount(0)
+  await expect(page.getByText(/Fournil/)).toHaveCount(0)
   const familles = page.getByRole('group', { name: 'Familles' })
-  for (const libelle of ['Tous · 4', 'Grande distribution · 1', 'Caves indépendantes · 1', 'Caves en réseau · 1', 'Bars · 1']) await expect(familles.getByRole('button', { name: libelle })).toBeVisible()
+  for (const libelle of ['Tous · 6', 'Grande distribution · 1', 'Caves indépendantes · 1', 'Caves en réseau · 2', 'Bars · 2']) await expect(familles.getByRole('button', { name: libelle })).toBeVisible()
   await expect(reperage.getByText(/Cave en réseau · My Beers/)).toBeVisible()
+  await expect(reperage.getByRole('listitem').filter({ hasText: 'La Cervoiserie (Les 3 C Fictive)' }).getByText(/Cave en réseau · La Cervoiserie/)).toBeVisible()
+  await expect(reperage.getByRole('listitem').filter({ hasText: 'Bar Chez Nicolas Fictif' }).getByText(/^Bar · /)).toBeVisible()
   await expect(reperage.getByText(/CA publié 420 k€ \(2023\)/)).toBeVisible()
   // Le CA de l'hypermarché est celui de toute l'entreprise (120 sites) : jamais repris
   await expect(reperage.getByText(/9 000|9,0 M€/)).toHaveCount(0)

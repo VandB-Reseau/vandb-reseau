@@ -1,10 +1,12 @@
 // Analyse de la concurrence d'un magasin (Joseph, 08/12/2026), sur le modèle du marché extérieur. Elle remplace le bloc
 // « Concurrents à 2 km » (OpenStreetMap, trop souvent sans réponse).
 //
-// Repérage : Annuaire des entreprises de l'État (gratuit, sans clé), comme le marché extérieur, par codes d'activité :
+// Repérage : Annuaire des entreprises de l'État (gratuit, sans clé), dans le cercle du rayon, par codes d'activité :
 // grande distribution (hypermarchés, supermarchés, supérettes), caves (commerce de détail de boissons) et bars (débits de
 // boissons). Une cave dont le nom ou l'enseigne figure dans la liste des enseignes du réseau (My Beers, La Cervoiserie,
-// La Vignerie, Nicolas…) est une « cave en réseau », les autres des « caves indépendantes ».
+// La Vignerie, Nicolas…) est une « cave en réseau », les autres des « caves indépendantes ». Chaque enseigne est aussi
+// cherchée par son nom, quel que soit son code d'activité. Limite connue : une boutique dont l'enseigne n'est pas déclarée
+// à l'INSEE sort sous le nom de sa société (ex. une SARL « Les 3 C ») ; l'équipe la renomme et la range à la main.
 //
 // Chiffre d'affaires, toujours marqué selon son origine (Joseph : 1, 2, 3) :
 //   - saisi : corrigé à la main par l'équipe ;
@@ -181,14 +183,21 @@ type Resultat = { siren?: string; nom_complet?: string; nom_raison_sociale?: str
 
 const estVandB = (nom: string) => /\bv\s*(and|&|et)\s*b\b/i.test(nom)
 const simple = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-export const enseigneReconnue = (nom: string, r: Reperes) => r.enseignes.find((e) => ` ${simple(nom)} `.includes(` ${simple(e.nom)} `))
+// Une enseigne est reconnue si elle figure dans les enseignes déclarées de l'établissement ou ouvre le nom de la société
+// (forme juridique ôtée) : « MY BEERS ANNECY » oui, « BAR CHEZ NICOLAS » non.
+const sansForme = (s: string) => simple(s).replace(/^(?:(?:sarl|sas|sasu|eurl|sa|snc|sci|ste|societe|ets|etablissements)\s+)+/, '')
+export const enseigneReconnue = (enseignes: string[], societe: string, r: Reperes) => r.enseignes.find((e) => {
+  const n = simple(e.nom)
+  return !!n && (enseignes.some((x) => ` ${simple(x)} `.includes(` ${n} `)) || ` ${sansForme(societe)} `.startsWith(` ${n} `))
+})
 const majuscules = (s: string) => s.toLowerCase().replace(/(^|[\s'’(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
 const nombreOuNul = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 function dernierCA(f: Resultat['finances']) {
   const annees = Object.entries(f ?? {}).filter(([a, v]) => /^\d{4}$/.test(a) && typeof v?.ca === 'number' && v.ca > 0).sort(([a], [b]) => b.localeCompare(a))
   return annees.length ? { montant: Math.round(annees[0][1]!.ca as number), annee: annees[0][0] } : null
 }
-const libelleNaf = (code: string) => NAF_CONCURRENCE.gms[code] ?? NAF_CONCURRENCE.cave[code] ?? NAF_CONCURRENCE.bar[code] ?? ''
+const libelleNaf = (code: string) => NAF_CONCURRENCE.gms[code] ?? NAF_CONCURRENCE.cave[code] ?? NAF_CONCURRENCE.bar[code] ?? AUTRES_NAF[code] ?? ''
+const AUTRES_NAF: Record<string, string> = { '46.34Z': 'Commerce de gros de boissons', '47.29Z': 'Épicerie spécialisée', '11.05Z': 'Brasserie' }
 
 export function lireConcurrents(j: { results?: Resultat[] }, depuis: { lat: number; lon: number }, rayonM: number, r: Reperes): Repere[] {
   return (j.results ?? []).flatMap((x) => {
@@ -206,8 +215,9 @@ export function lireConcurrents(j: { results?: Resultat[] }, depuis: { lat: numb
         const nom = majuscules(enseigneLue && !base.toLowerCase().includes(enseigneLue.toLowerCase()) ? `${enseigneLue} (${base})` : base).slice(0, 160)
         if (estVandB(nom)) return []
         const naf = e.activite_principale || x.activite_principale || ''
-        const connue = enseigneReconnue(`${enseigneLue} ${base}`, r)
-        const famille: Famille = naf in NAF_CONCURRENCE.gms ? 'gms' : naf in NAF_CONCURRENCE.bar ? 'bar' : connue ? 'reseau' : 'independante'
+        const connue = enseigneReconnue(e.liste_enseignes ?? [], base, r)
+        // Une enseigne du réseau garde sa famille même déclarée en bar (une Cervoiserie est une cave avec bar, comme nous)
+        const famille: Famille = naf in NAF_CONCURRENCE.gms ? 'gms' : connue ? connue.famille : naf in NAF_CONCURRENCE.bar ? 'bar' : 'independante'
         const tranche = TRANCHES[e.tranche_effectif_salarie ?? ''] ? e.tranche_effectif_salarie! : ''
         const caPublie = unSite ? dernierCA(x.finances) : null
         const conseil = d < 1000 && famille !== 'bar' ? 'À moins de 1 km' : famille === 'reseau' ? 'Cave en réseau' : ''
@@ -216,28 +226,61 @@ export function lireConcurrents(j: { results?: Resultat[] }, depuis: { lat: numb
   })
 }
 
-export function requeteConcurrence(groupe: keyof typeof NAF_CONCURRENCE, codesPostaux: string[], page: number) {
-  return `${API}?code_postal=${codesPostaux.join(',')}&activite_principale=${Object.keys(NAF_CONCURRENCE[groupe]).join(',')}&etat_administratif=A&limite_matching_etablissements=20&per_page=25&page=${page}`
+// Recherche autour du point (et non plus par codes postaux) : seuls les établissements du cercle reviennent, ce qui évite
+// qu'une ville dense dépasse les pages lues et qu'un voisin direct passe à la trappe (Castres, 08/12/2026).
+export const PROCHE = 'https://recherche-entreprises.api.gouv.fr/near_point'
+// Un appel par code d'activité, plus sûr qu'une liste de codes sur cette recherche
+export function requeteConcurrence(naf: string, lat: number, lon: number, rayonKm: number, page: number) {
+  return `${PROCHE}?lat=${lat.toFixed(5)}&long=${lon.toFixed(5)}&radius=${rayonKm}&activite_principale=${naf}&etat_administratif=A&limite_matching_etablissements=20&per_page=25&page=${page}`
 }
-const PAGES_MAX = 6
-async function chercherGroupe(groupe: keyof typeof NAF_CONCURRENCE, codes: string[], lat: number, lon: number, rayonKm: number, r: Reperes) {
-  const j1 = await lire<{ results?: Resultat[]; total_pages?: number }>(requeteConcurrence(groupe, codes, 1))
-  const pages = [j1]
-  const n = Math.min(PAGES_MAX, j1.total_pages ?? 1)
-  for (let p = 2; p <= n; p += 3) {
-    const lot = await Promise.allSettled([p, p + 1, p + 2].filter((x) => x <= n).map((x) => lire<{ results?: Resultat[] }>(requeteConcurrence(groupe, codes, x))))
-    for (const l of lot) if (l.status === 'fulfilled') pages.push(l.value)
+// Recherche par nom de chaque enseigne du réseau, quel que soit son code d'activité : une Cervoiserie ou un My Beers
+// déclaré en bar, en commerce de gros ou en épicerie ne sortait pas de la recherche des caves.
+export function requeteEnseigne(nom: string, codesPostaux: string[]) {
+  return `${API}?q=${encodeURIComponent(nom)}&code_postal=${codesPostaux.join(',')}&etat_administratif=A&limite_matching_etablissements=20&per_page=25&page=1`
+}
+
+// L'Annuaire limite le nombre d'appels par seconde : trois appels à la fois au plus, un second essai après un refus,
+// pour qu'une page refusée ne fasse plus disparaître ses concurrents sans bruit.
+const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms))
+function file(max: number) {
+  let actifs = 0
+  const attente: (() => void)[] = []
+  return async <T>(f: () => Promise<T>): Promise<T> => {
+    if (actifs >= max) await new Promise<void>((r) => attente.push(r))
+    actifs++
+    try { return await f() } finally { actifs--; attente.shift()?.() }
   }
+}
+async function lireAvecEssai<T>(url: string): Promise<T> {
+  try { return await lire<T>(url) } catch { await attendre(1200); return lire<T>(url) }
+}
+
+const PAGES_MAX = 10
+type Page = { results?: Resultat[]; total_pages?: number }
+async function chercherCode(naf: string, lat: number, lon: number, rayonKm: number, r: Reperes, appel: ReturnType<typeof file>) {
+  const j1 = await appel(() => lireAvecEssai<Page>(requeteConcurrence(naf, lat, lon, rayonKm, 1)))
+  const n = Math.min(PAGES_MAX, j1.total_pages ?? 1)
+  const suite = await Promise.allSettled(Array.from({ length: n - 1 }, (_, i) => appel(() => lireAvecEssai<Page>(requeteConcurrence(naf, lat, lon, rayonKm, i + 2)))))
+  const pages = [j1, ...suite.flatMap((l) => (l.status === 'fulfilled' ? [l.value] : []))]
   return pages.flatMap((j) => lireConcurrents(j, { lat, lon }, rayonKm * 1000, r))
 }
-// Les trois recherches (grande distribution, caves, bars) ; une recherche en échec n'empêche pas les autres
-export async function chercherConcurrents(lat: number, lon: number, rayonKm: number, r: Reperes): Promise<{ liste: Repere[]; echecs: number }> {
+async function chercherEnseignes(lat: number, lon: number, rayonKm: number, r: Reperes, appel: ReturnType<typeof file>) {
   const codes = await codesPostauxAutour(lat, lon, rayonKm)
-  const lus = await Promise.allSettled((['gms', 'cave', 'bar'] as const).map((g) => chercherGroupe(g, codes, lat, lon, rayonKm, r)))
+  const lus = await Promise.allSettled(r.enseignes.filter((e) => e.nom.trim()).map((e) => appel(() => lireAvecEssai<Page>(requeteEnseigne(e.nom, codes)))))
+  // Seuls les établissements qui portent vraiment l'enseigne et vendent des boissons sont gardés (la recherche ratisse large)
+  return lus.flatMap((l) => (l.status === 'fulfilled' ? lireConcurrents(l.value, { lat, lon }, rayonKm * 1000, r) : [])).filter((c) => c.enseigne && c.activite && c.famille !== 'gms')
+}
+// Les recherches par activité (grande distribution, caves, bars) et celle des enseignes ; un échec n'empêche pas les autres
+export async function chercherConcurrents(lat: number, lon: number, rayonKm: number, r: Reperes): Promise<{ liste: Repere[]; echecs: number }> {
+  const appel = file(3)
+  const codes = (['gms', 'cave', 'bar'] as const).flatMap((g) => Object.keys(NAF_CONCURRENCE[g]))
+  const lus = await Promise.allSettled([...codes.map((c) => chercherCode(c, lat, lon, rayonKm, r, appel)), chercherEnseignes(lat, lon, rayonKm, r, appel)])
   const vus = new Set<string>()
-  const liste = lus.flatMap((l) => (l.status === 'fulfilled' ? l.value : [])).filter((c) => !vus.has(c.id) && (vus.add(c.id), true)).sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
-  const echecs = lus.filter((l) => l.status === 'rejected').length
-  if (echecs === lus.length) throw new Error('annuaire')
+  // Une même boutique trouvée deux fois : la version qui reconnaît l'enseigne l'emporte
+  const tous = lus.flatMap((l) => (l.status === 'fulfilled' ? l.value : [])).sort((a, b) => Number(!!b.enseigne) - Number(!!a.enseigne))
+  const liste = tous.filter((c) => !vus.has(c.id) && (vus.add(c.id), true)).sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))
+  const echecs = lus.slice(0, codes.length).filter((l) => l.status === 'rejected').length
+  if (echecs === codes.length) throw new Error('annuaire')
   return { liste, echecs }
 }
 

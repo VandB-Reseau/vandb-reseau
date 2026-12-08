@@ -64,6 +64,12 @@ rangée sous son sprint quand le sprint se termine.
   (Partant, En attente, Réticent), la raison de l'attente, une date cible propre et un commentaire, saisis dans son
   panneau, lus dans le tableau (ou la ligne sur téléphone) et filtrés par des puces. La date cible du magasin compte
   pour le retard et la tâche. Jamais lu par le franchisé. Sans migration.
+- Sprint 22 : **concurrence, repérage plus fiable** (Cervoiserie de Castres absente). Recherche dans le cercle du rayon
+  autour du magasin et non plus par codes postaux (une ville dense dépassait les pages lues), appels à l'Annuaire
+  étalés avec un second essai (une page refusée faisait disparaître ses concurrents sans bruit), chaque enseigne du
+  réseau cherchée aussi par son nom quel que soit son code d'activité, et une enseigne reconnue reste « cave en réseau »
+  même déclarée en bar. Limite : une boutique dont l'enseigne n'est pas déclarée à l'INSEE sort sous le nom de sa
+  société, à renommer et ranger à la main. Sans migration.
 
 ---
 
