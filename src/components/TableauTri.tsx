@@ -173,14 +173,18 @@ export function Entete<T>({ t, cle, children, align, sx, sansFiltre, avant }: { 
           </TableSortLabel>
         )}
         {genre && (
+          // Sur PC, l'entonnoir caché ne prend pas de place (la largeur des colonnes ne bouge pas) : il se pose juste
+          // après le libellé, dans l'espace entre deux colonnes, et ne prend sa place dans le titre qu'une fois un filtre posé
+          <Box component="span" sx={{ position: 'relative', display: 'inline-flex', alignItems: 'center', flexShrink: 0, alignSelf: 'stretch', ...(!filtreActif && { width: { md: 0 }, ml: { md: -0.25 } }) }}>
           <Tooltip title={filtreActif ? 'Filtre posé' : 'Filtrer'}>
             <IconButton className="filtre-colonne pas-a-l-impression" aria-label={`Filtrer ${c.libelle}`} onClick={(e) => setAncre(e.currentTarget)}
-              // Sa place est gardée même caché : il apparaît au survol sans faire bouger la largeur des colonnes
-              sx={{ flexShrink: 0, width: { xs: 48, md: 28 }, height: { xs: 48, md: 28 }, my: -1, color: filtreActif ? 'text.primary' : 'text.secondary',
-                opacity: filtreActif || ancre ? 1 : 0, transition: 'opacity 120ms' }}>
+              sx={{ flexShrink: 0, width: { xs: 48, md: 24 }, height: { xs: 48, md: 24 }, my: -1, color: filtreActif ? 'text.primary' : 'text.secondary',
+                opacity: filtreActif || ancre ? 1 : 0, transition: 'opacity 120ms',
+                ...(!filtreActif && { position: { md: 'absolute' }, left: { md: 0 }, top: { md: '50%' }, transform: { md: 'translateY(-50%)' }, my: { md: 0 }, bgcolor: { md: 'var(--vb-entete, #f3eee6)' } }) }}>
               {filtreActif ? <FilterAlt sx={{ fontSize: 18 }} /> : <FilterAltOutlined sx={{ fontSize: 18 }} />}
             </IconButton>
           </Tooltip>
+          </Box>
         )}
       </Box>
       {ancre && genre === 'liste' && <MenuListe t={t} c={c} ancre={ancre} fermer={() => setAncre(null)} />}

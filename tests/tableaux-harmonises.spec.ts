@@ -119,20 +119,21 @@ test('les tableaux financiers gardent l’ordre de leurs lignes : pas de tri ni 
 })
 
 // Place unique de l'entonnoir (Joseph, 08/12/2026, « parfois à gauche, parfois à droite ») : toujours juste après le
-// libellé, à sa droite, dans sa propre colonne, quel que soit l'alignement (texte à gauche, chiffres à droite)
-test('Magasins : l\'entonnoir suit toujours le libellé, à sa droite, dans sa colonne', async ({ page, isMobile }) => {
+// libellé, à sa droite, quel que soit l'alignement (texte à gauche, chiffres à droite), sans empiéter sur le titre suivant
+test('Magasins : l\'entonnoir suit toujours le libellé, à sa droite, sans toucher le titre suivant', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Tableau du PC')
   await seConnecter(page)
   await page.goto('./#/magasins?vue=liste')
   const tableau = page.getByRole('table', { name: 'Tableau des magasins' })
   await expect(tableau.locator('tbody tr').first()).toBeVisible()
-  const places = await tableau.locator('thead th').evaluateAll((ths) => ths.flatMap((th) => {
+  const places = await tableau.locator('thead th').evaluateAll((ths) => ths.flatMap((th, i) => {
     const filtre = th.querySelector('.filtre-colonne'), tri = th.querySelector('.MuiTableSortLabel-root')
     if (!filtre || !tri) return []
-    const f = filtre.getBoundingClientRect(), l = tri.getBoundingClientRect(), c = th.getBoundingClientRect()
-    return [{ apres: f.left >= l.right - 1, dedans: f.left >= c.left - 1 && f.right <= c.right + 1, droite: getComputedStyle(th).textAlign }]
+    const f = filtre.getBoundingClientRect(), l = tri.getBoundingClientRect()
+    const suivant = ths[i + 1]?.querySelector('.MuiTableSortLabel-root, span')?.getBoundingClientRect()
+    return [{ apres: f.left >= l.right - 1 && f.left <= l.right + 8, libre: !suivant || f.right <= suivant.left + 1, droite: getComputedStyle(th).textAlign }]
   }))
   expect(places.length).toBeGreaterThan(3)
   expect(places.some((p) => p.droite === 'right')).toBe(true)
-  expect(places.filter((p) => !p.apres || !p.dedans)).toEqual([])
+  expect(places.filter((p) => !p.apres || !p.libre)).toEqual([])
 })
