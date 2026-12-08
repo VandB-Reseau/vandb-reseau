@@ -4,7 +4,7 @@
 import type { Magasin, Reseau } from './modele'
 import { coachA } from './charge'
 import { caDe, decalerMois } from './chiffres'
-import { concerne, depuisDeploiement, tonDe, type DatesEtape, type EtapeChantier, type Thematique } from './sante'
+import { concerne, depuisDeploiement, tonDe, type Adhesion, type AdhesionChantier, type DatesEtape, type EtapeChantier, type Thematique } from './sante'
 
 export type EtatMagasin = 'termine' | 'retard' | 'encours' | 'afaire'
 export const libelleEtatMagasin: Record<EtatMagasin, string> = { termine: 'Fait', retard: 'En retard', encours: 'En cours', afaire: 'À venir' }
@@ -15,6 +15,13 @@ export const magasinsDuChantier = (reseau: Reseau, t: Thematique): Magasin[] =>
   reseau.magasins.filter((m) => concerne(t, m.nom) && (m.statut !== 'avenir' || !!t.magasins?.includes(m.nom)))
 
 export const datesEtapes = (reseau: Reseau, magasin: string, t: Thematique): Record<string, DatesEtape> => reseau.deploiements.etapes?.[magasin]?.[t.id] ?? {}
+
+// Adhésion du magasin au chantier (Joseph, 08/12/2026), équipe seule
+export const libelleAdhesion: Record<Adhesion, string> = { partant: 'Partant', attente: 'En attente', reticent: 'Réticent' }
+export const tonAdhesion = { partant: 'vert', attente: 'orange', reticent: 'rouge' } as const
+// Raisons proposées quand le magasin attend ou hésite ; « Autre » laisse écrire la sienne
+export const raisonsAttente = ['Financement', 'Travaux ou accord du bailleur', 'Autorisation (mairie, copropriété)', 'Planning du franchisé', 'Fournisseur ou livraison', 'Décision du réseau', 'Pas convaincu de l’intérêt']
+export const adhesionDe = (reseau: Reseau, magasin: string, t: Thematique): AdhesionChantier => reseau.deploiements.adhesions?.[magasin]?.[t.id] ?? {}
 
 // Porteur du chantier dans le magasin : celui choisi, sinon son Coach, sinon son Responsable Régional
 export function porteurChantier(reseau: Reseau, m: Magasin, t: Thematique): string {
@@ -27,6 +34,8 @@ export interface SuiviMagasin {
   courante: EtapeChantier | null; prevue: string // étape à faire et sa date prévue
   retards: { e: EtapeChantier; prevu: string }[]
   fin: string // date de mise en place (dernière étape faite, ou état « fait » daté)
+  cible: string // date cible du magasin, sinon celle du chantier
+  adhesion: AdhesionChantier
 }
 
 export function suiviMagasin(reseau: Reseau, m: Magasin, t: Thematique): SuiviMagasin {
@@ -35,18 +44,20 @@ export function suiviMagasin(reseau: Reseau, m: Magasin, t: Thematique): SuiviMa
   const dates = datesEtapes(reseau, m.nom, t)
   const porteur = porteurChantier(reseau, m, t)
   const ton = tonDe(t, reseau.deploiements.valeurs[m.nom]?.[t.id])
+  const adhesion = adhesionDe(reseau, m.nom, t)
+  const cible = adhesion.cible || t.cible || ''
   if (!etapes.length) {
     // Chantier sans étapes : l'état saisi, en retard si la date visée est passée
     const fin = ton === 'positif' ? depuisDeploiement(reseau.deploiements, m.nom, t.id) : ''
-    const etat: EtatMagasin = ton === 'positif' ? 'termine' : t.cible && t.cible < jour ? 'retard' : ton === 'partiel' ? 'encours' : 'afaire'
-    return { m, etat, porteur, faites: ton === 'positif' ? 1 : 0, total: 1, courante: null, prevue: ton === 'positif' ? '' : t.cible ?? '', retards: [], fin }
+    const etat: EtatMagasin = ton === 'positif' ? 'termine' : cible && cible < jour ? 'retard' : ton === 'partiel' ? 'encours' : 'afaire'
+    return { m, etat, porteur, faites: ton === 'positif' ? 1 : 0, total: 1, courante: null, prevue: ton === 'positif' ? '' : cible, retards: [], fin, cible, adhesion }
   }
   const faites = etapes.filter((e) => dates[e.id]?.fait).length
   const courante = etapes.find((e) => !dates[e.id]?.fait) ?? null
   const retards = etapes.filter((e) => !dates[e.id]?.fait && !!dates[e.id]?.prevu && dates[e.id]!.prevu! < jour).map((e) => ({ e, prevu: dates[e.id]!.prevu! }))
   const fin = !courante ? etapes.map((e) => dates[e.id]?.fait ?? '').sort().at(-1) ?? '' : ''
-  const etat: EtatMagasin = !courante ? 'termine' : retards.length || (t.cible && t.cible < jour) ? 'retard' : faites > 0 || etapes.some((e) => dates[e.id]?.prevu) ? 'encours' : 'afaire'
-  return { m, etat, porteur, faites, total: etapes.length, courante, prevue: courante ? dates[courante.id]?.prevu ?? '' : '', retards, fin }
+  const etat: EtatMagasin = !courante ? 'termine' : retards.length || (cible && cible < jour) ? 'retard' : faites > 0 || etapes.some((e) => dates[e.id]?.prevu) ? 'encours' : 'afaire'
+  return { m, etat, porteur, faites, total: etapes.length, courante, prevue: courante ? dates[courante.id]?.prevu ?? '' : '', retards, fin, cible, adhesion }
 }
 
 export interface ResumeChantier { total: number; termines: number; retard: number; encours: number; afaire: number; pct: number; prochaine: string }
@@ -69,7 +80,7 @@ export function etapesAFaire(reseau: Reseau, magasins: Set<string> | null): Etap
     for (const m of magasinsDuChantier(reseau, t)) {
       if (magasins && !magasins.has(m.nom)) continue
       const s = suiviMagasin(reseau, m, t)
-      if (s.courante) l.push({ t, m, e: s.courante, prevu: s.prevue || t.cible || '', porteur: s.porteur })
+      if (s.courante) l.push({ t, m, e: s.courante, prevu: s.prevue || s.cible, porteur: s.porteur })
     }
   }
   return l

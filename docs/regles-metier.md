@@ -33,6 +33,10 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 
 ## Carnet, comptes rendus et commentaires
 
+- **Adhésion au déploiement** (Joseph, 08/12/2026) : pour chaque magasin d'un chantier, l'équipe note où il en est
+  (Partant, En attente, Réticent), la raison de l'attente ou de la réticence (liste courte ou raison libre), une date
+  cible propre au magasin et un commentaire. La date cible du magasin remplace celle du chantier pour le retard et la
+  tâche. Ces notes restent à l'équipe : le franchisé ne les lit jamais.
 - **Carnet du magasin** : notes de l'équipe, jamais lues par le franchisé (aucune mention à l'écran, c'est sa nature).
   Ton au choix (Alerte, À surveiller, Positif, Info ; « Info » par défaut), thèmes, collègues prévenus (« @ »), réponses,
   clôture. Écriture en style messagerie : une barre compacte (texte, micro, envoyer).

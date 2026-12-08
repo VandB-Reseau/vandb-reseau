@@ -130,8 +130,57 @@ test('une étape en retard que je porte arrive dans la cloche', async ({ page, i
   await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Concept 2.0 : Devis signé · Annecy Test')).toBeVisible()
 })
 
+// Adhésion du magasin (Joseph, 08/12/2026) : partant, en attente et pourquoi, réticent ; date cible et commentaire
+test('l’équipe note l’adhésion, la raison, la date cible et un commentaire du magasin', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  await ouvrir(page, { ecritures })
+  await page.getByRole('article', { name: 'Concept 2.0' }).getByRole('button').click()
+  if (isMobile) await page.getByRole('button', { name: /^Annecy Test/ }).click()
+  else await page.getByRole('row', { name: /Annecy Test/ }).getByText('Devis signé').click()
+  const d = page.getByRole('dialog', { name: 'Concept 2.0 · Annecy Test' })
+  const g = d.getByRole('group', { name: 'Adhésion du magasin' })
+  await g.getByRole('button', { name: 'En attente' }).click()
+  await g.getByLabel('Raison').click()
+  await page.getByRole('option', { name: 'Financement' }).click()
+  await g.getByLabel('Date cible du magasin').fill('2027-02-15')
+  await g.getByLabel('Commentaire').fill('Attend l’accord de la banque fin janvier')
+  await d.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(d).toBeHidden()
+  const v = derniere(ecritures)
+  expect(v.adhesions['Annecy Test'].c20).toEqual({ adhesion: 'attente', raison: 'Financement', cible: '2027-02-15', commentaire: 'Attend l’accord de la banque fin janvier', le: '2026-10-27' })
+  // Les étapes déjà datées ne bougent pas
+  expect(v.etapes['Annecy Test'].c20.e1).toEqual({ prevu: '2026-10-15' })
+})
+
+test('l’adhésion et la date cible se lisent et se filtrent dans les magasins du chantier', async ({ page, isMobile }) => {
+  const adhesions = {
+    'Annecy Test': { c20: { adhesion: 'reticent', raison: 'Pas convaincu de l’intérêt', commentaire: 'Veut voir les chiffres de Lyon' } },
+    'Nantes Test': { c20: { adhesion: 'attente', raison: 'Financement', cible: '2026-10-01' } },
+  }
+  await ouvrir(page, { config: { deploiements: { ...deploiements, adhesions } } })
+  await page.getByRole('article', { name: 'Concept 2.0' }).getByRole('button').click()
+  // Date cible du magasin dépassée : en retard, même sans étape datée
+  await expect(page.getByRole('button', { name: /^En retard · 2/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Réticent · 1/ }).click()
+  if (isMobile) {
+    const ligne = page.getByRole('button', { name: /^Annecy Test/ })
+    await expect(ligne).toContainText('Réticent · Pas convaincu de l’intérêt')
+    await expect(ligne).toContainText('Veut voir les chiffres de Lyon')
+    await expect(page.getByRole('button', { name: /^Nantes Test/ })).toHaveCount(0)
+  } else {
+    const table = page.getByRole('table', { name: 'Magasins de Concept 2.0' })
+    await expect(table.getByRole('row')).toHaveCount(2)
+    await expect(table.getByRole('row').nth(1)).toContainText('Veut voir les chiffres de Lyon')
+    await expect(table.getByRole('row').nth(1)).toContainText('Pas convaincu de l’intérêt')
+    await page.getByRole('button', { name: /^En attente · 1/ }).click()
+    await expect(table.getByRole('row').nth(1)).toContainText('Nantes Test')
+    await expect(table.getByRole('row').nth(1)).toContainText('1 oct. 2026')
+  }
+})
+
 test('le franchisé lit le chantier partagé de son magasin, jamais les autres', async ({ page }) => {
-  await seConnecter(page, { config: { deploiements }, acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: ['Annecy Test', 'Rennes Test'] }, espace: {} })
+  const adhesions = { 'Annecy Test': { c20: { adhesion: 'reticent', commentaire: 'Note interne' } } }
+  await seConnecter(page, { config: { deploiements: { ...deploiements, adhesions } }, acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: ['Annecy Test', 'Rennes Test'] }, espace: {} })
   await page.goto('./#/magasins/Annecy%20Test')
   const bloc = page.getByRole('region', { name: 'Déploiements' })
   await expect(bloc.getByText('Concept 2.0', { exact: true })).toBeVisible()
@@ -139,4 +188,7 @@ test('le franchisé lit le chantier partagé de son magasin, jamais les autres',
   await expect(bloc.getByText('Prévue le 15 oct. 2026')).toBeVisible()
   await expect(bloc.getByText('En retard').first()).toBeVisible()
   await expect(page.getByText('Corner épicerie')).toHaveCount(0)
+  // L'adhésion et le commentaire restent à l'équipe
+  await expect(page.getByText('Réticent')).toHaveCount(0)
+  await expect(page.getByText('Note interne')).toHaveCount(0)
 })

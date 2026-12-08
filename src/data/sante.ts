@@ -199,10 +199,15 @@ export interface Thematique { id: string; libelle: string; options: OptionDeploi
 export interface ChangementDeploiement { date: string; thematique: string; etat: string }
 // Dates d'une étape dans un magasin : prévue, faite (AAAA-MM-JJ)
 export interface DatesEtape { prevu?: string; fait?: string }
+// Où en est le magasin face au chantier (Joseph, 08/12/2026) : partant, en attente (et pourquoi) ou réticent, avec une date
+// cible propre au magasin et un commentaire. Lu par l'équipe seule : animation_franchise() ne le renvoie jamais.
+export type Adhesion = 'partant' | 'attente' | 'reticent'
+export interface AdhesionChantier { adhesion?: Adhesion; raison?: string; cible?: string; commentaire?: string; le?: string }
 export interface Deploiements {
   thematiques: Thematique[]; valeurs: Record<string, Record<string, string>>; journal?: Record<string, ChangementDeploiement[]>
   // Par magasin, puis par chantier : dates de chaque étape, porteur du chantier dans le magasin
   etapes?: Record<string, Record<string, Record<string, DatesEtape>>>; porteurs?: Record<string, Record<string, string>>
+  adhesions?: Record<string, Record<string, AdhesionChantier>>
 }
 // Un magasin est concerné par un chantier sans liste de magasins, ou s'il y figure
 export const concerne = (t: Thematique, magasin: string) => !Array.isArray(t.magasins) || t.magasins.includes(magasin)

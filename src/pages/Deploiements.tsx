@@ -49,10 +49,10 @@ import { porteursDu } from '../data/actions'
 import { coachA } from '../data/charge'
 import { enregistrerAvancement, enregistrerChantier } from '../data/chargement'
 import { formatPourcent, decalerMois, libelleMoisCourt } from '../data/chiffres'
-import { datesEtapes, etapesParDefaut, impactChantier, IMPACT_MINIMUM, IMPACT_MOIS, libelleEtatMagasin, magasinsDuChantier, nouvelId, resumeChantier, suiviMagasin, tonEtatMagasin, type EtatMagasin, type ResumeChantier, type SuiviMagasin } from '../data/deploiements'
+import { adhesionDe, datesEtapes, etapesParDefaut, libelleAdhesion, raisonsAttente, tonAdhesion, impactChantier, IMPACT_MINIMUM, IMPACT_MOIS, libelleEtatMagasin, magasinsDuChantier, nouvelId, resumeChantier, suiviMagasin, tonEtatMagasin, type EtatMagasin, type ResumeChantier, type SuiviMagasin } from '../data/deploiements'
 import { magasinsDu } from '../data/perimetre'
 import type { Magasin, Reseau } from '../data/modele'
-import type { DatesEtape, EtapeChantier, Thematique } from '../data/sante'
+import type { Adhesion, AdhesionChantier, DatesEtape, EtapeChantier, Thematique } from '../data/sante'
 import { dateCourte, lienFiche } from '../lib/format'
 
 type Vue = 'chantiers' | 'magasins'
@@ -159,6 +159,15 @@ function ListeChantiers({ reseau, ouvrir }: { reseau: Reseau; ouvrir: (t: Themat
 const FILTRES: { v: 'tous' | EtatMagasin; libelle: string }[] = [
   { v: 'tous', libelle: 'Tous' }, { v: 'retard', libelle: 'En retard' }, { v: 'encours', libelle: 'En cours' }, { v: 'afaire', libelle: 'À venir' }, { v: 'termine', libelle: 'Fait' },
 ]
+type FiltreAdhesion = 'toutes' | Adhesion | 'aucune'
+const FILTRES_ADHESION: { v: FiltreAdhesion; libelle: string }[] = [
+  { v: 'toutes', libelle: 'Toute adhésion' }, { v: 'partant', libelle: 'Partant' }, { v: 'attente', libelle: 'En attente' }, { v: 'reticent', libelle: 'Réticent' }, { v: 'aucune', libelle: 'Non renseignée' },
+]
+const filtreAdhesionDe = (s: SuiviMagasin): FiltreAdhesion => s.adhesion.adhesion ?? 'aucune'
+// Adhésion lue d'un coup d'œil : « En attente · Financement »
+const texteAdhesion = (a: AdhesionChantier) => (a.adhesion ? [libelleAdhesion[a.adhesion], a.raison].filter(Boolean).join(' · ') : '')
+// Date cible propre au magasin, sinon rien (celle du chantier est déjà dans l'en-tête)
+const cibleMagasin = (s: SuiviMagasin) => (s.adhesion.cible ? dateCourte(s.adhesion.cible) : '')
 
 function FicheChantier({ reseau, t, droits, modifier, signaler, retour }: { reseau: Reseau; t: Thematique; droits: { avancement: boolean; chantiers: boolean }; modifier: () => void; signaler: (m: string) => void; retour: () => void }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
@@ -209,10 +218,11 @@ function FicheChantier({ reseau, t, droits, modifier, signaler, retour }: { rese
 function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Reseau; t: Thematique; suivis: SuiviMagasin[]; ecrire: boolean; signaler: (m: string) => void }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const [filtre, setFiltre] = useState<'tous' | EtatMagasin>('tous')
+  const [filtreAdh, setFiltreAdh] = useState<FiltreAdhesion>('toutes')
   const [ouvert, setOuvert] = useState<Magasin | null>(null)
   const [dater, setDater] = useState(false)
   const rang: Record<EtatMagasin, number> = { retard: 0, encours: 1, afaire: 2, termine: 3 }
-  const visibles = suivis.filter((s) => filtre === 'tous' || s.etat === filtre)
+  const visibles = suivis.filter((s) => (filtre === 'tous' || s.etat === filtre) && (filtreAdh === 'toutes' || filtreAdhesionDe(s) === filtreAdh))
     .sort((a, b) => rang[a.etat] - rang[b.etat] || (a.prevue || '9999').localeCompare(b.prevue || '9999') || a.m.nom.localeCompare(b.m.nom, 'fr'))
   const cles = useMemo(() => visibles.map((s) => s.m.nom), [visibles])
   const sel = useSelection(cles)
@@ -222,6 +232,10 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
   return (
     <>
       <Puces label="Filtrer les magasins" valeur={filtre} onChange={setFiltre} options={FILTRES.map((f) => ({ ...f, libelle: `${f.libelle} · ${f.v === 'tous' ? suivis.length : suivis.filter((s) => s.etat === f.v).length}` }))} />
+      <Box sx={{ mt: 1 }}>
+        <Puces label="Filtrer par adhésion" valeur={filtreAdh} onChange={setFiltreAdh} options={FILTRES_ADHESION.filter((f) => f.v === 'toutes' || f.v === filtreAdh || suivis.some((s) => filtreAdhesionDe(s) === f.v))
+          .map((f) => ({ ...f, libelle: f.v === 'toutes' ? f.libelle : `${f.libelle} · ${suivis.filter((s) => filtreAdhesionDe(s) === f.v).length}` }))} />
+      </Box>
       <Box sx={{ mt: 1.5 }}>
         {!visibles.length ? <EmptyState titre="Aucun magasin dans ce filtre" texte="Choisis un autre filtre pour voir les magasins du chantier." taille="ligne" /> : surPC ? (
           <>
@@ -239,6 +253,8 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
                     <TableCell>Porteur</TableCell>
                     <TableCell>{avecEtapes ? 'Étape en cours' : 'État'}</TableCell>
                     <TableCell>Prévue le</TableCell>
+                    <TableCell>Adhésion</TableCell>
+                    <TableCell>Date cible</TableCell>
                     {avecEtapes && <TableCell align="right">Étapes</TableCell>}
                     <TableCell align="right">Statut</TableCell>
                   </TableRow>
@@ -247,10 +263,19 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
                   {visibles.map((s) => (
                     <TableRow key={s.m.nom} hover onClick={ecrire ? () => setOuvert(s.m) : undefined} sx={{ cursor: ecrire ? 'pointer' : undefined, height: 48 }}>
                       {ecrire && avecEtapes && <TableCell padding="checkbox"><CaseLigne s={sel} cle={s.m.nom} nom={s.m.nom} /></TableCell>}
-                      <TableCell sx={{ fontWeight: 600 }}><Box component={RouterLink} to={lienFiche(s.m.nom)} onClick={(e) => e.stopPropagation()} sx={{ color: 'inherit' }}>{s.m.nom}</Box></TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}><Box component={RouterLink} to={lienFiche(s.m.nom)} onClick={(e) => e.stopPropagation()} sx={{ color: 'inherit' }}>{s.m.nom}</Box>
+                        {s.adhesion.commentaire && <Typography variant="body2" color="text.secondary" title={s.adhesion.commentaire} sx={{ fontWeight: 400, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.adhesion.commentaire}</Typography>}
+                      </TableCell>
                       <TableCell>{s.porteur || '—'}</TableCell>
                       <TableCell>{etape(s)}</TableCell>
                       <TableCell sx={{ color: s.retards.length ? 'error.main' : undefined, fontWeight: s.retards.length ? 600 : undefined }}>{s.etat === 'termine' ? '—' : s.retards.length ? dateCourte(s.retards[0].prevu) : s.prevue ? dateCourte(s.prevue) : '—'}</TableCell>
+                      <TableCell>{s.adhesion.adhesion ? (
+                        <Box sx={{ display: 'grid', justifyItems: 'start', gap: 0.25 }}>
+                          <Pastille ton={tonAdhesion[s.adhesion.adhesion]}>{libelleAdhesion[s.adhesion.adhesion]}</Pastille>
+                          {s.adhesion.raison && <Typography variant="body2" color="text.secondary">{s.adhesion.raison}</Typography>}
+                        </Box>
+                      ) : '—'}</TableCell>
+                      <TableCell sx={{ color: s.adhesion.cible && s.etat !== 'termine' && s.adhesion.cible < reseau.jour ? 'error.main' : undefined }}>{cibleMagasin(s) || '—'}</TableCell>
                       {avecEtapes && <TableCell align="right">{s.faites} / {s.total}</TableCell>}
                       <TableCell align="right"><Pastille ton={tonEtatMagasin[s.etat]}>{libelleEtatMagasin[s.etat]}</Pastille></TableCell>
                     </TableRow>
@@ -263,7 +288,11 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
           <CarteLignes label={`Magasins de ${t.libelle}`}>
             {visibles.map((s) => (
               <LigneCompacte key={s.m.nom} avatar={<Initiales nom={s.m.nom} />} titre={s.m.nom} onClick={ecrire ? () => setOuvert(s.m) : undefined} lien={ecrire ? undefined : lienFiche(s.m.nom)}
-                detail={[etape(s), s.etat !== 'termine' && s.prevue && `prévue le ${dateCourte(s.prevue)}`, s.porteur].filter(Boolean).join(' · ')}
+                detail={<>
+                  {[etape(s), s.etat !== 'termine' && s.prevue && `prévue le ${dateCourte(s.prevue)}`, s.porteur].filter(Boolean).join(' · ')}
+                  {(s.adhesion.adhesion || s.adhesion.cible) && <><br />{[texteAdhesion(s.adhesion), cibleMagasin(s) && `cible le ${cibleMagasin(s)}`].filter(Boolean).join(' · ')}</>}
+                  {s.adhesion.commentaire && <><br />{s.adhesion.commentaire}</>}
+                </>}
                 fin={<Pastille ton={tonEtatMagasin[s.etat]}>{libelleEtatMagasin[s.etat]}</Pastille>} />
             ))}
           </CarteLignes>
@@ -283,16 +312,40 @@ function PanneauAvancement({ reseau, t, m, onFermer }: { reseau: Reseau; t: Them
   const porteurs = porteursDu(reseau, m.nom)
   const changer = (id: string, champ: keyof DatesEtape, v: string) => setDates((d) => ({ ...d, [id]: { ...d[id], [champ]: v || undefined } }))
   const parDefaut = coachA(m, reseau.jour) || m.rr?.nom || ''
+  const [adh, setAdh] = useState<AdhesionChantier>(() => ({ ...adhesionDe(reseau, m.nom, t) }))
+  const autre = !!adh.raison && !raisonsAttente.includes(adh.raison)
+  const [raisonLibre, setRaisonLibre] = useState(autre)
   return (
     <Fenetre titre={`${t.libelle} · ${m.nom}`} ouvert onFermer={onFermer} valide
       enregistrer={async () => {
-        await enregistrerAvancement([{ magasin: m.nom, chantier: t.id, ...(t.etapes?.length ? { etapes: dates } : {}), porteur }], reseau.jour)
+        await enregistrerAvancement([{ magasin: m.nom, chantier: t.id, ...(t.etapes?.length ? { etapes: dates } : {}), porteur, adhesion: adh }], reseau.jour)
         return `Avancement de ${m.nom} enregistré.`
       }}>
       <TextField select label="Porteur" value={porteur} onChange={(e) => setPorteur(e.target.value)} helperText={porteur ? undefined : `Par défaut : ${parDefaut || 'personne'}`}>
         <MenuItem value="">Par défaut</MenuItem>
         {porteurs.map((p) => <MenuItem key={p.nom} value={p.nom}>{p.nom} · {p.role}</MenuItem>)}
       </TextField>
+      <Box role="group" aria-label="Adhésion du magasin" sx={{ display: 'grid', gap: 1.5 }}>
+        <Typography sx={{ fontWeight: 600 }}>Adhésion du magasin</Typography>
+        <ToggleButtonGroup exclusive value={adh.adhesion ?? null} onChange={(_, v: Adhesion | null) => setAdh((a) => ({ ...a, adhesion: v ?? undefined }))} aria-label="Adhésion" sx={{ flexWrap: 'wrap' }}>
+          {(['partant', 'attente', 'reticent'] as const).map((v) => <ToggleButton key={v} value={v} sx={{ minHeight: 48, px: 2 }}>{libelleAdhesion[v]}</ToggleButton>)}
+        </ToggleButtonGroup>
+        {adh.adhesion && adh.adhesion !== 'partant' && (
+          <>
+            <TextField select label="Raison" value={raisonLibre ? 'autre' : adh.raison ?? ''}
+              onChange={(e) => { const v = e.target.value; setRaisonLibre(v === 'autre'); setAdh((a) => ({ ...a, raison: v === 'autre' ? (autre ? a.raison : '') : v })) }}>
+              <MenuItem value="">Non précisée</MenuItem>
+              {raisonsAttente.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
+              <MenuItem value="autre">Autre raison</MenuItem>
+            </TextField>
+            {raisonLibre && <TextField label="Autre raison" value={adh.raison ?? ''} onChange={(e) => setAdh((a) => ({ ...a, raison: e.target.value }))} slotProps={{ htmlInput: { maxLength: 80 } }} />}
+          </>
+        )}
+        <ChampDate label="Date cible du magasin" value={adh.cible ?? ''} onChange={(e) => setAdh((a) => ({ ...a, cible: e.target.value || undefined }))}
+          helperText={adh.cible ? undefined : t.cible ? `Sinon celle du chantier : ${dateCourte(t.cible)}` : undefined} />
+        <TextField label="Commentaire" multiline minRows={2} value={adh.commentaire ?? ''} onChange={(e) => setAdh((a) => ({ ...a, commentaire: e.target.value }))} slotProps={{ htmlInput: { maxLength: 500 } }} />
+        {adh.le && <Typography variant="body2" color="text.secondary">Mis à jour le {dateCourte(adh.le)}</Typography>}
+      </Box>
       {!t.etapes?.length ? (
         <Typography color="text.secondary">Ce chantier n’a pas d’étapes : son état se change dans la vue « Par magasin ».</Typography>
       ) : t.etapes.map((e, i) => (

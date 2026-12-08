@@ -60,6 +60,10 @@ rangée sous son sprint quand le sprint se termine.
   d'une boutique par enseigne). Marché extérieur : le CA de l'Annuaire est signalé comme celui de toute l'entreprise
   quand elle a plusieurs sites et ne sert plus au tri ni au conseil ; salariés et CA du site, licenciés et événements par
   an se saisissent. Sans migration.
+- Sprint 22 : **adhésion des magasins aux déploiements**. Dans la fiche d'un chantier, chaque magasin a son adhésion
+  (Partant, En attente, Réticent), la raison de l'attente, une date cible propre et un commentaire, saisis dans son
+  panneau, lus dans le tableau (ou la ligne sur téléphone) et filtrés par des puces. La date cible du magasin compte
+  pour le retard et la tâche. Jamais lu par le franchisé. Sans migration.
 
 ---
 
