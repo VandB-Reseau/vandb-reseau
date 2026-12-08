@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : Pilotage, le tableau du rapport prend le rendu des autres listes (composant commun : titres triables,
+  entonnoir de filtre par colonne, nom du magasin en gras, colonnes de texte à gauche, total caché sous filtre). Sans migration.
 - Sprint 21 : menu qui dit ce qui attend (Visites : magasins pas vus à temps ; Carnet : notes à clore, selon le
   périmètre choisi) ; recherche Ctrl K qui comprend le geste et le magasin tapés ensemble (« visite agde »,
   « carnet sete », « budget sete »). Sans migration.
