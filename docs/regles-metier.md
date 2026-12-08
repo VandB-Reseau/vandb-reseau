@@ -116,11 +116,16 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   « toute l'entreprise, N sites » et ne sert ni au tri ni au conseil. L'équipe saisit les salariés et le CA du site ; pour
   une association, ses licenciés ou adhérents et son nombre d'événements par an (aucune source publique par club).
 - **Analyse de la concurrence** (Joseph, 08/12/2026) : quatre familles, grande distribution, caves indépendantes, caves
-  en réseau (My Beers, La Cervoiserie, La Vignerie, Nicolas…) et bars. Un bar peut être complémentaire (bar de nuit plus
+  en réseau (My Beers, La Cervoiserie, La Vignery, Nicolas…) et bars. Un bar peut être complémentaire (bar de nuit plus
   cher : on fait le before chez V and B). CA d'un concurrent par ordre de préférence : saisi, CA moyen d'une boutique de
   son enseigne (jamais celui du groupe), publié (un seul établissement), estimé (effectif du site × CA par salarié de la
   famille, repère réglé par le Directeur). Événements et soirées des concurrents non suivis : aucune source automatique.
   Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+- **Enseignes proposées et leur CA moyen** (Joseph, 08/12/2026) : 14 réseaux de caves, caves-bars et bars à bières
+  (dont Chope et Compagnie, Orge & Houblon, Beer's Corner, Inter Caves, Nysa, Le Repaire de Bacchus), chacun avec un CA
+  moyen d'une boutique et sa source : « annoncé » (CA potentiel affiché par l'enseigne, souvent optimiste) ou
+  « estimation » (CA du réseau ÷ boutiques). Les repères déjà enregistrés gardent la main : un CA saisi par le Directeur
+  n'est jamais remplacé, les nouvelles enseignes s'ajoutent, une enseigne retirée ne revient pas.
 
 ## Écrans
 

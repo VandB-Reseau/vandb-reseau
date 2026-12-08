@@ -4,7 +4,7 @@
 // Repérage : Annuaire des entreprises de l'État (gratuit, sans clé), dans le cercle du rayon, par codes d'activité :
 // grande distribution (hypermarchés, supermarchés, supérettes), caves (commerce de détail de boissons) et bars (débits de
 // boissons). Une cave dont le nom ou l'enseigne figure dans la liste des enseignes du réseau (My Beers, La Cervoiserie,
-// La Vignerie, Nicolas…) est une « cave en réseau », les autres des « caves indépendantes ». Chaque enseigne est aussi
+// La Vignery, Nicolas…) est une « cave en réseau », les autres des « caves indépendantes ». Chaque enseigne est aussi
 // cherchée par son nom, quel que soit son code d'activité. Limite connue : une boutique dont l'enseigne n'est pas déclarée
 // à l'INSEE sort sous le nom de sa société (ex. une SARL « Les 3 C ») ; l'équipe la renomme et la range à la main.
 //
@@ -72,32 +72,81 @@ export const RAYONS = [2, 5, 10]
 export const analyseVide = (): AnalyseConcurrence => ({ rayon: 5, concurrents: [] })
 
 // Repères du réseau, réglés par le Directeur : CA moyen par salarié de chaque famille (estimations) et enseignes connues
-export interface Enseigne { nom: string; famille: Famille; caMoyen: number | null } // CA moyen d'une boutique, € HT
-export interface Reperes { caParSalarie: Record<Famille, number>; enseignes: Enseigne[] }
-// Hypothèses de départ, à ajuster : débits de boissons ≈ 130 k€ HT par salarié en équivalent temps plein (INSEE, Ésane
-// 2021, secteur 56.30Z) ; caves et grande distribution posées à 200 et 250 k€, faute de chiffre public plus récent.
+// source : d'où vient le CA moyen proposé (vide dès que le Directeur le corrige).
+export interface Enseigne { nom: string; famille: Famille; caMoyen: number | null; source?: string } // CA moyen d'une boutique, € HT
+// retirees : enseignes proposées par défaut que le Directeur a retirées, pour qu'elles ne reviennent pas
+export interface Reperes { caParSalarie: Record<Famille, number>; enseignes: Enseigne[]; retirees?: string[] }
+
+// Enseignes proposées et CA moyen d'une boutique (recherche du 08/12/2026). Aucune enseigne ne publie de CA moyen constaté
+// par boutique : « annoncé » = CA potentiel affiché par l'enseigne pour un franchisé (souvent optimiste), « estimation » =
+// CA de la société ou du réseau divisé par le nombre de boutiques. Le Directeur corrige s'il a mieux.
+const TLF = 'Toute la Franchise'
+export const ENSEIGNES_DEFAUT: Enseigne[] = [
+  // Caves et caves-bars en réseau
+  { nom: 'My Beers', famille: 'reseau', caMoyen: 1200000, source: `Annoncé : CA potentiel après 2 ans (${TLF}, 2025), 50 boutiques` },
+  { nom: 'La Cervoiserie', famille: 'reseau', caMoyen: 700000, source: `Annoncé : CA potentiel après 2 ans (${TLF}, 2025), une quarantaine de sites` },
+  { nom: 'Orge & Houblon', famille: 'reseau', caMoyen: 340000, source: `Annoncé : 280 à 400 k€ après 2 ans (${TLF}, 2024), plus de 85 sites` },
+  { nom: 'Nicolas', famille: 'reseau', caMoyen: 540000, source: 'Estimation : près de 300 M€ pour 558 boutiques dont 478 en France (presse, octobre 2025)' },
+  { nom: 'Inter Caves', famille: 'reseau', caMoyen: 560000, source: `Moyenne annoncée 670 k€ TTC par magasin, ramenée en HT (${TLF}, 2023), 85 caves` },
+  { nom: 'Le Repaire de Bacchus', famille: 'reseau', caMoyen: 410000, source: 'Estimation : comptes 2024 de la société, 15,9 M€ pour 39 caves' },
+  { nom: 'Nysa', famille: 'reseau', caMoyen: 320000, source: 'Estimation : environ 20 M€ pour 62 boutiques (Mapa, année non précisée)' },
+  { nom: 'Cavavin', famille: 'reseau', caMoyen: 300000, source: `Annoncé : CA potentiel après 2 ans (${TLF}, 2025), 170 caves` },
+  { nom: 'La Vignery', famille: 'reseau', caMoyen: 1500000, source: `Annoncé : CA potentiel après 2 ans (${TLF}, 2025), 23 grandes caves` },
+  { nom: 'Le Comptoir Irlandais', famille: 'reseau', caMoyen: 400000, source: `Annoncé : CA potentiel après 2 ans (${TLF}, 2025), 42 magasins` },
+  // Bars à bières en réseau
+  { nom: 'Chope et Compagnie', famille: 'bar', caMoyen: 500000, source: 'Estimation par analogie avec les bars à bières comparables : aucun chiffre publié (une trentaine de bars, 2026)' },
+  { nom: 'Beer’s Corner', famille: 'bar', caMoyen: 500000, source: `Annoncé : CA potentiel après 2 ans (${TLF}, 2025), 11 bars` },
+  { nom: 'Beer O’Clock', famille: 'bar', caMoyen: 400000, source: `Annoncé : objectif de CA (${TLF}, 2025), 7 bars` },
+  { nom: 'Beers & Co', famille: 'bar', caMoyen: 2200000, source: `Annoncé : CA potentiel après 2 ans, brasserie avec restauration (${TLF}, 2025), 9 établissements` },
+]
+// Autres écritures d'une enseigne, lues à l'INSEE ou dans d'anciennes saisies
+const AUTRES_NOMS: Record<string, string[]> = {
+  'inter caves': ['Intercaves'], 'la vignery': ['La Vignerie'], 'beer s corner': ['Beers Corner'], 'beer o clock': ['Beer Oclock'],
+  'chope et compagnie': ['Chope & Compagnie', 'Chope & Cie'], 'orge houblon': ['Orge et Houblon'], 'nicolas': ['Maison Nicolas'],
+}
 export const REPERES_DEFAUT: Reperes = {
   caParSalarie: { gms: 250000, independante: 200000, reseau: 200000, bar: 130000 },
-  enseignes: ['My Beers', 'La Cervoiserie', 'La Vignerie', 'Nicolas', 'Cavavin', 'Le Repaire de Bacchus', 'Intercaves', 'Le Comptoir Irlandais']
-    .map((nom) => ({ nom, famille: 'reseau' as Famille, caMoyen: null })),
+  enseignes: ENSEIGNES_DEFAUT,
+  retirees: [],
 }
 
 const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const nombre = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const positif = (v: unknown) => { const n = nombre(v); return n !== null && n >= 0 ? Math.round(n) : null }
 const estFamille = (v: unknown): v is Famille => FAMILLES.some((f) => f.cle === v)
+const simple = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const nomsDe = (nom: string) => [nom, ...(AUTRES_NOMS[simple(nom)] ?? [])]
+// L'enseigne par défaut qui correspond à un nom saisi (y compris sous une autre écriture), s'il y en a une
+export const enseigneDefautDe = (nom: string) => ENSEIGNES_DEFAUT.find((d) => nomsDe(d.nom).some((n) => simple(n) === simple(nom)))
 
+// Les repères enregistrés gardent la main : une enseigne saisie ou corrigée par le Directeur n'est jamais écrasée. Les
+// enseignes proposées depuis s'ajoutent (sauf celles qu'il a retirées), un CA laissé vide reprend le chiffre proposé, et
+// une ancienne écriture (« La Vignerie », « Intercaves ») prend le nom de l'enseigne.
 export function normaliserReperes(v: unknown): Reperes {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}
   const c = o.caParSalarie && typeof o.caParSalarie === 'object' ? o.caParSalarie as Record<string, unknown> : {}
   const caParSalarie = { ...REPERES_DEFAUT.caParSalarie }
   for (const f of FAMILLES) { const n = positif(c[f.cle]); if (n) caParSalarie[f.cle] = n }
-  const enseignes = Array.isArray(o.enseignes)
-    ? o.enseignes.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
-      .map((x) => ({ nom: texte(x.nom, 80), famille: estFamille(x.famille) ? x.famille : 'reseau' as Famille, caMoyen: positif(x.caMoyen) }))
-      .filter((x) => x.nom)
-    : REPERES_DEFAUT.enseignes
-  return { caParSalarie, enseignes }
+  if (!Array.isArray(o.enseignes)) return { caParSalarie, enseignes: ENSEIGNES_DEFAUT.map((e) => ({ ...e })), retirees: [] }
+  const retirees = Array.isArray(o.retirees) ? o.retirees.map((x) => texte(x, 80)).filter(Boolean) : []
+  const vus = new Set<string>()
+  const enseignes: Enseigne[] = o.enseignes.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .flatMap((x): Enseigne[] => {
+      const saisi = texte(x.nom, 80)
+      if (!saisi) return []
+      const d = enseigneDefautDe(saisi)
+      const nom = d?.nom ?? saisi
+      if (vus.has(simple(nom))) return []
+      vus.add(simple(nom))
+      const famille = estFamille(x.famille) ? x.famille : d?.famille ?? 'reseau'
+      const caMoyen = positif(x.caMoyen) || null
+      const source = texte(x.source, 200)
+      if (caMoyen) return [{ nom, famille, caMoyen, ...(source ? { source } : {}) }]
+      return [d?.caMoyen ? { nom, famille, caMoyen: d.caMoyen, source: d.source } : { nom, famille, caMoyen: null }]
+    })
+  const ecartees = new Set(retirees.map(simple))
+  for (const d of ENSEIGNES_DEFAUT) if (!vus.has(simple(d.nom)) && !nomsDe(d.nom).some((n) => ecartees.has(simple(n)))) enseignes.push({ ...d })
+  return { caParSalarie, enseignes, retirees }
 }
 
 function normaliserConcurrent(x: Record<string, unknown>): Concurrent | null {
@@ -182,14 +231,13 @@ type Etab = { siret?: string; adresse?: string; latitude?: string | number | nul
 type Resultat = { siren?: string; nom_complet?: string; nom_raison_sociale?: string; nombre_etablissements_ouverts?: number | null; activite_principale?: string; matching_etablissements?: Etab[]; siege?: Etab; finances?: Record<string, { ca?: number | null } | null> | null }
 
 const estVandB = (nom: string) => /\bv\s*(and|&|et)\s*b\b/i.test(nom)
-const simple = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 // Une enseigne est reconnue si elle figure dans les enseignes déclarées de l'établissement ou ouvre le nom de la société
 // (forme juridique ôtée) : « MY BEERS ANNECY » oui, « BAR CHEZ NICOLAS » non.
 const sansForme = (s: string) => simple(s).replace(/^(?:(?:sarl|sas|sasu|eurl|sa|snc|sci|ste|societe|ets|etablissements)\s+)+/, '')
-export const enseigneReconnue = (enseignes: string[], societe: string, r: Reperes) => r.enseignes.find((e) => {
-  const n = simple(e.nom)
+export const enseigneReconnue = (enseignes: string[], societe: string, r: Reperes) => r.enseignes.find((e) => nomsDe(e.nom).some((nom) => {
+  const n = simple(nom)
   return !!n && (enseignes.some((x) => ` ${simple(x)} `.includes(` ${n} `)) || ` ${sansForme(societe)} `.startsWith(` ${n} `))
-})
+}))
 const majuscules = (s: string) => s.toLowerCase().replace(/(^|[\s'’(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
 const nombreOuNul = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 function dernierCA(f: Resultat['finances']) {

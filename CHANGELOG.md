@@ -50,6 +50,10 @@ rangée sous son sprint quand le sprint se termine.
   impact sur le CA avant et après la mise en place face aux magasins témoins. La prochaine étape devient une tâche du
   magasin (« Fait » la date), un retard arrive dans la cloche de son porteur. Un chantier partagé se lit dans l'espace du
   franchisé. **Migration à passer : 0057** (sans elle, le franchisé ne voit pas les chantiers ; le reste marche).
+- Sprint 22 : concurrence, liste des enseignes complétée (Chope et Compagnie, Orge & Houblon, Beer's Corner,
+  Beer O'Clock, Beers & Co, Inter Caves, Nysa, Le Repaire de Bacchus…, « La Vignerie » devient La Vignery) avec un CA
+  moyen d'une boutique et sa source (annoncé par l'enseigne ou estimé). Les repères déjà saisis par le Directeur ne sont
+  pas écrasés ; une enseigne retirée ne revient pas. Sans migration.
 - Sprint 22 : **analyse de la concurrence**. Le bloc « Concurrents à 2 km » (carte OpenStreetMap, sans réponse le plus
   souvent) quitte la fiche magasin et la préparation de visite. Nouvel onglet « Concurrence » de la fiche : repérage dans
   l'Annuaire des entreprises (rayon 2, 5 ou 10 km) en quatre familles (grande distribution, caves indépendantes, caves en
