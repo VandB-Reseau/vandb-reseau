@@ -29,7 +29,7 @@ import { useMessageAnnulable } from '../components/Annulable'
 import { useAuth } from '../auth/AuthContext'
 import { useDroits } from '../auth/Droits'
 import { enregistrerReperesConcurrence } from '../data/chargement'
-import { FAMILLES, REPERES_DEFAUT, expositions, libelleDistance, libelleFamille, libelleMontant, presences, type Enseigne, type Famille, type Reperes } from '../data/concurrence'
+import { FAMILLES, REPERES_DEFAUT, enseigneDefautDe, expositions, libelleDistance, libelleFamille, libelleMontant, presences, type Enseigne, type Famille, type Reperes } from '../data/concurrence'
 import type { Reseau } from '../data/modele'
 import { lienFiche } from '../lib/format'
 
@@ -138,7 +138,7 @@ function ReperesReseau({ reperes }: { reperes: Reperes }) {
         </Box>
         <Table size="small" aria-label="Enseignes du réseau">
           <TableHead><TableRow><TableCell>Enseigne</TableCell><TableCell>Famille</TableCell><TableCell align="right">CA moyen d’une boutique</TableCell></TableRow></TableHead>
-          <TableBody>{reperes.enseignes.map((e) => <TableRow key={e.nom}><TableCell>{e.nom}</TableCell><TableCell>{libelleFamille(e.famille)}</TableCell><TableCell align="right">{e.caMoyen ? `${libelleMontant(e.caMoyen)} HT` : <Typography component="span" variant="body2" color="text.secondary">À renseigner</Typography>}</TableCell></TableRow>)}</TableBody>
+          <TableBody>{reperes.enseignes.map((e) => <TableRow key={e.nom}><TableCell>{e.nom}{e.caMoyen ? <Typography variant="body2" color="text.secondary">{e.source || 'Réglé par le Directeur'}</Typography> : null}</TableCell><TableCell>{libelleFamille(e.famille)}</TableCell><TableCell align="right">{e.caMoyen ? `${libelleMontant(e.caMoyen)} HT` : <Typography component="span" variant="body2" color="text.secondary">À renseigner</Typography>}</TableCell></TableRow>)}</TableBody>
         </Table>
       </Paper>
       {edition && <FenetreReperes reperes={reperes} onFermer={(msg) => { setEdition(false); if (msg) signaler(msg) }} />}
@@ -149,17 +149,30 @@ function ReperesReseau({ reperes }: { reperes: Reperes }) {
 
 function FenetreReperes({ reperes, onFermer }: { reperes: Reperes; onFermer: (msg?: string) => void }) {
   const [ratios, setRatios] = useState<Record<Famille, string>>(() => Object.fromEntries(FAMILLES.map((f) => [f.cle, String(reperes.caParSalarie[f.cle])])) as Record<Famille, string>)
-  const [enseignes, setEnseignes] = useState<{ nom: string; famille: Famille; caMoyen: string }[]>(() => reperes.enseignes.map((e) => ({ ...e, caMoyen: e.caMoyen ? String(e.caMoyen) : '' })))
+  type Ligne = { nom: string; famille: Famille; caMoyen: string; source: string }
+  const [enseignes, setEnseignes] = useState<Ligne[]>(() => reperes.enseignes.map((e) => ({ nom: e.nom, famille: e.famille, caMoyen: e.caMoyen ? String(e.caMoyen) : '', source: e.source ?? '' })))
+  // Une enseigne proposée par défaut et retirée ici ne revient pas à la prochaine mise à jour de la liste
+  const [retirees, setRetirees] = useState<string[]>(() => reperes.retirees ?? [])
   const entier = (v: string) => (v.trim() && Number(v) > 0 ? Math.round(Number(v)) : null)
   const valide = FAMILLES.every((f) => entier(ratios[f.cle]) !== null)
   const enregistrer = async () => {
     const vus = new Set<string>()
-    const liste: Enseigne[] = enseignes.map((e) => ({ nom: e.nom.trim().slice(0, 80), famille: e.famille, caMoyen: entier(e.caMoyen) }))
+    const liste: Enseigne[] = enseignes.map((e) => ({ nom: e.nom.trim().slice(0, 80), famille: e.famille, caMoyen: entier(e.caMoyen), ...(e.source && entier(e.caMoyen) ? { source: e.source } : {}) }))
       .filter((e) => e.nom && !vus.has(e.nom.toLowerCase()) && (vus.add(e.nom.toLowerCase()), true))
-    await enregistrerReperesConcurrence({ caParSalarie: Object.fromEntries(FAMILLES.map((f) => [f.cle, entier(ratios[f.cle])!])) as Record<Famille, number>, enseignes: liste })
+    const gardees = new Set(liste.map((e) => (enseigneDefautDe(e.nom)?.nom ?? e.nom).toLowerCase()))
+    await enregistrerReperesConcurrence({
+      caParSalarie: Object.fromEntries(FAMILLES.map((f) => [f.cle, entier(ratios[f.cle])!])) as Record<Famille, number>, enseignes: liste,
+      retirees: [...new Set(retirees)].filter((n) => !gardees.has(n.toLowerCase())),
+    })
     return 'Repères enregistrés.'
   }
-  const changer = (i: number, x: Partial<{ nom: string; famille: Famille; caMoyen: string }>) => setEnseignes((l) => l.map((e, j) => (j === i ? { ...e, ...x } : e)))
+  // Un CA corrigé à la main n'a plus la source du chiffre proposé
+  const changer = (i: number, x: Partial<Ligne>) => setEnseignes((l) => l.map((e, j) => (j === i ? { ...e, ...x, ...('caMoyen' in x ? { source: '' } : {}) } : e)))
+  const retirer = (i: number) => {
+    const d = enseigneDefautDe(enseignes[i].nom)
+    if (d) setRetirees((r) => [...r, d.nom])
+    setEnseignes((l) => l.filter((_, j) => j !== i))
+  }
   return (
     <Fenetre titre="Repères de la concurrence" ouvert onFermer={onFermer} valide={valide} enregistrer={enregistrer} large>
       <Typography sx={{ fontWeight: 600 }}>CA moyen par salarié (€ HT)</Typography>
@@ -171,11 +184,11 @@ function FenetreReperes({ reperes, onFermer }: { reperes: Reperes; onFermer: (ms
           <TextField select label="Famille" value={e.famille} onChange={(x) => changer(i, { famille: x.target.value as Famille })} sx={{ flex: '1 1 140px' }}>
             {FAMILLES.filter((f) => f.cle === 'reseau' || f.cle === 'bar').map((f) => <MenuItem key={f.cle} value={f.cle} sx={{ minHeight: 48 }}>{f.libelle}</MenuItem>)}
           </TextField>
-          <TextField label="CA moyen d’une boutique (€ HT)" value={e.caMoyen} onChange={(x) => changer(i, { caMoyen: x.target.value.replace(/[^\d]/g, '') })} sx={{ flex: '1 1 160px' }} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 10 } }} />
-          <IconButton onClick={() => setEnseignes((l) => l.filter((_, j) => j !== i))} aria-label={`Retirer ${e.nom || 'cette enseigne'}`} sx={{ width: 48, height: 48 }}><DeleteOutlined /></IconButton>
+          <TextField label="CA moyen d’une boutique (€ HT)" helperText={e.source || undefined} value={e.caMoyen} onChange={(x) => changer(i, { caMoyen: x.target.value.replace(/[^\d]/g, '') })} sx={{ flex: '1 1 160px' }} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 10 } }} />
+          <IconButton onClick={() => retirer(i)} aria-label={`Retirer ${e.nom || 'cette enseigne'}`} sx={{ width: 48, height: 48 }}><DeleteOutlined /></IconButton>
         </Box>
       ))}
-      <Button startIcon={<AddOutlined />} onClick={() => setEnseignes((l) => [...l, { nom: '', famille: 'reseau', caMoyen: '' }])} sx={{ minHeight: 48, alignSelf: 'flex-start' }}>Ajouter une enseigne</Button>
+      <Button startIcon={<AddOutlined />} onClick={() => setEnseignes((l) => [...l, { nom: '', famille: 'reseau', caMoyen: '', source: '' }])} sx={{ minHeight: 48, alignSelf: 'flex-start' }}>Ajouter une enseigne</Button>
     </Fenetre>
   )
 }

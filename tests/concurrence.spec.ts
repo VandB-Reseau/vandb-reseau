@@ -48,7 +48,8 @@ const suiviEcrit = (ecritures: Ecriture[], cle: string) => {
   return e ? JSON.parse((e.corps as { value: string }).value) : undefined
 }
 const configEcrite = (ecritures: Ecriture[], cle: string) => {
-  const e = ecritures.filter((x) => x.table === 'app_config' && (x.corps as { key?: string }).key === cle).at(-1)
+  // Création (clé dans le corps) ou mise à jour d'une clé existante (clé dans le filtre)
+  const e = ecritures.filter((x) => x.table === 'app_config' && ((x.corps as { key?: string }).key === cle || x.filtre.includes(`key=eq.${cle}`))).at(-1)
   return e ? JSON.parse((e.corps as { value: string }).value) : undefined
 }
 
@@ -165,4 +166,35 @@ test('Concurrence du réseau : magasins exposés, enseignes, repères réglés p
   await expect(suivis.getByText('650 k€')).toBeVisible()
   await expect(suivis.getByText('Moyenne de l’enseigne')).toBeVisible()
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+})
+
+test('Repères : les nouvelles enseignes s’ajoutent sans écraser les saisies du Directeur', async ({ page }) => {
+  const ecritures: Ecriture[] = []
+  // Repères déjà enregistrés : CA My Beers corrigé, ancienne écriture « La Vignerie » sans CA, Cavavin retiré
+  await seConnecter(page, { ecritures, persister: true, config: { concurrence_reperes: {
+    caParSalarie: { gms: 250000, independante: 200000, reseau: 200000, bar: 130000 },
+    enseignes: [{ nom: 'My Beers', famille: 'reseau', caMoyen: 900000 }, { nom: 'La Vignerie', famille: 'reseau', caMoyen: null }, { nom: 'Cave Fictive', famille: 'reseau', caMoyen: 250000 }],
+    retirees: ['Cavavin'],
+  } } })
+  await page.goto('./#/concurrence?vue=reperes')
+  const t = page.getByRole('table', { name: 'Enseignes du réseau' })
+  await expect(t.getByRole('row', { name: /My Beers/ })).toContainText('900 k€ HT')
+  await expect(t.getByRole('row', { name: /My Beers/ })).toContainText('Réglé par le Directeur')
+  await expect(t.getByRole('row', { name: /La Vignery/ })).toContainText('1,5 M€ HT')
+  await expect(t.getByRole('row', { name: /Cave Fictive/ })).toContainText('250 k€ HT')
+  await expect(t.getByRole('row', { name: /Chope et Compagnie/ })).toContainText('Bar')
+  await expect(t.getByRole('row', { name: /Chope et Compagnie/ })).toContainText('Estimation')
+  await expect(t.getByRole('row', { name: /Cavavin/ })).toHaveCount(0)
+  await expect(t.getByText('La Vignerie')).toHaveCount(0)
+  expect(await textesTropPetits(page)).toEqual([])
+
+  // Retirer une enseigne proposée : elle est notée pour ne pas revenir
+  await page.getByRole('button', { name: 'Modifier' }).first().click()
+  const d = page.getByRole('dialog', { name: 'Repères de la concurrence' })
+  await d.getByRole('button', { name: 'Retirer Beers & Co' }).click()
+  await d.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect.poll(() => configEcrite(ecritures, 'concurrence_reperes')?.retirees).toEqual(['Cavavin', 'Beers & Co'])
+  const ecrit = configEcrite(ecritures, 'concurrence_reperes')
+  expect(ecrit.enseignes.find((e: { nom: string }) => e.nom === 'My Beers')).toEqual({ nom: 'My Beers', famille: 'reseau', caMoyen: 900000 })
+  await expect(t.getByRole('row', { name: /Beers & Co/ })).toHaveCount(0)
 })
