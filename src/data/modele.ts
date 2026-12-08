@@ -153,7 +153,8 @@ export interface Reseau {
   equipements?: Record<string, import('./equipements').Equipement[]> // équipements mis à disposition, par magasin (rubrique equipements, 0046)
   exterieur?: Record<string, import('./marcheExterieur').PlanExterieur> // plan d'action marché extérieur, par magasin (rubrique exterieur, 0048)
   integration?: Record<string, import('./integration').SuiviIntegration> // suivi du parcours par magasin (rubrique integration, 0044)
-  concurrence: Record<string, import('./concurrence').SuiviConcurrence> // concurrents ajoutés, retirés ou notés, par magasin (sprint 27, F3, 0038)
+  concurrence: Record<string, import('./concurrence').AnalyseConcurrence> // analyse de la concurrence par magasin (08/12/2026, rubrique 0038)
+  reperesConcurrence?: import('./concurrence').Reperes // CA par salarié et enseignes du réseau (clé concurrence_reperes, Directeur)
   motsFranchise: Record<string, import('./motFranchise').MotFranchise[]> // mots du franchisé avant ses visites, par magasin (sprint 27, F4, 0038)
   deploiements: import('./sante').Deploiements
   chiffres: Record<string, import('./chiffres').ChiffreMois[]> // par magasin, du plus ancien au plus récent
