@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : Évolution du parc simplifiée : trois chiffres en tête (ouverts aujourd'hui, solde de l'année, dans
+  12 mois), un seul graphe ouvertures/sorties (plus de courbe), réalisé et prévu séparés, parc au 31/12 calculé depuis
+  les magasins ouverts aujourd'hui, « À venir » rangé par type, 5 dernières années puis tout l'historique, explication
+  derrière le (i). Sans migration.
 - Sprint 21 : menu qui dit ce qui attend (Visites : magasins pas vus à temps ; Carnet : notes à clore, selon le
   périmètre choisi) ; recherche Ctrl K qui comprend le geste et le magasin tapés ensemble (« visite agde »,
   « carnet sete », « budget sete »). Sans migration.

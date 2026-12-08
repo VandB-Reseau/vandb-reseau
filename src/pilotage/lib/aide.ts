@@ -712,6 +712,11 @@ export const AIDE = {
     remplir: 'Un mois connu de l’app réseau mais absent de la caisse serait perdu : importe-le avant la fusion. Un magasin renommé dans l’app réseau se rattache ici, ses budgets, son réel et son équipe suivent son nouveau nom.',
     calcul: 'CA de l’app réseau = CA cave + CA bar + CA extérieur. Écart = (caisse − app réseau) ÷ app réseau, sur les mois chiffrés des deux côtés. Au-delà de 2 % sur un mois, le magasin est signalé.',
   },
+  parc: {
+    titre: 'Évolution du parc',
+    quoi: 'Les magasins entrés et sortis du réseau chaque année, et le nombre de magasins au 31 décembre. Une sortie est une fermeture, une liquidation, une tombée d’enseigne ou une cession hors réseau. La partie claire d’une barre est prévue, pas encore faite.',
+    calcul: 'Parc au 31/12 = magasins ouverts aujourd’hui, moins les ouvertures et plus les sorties qui ont eu lieu depuis (pour une année passée) ou plus les ouvertures et moins les sorties prévues d’ici là (pour l’année en cours ou à venir). Un magasin déjà ouvert sans date d’ouverture compte dans le parc mais dans aucune année ; un projet sans date n’est pas encore compté.',
+  },
 } satisfies Record<string, TexteAide>
 
 export type SujetAide = keyof typeof AIDE

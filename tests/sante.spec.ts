@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { deplierPoint, seConnecter, textesTropPetits, type Ecriture } from './supabase-simule'
+import { zonesTropPetites } from './pilotage/supabase-simule'
 
 test.beforeEach(async ({ page }) => {
   const erreurs: string[] = []
@@ -178,10 +179,11 @@ test('l’évolution compte les ouvertures par année', async ({ page, isMobile 
   await page.goto('./#/parametres/evolution')
   await expect(page.getByText('Les fermetures ne sont pas encore enregistrées')).toHaveCount(0)
   const annees = page.getByRole('region', { name: 'Évolution par année' })
-  await expect(annees.locator('> div').filter({ hasText: '2026 (en cours)' })).toContainText('dont 2 prévues · 29 au total')
+  await expect(annees.locator('> div').filter({ hasText: '2026 (en cours)' })).toContainText('dont 2 prévues · 29 au 31/12')
   if (!isMobile) {
     await page.getByRole('group', { name: 'Affichage' }).getByRole('button', { name: 'Tableau' }).click()
-    await expect(page.getByRole('row', { name: /2026 \(en cours\)/ })).toContainText('(dont 2 prévues)29')
+    await expect(page.getByRole('row', { name: /2026 \(en cours\)/ })).toContainText('3 + 2 prévues')
+    await expect(page.getByRole('row', { name: /2026 \(en cours\)/ }).getByRole('cell').nth(4)).toHaveText('29')
   }
   expect(await textesTropPetits(page)).toEqual([])
   await page.screenshot({ path: `captures/${info.project.name}-evolution.png`, fullPage: !isMobile })
@@ -258,25 +260,42 @@ test('sur téléphone, la nine box apparaît sans faire défiler et les filtres 
   await page.screenshot({ path: `captures/${info.project.name}-sante-ninebox.png` })
 })
 
-// Parc cumulé en fin d'année (Joseph, 26/10/2026) ; une date d'ouverture posée par défaut (projet sans date) n'est pas comptée
-test('l’évolution montre le parc en fin d’année au-dessus des ouvertures', async ({ page }, info) => {
+// Joseph (08/12/2026) : page simplifiée. Trois chiffres en tête, un seul graphe (plus de courbe), parc ancré sur aujourd'hui,
+// réalisé et prévu séparés, 5 dernières années puis tout l'historique ; explication derrière le (i)
+test('l’évolution du parc se lit en trois chiffres, un graphe et les 5 dernières années', async ({ page, isMobile }) => {
   await seConnecter(page)
   await page.goto('./#/parametres/evolution')
-  const parc = page.getByRole('img', { name: /^Parc en fin d’année/ })
-  await expect(parc).toHaveAttribute('aria-label', 'Parc en fin d’année : 2019 8 ; 2020 12 ; 2021 15 ; 2022 18 ; 2023 21 ; 2024 24 ; 2025 24 ; 2026 29')
+  await expect(page.getByRole('group', { name: 'Magasins ouverts aujourd’hui' })).toContainText('27')
+  await expect(page.getByRole('group', { name: 'Solde 2026' })).toContainText('+3')
+  await expect(page.getByRole('group', { name: 'Solde 2026' })).toContainText('2 encore prévues')
+  await expect(page.getByRole('group', { name: 'Dans 12 mois' })).toContainText('29')
+  await expect(page.getByRole('img', { name: /^Parc en fin d’année/ })).toHaveCount(0)
   await expect(page.getByRole('img', { name: /Ouvertures : / })).not.toHaveAttribute('aria-label', /2027/)
-  await expect(page.getByText('1 magasin sans date d’ouverture ne est pas compté.')).toHaveCount(0)
-  await expect(page.getByText('1 magasin sans date d’ouverture n’est pas compté.')).toBeVisible()
-  // Chaque chiffre du parc reste au-dessus de sa barre et dans la carte
-  const carte = (await parc.boundingBox())!
-  const chiffres = parc.getByText(/^\d+$/)
-  await expect(chiffres).toHaveCount(8)
-  for (const c of await chiffres.all()) {
-    const b = (await c.boundingBox())!
-    expect(b.y).toBeGreaterThanOrEqual(carte.y - 1)
-    expect(b.x).toBeGreaterThanOrEqual(0)
+  await expect(page.getByText('1 projet sans date d’ouverture : pas encore compté.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Projets sans date d’ouverture à venir' })).toContainText('Vichy Test')
+  // À venir rangé par type
+  await expect(page.getByRole('region', { name: 'Ouvertures à venir' }).getByRole('link')).toHaveCount(2)
+  // 5 dernières années, puis tout l'historique
+  const annees = page.getByRole('region', { name: 'Évolution par année' })
+  if (isMobile) {
+    await expect(annees.locator('> div')).toHaveCount(5)
+    await page.getByRole('button', { name: /Voir tout l’historique/ }).click()
+    await expect(annees.locator('> div')).toHaveCount(9)
+    await expect(annees.locator('> div').filter({ hasText: /^2019/ })).toContainText('8 au 31/12')
+  } else {
+    await page.getByRole('group', { name: 'Affichage' }).getByRole('button', { name: 'Tableau' }).click()
+    const tableau = page.getByRole('table', { name: 'Évolution par année' })
+    await expect(tableau.getByRole('columnheader', { name: 'Parc au 31/12' })).toBeVisible()
+    await expect(tableau.locator('tbody tr')).toHaveCount(5)
+    await page.getByRole('button', { name: /Voir tout l’historique/ }).click()
+    await expect(tableau.locator('tbody tr')).toHaveCount(9)
+    await expect(tableau.getByRole('row', { name: /^2019/ }).getByRole('cell').nth(4)).toHaveText('8')
   }
+  // Ce que veut dire une sortie : derrière le (i)
+  await page.getByRole('button', { name: 'Aide : Évolution du parc' }).click()
+  await expect(page.getByRole('dialog', { name: 'Évolution du parc' })).toContainText('cession')
+  await page.keyboard.press('Escape')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(await textesTropPetits(page)).toEqual([])
-  await parc.locator('..').screenshot({ path: `captures/${info.project.name}-evolution-parc.png` })
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 })

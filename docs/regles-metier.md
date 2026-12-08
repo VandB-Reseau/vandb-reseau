@@ -22,6 +22,9 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé
   d'`app_config`. Une seule liste de tâches pour tout (visites, campagnes, budget, marché extérieur).
 - Date d'ouverture d'un magasin : `store_overrides.open_date` (fiche magasin).
+- Parc au 31/12 (Joseph, 08/12/2026) : calculé depuis les magasins ouverts aujourd'hui, en retirant ou ajoutant les
+  ouvertures et sorties datées, pour que l'Évolution du parc affiche partout le même chiffre. Un magasin ouvert sans
+  date compte dans le parc, dans aucune année ; un projet sans date n'est pas encore compté.
 
 ## Carnet, comptes rendus et commentaires
 
