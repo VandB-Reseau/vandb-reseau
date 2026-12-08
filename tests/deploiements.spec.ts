@@ -59,12 +59,16 @@ test('le menu mène aux chantiers : avancement, retards, puis la fiche du chanti
   const avancement = page.getByRole('region', { name: 'Avancement du chantier' })
   await expect(avancement).toContainText('3 magasins concernés')
   await expect(avancement).toContainText('Partagé avec les franchisés concernés')
-  await page.getByRole('button', { name: /^En retard · 1/ }).click()
   if (isMobile) {
+    await page.getByRole('button', { name: /^En retard · 1/ }).click()
     await expect(page.getByRole('button', { name: /^Annecy Test Devis signé/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Lyon Test/ })).toHaveCount(0)
   } else {
     const table = page.getByRole('table', { name: 'Magasins de Concept 2.0' })
+    await table.getByRole('button', { name: 'Filtrer Statut' }).click()
+    await expect(page.getByRole('menuitem', { name: /^En retard/ })).toContainText('1')
+    await page.getByRole('menuitem', { name: /^En retard/ }).click()
+    await page.keyboard.press('Escape')
     await expect(table.getByRole('row')).toHaveCount(2)
     await expect(table.getByRole('row').nth(1)).toContainText('Annecy Test')
     await expect(table.getByRole('row').nth(1)).toContainText('Hugo FICTIF')
@@ -159,22 +163,39 @@ test('l’adhésion et la date cible se lisent et se filtrent dans les magasins 
   }
   await ouvrir(page, { config: { deploiements: { ...deploiements, adhesions } } })
   await page.getByRole('article', { name: 'Concept 2.0' }).getByRole('button').click()
-  // Date cible du magasin dépassée : en retard, même sans étape datée
-  await expect(page.getByRole('button', { name: /^En retard · 2/ })).toBeVisible()
-  await page.getByRole('button', { name: /^Réticent · 1/ }).click()
   if (isMobile) {
+    // Date cible du magasin dépassée : en retard, même sans étape datée
+    await expect(page.getByRole('button', { name: /^En retard · 2/ })).toBeVisible()
+    await page.getByRole('button', { name: /^Réticent · 1/ }).click()
     const ligne = page.getByRole('button', { name: /^Annecy Test/ })
     await expect(ligne).toContainText('Réticent · Pas convaincu de l’intérêt')
     await expect(ligne).toContainText('Veut voir les chiffres de Lyon')
     await expect(page.getByRole('button', { name: /^Nantes Test/ })).toHaveCount(0)
   } else {
+    // PC : plus de puces, filtres dans l'en-tête des colonnes comme les autres tableaux (Joseph, 08/12/2026)
+    await expect(page.getByRole('button', { name: /^Réticent · 1/ })).toHaveCount(0)
     const table = page.getByRole('table', { name: 'Magasins de Concept 2.0' })
+    const filtrer = async (colonne: string, valeur: RegExp) => {
+      await table.getByRole('button', { name: `Filtrer ${colonne}` }).click()
+      await page.getByRole('menuitem', { name: valeur }).click()
+      await page.keyboard.press('Escape')
+    }
+    // Date cible du magasin dépassée : en retard, même sans étape datée
+    await filtrer('Statut', /^En retard/)
+    await expect(table.getByRole('row')).toHaveCount(3)
+    await filtrer('Statut', /^En retard/)
+    await filtrer('Adhésion', /^Réticent/)
     await expect(table.getByRole('row')).toHaveCount(2)
+    await expect(page.getByText('1 magasin sur 3')).toBeVisible()
     await expect(table.getByRole('row').nth(1)).toContainText('Veut voir les chiffres de Lyon')
     await expect(table.getByRole('row').nth(1)).toContainText('Pas convaincu de l’intérêt')
-    await page.getByRole('button', { name: /^En attente · 1/ }).click()
+    await filtrer('Adhésion', /^Réticent/)
+    await filtrer('Date cible', /^octobre 2026/)
+    await expect(table.getByRole('row')).toHaveCount(2)
     await expect(table.getByRole('row').nth(1)).toContainText('Nantes Test')
     await expect(table.getByRole('row').nth(1)).toContainText('1 oct. 2026')
+    await page.getByRole('button', { name: /^Retirer tri et filtres/ }).click()
+    await expect(table.getByRole('row')).toHaveCount(4)
   }
 })
 

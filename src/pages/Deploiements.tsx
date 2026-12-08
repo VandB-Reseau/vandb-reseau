@@ -41,6 +41,7 @@ import { Fenetre } from '../components/EditionEquipe'
 import { ChampDate } from '../components/ChampDate'
 import { BarreSelection, CaseEntete, CaseLigne, useSelection } from '../components/Selection'
 import { useMessageAnnulable } from '../components/Annulable'
+import { EffacerTriFiltres, Entete, LigneSansResultat, useTableau, type ColonneTri } from '../components/TableauTri'
 import { TableauDeploiements } from './SanteParc'
 import { useAuth } from '../auth/AuthContext'
 import { useDroits } from '../auth/Droits'
@@ -48,7 +49,7 @@ import { useReseau } from '../data/ReseauContext'
 import { porteursDu } from '../data/actions'
 import { coachA } from '../data/charge'
 import { enregistrerAvancement, enregistrerChantier } from '../data/chargement'
-import { formatPourcent, decalerMois, libelleMoisCourt } from '../data/chiffres'
+import { formatPourcent, decalerMois, libelleMois, libelleMoisCourt } from '../data/chiffres'
 import { adhesionDe, datesEtapes, etapesParDefaut, libelleAdhesion, raisonsAttente, tonAdhesion, impactChantier, IMPACT_MINIMUM, IMPACT_MOIS, libelleEtatMagasin, magasinsDuChantier, nouvelId, resumeChantier, suiviMagasin, tonEtatMagasin, type EtatMagasin, type ResumeChantier, type SuiviMagasin } from '../data/deploiements'
 import { magasinsDu } from '../data/perimetre'
 import type { Magasin, Reseau } from '../data/modele'
@@ -164,6 +165,8 @@ const FILTRES_ADHESION: { v: FiltreAdhesion; libelle: string }[] = [
   { v: 'toutes', libelle: 'Toute adhésion' }, { v: 'partant', libelle: 'Partant' }, { v: 'attente', libelle: 'En attente' }, { v: 'reticent', libelle: 'Réticent' }, { v: 'aucune', libelle: 'Non renseignée' },
 ]
 const filtreAdhesionDe = (s: SuiviMagasin): FiltreAdhesion => s.adhesion.adhesion ?? 'aucune'
+const ORDRE_ADHESION: FiltreAdhesion[] = ['partant', 'attente', 'reticent', 'aucune']
+const RANG_ETAT: Record<EtatMagasin, number> = { retard: 0, encours: 1, afaire: 2, termine: 3 }
 // Adhésion lue d'un coup d'œil : « En attente · Financement »
 const texteAdhesion = (a: AdhesionChantier) => (a.adhesion ? [libelleAdhesion[a.adhesion], a.raison].filter(Boolean).join(' · ') : '')
 // Date cible propre au magasin, sinon rien (celle du chantier est déjà dans l'en-tête)
@@ -221,24 +224,48 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
   const [filtreAdh, setFiltreAdh] = useState<FiltreAdhesion>('toutes')
   const [ouvert, setOuvert] = useState<Magasin | null>(null)
   const [dater, setDater] = useState(false)
-  const rang: Record<EtatMagasin, number> = { retard: 0, encours: 1, afaire: 2, termine: 3 }
-  const visibles = suivis.filter((s) => (filtre === 'tous' || s.etat === filtre) && (filtreAdh === 'toutes' || filtreAdhesionDe(s) === filtreAdh))
-    .sort((a, b) => rang[a.etat] - rang[b.etat] || (a.prevue || '9999').localeCompare(b.prevue || '9999') || a.m.nom.localeCompare(b.m.nom, 'fr'))
-  const cles = useMemo(() => visibles.map((s) => s.m.nom), [visibles])
-  const sel = useSelection(cles)
+  const triees = useMemo(() => [...suivis].sort((a, b) => RANG_ETAT[a.etat] - RANG_ETAT[b.etat] || (a.prevue || '9999').localeCompare(b.prevue || '9999') || a.m.nom.localeCompare(b.m.nom, 'fr')), [suivis])
+  // Téléphone : puces d'état et d'adhésion ; PC : tri et filtre dans l'en-tête des colonnes, comme les autres tableaux (Joseph, 08/12/2026)
+  const surTelephone = triees.filter((s) => (filtre === 'tous' || s.etat === filtre) && (filtreAdh === 'toutes' || filtreAdhesionDe(s) === filtreAdh))
   const avecEtapes = !!t.etapes?.length
   const etape = (s: SuiviMagasin) => (s.etat === 'termine' ? `Fait${s.fin ? ` le ${dateCourte(s.fin)}` : ''}` : s.courante?.libelle ?? (reseau.deploiements.valeurs[s.m.nom]?.[t.id] || 'Non renseigné'))
+  const prevueLe = (s: SuiviMagasin) => (s.etat === 'termine' ? null : s.retards.length ? s.retards[0].prevu : s.prevue || null)
+  const colonnes = useMemo<ColonneTri<SuiviMagasin>[]>(() => [
+    { cle: 'magasin', libelle: 'Magasin', valeur: (s) => s.m.nom },
+    { cle: 'porteur', libelle: 'Porteur', valeur: (s) => s.porteur || null },
+    { cle: 'etat', libelle: avecEtapes ? 'Étape en cours' : 'État', valeur: (s) => (s.etat === 'termine' ? 'Fait' : etape(s)) },
+    { cle: 'prevue', libelle: 'Prévue le', valeur: prevueLe, texte: (s) => { const d = prevueLe(s); return d ? libelleMois(d.slice(0, 7)) : '' }, filtre: 'liste', ordreFiltre: 'valeur', premier: 'asc' },
+    { cle: 'adhesion', libelle: 'Adhésion', valeur: (s) => ORDRE_ADHESION.indexOf(filtreAdhesionDe(s)), texte: (s) => (s.adhesion.adhesion ? libelleAdhesion[s.adhesion.adhesion] : 'Non renseignée'), filtre: 'liste', ordreFiltre: 'valeur', premier: 'asc' },
+    { cle: 'cible', libelle: 'Date cible', valeur: (s) => s.adhesion.cible || null, texte: (s) => (s.adhesion.cible ? libelleMois(s.adhesion.cible.slice(0, 7)) : ''), filtre: 'liste', ordreFiltre: 'valeur', premier: 'asc' },
+    ...(avecEtapes ? [{ cle: 'etapes', libelle: 'Étapes', valeur: (s: SuiviMagasin) => s.faites, filtre: false as const }] : []),
+    { cle: 'statut', libelle: 'Statut', valeur: (s) => RANG_ETAT[s.etat], texte: (s) => libelleEtatMagasin[s.etat], filtre: 'liste', ordreFiltre: 'valeur', premier: 'asc' },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [reseau, t, avecEtapes])
+  const tab = useTableau(triees, colonnes, { memoire: `deploiement:${t.id}` })
+  const visibles = surPC ? tab.lignes : surTelephone
+  const cles = useMemo(() => visibles.map((s) => s.m.nom), [visibles])
+  const sel = useSelection(cles)
   if (!suivis.length) return <EmptyState icone={<RocketLaunchOutlined />} titre="Aucun magasin concerné" texte="Les magasins concernés se choisissent en modifiant le chantier." taille="carte" />
   return (
     <>
-      <Puces label="Filtrer les magasins" valeur={filtre} onChange={setFiltre} options={FILTRES.map((f) => ({ ...f, libelle: `${f.libelle} · ${f.v === 'tous' ? suivis.length : suivis.filter((s) => s.etat === f.v).length}` }))} />
-      <Box sx={{ mt: 1 }}>
-        <Puces label="Filtrer par adhésion" valeur={filtreAdh} onChange={setFiltreAdh} options={FILTRES_ADHESION.filter((f) => f.v === 'toutes' || f.v === filtreAdh || suivis.some((s) => filtreAdhesionDe(s) === f.v))
-          .map((f) => ({ ...f, libelle: f.v === 'toutes' ? f.libelle : `${f.libelle} · ${suivis.filter((s) => filtreAdhesionDe(s) === f.v).length}` }))} />
-      </Box>
-      <Box sx={{ mt: 1.5 }}>
-        {!visibles.length ? <EmptyState titre="Aucun magasin dans ce filtre" texte="Choisis un autre filtre pour voir les magasins du chantier." taille="ligne" /> : surPC ? (
+      {!surPC && (
+        <>
+          <Puces label="Filtrer les magasins" valeur={filtre} onChange={setFiltre} options={FILTRES.map((f) => ({ ...f, libelle: `${f.libelle} · ${f.v === 'tous' ? suivis.length : suivis.filter((s) => s.etat === f.v).length}` }))} />
+          <Box sx={{ mt: 1 }}>
+            <Puces label="Filtrer par adhésion" valeur={filtreAdh} onChange={setFiltreAdh} options={FILTRES_ADHESION.filter((f) => f.v === 'toutes' || f.v === filtreAdh || suivis.some((s) => filtreAdhesionDe(s) === f.v))
+              .map((f) => ({ ...f, libelle: f.v === 'toutes' ? f.libelle : `${f.libelle} · ${suivis.filter((s) => filtreAdhesionDe(s) === f.v).length}` }))} />
+          </Box>
+        </>
+      )}
+      <Box sx={{ mt: surPC ? 0 : 1.5 }}>
+        {surPC ? (
           <>
+            {tab.modifie && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1, minHeight: 40, flexWrap: 'wrap' }}>
+                {tab.nbFiltres > 0 && <Typography variant="body2" color="text.secondary">{`${tab.lignes.length} magasin${tab.lignes.length > 1 ? 's' : ''} sur ${tab.total}`}</Typography>}
+                <EffacerTriFiltres t={tab} />
+              </Box>
+            )}
             {ecrire && avecEtapes && (
               <BarreSelection s={sel} quoi="magasin sélectionné">
                 <Button variant="contained" startIcon={<EventOutlined />} onClick={() => setDater(true)} sx={{ minHeight: 40 }}>Dater une étape</Button>
@@ -249,17 +276,11 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
                 <TableHead>
                   <TableRow>
                     {ecrire && avecEtapes && <TableCell padding="checkbox"><CaseEntete s={sel} /></TableCell>}
-                    <TableCell>Magasin</TableCell>
-                    <TableCell>Porteur</TableCell>
-                    <TableCell>{avecEtapes ? 'Étape en cours' : 'État'}</TableCell>
-                    <TableCell>Prévue le</TableCell>
-                    <TableCell>Adhésion</TableCell>
-                    <TableCell>Date cible</TableCell>
-                    {avecEtapes && <TableCell align="right">Étapes</TableCell>}
-                    <TableCell align="right">Statut</TableCell>
+                    {colonnes.map((c) => <Entete key={c.cle} t={tab} cle={c.cle} align={c.cle === 'etapes' || c.cle === 'statut' ? 'right' : undefined} />)}
                   </TableRow>
                 </TableHead>
                 <TableBody>
+                  <LigneSansResultat t={tab} colSpan={colonnes.length + (ecrire && avecEtapes ? 1 : 0)} quoi="Aucun magasin ne correspond" />
                   {visibles.map((s) => (
                     <TableRow key={s.m.nom} hover onClick={ecrire ? () => setOuvert(s.m) : undefined} sx={{ cursor: ecrire ? 'pointer' : undefined, height: 48 }}>
                       {ecrire && avecEtapes && <TableCell padding="checkbox"><CaseLigne s={sel} cle={s.m.nom} nom={s.m.nom} /></TableCell>}
@@ -285,7 +306,7 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
             </TableContainer>
           </>
         ) : (
-          <CarteLignes label={`Magasins de ${t.libelle}`}>
+          !visibles.length ? <EmptyState titre="Aucun magasin dans ce filtre" texte="Choisis un autre filtre pour voir les magasins du chantier." taille="ligne" /> : <CarteLignes label={`Magasins de ${t.libelle}`}>
             {visibles.map((s) => (
               <LigneCompacte key={s.m.nom} avatar={<Initiales nom={s.m.nom} />} titre={s.m.nom} onClick={ecrire ? () => setOuvert(s.m) : undefined} lien={ecrire ? undefined : lienFiche(s.m.nom)}
                 detail={<>

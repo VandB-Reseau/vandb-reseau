@@ -40,6 +40,8 @@ export interface ColonneTri<T> {
   // Nombre comparé aux bornes, dans l'unité affichée (k€, %…) ; par défaut la valeur
   nombre?: (l: T) => number | null | undefined
   unite?: string
+  // Ordre des valeurs dans le filtre en liste : alphabétique par défaut, ou celui du tri de la colonne (dates, statuts)
+  ordreFiltre?: 'valeur'
   tri?: false
   // Sens du premier clic : A à Z pour un texte, du plus haut au plus bas pour un nombre
   premier?: Sens
@@ -121,9 +123,18 @@ export function useTableau<T>(lignes: T[], colonnes: ColonneTri<T>[], reglages: 
   const options = useCallback((cle: string) => {
     const c = parCle.get(cle); if (!c) return []
     const compte = new Map<string, number>()
-    for (const l of lignes) { const v = texteDe(c, l); if (!compte.has(v)) compte.set(v, 0); if (passe(l, cle)) compte.set(v, compte.get(v)! + 1) }
+    const rang = new Map<string, Valeur>()
+    for (const l of lignes) {
+      const v = texteDe(c, l)
+      if (!compte.has(v)) { compte.set(v, 0); rang.set(v, c.valeur(l)) }
+      if (passe(l, cle)) compte.set(v, compte.get(v)! + 1)
+    }
+    const parValeur = (a: string, b: string) => {
+      const va = rang.get(a), vb = rang.get(b)
+      return typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va ?? '').localeCompare(String(vb ?? ''), 'fr', { numeric: true })
+    }
     return [...compte.entries()].map(([valeur, n]) => ({ valeur, libelle: valeur === SANS ? '(vide)' : valeur, n }))
-      .sort((a, b) => (a.valeur === SANS ? 1 : b.valeur === SANS ? -1 : a.libelle.localeCompare(b.libelle, 'fr', { numeric: true })))
+      .sort((a, b) => (a.valeur === SANS ? 1 : b.valeur === SANS ? -1 : c.ordreFiltre === 'valeur' ? parValeur(a.valeur, b.valeur) : a.libelle.localeCompare(b.libelle, 'fr', { numeric: true })))
   }, [lignes, parCle, passe])
   return {
     lignes: resultat, total: lignes.length, tri: etat.tri, filtres: etat.filtres, trier, filtrer, effacer, nbFiltres,

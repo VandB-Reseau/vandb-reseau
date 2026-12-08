@@ -74,6 +74,10 @@ rangée sous son sprint quand le sprint se termine.
   réseau cherchée aussi par son nom quel que soit son code d'activité, et une enseigne reconnue reste « cave en réseau »
   même déclarée en bar. Limite : une boutique dont l'enseigne n'est pas déclarée à l'INSEE sort sous le nom de sa
   société, à renommer et ranger à la main. Sans migration.
+- Sprint 22 : **déploiements, filtres dans les colonnes**. Dans la fiche d'un chantier, sur PC, les deux rangées de puces
+  (état, adhésion) laissent la place au tri et à l'entonnoir de chaque colonne, comme les autres tableaux : porteur,
+  étape, prévue le et date cible (par mois), adhésion, statut, avec le nombre de magasins par valeur. Puces gardées sur
+  téléphone (pas de tableau). Sans migration.
 
 ---
 
