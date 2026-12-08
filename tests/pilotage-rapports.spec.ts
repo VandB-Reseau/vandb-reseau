@@ -495,3 +495,24 @@ test('Pilotage : le budget se compare au CA par univers, à la marge, à l’EBE
   await page.goto(`./#/pilotage?d=${encodeURIComponent(JSON.stringify(seul))}&titre=Essai 2`)
   await expect(page.getByRole('group', { name: 'Comparer à' }).getByRole('button', { name: 'Budget' })).toBeEnabled()
 })
+
+// Joseph (08/12/2026) : le tableau du rapport suit le rendu des autres listes (TableauTri) : tri par le titre et
+// entonnoir de filtre par colonne, total caché tant qu'un filtre retire des lignes
+test('Pilotage : tableau du rapport trié et filtré comme les autres listes', async ({ page, isMobile }) => {
+  await seConnecterAvecBudgets(page, {}, { rapports: [] })
+  await page.goto('./#/pilotage')
+  await expect(page.getByRole('heading', { level: 2, name: 'Budget contre réel par magasin' })).toBeVisible()
+  const t = tableau(page)
+  await t.getByRole('button', { name: 'Trier par Magasin' }).click()
+  await expect(t.getByRole('columnheader', { name: /Magasin/ })).toHaveAttribute('aria-sort', 'ascending')
+  await t.getByRole('columnheader', { name: /Statut du budget/ }).hover()
+  await t.getByRole('button', { name: 'Filtrer Statut du budget' }).click()
+  await page.getByRole('menuitem', { name: /^Validé/ }).click()
+  await page.keyboard.press('Escape')
+  await expect(t.getByRole('row', { name: /^Brionne-sur-Lac/ })).toBeVisible()
+  await expect(t.getByRole('row', { name: /^Valcourt/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /Retirer tri et filtres/ }).click()
+  await expect(t.getByRole('row', { name: /^Valcourt/ })).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+})

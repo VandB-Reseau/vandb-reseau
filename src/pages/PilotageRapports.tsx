@@ -32,7 +32,7 @@ import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import { brand } from '../theme/theme'
-import TableSortLabel from '@mui/material/TableSortLabel'
+import { EffacerTriFiltres, Entete, LigneSansResultat, styleListe, useTableau, type ColonneTri, type Tri } from '../components/TableauTri'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
@@ -1123,8 +1123,6 @@ function TableauRapport({ resultat, def, changer, surPC, creuser }: { resultat: 
   const temps = def.colonnes !== 'aucun'
   // Colonnes : indicateur × période (une seule période sans découpage) ; un indicateur « à date » n'a qu'une colonne
   const cols = resultat.indicateurs.flatMap((i) => (temps && i.temporel ? resultat.colonnes : [resultat.colonnes[0]]).map((col) => ({ i, col, cle: `${i.id}|${col.cle}` })))
-  const tri = def.tri
-  const trier = (cle: string) => changer({ tri: { cle, sens: tri?.cle === cle && tri.sens === 'desc' ? 'asc' : 'desc' } })
   const parMagasin = def.lignes === 'magasin'
   // Téléphone : en-têtes à trier et liens assez grands pour le doigt
   const zone = surPC ? undefined : { minHeight: 48, display: 'inline-flex', alignItems: 'center' }
@@ -1132,7 +1130,7 @@ function TableauRapport({ resultat, def, changer, surPC, creuser }: { resultat: 
   const cellule = (k: string, c: Cellule, i: Indicateur, gras = false, ref?: Cellule, fond?: string) => {
     const e = ecartReference(i, c, ref)
     return (
-      <TableCell key={k} align="right" data-fond={fond ? '' : undefined} sx={{ whiteSpace: 'nowrap', fontWeight: gras ? 700 : 400, color: tonCellule(i, c) ? couleur(i, c) : undefined, ...(fond ? { bgcolor: fond } : {}) }}>
+      <TableCell key={k} align={i.format === 'texte' || i.agregat === 'texte' ? 'left' : 'right'} data-fond={fond ? '' : undefined} sx={{ whiteSpace: 'nowrap', fontWeight: gras ? 700 : 400, color: tonCellule(i, c) ? couleur(i, c) : undefined, ...(fond ? { bgcolor: fond } : {}) }}>
         {formater(i.format, c)}
         {e !== null && (
           <Box component="span" data-ecart sx={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: e === 0 ? 'text.secondary' : ecartFavorable(i, e) ? 'success.dark' : 'error.main' }}>
@@ -1145,16 +1143,38 @@ function TableauRapport({ resultat, def, changer, surPC, creuser }: { resultat: 
   // 321 (18/11/2026) : les lignes sans aucun chiffre se rangent en bas, repliées, au lieu de rangées de tirets
   const [voirVides, setVoirVides] = useState(false)
   const vide = (l: Resultat['lignes'][number]) => cols.every(({ cle }) => { const c = l.cellules[cle]; return !c || (c.valeur === null && !c.texte) })
-  const pleines = resultat.lignes.filter((l) => !vide(l))
-  const vides = resultat.lignes.filter(vide)
-  const affichees = pleines.length && vides.length ? [...pleines, ...(voirVides ? vides : [])] : resultat.lignes
+  // Tri et filtre par colonne, comme les autres listes (TableauTri) ; le tri reste rangé dans la définition du rapport
+  type Ligne = Resultat['lignes'][number]
+  const colonnesTri = useMemo<ColonneTri<Ligne>[]>(() => [
+    { cle: 'libelle', libelle: axe(def.lignes)?.libelle ?? 'Magasin', valeur: (l) => l.libelle, filtre: 'liste' },
+    ...cols.map(({ i, col, cle }) => {
+      const pct = i.format === 'pct' || i.format === 'ecart'
+      const enTexte = i.format === 'texte' || i.agregat === 'texte'
+      return {
+        cle, libelle: temps ? `${i.libelle} ${i.temporel ? col.libelle : 'à date'}` : i.libelle, premier: 'desc' as const,
+        valeur: (l: Ligne) => { const c = l.cellules[cle]; return !c ? null : c.texte ?? c.valeur },
+        texte: (l: Ligne) => { const c = l.cellules[cle]; return !c || (c.valeur === null && !c.texte) ? '' : formater(i.format, c) },
+        filtre: enTexte ? 'liste' as const : 'nombre' as const,
+        nombre: (l: Ligne) => { const v = l.cellules[cle]?.valeur; return v === null || v === undefined ? null : pct ? Math.round(v * 1000) / 10 : v },
+        unite: pct ? '%' : i.format === 'euros' || i.format === 'euros2' ? '€' : i.format === 'jours' ? 'j' : undefined,
+      }
+    }),
+  ], [cols.map((c) => c.cle).join(), def.lignes, temps])
+  const controle = useMemo(() => ({ tri: (def.tri ?? null) as Tri, changer: (tri: Tri) => changer({ tri }) }), [def.tri, changer])
+  const t = useTableau(resultat.lignes, colonnesTri, { controle })
+  const pleines = t.lignes.filter((l) => !vide(l))
+  const vides = t.lignes.filter(vide)
+  const affichees = pleines.length && vides.length ? [...pleines, ...(voirVides ? vides : [])] : t.lignes
   const fonds = def.couleurs === false ? new Map<string, string>() : fondsCouleur(cols, resultat.lignes)
   const basculeVides = pleines.length > 0 && vides.length > 0 && (
     <Button onClick={() => setVoirVides((v) => !v)} aria-expanded={voirVides} sx={{ minHeight: 48 }}>{voirVides ? `Masquer les ${vides.length} sans chiffres` : `Afficher les ${vides.length} sans chiffres`}</Button>
   )
   return (
-    <TableContainer component={Card} variant="outlined" sx={{ maxHeight: surPC ? '70vh' : undefined }}>
-      <Table size="small" stickyHeader aria-label="Tableau du rapport">
+    <>
+    {t.nbFiltres > 0 && <EffacerTriFiltres t={t} sx={{ mb: 1, minHeight: 48 }} />}
+    <Card component="section" aria-label="Lignes du rapport" sx={{ overflow: 'hidden' }}>
+    <TableContainer sx={{ maxHeight: surPC ? '70vh' : undefined }}>
+      <Table size="small" stickyHeader aria-label="Tableau du rapport" sx={styleListe}>
         <TableHead>
           {temps && (
             <TableRow>
@@ -1163,30 +1183,28 @@ function TableauRapport({ resultat, def, changer, surPC, creuser }: { resultat: 
             </TableRow>
           )}
           <TableRow>
-            <TableCell sx={{ fontWeight: 700, minWidth: 140, top: temps ? 37 : 0, left: 0, zIndex: 3 }}>
-              <TableSortLabel sx={zone} active={tri?.cle === 'libelle'} direction={tri?.cle === 'libelle' ? tri.sens : 'asc'} onClick={() => trier('libelle')}>{axe(def.lignes)?.libelle ?? 'Magasin'}</TableSortLabel>
-            </TableCell>
+            <Entete t={t} cle="libelle" sx={{ minWidth: 160, top: temps ? 37 : 0 }}>{axe(def.lignes)?.libelle ?? 'Magasin'}</Entete>
             {cols.map(({ i, col, cle }) => (
-              <TableCell key={cle} align="right" sx={{ fontWeight: 700, top: temps ? 37 : 0, whiteSpace: temps ? 'nowrap' : 'normal', minWidth: temps ? 80 : 110 }}>
-                <TableSortLabel sx={zone} active={tri?.cle === cle} direction={tri?.cle === cle ? tri.sens : 'desc'} onClick={() => trier(cle)}>{temps ? (i.temporel ? col.libelle : 'À date') : i.libelle}</TableSortLabel>
-              </TableCell>
+              <Entete key={cle} t={t} cle={cle} align={i.format === 'texte' || i.agregat === 'texte' ? 'left' : 'right'} sx={{ top: temps ? 37 : 0, minWidth: temps ? 80 : 110 }}>{temps ? (i.temporel ? col.libelle : 'À date') : i.libelle}</Entete>
             ))}
           </TableRow>
         </TableHead>
         <TableBody>
           {affichees.map((l) => (
             <TableRow key={l.cle} hover>
-              <TableCell sx={{ minWidth: 140, position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1 }}>
-                {parMagasin ? <Link component={RouterLink} to={`/magasins/${encodeURIComponent(l.libelle)}`} underline="hover" sx={zone}>{l.libelle}</Link>
+              <TableCell sx={{ minWidth: 160, whiteSpace: 'nowrap' }}>
+                {parMagasin ? <Link component={RouterLink} to={`/magasins/${encodeURIComponent(l.libelle)}`} color="inherit" underline="hover" sx={{ ...zone, fontWeight: 700 }}>{l.libelle}</Link>
                   : creuser ? <Link component="button" type="button" underline="hover" onClick={() => creuser(l.libelle)} sx={{ ...zone, textAlign: 'left', font: 'inherit', color: 'text.primary' }}>{l.libelle} <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.5 }}>({l.magasins.length})</Typography></Link>
                   : <>{l.libelle} <Typography component="span" variant="caption" color="text.secondary">({l.magasins.length})</Typography></>}
               </TableCell>
               {cols.map(({ i, cle }) => cellule(cle, l.cellules[cle], i, false, l.refs?.[cle], fonds.get(`${l.cle}|${cle}`)))}
             </TableRow>
           ))}
-          {resultat.lignes.length > 1 && (
-            <TableRow sx={{ bgcolor: 'action.hover' }}>
-              <TableCell sx={{ fontWeight: 700, position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1 }}>{resultat.total.libelle}</TableCell>
+          <LigneSansResultat t={t} colSpan={cols.length + 1} />
+          {/* Total de la sélection du rapport : caché quand un filtre de colonne retire des lignes (il ne les compterait plus) */}
+          {resultat.lignes.length > 1 && t.nbFiltres === 0 && (
+            <TableRow sx={{ '& td': { borderBottom: 0, fontWeight: 700 } }}>
+              <TableCell>{resultat.total.libelle}</TableCell>
               {cols.map(({ i, cle }) => cellule(cle, resultat.total.cellules[cle], i, true, resultat.total.refs?.[cle]))}
             </TableRow>
           )}
@@ -1194,6 +1212,8 @@ function TableauRapport({ resultat, def, changer, surPC, creuser }: { resultat: 
         </TableBody>
       </Table>
     </TableContainer>
+    </Card>
+    </>
   )
 }
 
