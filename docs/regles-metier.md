@@ -25,6 +25,13 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Parc au 31/12 (Joseph, 08/12/2026) : calculé depuis les magasins ouverts aujourd'hui, en retirant ou ajoutant les
   ouvertures et sorties datées, pour que l'Évolution du parc affiche partout le même chiffre. Un magasin ouvert sans
   date compte dans le parc, dans aucune année ; un projet sans date n'est pas encore compté.
+- **Ouvertures et reprises** (Joseph, 08/12/2026) : les étapes d'une ouverture et d'une reprise se règlent par le
+  Directeur (libellé, jours avant la date visée, responsable par défaut). La date prévue d'une étape se calcule depuis la
+  date d'ouverture (ou de reprise) tant que personne ne l'a changée pour ce magasin ; un projet sans date connue n'a pas
+  de date calculée. Une étape calculée passée et non faite est en retard. Le Directeur, le RR et le Coach du magasin
+  saisissent les étapes (dates, qui, commentaire) ; le Directeur lance ou retire une reprise (date, repreneur). Une
+  reprise reste suivie tant qu'une étape manque, puis 30 jours après sa date. Rien de tout cela n'est montré au
+  franchisé. Une étape en retard depuis moins de 21 jours arrive dans la cloche du RR et du Directeur.
 - **Déploiements** (Joseph, 07/12/2026) : un chantier (concept 2.0, corner, équipement) a ses magasins concernés (par
   défaut tous), ses étapes dans l'ordre, une date de début et une fin visée. Le Directeur crée et modifie les chantiers ;
   l'équipe du magasin date les étapes (prévue, faite) et choisit le porteur (par défaut son Coach, sinon son RR). Une

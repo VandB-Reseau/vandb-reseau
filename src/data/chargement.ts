@@ -4,7 +4,8 @@ import { normaliserRituels, type Rituel } from './rituels'
 import { normaliserTempsForts, type TempsFort } from './tempsForts'
 import { normaliserEquipements, type Equipement } from './equipements'
 import { normaliserExterieur, type PlanExterieur } from './marcheExterieur'
-import { normaliserIntegration, normaliserParcours, type EtapeParcours, type SuiviIntegration } from './integration'
+import { libellesResponsable, normaliserIntegration, normaliserParcours, type EtapeParcours, type ResponsableEtape, type SuiviIntegration } from './integration'
+import { normaliserModele, ouvertureParDefaut, repriseParDefaut, type EtapeModele, type GenreParcours } from './ouvertures'
 import { normaliserInterlocuteurs } from './demandes'
 import { renommerAccesCoach } from './accesEquipe'
 import { supabase } from '../lib/supabase'
@@ -15,7 +16,7 @@ import { normaliserConcurrence, normaliserReperes, type AnalyseConcurrence, type
 import { normaliserObjectifs, type Objectif } from './objectifs'
 import { normaliserPlans, type Priorite } from './planAction'
 import { normaliserMots } from './motFranchise'
-import { SEPARATEUR_VISITEURS, etapesOuverture, lireVisiteurs } from './modele'
+import { SEPARATEUR_VISITEURS, lireVisiteurs } from './modele'
 import { colonnesChiffres, seuilsParDefaut, type Audits, type ChiffreMois, type ResultatAudit, type SeuilsAlerte } from './chiffres'
 import { normaliserParties, normaliserPlan } from './compteRendu'
 import { normaliserGrilles, type Grilles } from './grilles'
@@ -91,7 +92,7 @@ type LuConfig = { data: { key: string; value: unknown }[] | null; error: { messa
 interface Lectures { config: LuConfig; surcharges: Lu; affectations: Lu; coachs: Lu; recrues: Lu; visites: Tout; evenements: Lu; finances: Tout; suivi: Tout; regions: Lu; fiches: Tout; fermes: boolean }
 type Partie = keyof Lectures
 
-const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins', 'concurrence_reperes']
+const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'parcours_ouverture', 'parcours_reprise', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins', 'concurrence_reperes']
 const SUIVI = 'store_name,cle,valeur'
 const lectures: { [P in Partie]: () => Promise<Lectures[P]> } = {
   config: async () => await supabase.from('app_config').select('key,value').in('key', CLES_CONFIG) as LuConfig,
@@ -231,6 +232,8 @@ export function assemblerReseau(tables: Tables, jour = new Date().toISOString().
   reseau.rituels = normaliserRituels(json<unknown>(cle('rituels'), null))
   reseau.tempsForts = normaliserTempsForts(json<unknown>(cle('temps_forts'), []))
   reseau.parcoursIntegration = normaliserParcours(json<unknown>(cle('parcours_integration'), null))
+  reseau.parcoursOuverture = normaliserModele(json<unknown>(cle('parcours_ouverture'), null), ouvertureParDefaut)
+  reseau.parcoursReprise = normaliserModele(json<unknown>(cle('parcours_reprise'), null), repriseParDefaut)
   reseau.integration = normaliserIntegration(json<unknown>(cle('integration_magasins'), {}))
   reseau.equipements = normaliserEquipements(json<unknown>(cle('equipements_magasins'), {}))
   reseau.exterieur = normaliserExterieur(json<unknown>(cle('exterieur_magasins'), {}))
@@ -359,6 +362,12 @@ export async function enregistrerTempsForts(liste: TempsFort[]) {
 export async function enregistrerParcours(etapes: EtapeParcours[]) {
   const { existe } = await lireCle<unknown>('parcours_integration', null)
   await ecrireCle('parcours_integration', etapes, existe)
+}
+// Étapes d'une ouverture ou d'une reprise (08/12/2026), réglées par le Directeur
+export async function enregistrerModeleEtapes(genre: GenreParcours, etapes: EtapeModele[]) {
+  const cle = genre === 'ouverture' ? 'parcours_ouverture' : 'parcours_reprise'
+  const { existe } = await lireCle<unknown>(cle, null)
+  await ecrireCle(cle, etapes, existe)
 }
 // Étape du parcours d'un magasin faite (faite : date) ou à refaire (null)
 export function enregistrerEtapeIntegration(magasin: string, etape: string, faite: { faite: string; par: string } | null) {
@@ -1301,12 +1310,24 @@ export function normaliserOuvertures(v: unknown): Record<string, SuiviOuverture>
   const r: Record<string, SuiviOuverture> = {}
   if (!v || typeof v !== 'object' || Array.isArray(v)) return r
   const date = (x: unknown) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '')
+  const roles = Object.keys(libellesResponsable)
+  const lireEtapes = (brut: unknown) => {
+    const e = (brut && typeof brut === 'object' && !Array.isArray(brut) ? brut : {}) as Record<string, Record<string, unknown> | undefined>
+    const etapes: SuiviOuverture['etapes'] = {}
+    for (const [id, x] of Object.entries(e)) {
+      if (!x || typeof x !== 'object' || id.length > 60) continue
+      const qui = roles.includes(String(x.qui)) ? x.qui as ResponsableEtape : undefined
+      const note = typeof x.note === 'string' ? x.note.trim().slice(0, 300) : ''
+      if (date(x.prevu) || date(x.fait) || qui || note) etapes[id] = { prevu: date(x.prevu), fait: date(x.fait), ...(qui ? { qui } : {}), ...(note ? { note } : {}) }
+    }
+    return etapes
+  }
   for (const [m, brut] of Object.entries(v as Record<string, unknown>)) {
     const o = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>
-    const e = (o.etapes && typeof o.etapes === 'object' ? o.etapes : {}) as Record<string, Record<string, unknown> | undefined>
-    const etapes: SuiviOuverture['etapes'] = {}
-    for (const { id } of etapesOuverture) { const x = e[id]; if (x && (date(x.prevu) || date(x.fait))) etapes[id] = { prevu: date(x.prevu), fait: date(x.fait) } }
-    if (Object.keys(etapes).length) r[m] = { etapes, par: String(o.par ?? ''), maj: String(o.maj ?? '') }
+    const etapes = lireEtapes(o.etapes)
+    const rp = o.reprise && typeof o.reprise === 'object' ? o.reprise as Record<string, unknown> : null
+    const reprise = rp && date(rp.date) ? { date: date(rp.date), repreneur: typeof rp.repreneur === 'string' ? rp.repreneur.trim().slice(0, 120) : '', etapes: lireEtapes(rp.etapes) } : undefined
+    if (Object.keys(etapes).length || reprise) r[m] = { etapes, ...(reprise ? { reprise } : {}), par: String(o.par ?? ''), maj: String(o.maj ?? '') }
   }
   return r
 }
@@ -1315,7 +1336,7 @@ export function enregistrerOuverture(magasin: string, suivi: SuiviOuverture | nu
   return enFile(async () => {
     const lu = await lireSuivi<Record<string, SuiviOuverture>>('ouvertures_magasins', {})
     const { valeur } = lu
-    if (suivi && Object.keys(suivi.etapes).length) valeur[magasin] = suivi
+    if (suivi && (Object.keys(suivi.etapes).length || suivi.reprise)) valeur[magasin] = suivi
     else delete valeur[magasin]
     await ecrireSuivi('ouvertures_magasins', valeur, lu)
   })

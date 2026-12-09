@@ -134,7 +134,7 @@ test('50A et 55A : le parcours d’intégration se règle dans Paramètres et se
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures, persister: true })
   await page.goto('./#/parametres/reglages?rubrique=parcours')
-  await expect(page.getByLabel('Étape').first()).toHaveValue('Visite de la première semaine')
+  await expect(page.getByLabel('Étape', { exact: true }).first()).toHaveValue('Visite de la première semaine')
   // Arles Test a ouvert le 20/08/2026 : jour 68 de son intégration
   await page.goto('./#/magasins/Arles%20Test')
   // Vague 7 : la carte Plan est défaite, l'intégration a sa propre carte

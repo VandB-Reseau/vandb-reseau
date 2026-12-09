@@ -77,7 +77,7 @@ import { useDroits } from '../auth/Droits'
 import { ContenuOnglet, Onglets, type Rubrique } from '../components/Onglets'
 import { SectionOuverture } from '../components/Ouverture'
 import { compteInstagram, libellesLicence, libellesTypologie, libellesZone, lienInstagram, resumeHoraires } from '../data/exploitation'
-import { aOuvrir } from '../data/ouvertures'
+import { aOuvrir, repriseSuivie } from '../data/ouvertures'
 import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined'
 import QueryStatsOutlined from '@mui/icons-material/QueryStatsOutlined'
 import { lienFil } from '../data/messagerie'
@@ -299,7 +299,10 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
         {vue === 'fiche' && (
           <SituationMagasin reseau={reseau} m={m} signaler={setConfirmation} objectifs={<SectionObjectifsPlan reseau={reseau} m={m} signaler={setConfirmation} />}
             manquants={manquants} completer={referentiels ? () => setEdition(true) : undefined}
-            avant={aOuvrir(m, reseau.jour) ? <SectionOuverture reseau={reseau} m={m} signaler={setConfirmation} /> : undefined} />
+            avant={aOuvrir(m, reseau.jour) || repriseSuivie(reseau, m) ? <>
+              {aOuvrir(m, reseau.jour) && <SectionOuverture reseau={reseau} m={m} signaler={setConfirmation} />}
+              {repriseSuivie(reseau, m) && <SectionOuverture reseau={reseau} m={m} signaler={setConfirmation} genre="reprise" />}
+            </> : undefined} />
         )}
 
         {/* Vague 3 (23A) : l'activité du magasin en un seul fil, « À venir » en tête */}

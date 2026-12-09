@@ -67,10 +67,12 @@ test('F3 : les ouvertures à venir montrent leurs étapes et l’étape en retar
   await seConnecter(page, { config: { ouvertures_magasins: ouvertures } })
   await page.goto('./#/parametres/evolution')
   const liste = page.getByRole('region', { name: 'À venir sur 12 mois' })
-  const rodez = liste.getByRole('link', { name: /Rodez Test/ })
+  // Depuis le 08/12/2026, la ligne ouvre le panneau des étapes
+  const rodez = liste.getByRole('button', { name: 'Ouverture de Rodez Test' })
   await expect(rodez).toContainText('Travaux en retard')
   await expect(rodez.getByRole('img', { name: '2 étapes sur 7' })).toBeVisible()
-  await expect(liste.getByRole('link', { name: /Dax Test/ })).toContainText('0 étape sur 7 · prochaine : contrat')
+  // Rétroplanning (08/12/2026) : sans étape saisie, le contrat est daté 180 jours avant l'ouverture du 20/11/2026
+  await expect(liste.getByRole('button', { name: 'Ouverture de Dax Test' })).toContainText('Contrat en retard (prévu le 24 mai 2026)')
   expect(await textesTropPetits(page)).toEqual([])
   await page.screenshot({ path: `captures/${info.project.name}-ouvertures-etapes.png` })
 })
@@ -93,7 +95,7 @@ test('F3 : le Directeur saisit les étapes depuis la fiche du magasin', async ({
   await page.screenshot({ path: `captures/${info.project.name}-fiche-ouverture.png`, fullPage: true })
 })
 
-test('F3 : un Coach voit les étapes sans les modifier ; un magasin ouvert n’a pas de carte Ouverture', async ({ page }) => {
+test('F3 : un magasin ouvert n’a pas de carte Ouverture', async ({ page }) => {
   await seConnecter(page, { appMetadata: { role: 'coach', coach: 'Noé MODELE' }, config: { ouvertures_magasins: ouvertures } })
   await page.goto('./#/magasins/Lyon%20Test')
   await expect(page.getByRole('heading', { name: 'À faire', exact: true })).toBeVisible()
