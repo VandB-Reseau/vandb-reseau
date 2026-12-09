@@ -14,7 +14,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useApercu } from '../auth/Apercu'
 import { useDroits } from '../auth/Droits'
 import { enregistrerOuverture } from '../data/chargement'
-import { etatOuverture, etatReprise, libellesGenre, modeleDe, prevuCalcule, type EtatEtape, type EtatOuverture, type GenreParcours } from '../data/ouvertures'
+import { etapesStockees, etatOuverture, etatReprise, libellesGenre, modeleDe, prevuAGarder, prevuCalcule, type EtatEtape, type EtatOuverture, type GenreParcours } from '../data/ouvertures'
 import { libellesResponsable, type ResponsableEtape } from '../data/integration'
 import type { EtapeOuverture, Magasin, Reseau, SuiviOuverture } from '../data/modele'
 import { dateCourte, dateLongue, lienFiche } from '../lib/format'
@@ -126,7 +126,7 @@ export function DialogEtapes({ reseau, m, genre, onFermer, avecLien }: { reseau:
   const [date, setDate] = useState(repriseAvant?.date ?? '')
   const [repreneur, setRepreneur] = useState(repriseAvant?.repreneur ?? '')
   const cible = genre === 'reprise' ? date : m.ouverture && m.ouvertureConnue ? m.ouverture : ''
-  const stockees = (genre === 'reprise' ? repriseAvant?.etapes : suivi?.etapes) ?? {}
+  const stockees = etapesStockees(reseau, m, genre)
   // Une date prévue non changée suit la date visée ; elle n'est gardée que si quelqu'un l'a fixée
   const [etapes, setEtapes] = useState<Record<string, EtapeOuverture>>(() => ({ ...stockees }))
   const prevuVu = (id: string, avant: number) => etapes[id]?.prevu || prevuCalcule(cible, avant)
@@ -136,7 +136,7 @@ export function DialogEtapes({ reseau, m, genre, onFermer, avecLien }: { reseau:
     for (const e of modele) {
       const x = etapes[e.id]
       if (!x) continue
-      const prevu = x.prevu && x.prevu !== prevuCalcule(cible, e.avant) ? x.prevu : ''
+      const prevu = x.prevu && (x.prevu !== prevuCalcule(cible, e.avant) || prevuAGarder(m, genre, e.id)) ? x.prevu : ''
       const qui = x.qui && x.qui !== e.responsable ? x.qui : undefined
       const note = (x.note ?? '').trim()
       if (prevu || x.fait || qui || note) propres[e.id] = { prevu, fait: x.fait, ...(qui ? { qui } : {}), ...(note ? { note } : {}) }

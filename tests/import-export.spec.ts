@@ -50,7 +50,7 @@ test('exporter les magasins puis réimporter le fichier modifié', async ({ page
   const [feuille] = await lireExcel(readFileSync(chemin))
   expect(feuille.sheet).toBe('Magasins')
   const [entetes, ...lignes] = feuille.data as unknown[][]
-  expect(entetes).toEqual(['Code magasin (clé)', 'Magasin', 'Statut', 'Date d’ouverture', 'Adresse', 'Code postal', 'Ville', 'Département', 'Pays', 'Téléphone', 'Email', 'Implantation des produits', 'Typologie', 'Zone de chalandise', 'Licence', 'Instagram', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'])
+  expect(entetes).toEqual(['Code magasin (clé)', 'Magasin', 'Statut', 'Date d’ouverture', 'Adresse', 'Code postal', 'Ville', 'Département', 'Pays', 'Téléphone', 'Email', 'Typologie', 'Zone de chalandise', 'Licence', 'Instagram', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'])
   expect(lignes).toHaveLength(30)
   const lyon = lignes.find((l) => l[1] === 'Lyon Test')!
   expect(lyon.slice(0, 3)).toEqual(['001', 'Lyon Test', 'Intégré'])
@@ -284,12 +284,13 @@ test('mouvements par N° et données datées par code magasin : visites, situati
   const ouv = ecritures.filter((e) => e.table === 'app_config').map((e) => (e.corps as { value?: string }).value ?? '').find((v) => v.includes('"travaux"'))!
   expect(JSON.parse(ouv)['Vichy Test'].etapes).toEqual({ travaux: { prevu: '2026-12-01', fait: '' } })
 
-  // Implantation des produits (étape tirée de la fiche du magasin), horaires et associé d'un intégré
+  // Implantation des produits (09/12/2026 : une étape comme les autres), horaires et associé d'un intégré
   d = await importer(page, 'Étapes d’ouverture', csv('implantation.csv', 'Code magasin;Étape;Prévue le\n030;Implantation des produits;10/12/2026\n'))
   await expect(d.getByText(/^1 ajout$/)).toBeVisible()
   await d.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(d).toBeHidden()
-  expect(ecritures.find((e) => e.table === 'store_overrides' && (e.corps as { store_name?: string }).store_name === 'Vichy Test')!.corps).toEqual(expect.objectContaining({ implantation: '2026-12-10' }))
+  const imp = ecritures.filter((e) => e.table === 'app_config').map((e) => (e.corps as { value?: string }).value ?? '').findLast((v) => v.includes('"implantation"'))!
+  expect(JSON.parse(imp)['Vichy Test'].etapes.implantation).toEqual({ prevu: '2026-12-10', fait: '' })
   d = await importer(page, 'Magasins', csv('horaires.csv', 'Code magasin;Magasin;Lundi;Samedi\n002;Annecy Test;10:00-19:30;9h30-12:30, 14:00-20:00\n003;Nantes Test;tous les jours;\n'))
   await expect(d.getByText(/^1 ligne modifiée$/)).toBeVisible()
   await expect(d.getByText(/Ligne 3 : horaires du lundi/)).toBeVisible()

@@ -19,7 +19,7 @@ import { associesDu, mandatEffectif, type Associe } from './associes'
 import { PARTIES } from './compteRendu'
 import { MAX_POINTS, perimetres } from './campagnes'
 import { themesPratiques, type BonnePratique } from './bonnesPratiques'
-import { aOuvrir, modeleDe } from './ouvertures'
+import { aOuvrir, etapesStockees, modeleDe } from './ouvertures'
 import { JOURS, exploitationVide, libellesJour, libellesLicence, libellesTypologie, libellesZone, plageValide } from './exploitation'
 
 export type TypeColonne = 'texte' | 'date' | 'mois' | 'nombre' | 'ouiNon' | 'choix' | 'liste'
@@ -376,7 +376,6 @@ const magasins: Referentiel = {
     { id: 'pays', entete: 'Pays' },
     { id: 'telephone', entete: 'Téléphone', largeur: 16 },
     { id: 'email', entete: 'Email', largeur: 30 },
-    { id: 'implantation', entete: 'Implantation des produits', ancien: 'Date d’implantation', type: 'date', largeur: 16 },
     { id: 'typologie', entete: 'Typologie', type: 'choix', choix: Object.values(libellesTypologie) },
     { id: 'zone', entete: 'Zone de chalandise', type: 'choix', choix: Object.values(libellesZone), largeur: 30 },
     { id: 'licence', entete: 'Licence', type: 'choix', choix: Object.values(libellesLicence) },
@@ -386,7 +385,7 @@ const magasins: Referentiel = {
   lignes: (r) => tousMagasins(r).map((m) => ({
     code: m.code, magasin: m.nom, statut: m.franchise ? STATUTS[0] : STATUTS[1], ouverture: m.ouvertureConnue ? m.ouverture : '',
     adresse: m.adresse, codePostal: m.codePostal, ville: m.ville, departement: m.departement, pays: m.pays, telephone: m.telephone, email: m.email,
-    implantation: m.exploitation.implantation, typologie: m.exploitation.typologie ? libellesTypologie[m.exploitation.typologie] : '',
+    typologie: m.exploitation.typologie ? libellesTypologie[m.exploitation.typologie] : '',
     zone: m.exploitation.zoneChalandise ? libellesZone[m.exploitation.zoneChalandise] : '', licence: m.exploitation.licence ? libellesLicence[m.exploitation.licence] : '',
     instagram: m.exploitation.instagram, ...Object.fromEntries(JOURS.map((j) => [`h:${j}`, m.exploitation.horaires[j] ?? ''])),
   })),
@@ -411,7 +410,6 @@ const magasins: Referentiel = {
         rrDirect: m?.rrEnDirect && m.rr ? m.rr.id : '', topographie: m?.topographie ?? '', figure: m?.figure ?? '',
         exploitation: {
           ...(m?.exploitation ?? exploitationVide()),
-          ...(l.implantation !== undefined ? { implantation: l.implantation } : {}),
           ...(l.typologie !== undefined ? { typologie: cleDe(libellesTypologie, l.typologie) } : {}),
           ...(l.zone !== undefined ? { zoneChalandise: cleDe(libellesZone, l.zone) } : {}),
           ...(l.licence !== undefined ? { licence: cleDe(libellesLicence, l.licence) } : {}),
@@ -961,12 +959,6 @@ const pratiques: Referentiel = {
 }
 
 // Étapes d'une ouverture : une ligne par magasin et par étape ; les magasins à ouvrir ont leurs étapes exportées vides, à remplir
-// Implantation des produits (PR #142) : date unique de la fiche du magasin, faite une fois passée ; s'écrit dans la fiche
-const IMPLANTATION = 'Implantation des produits'
-function implantation(r: Reseau, m: { nom: string; exploitation: { implantation: string } }) {
-  const d = m.exploitation.implantation
-  return { ...leMagasin(r, m.nom), etape: IMPLANTATION, prevu: d, fait: d && d <= r.jour ? d : '' }
-}
 const etapes: Referentiel = {
   id: 'ouvertures', libelle: 'Étapes d’ouverture', groupe: 'Suivi des magasins', feuille: 'Étapes d’ouverture',
   colonnes: [
@@ -976,34 +968,22 @@ const etapes: Referentiel = {
     { id: 'prevu', entete: 'Prévue le', type: 'date' },
     { id: 'fait', entete: 'Faite le', type: 'date' },
   ],
-  lignes: (r) => tousMagasins(r).filter((m) => m.code && (r.ouvertures[m.nom] || aOuvrir(m, r.jour))).flatMap((m) => [...modeleDe(r, 'ouverture').map((e) => {
-    const x = r.ouvertures[m.nom]?.etapes[e.id]
-    return { ...leMagasin(r, m.nom), etape: e.libelle, prevu: x?.prevu ?? '', fait: x?.fait ?? '' }
-  }), implantation(r, m)]),
+  // Implantation des produits (09/12/2026) : une étape du modèle comme les autres (l'ancienne date de la fiche sert encore)
+  lignes: (r) => tousMagasins(r).filter((m) => m.code && (r.ouvertures[m.nom] || aOuvrir(m, r.jour))).flatMap((m) => {
+    const stockees = etapesStockees(r, m, 'ouverture')
+    return modeleDe(r, 'ouverture').map((e) => ({ ...leMagasin(r, m.nom), etape: e.libelle, prevu: stockees[e.id]?.prevu ?? '', fait: stockees[e.id]?.fait ?? '' }))
+  }),
   ajout: { obligatoires: ['code', 'etape'] },
   aCompleter: (l) => !l.prevu && !l.fait,
   async appliquer(r, changements) { await ecrireEtapes(r, changements, []) },
   async supprimer(r, suppressions) { await ecrireEtapes(r, [], suppressions) },
 }
 async function ecrireEtapes(r: Reseau, changements: Changement[], suppressions: Changement[]) {
-  const date = (ch: Changement, l: Ligne) => (ch.champs.includes('prevu') ? l.prevu : ch.champs.includes('fait') ? l.fait : l.prevu || l.fait) ?? ''
-  const fiches = [
-    ...changements.filter((ch) => ch.apres.etape === IMPLANTATION).map((ch) => ({ code: ch.apres.code, date: date(ch, ch.apres) })),
-    ...suppressions.filter((ch) => ch.avant!.etape === IMPLANTATION).map((ch) => ({ code: ch.avant!.code, date: '' })),
-  ]
-  if (fiches.length) {
-    const actuelles = magasins.lignes(r)
-    await magasins.appliquer!(r, fiches.flatMap(({ code, date }) => {
-      const avant = actuelles.find((l) => l.code === code)
-      return avant ? [{ type: 'modif' as const, cle: code, libelle: code, avant, apres: { ...avant, implantation: date }, champs: ['implantation'] }] : []
-    }))
-  }
-  changements = changements.filter((ch) => ch.apres.etape !== IMPLANTATION)
-  suppressions = suppressions.filter((ch) => ch.avant!.etape !== IMPLANTATION)
   const id = (libelle: string) => modeleDe(r, 'ouverture').find((e) => e.libelle === libelle)?.id
   for (const code of parCode([...changements, ...suppressions])) {
     const nom = nomDuCode(r, code)
-    const suivi: SuiviOuverture = { ...(r.ouvertures[nom] ?? {}), etapes: { ...(r.ouvertures[nom]?.etapes ?? {}) }, par: r.directeur.nom, maj: r.jour }
+    const m = tousMagasins(r).find((x) => x.nom === nom)
+    const suivi: SuiviOuverture = { ...(r.ouvertures[nom] ?? {}), etapes: { ...(m ? etapesStockees(r, m, 'ouverture') : r.ouvertures[nom]?.etapes ?? {}) }, par: r.directeur.nom, maj: r.jour }
     for (const ch of suppressions.filter((c) => (c.avant ?? c.apres).code === code)) { const i = id(ch.avant!.etape); if (i) delete suivi.etapes[i] }
     for (const ch of changements.filter((c) => c.apres.code === code)) { const i = id(ch.apres.etape); if (i) suivi.etapes[i] = { ...suivi.etapes[i], prevu: ch.apres.prevu ?? '', fait: ch.apres.fait ?? '' } }
     await enregistrerOuverture(nom, suivi)

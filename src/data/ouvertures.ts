@@ -1,10 +1,12 @@
-import type { EtapeOuverture, Magasin, Reseau } from './modele'
+import type { EtapeOuverture, Magasin, Reseau, SuiviOuverture } from './modele'
 import { libellesResponsable, type ResponsableEtape } from './integration'
 
 // Ouverture suivie par étapes (sprint 25, F3), puis rétroplanning et reprise (Joseph, 08/12/2026) : les étapes viennent
 // du modèle réglé par le Directeur dans Paramètres ; chacune a un délai type (jours avant la date visée), d'où une date
-// prévue calculée tant que personne ne l'a changée pour ce magasin. L'implantation des produits et l'ouverture elle-même
-// restent lues sur la fiche du magasin. Une reprise par un autre franchisé suit ses propres étapes jusqu'à sa date.
+// prévue calculée tant que personne ne l'a changée pour ce magasin. L'ouverture elle-même reste lue sur la fiche du magasin.
+// Une reprise par un autre franchisé suit ses propres étapes jusqu'à sa date.
+// Implantation des produits (Joseph, 09/12/2026) : une étape comme les autres, dans les deux parcours, jamais retirée du
+// modèle ; l'ancienne date de la fiche du magasin (exploitation.implantation) sert tant que l'étape n'a pas été saisie.
 export type GenreParcours = 'ouverture' | 'reprise'
 export interface EtapeModele { id: string; libelle: string; avant: number; responsable: ResponsableEtape }
 
@@ -26,8 +28,28 @@ export const repriseParDefaut: EtapeModele[] = [
 export const libellesGenre: Record<GenreParcours, string> = { ouverture: 'Ouverture', reprise: 'Reprise' }
 export const AVANT_MAX = 730
 
+export const ID_IMPLANTATION = 'implantation'
+// Délai type proposé (hypothèse, réglable dans Paramètres) : J−10 pour une ouverture, J−3 pour une reprise
+export const implantationParDefaut = (genre: GenreParcours): EtapeModele =>
+  ({ id: ID_IMPLANTATION, libelle: 'Implantation des produits', avant: genre === 'ouverture' ? 10 : 3, responsable: 'coach' })
+// L'implantation est toujours dans le modèle, rangée à son délai
+export function avecImplantation(l: EtapeModele[], genre: GenreParcours): EtapeModele[] {
+  if (l.some((e) => e.id === ID_IMPLANTATION)) return l
+  return [...l, implantationParDefaut(genre)].sort((a, b) => b.avant - a.avant)
+}
 export const modeleDe = (reseau: Reseau, genre: GenreParcours): EtapeModele[] =>
-  genre === 'ouverture' ? reseau.parcoursOuverture ?? ouvertureParDefaut : reseau.parcoursReprise ?? repriseParDefaut
+  avecImplantation(genre === 'ouverture' ? reseau.parcoursOuverture ?? ouvertureParDefaut : reseau.parcoursReprise ?? repriseParDefaut, genre)
+
+// Étapes enregistrées d'un magasin, avec l'ancienne date d'implantation de la fiche tant que l'étape n'a rien d'enregistré
+// (date passée = faite)
+export function etapesStockees(reseau: Reseau, m: Magasin, genre: GenreParcours): Record<string, EtapeOuverture> {
+  const suivi = genre === 'ouverture' ? reseau.ouvertures[m.nom]?.etapes ?? {} : reseau.ouvertures[m.nom]?.reprise?.etapes ?? {}
+  const imp = genre === 'ouverture' ? m.exploitation?.implantation ?? '' : ''
+  if (!imp || suivi[ID_IMPLANTATION]) return suivi
+  return { ...suivi, [ID_IMPLANTATION]: { prevu: imp, fait: imp <= reseau.jour ? imp : '' } }
+}
+// La date prévue d'une étape venue de l'ancienne date de la fiche est toujours enregistrée (sinon l'ancienne revient)
+export const prevuAGarder = (m: Magasin, genre: GenreParcours, id: string) => genre === 'ouverture' && id === ID_IMPLANTATION && !!m.exploitation?.implantation
 
 const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 export function normaliserModele(v: unknown, defaut: EtapeModele[]): EtapeModele[] {
@@ -62,15 +84,21 @@ export interface EtatOuverture {
 
 export const aOuvrir = (m: Magasin, jour: string) => !m.ouverture || m.ouverture > jour
 
+// Nom de la personne qui porte l'étape (le repreneur pour le franchisé d'une reprise), vide si inconnu
+export function nomPorteur(reseau: Reseau, m: Magasin, r: ResponsableEtape, repreneur = ''): string {
+  return (r === 'coach' ? m.coach : r === 'rr' ? m.rr?.nom : r === 'directeur' ? reseau.directeur.nom : repreneur || m.responsable?.nom) ?? ''
+}
+
 // Qui porte l'étape, avec son nom quand le magasin le connaît (le repreneur tient la place du franchisé d'une reprise)
 export function nomResponsable(reseau: Reseau, m: Magasin, r: ResponsableEtape, repreneur = ''): string {
-  const nom = r === 'coach' ? m.coach : r === 'rr' ? m.rr?.nom : r === 'directeur' ? reseau.directeur.nom : repreneur || m.responsable?.nom
+  const nom = nomPorteur(reseau, m, r, repreneur)
   return nom ? `${libellesResponsable[r]} : ${nom}` : libellesResponsable[r]
 }
 
 const etatDe = (jour: string, prevu: string, fait: string): EtatEtape => (fait ? 'faite' : prevu && prevu < jour ? 'retard' : prevu ? 'prevue' : 'vide')
 
-function suivre(reseau: Reseau, m: Magasin, genre: GenreParcours, suivi: Record<string, EtapeOuverture>, cible: string, repreneur = ''): EtapeSuivie[] {
+function suivre(reseau: Reseau, m: Magasin, genre: GenreParcours, cible: string, repreneur = ''): EtapeSuivie[] {
+  const suivi = etapesStockees(reseau, m, genre)
   return modeleDe(reseau, genre).map((e) => {
     const x: EtapeOuverture = suivi[e.id] ?? { prevu: '', fait: '' }
     const calcule = !x.prevu && !!cible
@@ -94,10 +122,7 @@ function resumer(genre: GenreParcours, cible: string, etapes: EtapeSuivie[]): Et
 
 export function etatOuverture(reseau: Reseau, m: Magasin): EtatOuverture {
   const cible = m.ouverture && m.ouvertureConnue ? m.ouverture : ''
-  const etapes = suivre(reseau, m, 'ouverture', reseau.ouvertures[m.nom]?.etapes ?? {}, cible)
-  // Implantation des produits (Joseph, 26/10/2026) : mise en rayon pendant la pré-ouverture, date de la fiche du magasin
-  const imp = m.exploitation.implantation
-  etapes.push(fixe('implantation', 'Implantation des produits', imp, !!imp && imp <= reseau.jour))
+  const etapes = suivre(reseau, m, 'ouverture', cible)
   etapes.push(fixe('ouverture', 'Ouverture', m.ouverture, !!m.ouverture && m.ouverture <= reseau.jour))
   return resumer('ouverture', cible, etapes)
 }
@@ -105,7 +130,7 @@ export function etatOuverture(reseau: Reseau, m: Magasin): EtatOuverture {
 export function etatReprise(reseau: Reseau, m: Magasin): EtatOuverture | null {
   const r = reseau.ouvertures[m.nom]?.reprise
   if (!r) return null
-  const etapes = suivre(reseau, m, 'reprise', r.etapes, r.date, r.repreneur)
+  const etapes = suivre(reseau, m, 'reprise', r.date, r.repreneur)
   etapes.push(fixe('reprise', 'Reprise', r.date, !!r.date && r.date <= reseau.jour))
   return resumer('reprise', r.date, etapes)
 }
@@ -125,4 +150,47 @@ export function projetsDuReseau(reseau: Reseau): { ouvertures: ProjetMagasin[]; 
     ouvertures: reseau.magasins.filter((m) => aOuvrir(m, reseau.jour)).map((m) => ({ m, e: etatOuverture(reseau, m) })).sort(parDate),
     reprises: reseau.magasins.filter((m) => repriseSuivie(reseau, m)).map((m) => ({ m, e: etatReprise(reseau, m)! })).sort(parDate),
   }
+}
+
+// Étape changée (faite ou rouverte) depuis une tâche : nouveau suivi du magasin à enregistrer
+export function suiviAvecEtape(reseau: Reseau, m: Magasin, genre: GenreParcours, id: string, fait: string, par: string): SuiviOuverture | null {
+  const suivi = reseau.ouvertures[m.nom]
+  if (genre === 'reprise' && !suivi?.reprise) return null
+  const etapes = { ...etapesStockees(reseau, m, genre) }
+  etapes[id] = { ...(etapes[id] ?? { prevu: '' }), fait }
+  const base: SuiviOuverture = { etapes: suivi?.etapes ?? {}, ...(suivi?.reprise ? { reprise: suivi.reprise } : {}), par, maj: new Date().toISOString() }
+  if (genre === 'reprise') base.reprise = { ...suivi!.reprise!, etapes }
+  else base.etapes = etapes
+  return base
+}
+
+// Tâches des étapes d'ouverture et de reprise (Joseph, 09/12/2026) : une étape non faite, en retard ou prévue dans les
+// 30 jours, devient une tâche du magasin portée par son responsable ; une étape faite reste dans les tâches faites 30 jours.
+// Une étape prévue il y a plus de 90 jours et jamais cochée n'en devient pas une (choix de Claude : au lancement, les
+// étapes anciennes jamais saisies, souvent faites, ne noient pas la liste) ; elle reste en retard dans le suivi du projet.
+// Rien n'est recopié : « Fait » date l'étape. Le franchisé ne voit que les étapes d'ouverture qui lui reviennent.
+export const JOURS_TACHE_ETAPE = 30
+export const JOURS_RETARD_MAX = 90
+export interface TacheEtape { m: Magasin; genre: GenreParcours; e: EtapeSuivie; porteur: string }
+export function etapesEnTache(reseau: Reseau, magasins: Set<string> | null): TacheEtape[] {
+  const avant = decaler(reseau.jour, JOURS_TACHE_ETAPE)
+  const apres = decaler(reseau.jour, -JOURS_TACHE_ETAPE)
+  const ancien = decaler(reseau.jour, -JOURS_RETARD_MAX)
+  const l: TacheEtape[] = []
+  for (const m of reseau.magasins) {
+    if (magasins && !magasins.has(m.nom)) continue
+    const projets: EtatOuverture[] = []
+    if (aOuvrir(m, reseau.jour)) projets.push(etatOuverture(reseau, m))
+    if (!reseau.espace) { const r = etatReprise(reseau, m); if (r && repriseSuivie(reseau, m)) projets.push(r) }
+    for (const p of projets) {
+      const repreneur = p.genre === 'reprise' ? reseau.ouvertures[m.nom]?.reprise?.repreneur ?? '' : ''
+      for (const e of p.etapes) {
+        if (!e.saisie || !e.qui) continue
+        if (reseau.espace && e.qui !== 'franchise') continue
+        if (e.fait ? e.fait < apres : !e.prevu || e.prevu > avant || e.prevu < ancien) continue
+        l.push({ m, genre: p.genre, e, porteur: nomPorteur(reseau, m, e.qui, repreneur) })
+      }
+    }
+  }
+  return l
 }

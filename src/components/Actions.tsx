@@ -25,16 +25,18 @@ import EditOutlined from '@mui/icons-material/EditOutlined'
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined'
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
+import AddBusinessOutlined from '@mui/icons-material/AddBusinessOutlined'
 import CheckCircle from '@mui/icons-material/CheckCircle'
 import RadioButtonUnchecked from '@mui/icons-material/RadioButtonUnchecked'
 import { useReseau } from '../data/ReseauContext'
 import { useAuth } from '../auth/AuthContext'
-import { changerStatutTache, enregistrerActionLibre, enregistrerAvancement, enregistrerConstats, marquerActions, supprimerActionLibre } from '../data/chargement'
+import { changerStatutTache, enregistrerActionLibre, enregistrerAvancement, enregistrerOuverture, enregistrerConstats, marquerActions, supprimerActionLibre } from '../data/chargement'
 import { datesEtapes } from '../data/deploiements'
+import { suiviAvecEtape } from '../data/ouvertures'
 import { clesDesPorteurs, echeanceDate, enRetard, joindrePorteurs, porteursDe, porteursDu, tacheLue, type ActionSuivie } from '../data/actions'
 import { mesCles } from '../data/messagerie'
 import { notifierTache } from '../lib/notifications'
-import { ajouterActionFranchise, constatCampagneFranchise, ErreurAction, marquerActionFranchise, statutActionFranchise } from '../data/espaceFranchise'
+import { ajouterActionFranchise, constatCampagneFranchise, ErreurAction, etapeOuvertureFranchise, marquerActionFranchise, statutActionFranchise } from '../data/espaceFranchise'
 import { PuceStatut } from './StatutTache'
 import type { ActionLibre, Reseau, StatutTache } from '../data/modele'
 import { dateCourte, lienFiche } from '../lib/format'
@@ -68,6 +70,15 @@ export function useEcritureActions(reseau: Reseau) {
       const dates = { ...datesEtapes(reseau, x.magasin, t) }
       dates[x.deploiement.etape] = { ...dates[x.deploiement.etape], fait: faite ? reseau.jour : undefined }
       return enregistrerAvancement([{ magasin: x.magasin, chantier: t.id, etapes: dates }], reseau.jour)
+    }
+    // Étape d'ouverture ou de reprise (09/12/2026) : « Fait » date l'étape du jour ; le franchisé passe par la base (0058)
+    if (x.ouverture) {
+      const fait = faite ? reseau.jour : ''
+      if (franchise) return etapeOuvertureFranchise(x.magasin, x.ouverture.etape, fait)
+      const m = reseau.magasins.find((y) => y.nom === x.magasin)
+      const suivi = m && suiviAvecEtape(reseau, m, x.ouverture.genre, x.ouverture.etape, fait, profil?.nom ?? '')
+      if (suivi) await enregistrerOuverture(x.magasin, suivi)
+      return
     }
     if (franchise) {
       if (x.libre) return marquerActionFranchise(x.magasin, faite, { libre: x.libre.id })
@@ -117,6 +128,7 @@ export function LigneAction({ reseau, x, avecMagasin, avecPorteur = true, cocher
   const origine = x.visite
     ? <Link component={RouterLink} to={lienCompteRendu(x.visite)}>visite du {dateCourte(x.visite.date)}</Link>
     : x.deploiement ? 'étape du déploiement'
+    : x.ouverture ? (x.ouverture.genre === 'reprise' ? 'étape de la reprise' : 'étape de l’ouverture')
     : x.campagne ? `campagne du ${dateCourte(x.campagne.debut)} au ${dateCourte(x.campagne.fin)}${x.campagne.constat && !x.campagne.constat.fait ? ` · constatée non faite le ${dateCourte(x.campagne.constat.date)}` : ''}`
     : x.date ? `ajoutée le ${dateCourte(x.date)}${auteur}` : 'hors visite'
   // Échéance : à droite sur PC, sous le texte sur téléphone pour laisser la largeur au libellé
@@ -152,6 +164,8 @@ export function LigneAction({ reseau, x, avecMagasin, avecPorteur = true, cocher
         {x.libre?.exterieur && !sansExterieur && <Chip size="small" icon={<HandshakeOutlined />} label={`Marché extérieur : ${x.libre.exterieur.nom}`} sx={{ mt: 0.5, mr: 0.5, fontSize: 12, fontWeight: 600, maxWidth: '100%', bgcolor: 'rgba(48,118,114,0.10)', color: '#24524f', '& .MuiChip-icon': { color: '#307672' } }} />}
         {/* Joseph (18/11/2026) : une tâche née d'une campagne dit laquelle */}
         {x.deploiement && <Chip size="small" icon={<RocketLaunchOutlined />} label={`Déploiement : ${x.deploiement.nom}`} component={RouterLink} to={`/deploiements?chantier=${encodeURIComponent(x.deploiement.id)}`} clickable sx={{ mt: 0.5, mr: 0.5, fontSize: 12, fontWeight: 600, maxWidth: '100%', bgcolor: 'rgba(48,118,114,0.10)', color: '#24524f', '& .MuiChip-icon': { color: '#307672' } }} />}
+        {/* Joseph (09/12/2026) : une étape d'ouverture ou de reprise a son picto ; la puce mène au suivi des projets */}
+        {x.ouverture && <Chip size="small" icon={<AddBusinessOutlined />} label={x.ouverture.genre === 'reprise' ? 'Étape de reprise' : 'Étape d’ouverture'} {...(reseau.espace ? {} : { component: RouterLink, to: profilLigne?.role === 'directeur' ? '/evolution?vue=projets' : lienFiche(x.magasin), clickable: true })} sx={{ mt: 0.5, mr: 0.5, fontSize: 12, fontWeight: 600, maxWidth: '100%', bgcolor: 'rgba(48,118,114,0.10)', color: '#24524f', '& .MuiChip-icon': { color: '#307672' } }} />}
         {x.campagne && <Chip size="small" icon={<CampaignOutlined />} label={`Campagne : ${x.campagne.nom}`} sx={{ mt: 0.5, mr: 0.5, fontSize: 12, fontWeight: 600, maxWidth: '100%', bgcolor: 'rgba(48,118,114,0.10)', color: '#24524f', '& .MuiChip-icon': { color: '#307672' } }} />}
         {x.a.statut === 'bloquee' && x.a.raison && !x.a.faite && <Typography variant="body2" sx={{ color: 'error.dark' }}>Bloquée : {x.a.raison}</Typography>}
         {(pastille || statut) && <Box sx={{ display: { xs: 'flex', sm: 'none' }, gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 0.75 }}>{statut}{pastille}</Box>}
