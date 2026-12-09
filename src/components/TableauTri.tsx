@@ -163,7 +163,12 @@ export function Entete<T>({ t, cle, children, align, sx, sansFiltre, avant }: { 
   const libelle = children ?? c.libelle
   return (
     <TableCell align={align} sortDirection={actif ? t.tri!.sens : false}
-      sx={[{ position: 'relative', '&:hover .filtre-colonne, & .filtre-colonne:focus-visible': { opacity: 1 }, '@media (hover: none)': { '& .filtre-colonne': { opacity: 1 } } }, ...(Array.isArray(sx) ? sx : [sx])]}>
+      sx={[{ position: 'relative', '&:hover .filtre-colonne, & .filtre-colonne:focus-visible': { opacity: 1 }, '@media (hover: none)': { '& .filtre-colonne': { opacity: 1 } } },
+        // L'entonnoir déborde dans la marge de la colonne voisine : le titre survolé passe au-dessus de ses voisins (sinon
+        // la cellule suivante le rogne), et la dernière colonne alignée à droite garde la place de l'entonnoir (bord du tableau)
+        !!genre && { '&:hover, &:focus-within': { zIndex: { md: 4 } }, ...(ancre && { '&&': { zIndex: { md: 4 } } }),
+          ...(align === 'right' && !filtreActif && { '&:last-of-type': { pr: { md: 4 } } }) },
+        ...(Array.isArray(sx) ? sx : [sx])]}>
       <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, maxWidth: '100%' }}>
         {avant}
         {c.tri === false ? <span>{libelle}</span> : (
