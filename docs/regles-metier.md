@@ -167,6 +167,10 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   (ouvertes d'un clic, ou d'elles-mêmes quand la page ouverte en fait partie) pour que le menu tienne sans défiler.
 - **Recherche (Ctrl K)** : elle trouve et elle agit. Un geste et un magasin tapés ensemble (« visite agde », « tache
   manosque », « carnet sete », « budget sete », « chiffres sete ») proposent directement ce geste sur ce magasin.
+- **Recherche dans les actualités** (09/12/2026) : en tête du fil de l'Accueil, équipe et franchisé. Par mots-clés,
+  sans accents ni majuscules, chaque mot doit se retrouver (titre, texte, auteur, magasin, type de publication) ; elle
+  porte sur tout l'historique (communications, campagnes, bonnes pratiques, comptes rendus), à la une comprises, et se
+  combine au filtre par type. Chacun ne retrouve que ce que son fil lui montre déjà.
 - **Barre du bas sur téléphone** : Accueil, Magasins, Visites, Carnet, Tâches pour l'équipe ; l'Agenda est dans le menu
   du compte. Le franchisé a sa propre barre.
 

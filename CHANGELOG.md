@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **recherche dans les actualités** de l'Accueil (équipe et franchisé). Champ en tête du fil sur PC, picto
+  loupe sur téléphone ; mots-clés sans accents, sur tout l'historique (communications, campagnes, bonnes pratiques,
+  comptes rendus), combinés au filtre par type ; nombre de publications trouvées et « Effacer la recherche ». Sans migration.
 - Sprint 22 : **étapes d'ouverture dans les tâches**. L'implantation des produits devient une étape des parcours
   d'ouverture et de reprise (réglable, jamais retirée ; champ retiré de la fiche du magasin, ancienne date reprise).
   Chaque étape non faite, en retard ou prévue dans les 30 jours, est une tâche du magasin pour son responsable, avec la

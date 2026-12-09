@@ -12,7 +12,7 @@ import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import { FilAriane } from '../components/FilAriane'
 import { useTheme } from '@mui/material/styles'
 import { SectionObjectifsPlan } from '../components/PlanAction'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined'
 import InventoryOutlined from '@mui/icons-material/Inventory2Outlined'
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
@@ -44,10 +44,11 @@ import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
 import { concerne } from '../data/sante'
 import { datesEtapes, libelleEtatMagasin, suiviMagasin, tonEtatMagasin } from '../data/deploiements'
 import { ProfilPersonne, rond } from '../components/Portefeuille'
-import { BandeRepliable, FilActivite } from './Accueil'
+import { ARCHIVES_FIL, BandeRepliable, FilActivite } from './Accueil'
 import { BarrePartager } from '../components/Publication'
 import { useAuth } from '../auth/AuthContext'
 import { filDu, type ElementFil } from '../data/fil'
+import type { Messagerie } from '../data/messagerie'
 import { useCommunicationsDuFil, useConnaissances, type Communication } from '../data/communications'
 import { ALaUne, aLaUneDuJour } from '../components/ALaUne'
 import { EvolutionPendantCampagne } from '../components/Campagnes'
@@ -497,9 +498,13 @@ function SectionDeploiementsFranchise({ reseau, m }: { reseau: Reseau; m: Magasi
 function useFilFranchise(reseau: Reseau, noms: string[], jours = 120, communications: Communication[] = [], pratiquesReseau = false, actualites = false): ElementFil[] {
   const { messagerie } = useMessagerie()
   const cle = noms.join('|')
-  return useMemo(() => filDu(reseau, new Set(cle.split('|')), messagerie, jours, communications, pratiquesReseau, actualites)
+  return useMemo(() => filFranchise(reseau, cle, messagerie, jours, communications, pratiquesReseau, actualites), [reseau, cle, messagerie, jours, communications, pratiquesReseau, actualites])
+}
+function filFranchise(reseau: Reseau, cle: string, messagerie: Messagerie | null, jours: number, communications: Communication[], pratiquesReseau: boolean, actualites: boolean): ElementFil[] {
+  const noms = cle ? cle.split('|') : []
+  return filDu(reseau, new Set(noms), messagerie, jours, communications, pratiquesReseau, actualites)
     .map((e) => (e.genre === 'tache' ? { ...e, lien: '/taches' } : e.genre === 'pratique' ? { ...e, lien: '/infos?vue=pratiques' }
-      : e.genre === 'animation' ? { ...e, lien: noms.length ? `${lienFiche(noms[0])}?vue=campagnes` : '/' } : e)), [reseau, cle, messagerie, jours, communications, pratiquesReseau, actualites, noms])
+      : e.genre === 'animation' ? { ...e, lien: noms.length ? `${lienFiche(noms[0])}?vue=campagnes` : '/' } : e))
 }
 
 // ── Accueil du franchisé ──
@@ -522,6 +527,10 @@ function AccueilFranchise({ reseau }: { reseau: Reseau }) {
   const reactionsVisites = useReactionsVisites()
   const nomsAffiches = useMemo(() => magasins.map((m) => m.nom), [magasins])
   const filComplet = useFilFranchise(reseau, nomsAffiches, 120, communications.liste, true, true)
+  // Recherche dans les actualités : tout l'historique de ses magasins et du réseau
+  const { messagerie } = useMessagerie()
+  const cleNoms = nomsAffiches.join('|')
+  const archives = useCallback(() => filFranchise(reseau, cleNoms, messagerie, ARCHIVES_FIL, communications.liste, true, true), [reseau, cleNoms, messagerie, communications.liste])
   const { connaissances, recharger: rechargerConnaissances } = useConnaissances()
   // Les communications à la une sont dans le bandeau : le fil ne les répète pas
   const unes = new Set(aLaUneDuJour(communications.liste, reseau.jour).map((c) => c.id))
@@ -558,7 +567,7 @@ function AccueilFranchise({ reseau }: { reseau: Reseau }) {
           {!apercu && <SectionReunionsFranchise jour={reseau.jour} />}
           <SectionContacts reseau={reseau} magasins={magasins} />
         </>
-        const filActu = <FilActivite elements={fil} jour={reseau.jour} sansMagasin={magasins.length === 1} titre="Actualités" social
+        const filActu = <FilActivite elements={fil} archives={archives} jour={reseau.jour} sansMagasin={magasins.length === 1} titre="Actualités" social
           partager={apercu ? undefined : <BarrePartager moi={profil?.nom ?? ''} franchise communication={false} reseau={reseau} />}
           connaissances={{ carte: connaissances, franchise: true, recharger: () => void rechargerConnaissances() }}
           communications={communications} reactionsPratiques={reactionsPratiques} reactionsVisites={reactionsVisites} />

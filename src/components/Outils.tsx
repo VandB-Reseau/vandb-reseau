@@ -35,11 +35,11 @@ export function Bulle({ titre, children }: { titre: string; children: ReactEleme
   )
 }
 
-export function ChampRecherche({ valeur, onChange, placeholder, libelle }: { valeur: string; onChange: (v: string) => void; placeholder: string; libelle?: string }) {
+export function ChampRecherche({ valeur, onChange, placeholder, libelle, pleineLargeur }: { valeur: string; onChange: (v: string) => void; placeholder: string; libelle?: string; pleineLargeur?: boolean }) {
   return (
     <TextField size="small" placeholder={placeholder} value={valeur} onChange={(e) => onChange(e.target.value)}
       slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> }, htmlInput: { 'aria-label': libelle ?? placeholder } }}
-      sx={champRechercheSx} />
+      sx={pleineLargeur ? { ...(champRechercheSx as object), width: '100%' } : champRechercheSx} />
   )
 }
 export const champRechercheSx: SxProps<Theme> = { width: { xs: '100%', sm: 320 }, '& .MuiOutlinedInput-root': { borderRadius: 2, minHeight: 48 }, '& .MuiOutlinedInput-input': { py: '12.5px' } }
