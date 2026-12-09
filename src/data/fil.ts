@@ -132,3 +132,18 @@ export function quand(instant: string, jour: string): string {
   const [a, m, j] = d.split('-').map(Number)
   return new Date(a, m - 1, j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(String(a) !== jour.slice(0, 4) ? { year: 'numeric' } : {}) })
 }
+
+// Recherche par mots-clés dans le fil d'actualité (Joseph, 09/12/2026) : chaque mot doit se retrouver, sans tenir compte
+// des accents ni des majuscules, dans le titre, le texte, l'auteur, le magasin ou le type de publication
+const sansAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr')
+export const motsRecherche = (texte: string) => sansAccents(texte).split(/\s+/).filter(Boolean)
+const libellesGenre: Record<GenreFil, string> = {
+  visite: 'visite compte rendu', tache: 'tâche', message: 'message', chiffres: 'chiffres', pratique: 'bonne pratique',
+  communication: 'communication', journal: 'journal', animation: 'campagne temps fort',
+}
+export function correspond(e: ElementFil, mots: string[]): boolean {
+  if (!mots.length) return true
+  const champs = sansAccents([e.titre, e.texte, e.auteur, e.magasin, e.cible, e.action, libellesGenre[e.genre], e.communication?.titre, e.communication?.texte,
+    e.pratique?.theme].filter(Boolean).join(' '))
+  return mots.every((m) => champs.includes(m))
+}

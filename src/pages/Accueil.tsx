@@ -11,6 +11,8 @@ import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import { visuellementCache } from '../lib/accessibilite'
 import FilterListOutlined from '@mui/icons-material/FilterListOutlined'
+import SearchOutlined from '@mui/icons-material/SearchOutlined'
+import { ChampRecherche } from '../components/Outils'
 import Tooltip from '@mui/material/Tooltip'
 import CheckOutlined from '@mui/icons-material/CheckOutlined'
 import ButtonBase from '@mui/material/ButtonBase'
@@ -49,7 +51,7 @@ import { SelecteurPerimetre } from '../components/SelecteurPerimetre'
 import RateReviewOutlined from '@mui/icons-material/RateReviewOutlined'
 import { monNomPorteur, type ActionSuivie } from '../data/actions'
 import { useEcritureActions } from '../components/Actions'
-import { filDu, quand, type ElementFil, type GenreFil } from '../data/fil'
+import { correspond, filDu, motsRecherche, quand, type ElementFil, type GenreFil } from '../data/fil'
 import { useCommunicationsDuFil, type CommunicationsDuFil } from '../data/communications'
 import { MarqueUne, ReactionsCommunication } from './Communications'
 import { useApercu } from '../auth/Apercu'
@@ -211,6 +213,8 @@ const filtresFil: { v: FiltreFil; libelle: string }[] = [
   { v: 'communication', libelle: 'Communications' }, { v: 'animation', libelle: 'Temps forts et campagnes' }, { v: 'journal', libelle: 'Journal' },
 ]
 const PAS_FIL = 20
+// Profondeur de la recherche dans le fil : dix ans, soit tout l'historique
+export const ARCHIVES_FIL = 3650
 const AUCUNE: never[] = []
 
 const iconeFil: Record<GenreFil, ReactNode> = { visite: <EventNoteOutlined />, tache: <TaskAltOutlined />, message: <ChatBubbleOutlineOutlined />, chiffres: <QueryStatsOutlined />, pratique: <TipsAndUpdatesOutlined />, communication: <CampaignOutlined />, journal: <HistoryOutlined />, animation: <CelebrationOutlined /> }
@@ -254,7 +258,7 @@ export function PublicationFil({ e, jour, sansMagasin = false, ouvrir }: { e: El
 // Connaissances des communications, pour le geste « J'ai pris connaissance » du franchisé dans le fil
 export interface ConnaissancesDuFil { carte: Map<number, Connaissance> | null; franchise: boolean; recharger: () => void }
 
-export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = false, titre = 'Actualités', communications, reactionsPratiques, reactionsVisites, action, ouvrirJournal, limite, lienTout, social = false, partager, connaissances, telephone = false }: {
+export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = false, titre = 'Actualités', communications, reactionsPratiques, reactionsVisites, action, ouvrirJournal, limite, lienTout, social = false, partager, connaissances, telephone = false, archives }: {
   elements: ElementFil[]; jour: string; sansMagasin?: boolean; sansFiltre?: boolean; titre?: string; communications?: CommunicationsDuFil; reactionsPratiques?: ReactionsPratiques | null
   // undefined : en cours de lecture (les deux écrans du fil les passent toujours)
   reactionsVisites?: ReactionsVisites | null
@@ -268,6 +272,8 @@ export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = 
   // Accueil téléphone (maquette 278, Joseph 17/11/2026) : pas de titre visible, Partager en un champ, filtres derrière un
   // picto, publications bord à bord séparées par un fin espace
   telephone?: boolean
+  // Recherche par mots-clés (Joseph, 09/12/2026) : elle porte sur tout l'historique du fil, pas seulement les derniers mois
+  archives?: () => ElementFil[]
 }) {
   const { apercu, equipe } = useApercu()
   const [message, setMessage] = useState('')
@@ -275,7 +281,14 @@ export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = 
   const [nb, setNb] = useState(limite ?? PAS_FIL)
   const [ancreFiltre, setAncreFiltre] = useState<HTMLElement | null>(null)
   const vuAvant = useDernierPassage(social && !apercu)
-  const vus = elements.filter((e) => filtre === 'tout' || e.genre === filtre)
+  const [recherche, setRecherche] = useState('')
+  const [rechercheOuverte, setRechercheOuverte] = useState(false)
+  const mots = useMemo(() => motsRecherche(recherche), [recherche])
+  const enRecherche = mots.length > 0
+  const source = useMemo(() => (enRecherche && archives ? archives() : elements), [enRecherche, archives, elements])
+  const vus = useMemo(() => source.filter((e) => (filtre === 'tout' || e.genre === filtre) && correspond(e, mots)), [source, filtre, mots])
+  const chercher = (v: string) => { setRecherche(v); setNb(limite ?? PAS_FIL) }
+  const champ = <ChampRecherche valeur={recherche} onChange={chercher} placeholder="Rechercher dans les actualités" pleineLargeur />
   // Visite, photos, tâches et messages d'un même magasin le même jour : une seule carte (Joseph, 21/10/2026) ;
   // une publication garde toujours sa propre carte (204A, Joseph 15/11/2026)
   const groupes = useMemo(() => {
@@ -289,11 +302,11 @@ export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = 
     const tous = [...parCle.values()]
     return [...tous.filter((g) => g[0].communication?.aLaUne), ...tous.filter((g) => !g[0].communication?.aLaUne)]
   }, [vus, social])
-  const options = filtresFil.filter((f) => f.v === 'tout' || elements.some((e) => e.genre === f.v))
+  const options = filtresFil.filter((f) => f.v === 'tout' || source.some((e) => e.genre === f.v))
   const lectureSeule = !!apercu || !!equipe
   const plus = useCallback(() => setNb((n) => n + PAS_FIL), [])
   const suite = useSuiteAutomatique(plus, !lienTout && groupes.length > nb)
-  const estNouveau = (e: ElementFil) => !!vuAvant && instantFil(e.instant) > vuAvant
+  const estNouveau = (e: ElementFil) => !enRecherche && !!vuAvant && instantFil(e.instant) > vuAvant
   const affiches = groupes.slice(0, nb)
   // Le séparateur « Vous êtes à jour » suit la dernière nouveauté, s'il reste des publications plus anciennes
   const derniereNouvelle = affiches.reduce((d, g, i) => (estNouveau(g[0]) ? i : d), -1)
@@ -321,12 +334,18 @@ export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = 
         <>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
             {partager ?? <Box sx={{ flex: 1 }} />}
+            {!sansFiltre && (
+              <IconButton onClick={() => { if (rechercheOuverte) chercher(''); setRechercheOuverte((v) => !v) }} aria-label={rechercheOuverte ? 'Fermer la recherche' : 'Rechercher dans les actualités'} aria-expanded={rechercheOuverte} sx={{ width: 48, height: 48, flexShrink: 0 }}>
+                {rechercheOuverte ? <CloseOutlined /> : <Badge color="secondary" variant="dot" invisible={!enRecherche}><SearchOutlined /></Badge>}
+              </IconButton>
+            )}
             {!sansFiltre && options.length > 2 && (
               <IconButton onClick={(ev) => setAncreFiltre(ev.currentTarget)} aria-label="Filtrer le fil" aria-haspopup="menu" sx={{ width: 48, height: 48, flexShrink: 0 }}>
                 <Badge color="secondary" variant="dot" invisible={filtre === 'tout'}><FilterListOutlined /></Badge>
               </IconButton>
             )}
           </Box>
+          {rechercheOuverte && <Box sx={{ mb: 1.5 }}>{champ}</Box>}
           <Menu anchorEl={ancreFiltre} open={!!ancreFiltre} onClose={() => setAncreFiltre(null)} slotProps={{ list: { 'aria-label': 'Filtrer le fil' } }}>
             {options.map((o) => <MenuItem key={o.v} selected={o.v === filtre} onClick={() => { setAncreFiltre(null); setFiltre(o.v); setNb(PAS_FIL) }} sx={{ minHeight: 48 }}>{o.libelle}</MenuItem>)}
           </Menu>
@@ -334,11 +353,27 @@ export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = 
         </>
       ) : <>
         {partager}
-        {!sansFiltre && options.length > 2 && <BandeCollante><Puces valeur={filtre} options={options} onChange={(v) => { setFiltre(v); setNb(PAS_FIL) }} label="Filtrer le fil" /></BandeCollante>}
+        {!sansFiltre && (
+          <BandeCollante sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            {champ}
+            {options.length > 2 && <Puces valeur={filtre} options={options} onChange={(v) => { setFiltre(v); setNb(PAS_FIL) }} label="Filtrer le fil" />}
+          </BandeCollante>
+        )}
       </>}
-      {!vus.length ? (
-        <CarteLignes><LigneCompacte avatar={<Initiales nom="fil" icone={<HistoryOutlined />} />} titre="Rien de nouveau" detail="Les comptes rendus et les communications des dernières semaines s’afficheront ici." /></CarteLignes>
+      {enRecherche && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+          <Typography role="status" sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
+            {vus.length ? `${groupes.length} publication${groupes.length > 1 ? 's' : ''} pour « ${recherche.trim()} »` : `Aucune publication pour « ${recherche.trim()} »`}
+          </Typography>
+          <Button color="inherit" endIcon={<CloseOutlined />} onClick={() => chercher('')} sx={{ minHeight: 48 }}>Effacer la recherche</Button>
+        </Box>
+      )}
+      {!vus.length ? (enRecherche ? (
+        <CarteLignes><LigneCompacte avatar={<Initiales nom="recherche" icone={<SearchOutlined />} />} titre="Rien ne correspond"
+          detail={filtre !== 'tout' ? 'Essayez un autre mot ou retirez le filtre.' : 'Essayez un autre mot, ou un mot plus court.'} /></CarteLignes>
       ) : (
+        <CarteLignes><LigneCompacte avatar={<Initiales nom="fil" icone={<HistoryOutlined />} />} titre="Rien de nouveau" detail="Les comptes rendus et les communications des dernières semaines s’afficheront ici." /></CarteLignes>
+      )) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, ...(telephone ? { gap: 0.75, mx: -2, '& > .MuiCard-root': { borderRadius: 0, borderLeft: 0, borderRight: 0 }, '& > [role="separator"]': { px: 2 } } : {}) }}>
           {affiches.map(([e, ...reste], i) => {
             const carte = social && estPublication(e) ? (
@@ -416,6 +451,8 @@ function Tableau({ reseau, p }: { reseau: Reseau; p: Perimetre }) {
   const unes = useMemo(() => new Set(aLaUneDuJour(communications.liste, reseau.jour).map((c) => c.id)), [communications.liste, reseau.jour])
   const fil = useMemo(() => filDu(reseau, noms, messagerie, 120, communications.liste, true, true, true).filter((e) => !e.communication || !unes.has(e.communication.id)),
     [reseau, noms, messagerie, communications.liste, unes])
+  // Recherche : tout l'historique, à la une comprises
+  const archives = useCallback(() => filDu(reseau, noms, messagerie, ARCHIVES_FIL, communications.liste, true, true, true), [reseau, noms, messagerie, communications.liste])
   const aLaUne = <ALaUne liste={communications.liste} jour={reseau.jour} connaissances={connaissances} franchise={false} lectureSeule apres={() => void rechargerConnaissances()}
     lien={(c) => `/infos?vue=communications&c=${c.id}`} />
   // Vague 8 (Joseph, 11/11/2026) : l'actualité d'abord, comme un réseau social. Sur téléphone, À la une puis les
@@ -426,7 +463,7 @@ function Tableau({ reseau, p }: { reseau: Reseau; p: Perimetre }) {
   const peutPublier = profil?.role === 'directeur' || profil?.role === 'rr'
   const partager = <BarrePartager moi={monNomPorteur(reseau, profil) || profil?.nom || ''} franchise={false} communication={peutPublier} reseau={reseau} apres={communications.recharger} compact={!surPC} />
   // Choix 212 (15/11/2026) : l'Accueil porte seul le fil, avec ses filtres (l'onglet Fil d'Actualités est retiré)
-  const filActu = <FilActivite elements={fil} jour={reseau.jour} titre="Actualités" social telephone={!surPC} partager={partager} communications={communications} reactionsPratiques={reactionsPratiques} reactionsVisites={reactionsVisites} />
+  const filActu = <FilActivite elements={fil} archives={archives} jour={reseau.jour} titre="Actualités" social telephone={!surPC} partager={partager} communications={communications} reactionsPratiques={reactionsPratiques} reactionsVisites={reactionsVisites} />
   if (!surPC) return (
     <>
       {aLaUne}
