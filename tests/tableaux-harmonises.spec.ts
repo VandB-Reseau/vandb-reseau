@@ -137,3 +137,30 @@ test('Magasins : l\'entonnoir suit toujours le libellé, à sa droite, sans touc
   expect(places.some((p) => p.droite === 'right')).toBe(true)
   expect(places.filter((p) => !p.apres || !p.libre)).toEqual([])
 })
+
+// Entonnoir rogné (Joseph, 09/12/2026, colonne « CA HT budgété ») : au survol du titre, l'entonnoir d'une colonne alignée
+// à droite est entièrement visible, ni caché par la colonne voisine ni coupé par le bord du tableau
+test('Magasins : au survol, l\'entonnoir d\'une colonne alignée à droite est entièrement visible', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Tableau du PC')
+  await seConnecter(page)
+  await page.goto('./#/magasins?vue=liste')
+  const tableau = page.getByRole('table', { name: 'Tableau des magasins' })
+  await expect(tableau.locator('tbody tr').first()).toBeVisible()
+  const titres = tableau.locator('thead th').filter({ has: page.locator('.filtre-colonne') })
+  const n = await titres.count()
+  let verifies = 0
+  for (let i = 0; i < n; i++) {
+    const th = titres.nth(i)
+    if (await th.evaluate((e) => getComputedStyle(e).textAlign) !== 'right') continue
+    await th.scrollIntoViewIfNeeded()
+    await th.hover()
+    const visible = await th.locator('.filtre-colonne').evaluate((b) => {
+      const r = b.getBoundingClientRect()
+      const points = [[r.left + 3, r.top + r.height / 2], [r.right - 3, r.top + r.height / 2], [r.left + r.width / 2, r.top + r.height / 2]]
+      return points.every(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && (e === b || b.contains(e)) })
+    })
+    expect(visible, `entonnoir du titre ${i + 1}`).toBe(true)
+    verifies++
+  }
+  expect(verifies).toBeGreaterThan(0)
+})

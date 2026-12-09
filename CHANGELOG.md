@@ -47,6 +47,8 @@ rangée sous son sprint quand le sprint se termine.
   du RR et du Directeur. Sans migration.
 - Sprint 22 : tableaux, l'entonnoir de filtre a une seule place : toujours juste après le libellé de la colonne, à sa
   droite, quel que soit l'alignement (fini l'entonnoir collé au bord de la colonne voisine). Sans migration.
+- Sprint 22 : tableaux, l'entonnoir des colonnes alignées à droite (chiffres) n'est plus rogné : au survol, le titre passe
+  au-dessus de la colonne voisine, et la dernière colonne garde la place de l'entonnoir. Sans migration.
 - Sprint 22 : Évolution du parc simplifiée : trois chiffres en tête (ouverts aujourd'hui, solde de l'année, dans
   12 mois), un seul graphe ouvertures/sorties (plus de courbe), réalisé et prévu séparés, parc au 31/12 calculé depuis
   les magasins ouverts aujourd'hui, « À venir » rangé par type, 5 dernières années puis tout l'historique, explication
