@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **étapes d'ouverture dans les tâches**. L'implantation des produits devient une étape des parcours
+  d'ouverture et de reprise (réglable, jamais retirée ; champ retiré de la fiche du magasin, ancienne date reprise).
+  Chaque étape non faite, en retard ou prévue dans les 30 jours, est une tâche du magasin pour son responsable, avec la
+  puce « Étape d'ouverture » ou « Étape de reprise » ; « Fait » date l'étape. Filtre « Ouvertures et reprises » dans la
+  page Tâches. Le franchisé voit et coche les étapes d'ouverture qui lui reviennent. Migration à passer :
+  `0058_etapes_ouverture_taches.sql` (sans elle, le franchisé ne voit pas ses étapes ; l'équipe n'est pas touchée).
 - Sprint 22 : **étapes d'ouverture et de reprise**. Rétroplanning : les étapes se règlent dans Paramètres (« Étapes
   d'ouverture et de reprise » : libellé, jours avant la date visée, responsable par défaut) et chaque magasin reçoit des
   dates prévues calculées, ajustables. Par étape : qui la porte et un commentaire. Le Coach du magasin saisit aussi les

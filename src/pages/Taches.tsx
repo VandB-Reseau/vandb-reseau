@@ -22,6 +22,7 @@ import { Onglets, type Rubrique } from '../components/Onglets'
 import Typography from '@mui/material/Typography'
 import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined'
 import FlagOutlined from '@mui/icons-material/FlagOutlined'
+import AddBusinessOutlined from '@mui/icons-material/AddBusinessOutlined'
 import DoneAllOutlined from '@mui/icons-material/DoneAllOutlined'
 import { Indicateur, grilleIndicateurs } from '../components/Indicateur'
 import { PageHeader } from '../components/PageHeader'
@@ -171,12 +172,17 @@ function Liste({ reseau, noms, porteur, signaler, choixPorteur, ajoutVide }: { r
   const [regroupement, setRegroupement] = useState<Regroupement>('echeance')
   // Vague 7 (89A) : filtre « Sans priorité » et regroupement par priorité du plan d'action
   const [sansPrio, setSansPrio] = useState(false)
+  // Joseph (09/12/2026) : les étapes d'ouverture et de reprise à part, d'un geste
+  const [etapes, setEtapes] = useState(false)
   const prioriteDe = (x: ActionSuivie) => (x.a.priorite ? reseau.plans?.[x.magasin]?.find((p) => p.id === x.a.priorite && p.statut === 'active') : undefined)
   const choix = magasin && noms.includes(magasin) ? magasin : null
   const q = sansAccents(recherche.trim())
-  const actions = tachesDe(reseau, choix ? [choix] : noms, porteur)
+  const toutes = tachesDe(reseau, choix ? [choix] : noms, porteur)
+  const avecEtapes = toutes.some((x) => x.ouverture)
+  const actions = toutes
     .filter((x) => !q || sansAccents(`${x.a.action} ${x.magasin} ${x.a.porteur ?? ''}`).includes(q))
     .filter((x) => !sansPrio || !prioriteDe(x))
+    .filter((x) => !etapes || !!x.ouverture)
   const aFaire = actions.filter((x) => !x.a.faite)
   const faites = actions.filter((x) => x.a.faite)
   const cocher = async (x: ActionSuivie, faite: boolean) => {
@@ -240,11 +246,12 @@ function Liste({ reseau, noms, porteur, signaler, choixPorteur, ajoutVide }: { r
   return (
     <>
       {choixPorteur}
-      <RechercheFiltres actifs={(choix ? 1 : 0) + (sansPrio ? 1 : 0)} actions={bascule}
+      <RechercheFiltres actifs={(choix ? 1 : 0) + (sansPrio ? 1 : 0) + (etapes ? 1 : 0)} actions={bascule}
         recherche={<ChampRecherche valeur={recherche} onChange={setRecherche} placeholder="Tâche, magasin, porteur" libelle="Rechercher une tâche" />}>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
           {filtreMagasin || null}
           <Chip label="Sans priorité" icon={<FlagOutlined />} color={sansPrio ? 'primary' : 'default'} variant={sansPrio ? 'filled' : 'outlined'} onClick={() => setSansPrio((v) => !v)} aria-pressed={sansPrio} sx={{ minHeight: 48 }} />
+          {(etapes || avecEtapes) && <Chip label="Ouvertures et reprises" icon={<AddBusinessOutlined />} color={etapes ? 'primary' : 'default'} variant={etapes ? 'filled' : 'outlined'} onClick={() => setEtapes((v) => !v)} aria-pressed={etapes} sx={{ minHeight: 48 }} />}
         </Box>
       </RechercheFiltres>
       {(aFaire.length > 0 || faites.length > 0) && <CartesTaches reseau={reseau} aFaire={aFaire} faites={faites} />}

@@ -8,19 +8,32 @@ import { coachA } from './charge'
 import { champsSuivi } from './compteRendu'
 import { magasinsConcernes, type Constat } from './campagnes'
 import { etapesAFaire } from './deploiements'
+import { etapesEnTache, type GenreParcours } from './ouvertures'
 
 // campagne : tâche née d'un point d'une campagne (Joseph, 18/11/2026) ; son état est le constat du point dans le magasin
 export interface TacheCampagne { id: string; point: string; nom: string; debut: string; fin: string; constat?: Constat }
 // deploiement : prochaine étape d'un chantier de déploiement dans le magasin (Joseph, 07/12/2026), lue dans le chantier
 export interface TacheDeploiement { id: string; etape: string; nom: string }
-export interface ActionSuivie { visite: Visite | null; libre: ActionLibre | null; magasin: string; date: string; index: number; a: ActionPlan; cle: string; campagne?: TacheCampagne; deploiement?: TacheDeploiement }
-// Tâche lue ailleurs (campagne, déploiement) : ni statut, ni revue en visite, ni ordre du jour
-export const tacheLue = (x: ActionSuivie) => !!x.campagne || !!x.deploiement
+// ouverture : étape d'une ouverture ou d'une reprise du magasin (Joseph, 09/12/2026), lue dans son suivi
+export interface TacheOuverture { genre: GenreParcours; etape: string }
+export interface ActionSuivie { visite: Visite | null; libre: ActionLibre | null; magasin: string; date: string; index: number; a: ActionPlan; cle: string; campagne?: TacheCampagne; deploiement?: TacheDeploiement; ouverture?: TacheOuverture }
+// Tâche lue ailleurs (campagne, déploiement, étape d'ouverture) : ni statut, ni revue en visite, ni ordre du jour
+export const tacheLue = (x: ActionSuivie) => !!x.campagne || !!x.deploiement || !!x.ouverture
 
 export const cleAction = (visiteId: number | null, index: number) => `${visiteId ?? 'x'}:${index}`
 export const cleLibre = (id: string) => `l:${id}`
 export const cleCampagne = (campagne: string, point: string) => `c:${campagne}:${point}`
 export const cleDeploiement = (chantier: string, etape: string) => `d:${chantier}:${etape}`
+export const cleOuverture = (genre: GenreParcours, etape: string) => `o:${genre}:${etape}`
+
+// Tâches des étapes d'ouverture et de reprise (Joseph, 09/12/2026), lues dans le suivi du magasin (voir etapesEnTache)
+export function tachesOuvertures(reseau: Reseau, magasins: Set<string> | null): ActionSuivie[] {
+  return etapesEnTache(reseau, magasins).map((x) => ({
+    visite: null, libre: null, magasin: x.m.nom, date: '', index: -1,
+    a: { action: x.e.libelle, porteur: x.porteur, echeance: x.e.prevu, ...(x.e.fait ? { faite: x.e.fait } : {}) },
+    cle: cleOuverture(x.genre, x.e.id), ouverture: { genre: x.genre, etape: x.e.id },
+  }))
+}
 
 // Tâches des déploiements (Joseph, 07/12/2026) : la prochaine étape de chaque chantier en cours devient une tâche du
 // magasin, portée par le porteur du chantier, pour sa date prévue. « Fait » date l'étape ; la suivante prend sa place.
@@ -119,7 +132,7 @@ export function actionsDes(reseau: Reseau, magasins: Set<string> | null): Action
     if (magasins && !magasins.has(magasin)) continue
     for (const a of liste) l.push({ visite: null, libre: a, magasin, date: a.creeLe, index: -1, a, cle: cleLibre(a.id) })
   }
-  l.push(...tachesCampagnes(reseau, magasins), ...tachesDeploiements(reseau, magasins))
+  l.push(...tachesCampagnes(reseau, magasins), ...tachesDeploiements(reseau, magasins), ...tachesOuvertures(reseau, magasins))
   const fin = '9999-12-31'
   return l.sort((x, y) => Number(!!x.a.faite) - Number(!!y.a.faite)
     || (x.a.faite ? (y.a.faite ?? '').localeCompare(x.a.faite) : (echeanceDate(x.a) || fin).localeCompare(echeanceDate(y.a) || fin))

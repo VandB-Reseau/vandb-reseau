@@ -548,7 +548,9 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         const ids = new Set(chantiers.map((t) => String(t.id)))
         const garder = (o: unknown) => Object.fromEntries(Object.entries((o ?? {}) as Record<string, unknown>).filter(([k]) => ids.has(k)))
         const deploiements = { chantiers, magasins: Object.fromEntries(Object.entries(rubrique('deploiements')).map(([m, v]) => { const x = v as Record<string, unknown>; return [m, { valeurs: garder(x.valeurs), etapes: garder(x.etapes), porteurs: garder(x.porteurs) }] })) }
-        return route.fulfill({ json: { temps_forts: lire('temps_forts') ?? [], parcours_integration: lire('parcours_integration') ?? null, integration: rubrique('integration'), equipements: rubrique('equipements'), operations: rubrique('operations'), exterieur: rubrique('exterieur'), deploiements } })
+        return route.fulfill({ json: { temps_forts: lire('temps_forts') ?? [], parcours_integration: lire('parcours_integration') ?? null, integration: rubrique('integration'), equipements: rubrique('equipements'), operations: rubrique('operations'), exterieur: rubrique('exterieur'), deploiements,
+          // Étapes d'ouverture de ses magasins, jamais la reprise (0058)
+          parcours_ouverture: lire('parcours_ouverture') ?? null, ouvertures: Object.fromEntries(Object.entries(rubrique('ouverture')).map(([m, v]) => [m, { etapes: (v as { etapes?: unknown }).etapes ?? {} }])) } })
       }
       if (['communications', 'publier_communication', 'supprimer_communication', 'basculer_pouce_communication', 'commenter_communication', 'supprimer_commentaire_communication', 'lectures_communications', 'lire_communications', 'a_la_une', 'mettre_a_la_une', 'connaissances', 'prendre_connaissance', 'demander_connaissance'].includes(fn)) {
         if (options.communications === null) return absente()
@@ -697,6 +699,20 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         const nouvel = `l_ext_simule${Object.values(actions).flat().length + 1}`
         l.push({ id: nouvel, ...champs, creeLe: new Date().toISOString().slice(0, 10), auteur: acces.franchise })
         return route.fulfill({ json: nouvel })
+      }
+      // Étape d'ouverture qui revient au franchisé, datée ou rouverte (0058)
+      if (fn === 'etape_ouverture_franchise') {
+        const st = String(corps.p_store ?? '')
+        if (acces.role !== 'franchise' || !(acces.magasins ?? []).includes(st)) return route.fulfill({ status: 400, json: { code: 'P0001', message: 'acces_refuse' } })
+        let l = suiviCourant.find((x) => x.store_name === st && x.cle === 'ouverture')
+        if (!l) { l = { store_name: st, cle: 'ouverture', valeur: { etapes: {} } }; suiviCourant.push(l) }
+        const v = l.valeur as { etapes: Record<string, Record<string, unknown>> }
+        const e = (v.etapes[String(corps.p_etape)] ??= { prevu: '' })
+        const modele = configEcrite.has('parcours_ouverture') ? JSON.parse(configEcrite.get('parcours_ouverture')!) as { id: string; responsable: string }[] : null
+        const qui = e.qui ?? (modele ? modele.find((x) => x.id === corps.p_etape)?.responsable : corps.p_etape === 'recrutement' ? 'franchise' : undefined)
+        if (qui !== 'franchise') return route.fulfill({ status: 400, json: { code: 'P0001', message: 'action_introuvable' } })
+        e.fait = corps.p_fait ?? ''
+        return route.fulfill({ status: 200, json: null })
       }
       // Point d'une campagne marqué fait par le franchisé depuis sa tâche (0051) ; il ne rouvre que ses propres constats
       if (fn === 'constat_campagne_franchise') {

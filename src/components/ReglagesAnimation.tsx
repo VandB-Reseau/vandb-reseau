@@ -20,7 +20,7 @@ import Tooltip from '@mui/material/Tooltip'
 import AddOutlined from '@mui/icons-material/AddOutlined'
 import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined'
 import { enregistrerModeleEtapes, enregistrerParcours, enregistrerTempsForts } from '../data/chargement'
-import { AVANT_MAX, modeleDe, type EtapeModele, type GenreParcours } from '../data/ouvertures'
+import { AVANT_MAX, ID_IMPLANTATION, modeleDe, type EtapeModele, type GenreParcours } from '../data/ouvertures'
 import { ANNONCE_PAR_DEFAUT, type TempsFort } from '../data/tempsForts'
 import { libellesResponsable, parcoursParDefaut, type EtapeParcours, type ResponsableEtape } from '../data/integration'
 import type { Reseau } from '../data/modele'
@@ -165,7 +165,10 @@ export function RegleParcours({ reseau, signaler }: { reseau: Reseau; signaler: 
             <TextField select label="Qui" value={e.responsable} onChange={(x) => changer(i, { responsable: x.target.value as ResponsableEtape })} sx={{ width: 220 }}>
               {(Object.keys(libellesResponsable) as ResponsableEtape[]).map((r) => <MenuItem key={r} value={r}>{libellesResponsable[r]}</MenuItem>)}
             </TextField>
-            <Tooltip title="Retirer"><IconButton aria-label={`Retirer ${e.libelle || 'cette étape'}`} onClick={() => setListe((l) => l.filter((_x, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlineOutlined /></IconButton></Tooltip>
+            {/* Joseph (09/12/2026) : l'implantation des produits est toujours une étape ; on règle son délai et son responsable */}
+            {e.id === ID_IMPLANTATION
+              ? <Box sx={{ width: 48, flexShrink: 0 }} />
+              : <Tooltip title="Retirer"><IconButton aria-label={`Retirer ${e.libelle || 'cette étape'}`} onClick={() => setListe((l) => l.filter((_x, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlineOutlined /></IconButton></Tooltip>}
           </Box>
         ))}
         <Button startIcon={<AddOutlined />} onClick={() => setListe((l) => [...l, { id: nouvelId('e'), libelle: '', jour: (l.at(-1)?.jour ?? 0) + 15, responsable: 'coach' }])} sx={{ minHeight: 48, mt: 1 }}>Ajouter une étape</Button>
@@ -204,7 +207,10 @@ export function RegleEtapes({ reseau, genre, signaler }: { reseau: Reseau; genre
             <TextField select label="Qui" value={e.responsable} onChange={(x) => changer(i, { responsable: x.target.value as ResponsableEtape })} sx={{ width: 220 }}>
               {(Object.keys(libellesResponsable) as ResponsableEtape[]).map((r) => <MenuItem key={r} value={r}>{genre === 'reprise' && r === 'franchise' ? 'Repreneur' : libellesResponsable[r]}</MenuItem>)}
             </TextField>
-            <Tooltip title="Retirer"><IconButton aria-label={`Retirer ${e.libelle || 'cette étape'}`} onClick={() => setListe((l) => l.filter((_x, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlineOutlined /></IconButton></Tooltip>
+            {/* Joseph (09/12/2026) : l'implantation des produits est toujours une étape ; on règle son délai et son responsable */}
+            {e.id === ID_IMPLANTATION
+              ? <Box sx={{ width: 48, flexShrink: 0 }} />
+              : <Tooltip title="Retirer"><IconButton aria-label={`Retirer ${e.libelle || 'cette étape'}`} onClick={() => setListe((l) => l.filter((_x, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlineOutlined /></IconButton></Tooltip>}
           </Box>
         ))}
         <Button startIcon={<AddOutlined />} onClick={() => setListe((l) => [...l, { id: nouvelId('e'), libelle: '', avant: Math.max(0, (l.at(-1)?.avant ?? 30) - 15), responsable: 'rr' }])} sx={{ minHeight: 48, mt: 1 }}>Ajouter une étape</Button>

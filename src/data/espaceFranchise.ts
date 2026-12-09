@@ -41,7 +41,7 @@ export async function chargerEspaceFranchise(apercu: Apercu | null, jour = new D
 // modifiées par ecrire_operations().
 // En aperçu, le Directeur lit les clés et la rubrique lui-même. Base d'avant 0044 : rien, sans erreur.
 async function chargerAnimationFranchise(apercu: Apercu | null): Promise<Tables['config']> {
-  const lignes = (v: { temps_forts?: unknown; parcours_integration?: unknown; integration?: unknown; equipements?: unknown; operations?: unknown; exterieur?: unknown; deploiements?: unknown }) => [
+  const lignes = (v: { temps_forts?: unknown; parcours_integration?: unknown; integration?: unknown; equipements?: unknown; operations?: unknown; exterieur?: unknown; deploiements?: unknown; parcours_ouverture?: unknown; ouvertures?: unknown }) => [
     { key: 'temps_forts', value: JSON.stringify(v.temps_forts ?? []) },
     { key: 'deploiements', value: JSON.stringify(deploiementsFranchise(v.deploiements)) },
     ...(v.parcours_integration ? [{ key: 'parcours_integration', value: JSON.stringify(v.parcours_integration) }] : []),
@@ -49,17 +49,21 @@ async function chargerAnimationFranchise(apercu: Apercu | null): Promise<Tables[
     { key: 'equipements_magasins', value: JSON.stringify(v.equipements ?? {}) },
     { key: 'operations_magasins', value: JSON.stringify(v.operations ?? {}) },
     { key: 'exterieur_magasins', value: JSON.stringify(v.exterieur ?? {}) },
+    // 0058 : étapes d'ouverture de ses magasins (jamais une reprise) et modèle des étapes
+    ...(v.parcours_ouverture ? [{ key: 'parcours_ouverture', value: JSON.stringify(v.parcours_ouverture) }] : []),
+    { key: 'ouvertures_magasins', value: JSON.stringify(ouverturesFranchise(v.ouvertures)) },
   ]
   if (apercu) {
     const [config, suivi] = await Promise.all([
-      supabase.from('app_config').select('key,value').in('key', ['temps_forts', 'parcours_integration', 'deploiements']),
-      supabase.from('suivi_magasins').select('store_name,cle,valeur').in('cle', ['integration', 'equipements', 'operations', 'exterieur', 'deploiements']).in('store_name', apercu.magasins),
+      supabase.from('app_config').select('key,value').in('key', ['temps_forts', 'parcours_integration', 'deploiements', 'parcours_ouverture']),
+      supabase.from('suivi_magasins').select('store_name,cle,valeur').in('cle', ['integration', 'equipements', 'operations', 'exterieur', 'deploiements', 'ouverture']).in('store_name', apercu.magasins),
     ])
     if (config.error) return []
     const cle = (k: string) => { const l = (config.data ?? []).find((x) => x.key === k); try { return l ? JSON.parse(String(l.value)) : undefined } catch { return undefined } }
     const parRubrique = (r: string) => (suivi.error ? {} : Object.fromEntries((suivi.data ?? []).filter((l) => l.cle === r).map((l) => [l.store_name, l.valeur])))
     return lignes({ temps_forts: cle('temps_forts'), parcours_integration: cle('parcours_integration'), ...Object.fromEntries((['integration', 'equipements', 'operations', 'exterieur'] as const).map((r) => [r, parRubrique(r)])),
-      deploiements: apercuDeploiements(cle('deploiements'), parRubrique('deploiements') as Record<string, unknown>, apercu.magasins) })
+      deploiements: apercuDeploiements(cle('deploiements'), parRubrique('deploiements') as Record<string, unknown>, apercu.magasins),
+      parcours_ouverture: cle('parcours_ouverture'), ouvertures: parRubrique('ouverture') })
   }
   const { data, error } = await supabase.rpc('animation_franchise')
   return error || !data || typeof data !== 'object' ? [] : lignes(data as Record<string, unknown>)
@@ -76,6 +80,10 @@ function deploiementsFranchise(v: unknown) {
   const parMagasin = objet(d.magasins)
   const champ = (k: string) => Object.fromEntries(Object.entries(parMagasin).map(([m, x]) => [m, objet(objet(x)[k])]))
   return { thematiques: chantiers, valeurs: champ('valeurs'), etapes: champ('etapes'), porteurs: champ('porteurs'), journal: {} }
+}
+// Étapes d'ouverture de ses magasins (0058) : seulement les étapes, jamais la reprise
+function ouverturesFranchise(v: unknown) {
+  return Object.fromEntries(Object.entries(objet(v)).map(([m, x]) => [m, { etapes: objet(objet(x).etapes), par: '', maj: '' }]))
 }
 // Aperçu par le Directeur : le même tri, fait ici
 function apercuDeploiements(config: unknown, lignes: Objet, magasins: string[]) {
@@ -233,6 +241,12 @@ export async function tacheExterieurFranchise(magasin: string, t: { id?: string;
 // Point d'une campagne constaté fait par le franchisé depuis sa tâche (0051) ; il ne rouvre que ses propres constats
 export async function constatCampagneFranchise(magasin: string, campagne: string, point: string, fait: boolean) {
   const { error } = await supabase.rpc('constat_campagne_franchise', { p_store: magasin, p_campagne: campagne, p_point: point, p_fait: fait })
+  if (error) erreurAction(error)
+}
+
+// Étape d'ouverture qui revient au franchisé (0058) : faite (date) ou rouverte ('')
+export async function etapeOuvertureFranchise(magasin: string, etape: string, fait: string) {
+  const { error } = await supabase.rpc('etape_ouverture_franchise', { p_store: magasin, p_etape: etape, p_fait: fait || null })
   if (error) erreurAction(error)
 }
 

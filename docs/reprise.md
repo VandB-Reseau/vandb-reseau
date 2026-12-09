@@ -3,7 +3,7 @@
 Ce document est le point d'entrée pour une personne qui reprend l'app. Il dit ce qu'est l'app, où se trouve chaque
 chose, comment la faire évoluer sans rien casser, et ce qui reste à faire. Le reste de la documentation en découle.
 
-État au 29/11/2026 : 20 sprints livrés (voir [CHANGELOG.md](../CHANGELOG.md)), prochaine migration libre **0058**.
+État au 29/11/2026 : 20 sprints livrés (voir [CHANGELOG.md](../CHANGELOG.md)), prochaine migration libre **0059**.
 
 ## 1. L'app en une page
 
@@ -84,7 +84,7 @@ Commandes utiles (détail dans le [README](../README.md)) : `npm run dev`, `npm 
 - **Ne jamais** repasser les anciens scripts hors dépôt « Setup COMPLET » ou « verrouillage » : ils rouvraient toute la
   base à tout compte connecté.
 - On ne modifie jamais une migration déjà passée en ligne : on en écrit une nouvelle.
-- Une seule série de numéros pour tout le projet, quel que soit le schéma touché : la prochaine est **0058**.
+- Une seule série de numéros pour tout le projet, quel que soit le schéma touché : la prochaine est **0059**.
   L'historique du schéma `pilotage` (0001 à 0038, dossier `supabase/migrations/pilotage/`) est figé et déjà passé.
 
 Ordre pour reconstruire une base vide : app 0001 à 0038, pilotage 0001 à 0038, puis app 0039 et suivantes.
@@ -109,6 +109,7 @@ Ordre pour reconstruire une base vide : app 0001 à 0038, pilotage 0001 à 0038,
 | `0055_echanges_franchise.sql` | Le franchisé lit les comptes rendus d'échange (appels, points) | Il ne les voit pas |
 | `0056_bilan_evenements.sql` | Réalisé des événements gardés en simulation | Les simulateurs marchent, sans bilan |
 | `0057_deploiements_chantiers.sql` | Le franchisé lit les chantiers de déploiement partagés de son magasin | L'équipe suit les déploiements ; le franchisé n'en voit rien |
+| `0058_etapes_ouverture_taches.sql` | Le franchisé voit et coche les étapes d'ouverture qui lui reviennent | L'équipe a les étapes dans ses tâches ; le franchisé n'en voit rien |
 
 ### Réglages à faire dans Paramètres (Directeur)
 

@@ -30,8 +30,16 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   date d'ouverture (ou de reprise) tant que personne ne l'a changée pour ce magasin ; un projet sans date connue n'a pas
   de date calculée. Une étape calculée passée et non faite est en retard. Le Directeur, le RR et le Coach du magasin
   saisissent les étapes (dates, qui, commentaire) ; le Directeur lance ou retire une reprise (date, repreneur). Une
-  reprise reste suivie tant qu'une étape manque, puis 30 jours après sa date. Rien de tout cela n'est montré au
-  franchisé. Une étape en retard depuis moins de 21 jours arrive dans la cloche du RR et du Directeur.
+  reprise reste suivie tant qu'une étape manque, puis 30 jours après sa date. Le franchisé ne voit que ses étapes
+  d'ouverture (voir ci-dessous). Une étape en retard depuis moins de 21 jours arrive dans la cloche du RR et du Directeur.
+- **Étapes d'ouverture dans les tâches** (Joseph, 09/12/2026) : l'implantation des produits n'est plus une date à part de
+  la fiche du magasin, c'est une étape des deux parcours (ouverture J−10, reprise J−3 par défaut, Coach), réglable mais
+  jamais retirée du modèle ; l'ancienne date de la fiche sert tant que l'étape n'a rien d'enregistré. Chaque étape non
+  faite, en retard ou prévue dans les 30 jours, est une tâche du magasin portée par son responsable (puce « Étape
+  d'ouverture » ou « Étape de reprise ») ; rien n'est recopié, « Fait » date l'étape ; une étape faite reste 30 jours
+  dans les tâches faites. Une étape prévue il y a plus de 90 jours et jamais cochée ne devient pas une tâche (elle reste
+  en retard dans le projet). Pas de statut « En cours » ou « Bloquée », pas de revue en visite ni d'ordre du jour.
+  Le franchisé voit et coche les étapes d'ouverture qui lui reviennent (responsable « Franchisé »), jamais une reprise.
 - **Déploiements** (Joseph, 07/12/2026) : un chantier (concept 2.0, corner, équipement) a ses magasins concernés (par
   défaut tous), ses étapes dans l'ordre, une date de début et une fin visée. Le Directeur crée et modifie les chantiers ;
   l'équipe du magasin date les étapes (prévue, faite) et choisit le porteur (par défaut son Coach, sinon son RR). Une

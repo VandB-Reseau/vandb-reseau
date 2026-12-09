@@ -1378,3 +1378,41 @@ RESET ROLE;
 RESET request.jwt.claim.sub;
 SELECT pg_temp.attendre('Déploiements : le Coach ne modifie pas les chantiers', jsonb_array_length(public.json_sur((SELECT value FROM public.app_config WHERE key = 'deploiements'))->'thematiques'), 3);
 DELETE FROM public.suivi_magasins WHERE cle = 'deploiements' AND store_name IN ('Lille', 'Nice');
+
+-- Étapes d'ouverture dans les tâches (0058, Joseph 09/12/2026) : le franchisé lit les étapes d'ouverture de ses magasins,
+-- jamais la reprise ; il ne date que l'étape qui lui revient
+\ir ../migrations/0058_etapes_ouverture_taches.sql
+\ir ../migrations/0058_etapes_ouverture_taches.sql
+SELECT pg_temp.attendre('Journal : 0058 notée', (SELECT count(*) FROM public.journal_migrations WHERE numero = '0058'), 1);
+INSERT INTO public.suivi_magasins (store_name, cle, valeur) VALUES
+  ('Lille', 'ouverture', '{"etapes":{"travaux":{"prevu":"2026-11-01","fait":""},"local":{"prevu":"","fait":"","qui":"franchise"}},"reprise":{"date":"2027-01-10","repreneur":"Repreneur secret","etapes":{}},"par":"","maj":""}'),
+  ('Nice', 'ouverture', '{"etapes":{"recrutement":{"prevu":"2026-12-01","fait":""}},"par":"","maj":""}')
+ON CONFLICT (store_name, cle) DO UPDATE SET valeur = excluded.valeur;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Ouverture : le franchisé lit les étapes de son magasin', (public.animation_franchise()->'ouvertures'->'Lille'->'etapes' ? 'travaux')::int, 1);
+SELECT pg_temp.attendre('Ouverture : jamais la reprise ni son repreneur', position('Repreneur secret' IN (public.animation_franchise()->'ouvertures')::text), 0);
+SELECT pg_temp.attendre('Ouverture : jamais un autre magasin', (SELECT count(*) FROM jsonb_object_keys(public.animation_franchise()->'ouvertures') k WHERE k = 'Nice'), 0);
+SELECT pg_temp.attendre('Ouverture : le franchisé date le recrutement (modèle par défaut)', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''recrutement'', ''2026-10-20'')'), 0);
+SELECT pg_temp.attendre('Ouverture : et une étape que le magasin lui a confiée', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''local'', ''2026-10-21'')'), 0);
+SELECT pg_temp.attendre('Ouverture : la date est lue', ((public.animation_franchise()->'ouvertures'->'Lille'->'etapes'->'recrutement'->>'fait') = '2026-10-20')::int, 1);
+SELECT pg_temp.attendre('Ouverture : pas une étape de l''équipe', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''travaux'', ''2026-10-20'')'), 1);
+SELECT pg_temp.attendre('Ouverture : pas un autre magasin', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Nice'', ''recrutement'', ''2026-10-20'')'), 1);
+SELECT pg_temp.attendre('Ouverture : pas une date mal formée', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''recrutement'', ''demain'')'), 1);
+SELECT pg_temp.attendre('Ouverture : il rouvre son étape', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''recrutement'', NULL)'), 0);
+SELECT pg_temp.attendre('Ouverture : pas d''écriture directe', pg_temp.refuse('UPDATE public.suivi_magasins SET valeur = ''{}'' WHERE store_name = ''Lille'' AND cle = ''ouverture'''), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Ouverture : refusé à l''équipe', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''recrutement'', ''2026-10-20'')'), 1);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+SELECT pg_temp.attendre('Ouverture : le franchisé n''a touché ni la reprise ni les dates prévues',
+  (SELECT ((valeur->'reprise'->>'repreneur') || '|' || (valeur->'etapes'->'travaux'->>'prevu') || '|' || (valeur->'etapes'->'recrutement'->>'fait') = 'Repreneur secret|2026-11-01|')::int FROM public.suivi_magasins WHERE store_name = 'Lille' AND cle = 'ouverture'), 1);
+INSERT INTO public.app_config (key, value) VALUES ('parcours_ouverture', '[{"id":"recrutement","libelle":"Recrutement","avant":45,"responsable":"coach"}]')
+ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Ouverture : le modèle du Directeur décide (recrutement confié au Coach)', pg_temp.refuse('SELECT public.etape_ouverture_franchise(''Lille'', ''recrutement'', ''2026-10-20'')'), 1);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+DELETE FROM public.app_config WHERE key = 'parcours_ouverture';
+DELETE FROM public.suivi_magasins WHERE cle = 'ouverture' AND store_name IN ('Lille', 'Nice');
