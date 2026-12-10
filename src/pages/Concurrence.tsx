@@ -19,6 +19,7 @@ import DeleteOutlined from '@mui/icons-material/DeleteOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import StoreMallDirectoryOutlined from '@mui/icons-material/StoreMallDirectoryOutlined'
 import TuneOutlined from '@mui/icons-material/TuneOutlined'
+import SellOutlined from '@mui/icons-material/SellOutlined'
 import { PageHeader } from '../components/PageHeader'
 import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
@@ -29,13 +30,16 @@ import { useMessageAnnulable } from '../components/Annulable'
 import { useAuth } from '../auth/AuthContext'
 import { useDroits } from '../auth/Droits'
 import { enregistrerReperesConcurrence } from '../data/chargement'
-import { FAMILLES, REPERES_DEFAUT, enseigneDefautDe, expositions, libelleDistance, libelleFamille, libelleMontant, presences, type Enseigne, type Famille, type Reperes } from '../data/concurrence'
+import {
+  FAMILLES, REPERES_DEFAUT, ecartsParEnseigne, enseigneDefautDe, expositions, libelleDistance, libelleEcart, libelleFamille, libelleMontant, presences,
+  produitsPlusChers, tonEcart, type Enseigne, type Famille, type ProduitPanier, type Reperes,
+} from '../data/concurrence'
 import type { Reseau } from '../data/modele'
 import { lienFiche } from '../lib/format'
 
 // Concurrence du réseau (Joseph, 08/12/2026, proposition 7) : les magasins les plus exposés, les enseignes concurrentes
 // qu'on retrouve le plus souvent, et les repères qui servent aux estimations de CA (réglés par le Directeur).
-type Vue = 'magasins' | 'enseignes' | 'reperes'
+type Vue = 'magasins' | 'enseignes' | 'prix' | 'reperes'
 
 export function PageConcurrence() {
   return <AvecReseau>{(reseau) => <Contenu reseau={reseau} />}</AvecReseau>
@@ -44,21 +48,23 @@ export function PageConcurrence() {
 function Contenu({ reseau }: { reseau: Reseau }) {
   const [params, setParams] = useSearchParams()
   const v = params.get('vue')
-  const vue: Vue = v === 'enseignes' || v === 'reperes' ? v : 'magasins'
+  const vue: Vue = v === 'enseignes' || v === 'prix' || v === 'reperes' ? v : 'magasins'
   const noms = reseau.magasins.map((m) => m.nom)
   const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT
-  const expo = expositions(reseau.concurrence, noms, reperes)
+  const expo = expositions(reseau.concurrence, noms, reperes, reseau.jour)
   return (
     <Box>
       <PageHeader titre="Concurrence" sousTitre={`${expo.length} magasin${expo.length > 1 ? 's' : ''} avec des concurrents suivis`} />
       <Onglets valeur={vue} onChange={(x) => setParams(x === 'magasins' ? {} : { vue: x }, { replace: true })} libelle="Concurrence" rubriques={[
         { vue: 'magasins', libelle: 'Magasins exposés', court: 'Magasins', icone: <StorefrontOutlined /> },
         { vue: 'enseignes', libelle: 'Enseignes', icone: <StoreMallDirectoryOutlined /> },
+        { vue: 'prix', libelle: 'Prix', icone: <SellOutlined /> },
         { vue: 'reperes', libelle: 'Repères', icone: <TuneOutlined /> },
       ]} />
       <Box sx={{ mt: 2 }}>
         {vue === 'magasins' && <Magasins reseau={reseau} />}
         {vue === 'enseignes' && <Enseignes reseau={reseau} />}
+        {vue === 'prix' && <Prix reseau={reseau} />}
         {vue === 'reperes' && <ReperesReseau reperes={reperes} />}
       </Box>
     </Box>
@@ -69,7 +75,7 @@ const lienConcurrence = (nom: string) => `${lienFiche(nom)}?vue=concurrence`
 
 function Magasins({ reseau }: { reseau: Reseau }) {
   const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT
-  const l = expositions(reseau.concurrence, reseau.magasins.map((m) => m.nom), reperes)
+  const l = expositions(reseau.concurrence, reseau.magasins.map((m) => m.nom), reperes, reseau.jour)
   if (!l.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun concurrent suivi" texte="Les concurrents se repèrent et se notent dans l’onglet Concurrence de chaque fiche magasin." />
   return (
     <TableContainer component={Paper} variant="outlined">
@@ -113,12 +119,61 @@ function Enseignes({ reseau }: { reseau: Reseau }) {
   )
 }
 
+// Prix (Joseph, 10/12/2026) : écart moyen par enseigne et produits du panier où V and B est le plus souvent plus cher, sur les
+// relevés de moins de 6 mois, hors promotions
+const Ecart = ({ e }: { e: number }) => <Pastille ton={tonEcart(e)}>{libelleEcart(e)}</Pastille>
+function Prix({ reseau }: { reseau: Reseau }) {
+  const noms = reseau.magasins.map((m) => m.nom)
+  const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT
+  const enseignes = ecartsParEnseigne(reseau.concurrence, noms, reseau.jour)
+  const produits = produitsPlusChers(reseau.concurrence, noms, reperes.panier, reseau.jour)
+  if (!enseignes.length) return <EmptyState icone={<SellOutlined />} titre="Aucun relevé de prix" texte="Les relevés se saisissent dans l’onglet Concurrence de chaque fiche magasin, de préférence sur les produits du panier de référence." />
+  return (
+    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
+      <TableContainer component={Paper} variant="outlined">
+        <Typography component="h2" variant="h6" sx={{ fontWeight: 700, px: 2, pt: 2, pb: 1 }}>Écart de prix par enseigne</Typography>
+        <Table size="small" aria-label="Écart de prix par enseigne">
+          <TableHead><TableRow><TableCell>Enseigne</TableCell><TableCell>Écart face à V and B</TableCell><TableCell align="right">Produits relevés</TableCell><TableCell>Magasins</TableCell></TableRow></TableHead>
+          <TableBody>
+            {enseignes.map((e) => (
+              <TableRow key={e.nom} hover>
+                <TableCell><Typography sx={{ fontWeight: 600 }}>{e.nom}</Typography><Typography variant="body2" color="text.secondary">{libelleFamille(e.famille)}</Typography></TableCell>
+                <TableCell><Ecart e={e.ecart} /></TableCell>
+                <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{e.releves}</TableCell>
+                <TableCell>{e.magasins.map((m, i) => <span key={m}>{i > 0 && ', '}<Link component={RouterLink} to={lienConcurrence(m)}>{m}</Link></span>)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <TableContainer component={Paper} variant="outlined">
+        <Typography component="h2" variant="h6" sx={{ fontWeight: 700, px: 2, pt: 2, pb: 1 }}>Produits du panier où nous sommes plus chers</Typography>
+        {!produits.length ? <Typography color="text.secondary" sx={{ px: 2, pb: 2 }}>Aucun produit du panier de référence relevé pour le moment.</Typography> : (
+          <Table size="small" aria-label="Produits du panier">
+            <TableHead><TableRow><TableCell>Produit</TableCell><TableCell align="right">Concurrent moins cher</TableCell><TableCell>Écart moyen</TableCell></TableRow></TableHead>
+            <TableBody>
+              {produits.map((p) => (
+                <TableRow key={p.id} hover>
+                  <TableCell sx={{ fontWeight: 600 }}>{p.libelle}</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{`${p.plusCher} relevé${p.plusCher > 1 ? 's' : ''} sur ${p.releves}`}</TableCell>
+                  <TableCell><Ecart e={p.ecart} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </TableContainer>
+    </Box>
+  )
+}
+
 // Repères : visibles de toute l'équipe, modifiés par le Directeur
 function ReperesReseau({ reperes }: { reperes: Reperes }) {
   const { profil } = useAuth()
   const { referentiels } = useDroits()
   const peut = profil?.role === 'directeur' && referentiels
   const [edition, setEdition] = useState(false)
+  const [panier, setPanier] = useState(false)
   const { signaler, bandeau } = useMessageAnnulable()
   return (
     <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
@@ -141,7 +196,18 @@ function ReperesReseau({ reperes }: { reperes: Reperes }) {
           <TableBody>{reperes.enseignes.map((e) => <TableRow key={e.nom}><TableCell>{e.nom}{e.caMoyen ? <Typography variant="body2" color="text.secondary">{e.source || 'Réglé par le Directeur'}</Typography> : null}</TableCell><TableCell>{libelleFamille(e.famille)}</TableCell><TableCell align="right">{e.caMoyen ? `${libelleMontant(e.caMoyen)} HT` : <Typography component="span" variant="body2" color="text.secondary">À renseigner</Typography>}</TableCell></TableRow>)}</TableBody>
         </Table>
       </Paper>
+      <Paper variant="outlined" sx={{ p: 2.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+          <Typography component="h2" variant="h6" sx={{ fontWeight: 700, mr: 'auto' }}>Panier de référence</Typography>
+          {peut && <Button onClick={() => setPanier(true)} sx={{ minHeight: 48 }}>Modifier</Button>}
+        </Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Les produits à relever chez les concurrents de tous les magasins.</Typography>
+        {!reperes.panier.length ? <Typography color="text.secondary">Aucun produit dans le panier.</Typography> : (
+          <Box component="ol" aria-label="Panier de référence" sx={{ m: 0, pl: 3 }}>{reperes.panier.map((p) => <li key={p.id}><Typography>{p.libelle}</Typography></li>)}</Box>
+        )}
+      </Paper>
       {edition && <FenetreReperes reperes={reperes} onFermer={(msg) => { setEdition(false); if (msg) signaler(msg) }} />}
+      {panier && <FenetrePanier reperes={reperes} onFermer={(msg) => { setPanier(false); if (msg) signaler(msg) }} />}
       {bandeau}
     </Box>
   )
@@ -162,7 +228,7 @@ function FenetreReperes({ reperes, onFermer }: { reperes: Reperes; onFermer: (ms
     const gardees = new Set(liste.map((e) => (enseigneDefautDe(e.nom)?.nom ?? e.nom).toLowerCase()))
     await enregistrerReperesConcurrence({
       caParSalarie: Object.fromEntries(FAMILLES.map((f) => [f.cle, entier(ratios[f.cle])!])) as Record<Famille, number>, enseignes: liste,
-      retirees: [...new Set(retirees)].filter((n) => !gardees.has(n.toLowerCase())),
+      retirees: [...new Set(retirees)].filter((n) => !gardees.has(n.toLowerCase())), panier: reperes.panier,
     })
     return 'Repères enregistrés.'
   }
@@ -189,6 +255,27 @@ function FenetreReperes({ reperes, onFermer }: { reperes: Reperes; onFermer: (ms
         </Box>
       ))}
       <Button startIcon={<AddOutlined />} onClick={() => setEnseignes((l) => [...l, { nom: '', famille: 'reseau', caMoyen: '', source: '' }])} sx={{ minHeight: 48, alignSelf: 'flex-start' }}>Ajouter une enseigne</Button>
+    </Fenetre>
+  )
+}
+
+// Panier de référence : 10 à 15 produits phares, dont le libellé précise la marque et le format suivis
+function FenetrePanier({ reperes, onFermer }: { reperes: Reperes; onFermer: (msg?: string) => void }) {
+  const [l, setL] = useState<ProduitPanier[]>(() => reperes.panier.map((p) => ({ ...p })))
+  const enregistrer = async () => {
+    const panier = l.map((p) => ({ id: p.id, libelle: p.libelle.trim().slice(0, 120) })).filter((p) => p.libelle)
+    await enregistrerReperesConcurrence({ ...reperes, panier })
+    return 'Panier de référence enregistré.'
+  }
+  return (
+    <Fenetre titre="Panier de référence" ouvert onFermer={onFermer} valide enregistrer={enregistrer}>
+      {l.map((p, i) => (
+        <Box key={p.id} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          <TextField label={`Produit ${i + 1}`} value={p.libelle} onChange={(x) => setL((a) => a.map((y, j) => (j === i ? { ...y, libelle: x.target.value } : y)))} sx={{ flex: 1 }} slotProps={{ htmlInput: { maxLength: 120 } }} />
+          <IconButton onClick={() => setL((a) => a.filter((_, j) => j !== i))} aria-label={`Retirer ${p.libelle || 'ce produit'}`} sx={{ width: 48, height: 48 }}><DeleteOutlined /></IconButton>
+        </Box>
+      ))}
+      <Button startIcon={<AddOutlined />} onClick={() => setL((a) => [...a, { id: `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, libelle: '' }])} sx={{ minHeight: 48, alignSelf: 'flex-start' }}>Ajouter un produit</Button>
     </Fenetre>
   )
 }

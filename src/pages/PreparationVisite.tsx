@@ -28,6 +28,11 @@ import { useMessagerie } from '../data/MessagerieContext'
 import { chargerReperesEquipe, type IndicateurRepere, type Reperes } from '../data/espaceFranchise'
 import { motDe, partiesMot, prochaineVisite } from '../data/motFranchise'
 import { styleChiffre } from '../theme/theme'
+import { etatReleves, ordreMenace } from '../data/concurrence'
+import { enregistrerActionLibre } from '../data/chargement'
+import { useAuth } from '../auth/AuthContext'
+import { useApercu } from '../auth/Apercu'
+import { useReseau } from '../data/ReseauContext'
 
 // Fiche avant visite : tout ce qu'il faut savoir d'un magasin sur une page, lisible au téléphone
 // et téléchargeable en PDF (même feuille que le compte rendu de visite)
@@ -211,6 +216,8 @@ export function Fiche({ reseau, m, integre = false }: { reseau: Reseau; m: Magas
           )}
           <Bloc titre="Repères réseau"><Reperes reseau={reseau} m={m} r={reperes} /></Bloc>
 
+          <RelevesARefaire reseau={reseau} m={m} visite={prevue?.date ?? ''} />
+
           <Bloc titre={`Tâches en cours (${actions.length})`}>
             {!actions.length ? <Vide>Aucune tâche en cours.</Vide> : (
               <Box component="table" sx={tableau} aria-label="Tâches en cours">
@@ -258,6 +265,44 @@ export function Fiche({ reseau, m, integre = false }: { reseau: Reseau; m: Magas
         <PiedLettre />
       </Box>
     </>
+  )
+}
+
+// Relevés de prix à faire chez les concurrents suivis (Joseph, 10/12/2026) : jamais relevés ou relevés de plus de 6 mois,
+// avec la tâche à créer pour la visite
+const tacheReleve = (concurrent: string) => `Relevé de prix chez ${concurrent} : produits du panier de référence`
+function RelevesARefaire({ reseau, m, visite }: { reseau: Reseau; m: Magasin; visite: string }) {
+  const { profil } = useAuth()
+  const { apercu } = useApercu()
+  const { recharger } = useReseau()
+  const [creees, setCreees] = useState<string[]>([])
+  const equipe = !apercu && (profil?.role === 'directeur' || profil?.role === 'rr' || profil?.role === 'coach')
+  const l = ordreMenace((reseau.concurrence[m.nom]?.concurrents ?? []).filter((c) => !c.complementaire), reseau.jour)
+    .map((c) => ({ c, ...etatReleves(c, reseau.jour) })).filter((x) => x.etat !== 'a_jour')
+  if (!l.length) return null
+  const ouvertes = new Set([...(reseau.actionsLibres?.[m.nom] ?? []).filter((t) => !t.faite).map((t) => t.action), ...creees])
+  const creer = async (nom: string) => {
+    try {
+      await enregistrerActionLibre(m.nom, { action: tacheReleve(nom), porteur: '', echeance: visite, creeLe: reseau.jour, ...(profil?.nom ? { auteur: profil.nom } : {}) })
+      setCreees((x) => [...x, tacheReleve(nom)]); void recharger()
+    } catch { /* la tâche reste à créer : le bouton reste proposé */ }
+  }
+  return (
+    <Bloc titre="Relevés de prix à faire">
+      <Box component="table" sx={tableau} aria-label="Relevés de prix à faire">
+        <thead><tr><th>Concurrent</th><th>Dernier relevé</th><th className="sans-impression" /></tr></thead>
+        <tbody>{l.map(({ c, etat, dernier }) => (
+          <tr key={c.id}>
+            <td>{c.nom}</td>
+            <td style={{ color: etat === 'jamais' ? GRIS : ORANGE }}>{etat === 'jamais' ? 'Jamais relevé' : `${dateCourte(dernier)} · à refaire`}</td>
+            <td className="sans-impression" style={{ textAlign: 'right' }}>
+              {ouvertes.has(tacheReleve(c.nom)) ? <Typography component="span" variant="body2" sx={{ color: GRIS }}>Dans les tâches</Typography>
+                : equipe ? <Button size="small" onClick={() => void creer(c.nom)} sx={{ minHeight: 48 }}>Ajouter aux tâches</Button> : null}
+            </td>
+          </tr>
+        ))}</tbody>
+      </Box>
+    </Bloc>
   )
 }
 
