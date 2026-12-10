@@ -66,6 +66,18 @@ export interface Concurrent {
   remarque: string
   par: string
   le: string
+  releves: Releve[] // relevés de prix (Joseph, 10/12/2026)
+}
+// Relevé de prix chez un concurrent : prix TTC en rayon, le sien et celui de V and B le même jour
+export interface Releve {
+  id: string
+  ref: string // produit du panier de référence, vide pour un produit libre
+  produit: string // libellé au moment du relevé
+  prix: number // € TTC chez le concurrent
+  prixVandB: number | null // € TTC chez V and B
+  promo: boolean // prix promotionnel : affiché, jamais compté dans l'indice
+  le: string
+  par: string
 }
 export interface AnalyseConcurrence { rayon: number; concurrents: Concurrent[] }
 export const RAYONS = [2, 5, 10]
@@ -75,7 +87,16 @@ export const analyseVide = (): AnalyseConcurrence => ({ rayon: 5, concurrents: [
 // source : d'où vient le CA moyen proposé (vide dès que le Directeur le corrige).
 export interface Enseigne { nom: string; famille: Famille; caMoyen: number | null; source?: string } // CA moyen d'une boutique, € HT
 // retirees : enseignes proposées par défaut que le Directeur a retirées, pour qu'elles ne reviennent pas
-export interface Reperes { caParSalarie: Record<Famille, number>; enseignes: Enseigne[]; retirees?: string[] }
+export interface Reperes { caParSalarie: Record<Famille, number>; enseignes: Enseigne[]; retirees?: string[]; panier: ProduitPanier[] }
+// Panier de référence : les produits à relever partout, fixés par le Directeur pour comparer les magasins entre eux
+export interface ProduitPanier { id: string; libelle: string }
+// Proposition de départ, à préciser par le Directeur (marque et format exacts de la référence suivie)
+export const PANIER_DEFAUT: ProduitPanier[] = [
+  ['champagne', 'Champagne brut de grande marque 75 cl'], ['cremant', 'Crémant brut 75 cl'], ['rose', 'Rosé de Provence AOP 75 cl'],
+  ['bordeaux', 'Bordeaux rouge AOC 75 cl'], ['blanc', 'Vin blanc sec de Loire 75 cl'], ['whisky', 'Whisky écossais blended 70 cl'],
+  ['whisky12', 'Whisky single malt 12 ans 70 cl'], ['rhum', 'Rhum ambré 70 cl'], ['gin', 'Gin 70 cl'], ['pastis', 'Pastis 1 l'],
+  ['biere-belge', 'Bière blonde belge 33 cl'], ['ipa', 'Bière IPA artisanale 33 cl'],
+].map(([id, libelle]) => ({ id, libelle }))
 
 // Enseignes proposées et CA moyen d'une boutique (recherche du 08/12/2026). Aucune enseigne ne publie de CA moyen constaté
 // par boutique : « annoncé » = CA potentiel affiché par l'enseigne pour un franchisé (souvent optimiste), « estimation » =
@@ -108,6 +129,7 @@ export const REPERES_DEFAUT: Reperes = {
   caParSalarie: { gms: 250000, independante: 200000, reseau: 200000, bar: 130000 },
   enseignes: ENSEIGNES_DEFAUT,
   retirees: [],
+  panier: PANIER_DEFAUT,
 }
 
 const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -127,7 +149,8 @@ export function normaliserReperes(v: unknown): Reperes {
   const c = o.caParSalarie && typeof o.caParSalarie === 'object' ? o.caParSalarie as Record<string, unknown> : {}
   const caParSalarie = { ...REPERES_DEFAUT.caParSalarie }
   for (const f of FAMILLES) { const n = positif(c[f.cle]); if (n) caParSalarie[f.cle] = n }
-  if (!Array.isArray(o.enseignes)) return { caParSalarie, enseignes: ENSEIGNES_DEFAUT.map((e) => ({ ...e })), retirees: [] }
+  const panier = normaliserPanier(o.panier)
+  if (!Array.isArray(o.enseignes)) return { caParSalarie, enseignes: ENSEIGNES_DEFAUT.map((e) => ({ ...e })), retirees: [], panier }
   const retirees = Array.isArray(o.retirees) ? o.retirees.map((x) => texte(x, 80)).filter(Boolean) : []
   const vus = new Set<string>()
   const enseignes: Enseigne[] = o.enseignes.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
@@ -146,7 +169,24 @@ export function normaliserReperes(v: unknown): Reperes {
     })
   const ecartees = new Set(retirees.map(simple))
   for (const d of ENSEIGNES_DEFAUT) if (!vus.has(simple(d.nom)) && !nomsDe(d.nom).some((n) => ecartees.has(simple(n)))) enseignes.push({ ...d })
-  return { caParSalarie, enseignes, retirees }
+  return { caParSalarie, enseignes, retirees, panier }
+}
+// Panier jamais enregistré : la proposition de départ ; enregistré (même vide) : celui du Directeur
+function normaliserPanier(v: unknown): ProduitPanier[] {
+  if (!Array.isArray(v)) return PANIER_DEFAUT.map((p) => ({ ...p }))
+  const vus = new Set<string>()
+  return v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => ({ id: texte(x.id, 40), libelle: texte(x.libelle, 120) }))
+    .filter((p) => p.id && p.libelle && !vus.has(p.id) && (vus.add(p.id), true))
+}
+const prix = (v: unknown) => { const n = nombre(v); return n !== null && n > 0 && n < 100000 ? Math.round(n * 100) / 100 : null }
+function normaliserReleves(v: unknown): Releve[] {
+  if (!Array.isArray(v)) return []
+  return v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object').flatMap((x): Releve[] => {
+    const id = texte(x.id, 60), produit = texte(x.produit, 120), p = prix(x.prix), le = texte(x.le, 10)
+    if (!id || !produit || p === null || !/^\d{4}-\d{2}-\d{2}$/.test(le)) return []
+    return [{ id, ref: texte(x.ref, 40), produit, prix: p, prixVandB: prix(x.prixVandB), promo: x.promo === true, le, par: texte(x.par, 80) }]
+  })
 }
 
 function normaliserConcurrent(x: Record<string, unknown>): Concurrent | null {
@@ -162,6 +202,7 @@ function normaliserConcurrent(x: Record<string, unknown>): Concurrent | null {
     adresse: texte(x.adresse, 200), distance: positif(x.distance), siren: texte(x.siren, 14), source: x.source === 'annuaire' ? 'annuaire' : 'saisie',
     tranche: TRANCHES[texte(x.tranche, 2)] ? texte(x.tranche, 2) : '', caPublie: montant ? { montant, annee: texte(p?.annee, 4) } : null,
     caSaisi: positif(x.caSaisi), complementaire: x.complementaire === true, notes, remarque: texte(x.remarque, 500), par: texte(x.par, 80), le: texte(x.le, 10),
+    releves: normaliserReleves(x.releves),
   }
 }
 export function normaliserAnalyse(v: unknown): AnalyseConcurrence | null {
@@ -203,10 +244,14 @@ export function caConcurrent(c: Concurrent, r: Reperes): { montant: number; natu
 // ── Menace ──────────────────────────────────────────────────────────
 // Proximité : 5 à moins de 500 m, 4 à moins de 1 km, 3 à moins de 2 km, 2 à moins de 5 km, 1 au-delà
 export const noteProximite = (d: number | null) => (d === null ? null : d < 500 ? 5 : d < 1000 ? 4 : d < 2000 ? 3 : d < 5000 ? 2 : 1)
-export const estNote = (c: Concurrent) => CRITERES.every(({ cle }) => typeof c.notes[cle] === 'number')
-export function scoreMenace(c: Concurrent): number | null {
-  if (!estNote(c)) return null
-  const l = [...CRITERES.map(({ cle }) => c.notes[cle]!), noteProximite(c.distance)].filter((x): x is number => x !== null)
+// La note « prix » vient des relevés quand il y en a d'à jour, sinon de la note donnée à la main
+// jour : date du jour, pour écarter les relevés trop anciens ; sans elle, tous les relevés comptent
+export const notePrix = (c: Concurrent, jour?: string) => { const i = indicePrix(c, jour); return i ? noteDepuisEcart(i.ecart) : c.notes.prix ?? null }
+const notesDe = (c: Concurrent, jour?: string) => CRITERES.map(({ cle }) => (cle === 'prix' ? notePrix(c, jour) : c.notes[cle] ?? null))
+export const estNote = (c: Concurrent, jour?: string) => notesDe(c, jour).every((n) => typeof n === 'number')
+export function scoreMenace(c: Concurrent, jour?: string): number | null {
+  if (!estNote(c, jour)) return null
+  const l = [...notesDe(c, jour), noteProximite(c.distance)].filter((x): x is number => x !== null)
   return l.reduce((s, x) => s + x, 0) / l.length
 }
 export type Niveau = 'forte' | 'moyenne' | 'faible' | 'complementaire' | 'a_noter'
@@ -217,16 +262,54 @@ export const NIVEAUX: Record<Niveau, { libelle: string; ton: 'rouge' | 'orange' 
   complementaire: { libelle: 'Complémentaire', ton: 'vert' },
   a_noter: { libelle: 'À noter', ton: 'gris' },
 }
-export function niveau(c: Concurrent): Niveau {
+export function niveau(c: Concurrent, jour?: string): Niveau {
   if (c.complementaire) return 'complementaire'
-  const s = scoreMenace(c)
+  const s = scoreMenace(c, jour)
   return s === null ? 'a_noter' : s >= 3.5 ? 'forte' : s >= 2.5 ? 'moyenne' : 'faible'
 }
 const rang: Record<Niveau, number> = { forte: 0, moyenne: 1, a_noter: 2, faible: 3, complementaire: 4 }
-export const ordreMenace = (l: Concurrent[]) => [...l].sort((a, b) => rang[niveau(a)] - rang[niveau(b)] || (scoreMenace(b) ?? 0) - (scoreMenace(a) ?? 0) || (a.distance ?? 1e9) - (b.distance ?? 1e9))
+export const ordreMenace = (l: Concurrent[], jour?: string) => [...l].sort((a, b) => rang[niveau(a, jour)] - rang[niveau(b, jour)] || (scoreMenace(b, jour) ?? 0) - (scoreMenace(a, jour) ?? 0) || (a.distance ?? 1e9) - (b.distance ?? 1e9))
+
+// ── Relevés de prix (Joseph, 10/12/2026) ────────────────────────────
+// Écart du concurrent par rapport à V and B, en % : négatif = il est moins cher que nous
+export const ecartReleve = (r: Pick<Releve, 'prix' | 'prixVandB'>) => (r.prixVandB ? ((r.prix - r.prixVandB) / r.prixVandB) * 100 : null)
+// Rouge : moins cher que nous de plus de 5 % ; orange : un peu moins cher ; vert : au même prix ou plus cher
+export const tonEcart = (e: number): 'rouge' | 'orange' | 'vert' => (e <= -5 ? 'rouge' : e < 0 ? 'orange' : 'vert')
+export const libelleEcart = (e: number) => `${e > 0 ? '+' : e < 0 ? '−' : ''}${Math.abs(e).toFixed(1).replace('.', ',').replace(',0', '')} %`
+export const libellePrix = (n: number) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+// Un relevé de plus de 6 mois est à refaire : grisé, et hors de l'indice
+export const AGE_RELEVE_JOURS = 183
+export const aRefaire = (r: Pick<Releve, 'le'>, jour: string) => (Date.parse(jour) - Date.parse(r.le)) / 86400000 > AGE_RELEVE_JOURS
+export const cleProduit = (r: Pick<Releve, 'ref' | 'produit'>) => r.ref || `libre:${simple(r.produit)}`
+// Le dernier relevé de chaque produit chez ce concurrent
+export function derniersReleves(c: Pick<Concurrent, 'releves'>): Releve[] {
+  const m = new Map<string, Releve>()
+  for (const r of c.releves) { const k = cleProduit(r), d = m.get(k); if (!d || r.le > d.le || (r.le === d.le && r.id > d.id)) m.set(k, r) }
+  return [...m.values()]
+}
+const compte = (r: Releve, jour?: string) => !r.promo && r.prixVandB !== null && !(jour && aRefaire(r, jour))
+// Indice prix : écart moyen sur le dernier relevé de chaque produit, hors promotions et relevés à refaire
+export function indicePrix(c: Pick<Concurrent, 'releves'>, jour?: string): { ecart: number; produits: number } | null {
+  const l = derniersReleves(c).filter((r) => compte(r, jour)).map((r) => ecartReleve(r)!)
+  return l.length ? { ecart: l.reduce((s, x) => s + x, 0) / l.length, produits: l.length } : null
+}
+// Note de menace « prix » : 5 s'il est moins cher de 10 % ou plus, 1 s'il est plus cher de 5 % ou plus
+export const noteDepuisEcart = (e: number) => (e <= -10 ? 5 : e <= -5 ? 4 : e < 0 ? 3 : e < 5 ? 2 : 1)
+// État des relevés d'un concurrent, pour la préparation de visite
+export function etatReleves(c: Pick<Concurrent, 'releves'>, jour: string): { etat: 'jamais' | 'a_refaire' | 'a_jour'; dernier: string } {
+  if (!c.releves.length) return { etat: 'jamais', dernier: '' }
+  const dernier = c.releves.reduce((d, r) => (r.le > d ? r.le : d), '')
+  return { etat: aRefaire({ le: dernier }, jour) ? 'a_refaire' : 'a_jour', dernier }
+}
+// Dernier prix V and B connu d'un produit dans le magasin (pour préremplir un relevé)
+export function dernierPrixVandB(a: AnalyseConcurrence, cle: string): number | null {
+  let d: Releve | null = null
+  for (const c of a.concurrents) for (const r of c.releves) if (cleProduit(r) === cle && r.prixVandB !== null && (!d || r.le > d.le)) d = r
+  return d?.prixVandB ?? null
+}
 
 // ── Repérage ────────────────────────────────────────────────────────
-export interface Repere extends Omit<Concurrent, 'caSaisi' | 'complementaire' | 'notes' | 'remarque' | 'par' | 'le'> { conseil: string }
+export interface Repere extends Omit<Concurrent, 'caSaisi' | 'complementaire' | 'notes' | 'remarque' | 'par' | 'le' | 'releves'> { conseil: string }
 type Etab = { siret?: string; adresse?: string; latitude?: string | number | null; longitude?: string | number | null; activite_principale?: string; tranche_effectif_salarie?: string | null; liste_enseignes?: string[] | null; etat_administratif?: string }
 type Resultat = { siren?: string; nom_complet?: string; nom_raison_sociale?: string; nombre_etablissements_ouverts?: number | null; activite_principale?: string; matching_etablissements?: Etab[]; siege?: Etab; finances?: Record<string, { ca?: number | null } | null> | null }
 
@@ -335,7 +418,7 @@ export async function chercherConcurrents(lat: number, lon: number, rayonKm: num
 export const concurrentDepuis = (x: Repere, par: string, le: string): Concurrent => {
   const { conseil: _c, ...reste } = x
   void _c
-  return { ...reste, caSaisi: null, complementaire: false, notes: {}, remarque: '', par, le }
+  return { ...reste, caSaisi: null, complementaire: false, notes: {}, remarque: '', par, le, releves: [] }
 }
 export const nouvelId = () => `k_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 export const libelleDistance = (d: number | null) => (d === null ? '' : d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`)
@@ -343,11 +426,11 @@ export const libelleMontant = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)
 
 // ── Vue réseau ──────────────────────────────────────────────────────
 export interface Exposition { magasin: string; suivis: number; fortes: number; plusProche: number | null; caConcurrent: number }
-export function expositions(analyses: Record<string, AnalyseConcurrence>, magasins: string[], r: Reperes): Exposition[] {
+export function expositions(analyses: Record<string, AnalyseConcurrence>, magasins: string[], r: Reperes, jour?: string): Exposition[] {
   return magasins.map((magasin) => {
     const l = (analyses[magasin]?.concurrents ?? []).filter((c) => !c.complementaire)
     const d = l.map((c) => c.distance).filter((x): x is number => x !== null)
-    return { magasin, suivis: l.length, fortes: l.filter((c) => niveau(c) === 'forte').length, plusProche: d.length ? Math.min(...d) : null, caConcurrent: l.reduce((s, c) => s + (caConcurrent(c, r)?.montant ?? 0), 0) }
+    return { magasin, suivis: l.length, fortes: l.filter((c) => niveau(c, jour) === 'forte').length, plusProche: d.length ? Math.min(...d) : null, caConcurrent: l.reduce((s, c) => s + (caConcurrent(c, r)?.montant ?? 0), 0) }
   }).filter((e) => e.suivis > 0).sort((a, b) => b.fortes - a.fortes || (a.plusProche ?? 1e9) - (b.plusProche ?? 1e9))
 }
 export interface PresenceEnseigne { nom: string; famille: Famille; magasins: string[] }
@@ -362,4 +445,33 @@ export function presences(analyses: Record<string, AnalyseConcurrence>, magasins
     }
   }
   return [...m.values()].sort((a, b) => b.magasins.length - a.magasins.length || a.nom.localeCompare(b.nom, 'fr'))
+}
+
+// Écart de prix par enseigne (ou par famille pour les concurrents sans enseigne), sur les relevés à jour du réseau
+const SANS_ENSEIGNE: Record<Famille, string> = { gms: 'Grande distribution', independante: 'Caves indépendantes', reseau: 'Autres caves en réseau', bar: 'Bars indépendants' }
+export interface EcartEnseigne { nom: string; famille: Famille; ecart: number; releves: number; magasins: string[] }
+export function ecartsParEnseigne(analyses: Record<string, AnalyseConcurrence>, magasins: string[], jour: string): EcartEnseigne[] {
+  const m = new Map<string, { nom: string; famille: Famille; somme: number; releves: number; magasins: Set<string> }>()
+  for (const magasin of magasins) {
+    for (const c of analyses[magasin]?.concurrents ?? []) {
+      const l = derniersReleves(c).filter((r) => compte(r, jour))
+      if (!l.length) continue
+      const nom = c.enseigne || SANS_ENSEIGNE[c.famille]
+      const e = m.get(nom) ?? { nom, famille: c.famille, somme: 0, releves: 0, magasins: new Set<string>() }
+      for (const r of l) { e.somme += ecartReleve(r)!; e.releves++ }
+      e.magasins.add(magasin)
+      m.set(nom, e)
+    }
+  }
+  return [...m.values()].map((e) => ({ nom: e.nom, famille: e.famille, ecart: e.somme / e.releves, releves: e.releves, magasins: [...e.magasins] }))
+    .sort((a, b) => a.ecart - b.ecart || b.releves - a.releves)
+}
+// Produits du panier où V and B est le plus souvent plus cher que ses concurrents
+export interface ProduitCompare { id: string; libelle: string; releves: number; plusCher: number; ecart: number }
+export function produitsPlusChers(analyses: Record<string, AnalyseConcurrence>, magasins: string[], panier: ProduitPanier[], jour: string): ProduitCompare[] {
+  return panier.map((p) => {
+    const l = magasins.flatMap((magasin) => (analyses[magasin]?.concurrents ?? []).flatMap((c) => derniersReleves(c).filter((r) => r.ref === p.id && compte(r, jour))))
+    const e = l.map((r) => ecartReleve(r)!)
+    return { id: p.id, libelle: p.libelle, releves: l.length, plusCher: e.filter((x) => x < 0).length, ecart: e.length ? e.reduce((s, x) => s + x, 0) / e.length : 0 }
+  }).filter((p) => p.releves > 0).sort((a, b) => b.plusCher / b.releves - a.plusCher / a.releves || a.ecart - b.ecart)
 }

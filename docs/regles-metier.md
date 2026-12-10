@@ -138,6 +138,12 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   cher : on fait le before chez V and B). CA d'un concurrent par ordre de préférence : saisi, CA moyen d'une boutique de
   son enseigne (jamais celui du groupe), publié (un seul établissement), estimé (effectif du site × CA par salarié de la
   famille, repère réglé par le Directeur). Événements et soirées des concurrents non suivis : aucune source automatique.
+- **Relevés de prix** (Joseph, 10/12/2026) : prix TTC en rayon, chez le concurrent et chez V and B le même jour.
+  Écart = (prix concurrent − prix V and B) ÷ prix V and B ; rouge s'il est moins cher de 5 % ou plus, orange s'il est un
+  peu moins cher, vert sinon. Indice prix d'un concurrent = moyenne des écarts sur le dernier relevé de chaque produit,
+  hors promotions et hors relevés de plus de 6 mois (à refaire). L'indice donne la note « prix » de la menace : 5 à −10 %
+  ou moins, 4 à −5 %, 3 sous 0, 2 sous +5 %, 1 au-delà. Panier de référence commun (10 à 15 produits, marque et format
+  précisés par le Directeur) pour comparer les magasins ; proposition de départ de 12 produits à préciser. Équipe seule.
   Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
 - **Enseignes proposées et leur CA moyen** (Joseph, 08/12/2026) : 14 réseaux de caves, caves-bars et bars à bières
   (dont Chope et Compagnie, Orge & Houblon, Beer's Corner, Inter Caves, Nysa, Le Repaire de Bacchus), chacun avec un CA

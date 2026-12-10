@@ -21,6 +21,7 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import AddOutlined from '@mui/icons-material/AddOutlined'
 import EditOutlined from '@mui/icons-material/EditOutlined'
+import SellOutlined from '@mui/icons-material/SellOutlined'
 import FlagOutlined from '@mui/icons-material/FlagOutlined'
 import SearchOutlined from '@mui/icons-material/SearchOutlined'
 import { Fenetre } from './EditionEquipe'
@@ -33,9 +34,10 @@ import { useApercu } from '../auth/Apercu'
 import { useReseau } from '../data/ReseauContext'
 import { enregistrerActionLibre, enregistrerConcurrence } from '../data/chargement'
 import {
-  CRITERES, FAMILLES, LIBELLES_NATURE, NIVEAUX, RAYONS, REPERES_DEFAUT, analyseVide, caConcurrent, chercherConcurrents, concurrentDepuis,
-  libelleDistance, libelleFamille, libelleMontant, niveau, nouvelId, ordreMenace,
-  type AnalyseConcurrence as Analyse, type Concurrent, type Critere, type Famille, type Repere,
+  CRITERES, FAMILLES, LIBELLES_NATURE, NIVEAUX, RAYONS, REPERES_DEFAUT, analyseVide, aRefaire, caConcurrent, chercherConcurrents, cleProduit, concurrentDepuis,
+  derniersReleves, dernierPrixVandB, ecartReleve, indicePrix, libelleDistance, libelleEcart, libelleFamille, libelleMontant, libellePrix, niveau, noteDepuisEcart,
+  nouvelId, ordreMenace, tonEcart,
+  type AnalyseConcurrence as Analyse, type Concurrent, type Critere, type Famille, type Releve, type Repere, type Reperes,
 } from '../data/concurrence'
 import { TRANCHES } from '../data/marcheExterieur'
 import type { Magasin, Reseau } from '../data/modele'
@@ -69,7 +71,14 @@ function CA({ c, reseau }: { c: Concurrent; reseau: Reseau }) {
     </Box>
   )
 }
-const Menace = ({ c }: { c: Concurrent }) => { const n = NIVEAUX[niveau(c)]; return <Pastille ton={n.ton}>{n.libelle}</Pastille> }
+const Menace = ({ c, jour }: { c: Concurrent; jour: string }) => { const n = NIVEAUX[niveau(c, jour)]; return <Pastille ton={n.ton}>{n.libelle}</Pastille> }
+// Indice prix d'un concurrent : écart moyen de ses prix avec ceux de V and B
+function IndicePrix({ c, jour }: { c: Concurrent; jour: string }) {
+  const i = indicePrix(c, jour)
+  if (i) return <Pastille ton={tonEcart(i.ecart)}>{`${libelleEcart(i.ecart)} · ${i.produits} produit${i.produits > 1 ? 's' : ''}`}</Pastille>
+  if (c.releves.length && derniersReleves(c).every((r) => aRefaire(r, jour))) return <Pastille ton="gris">Relevés à refaire</Pastille>
+  return <Typography component="span" variant="body2" color="text.secondary">Pas de relevé</Typography>
+}
 
 export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }) {
   const { profil } = useAuth()
@@ -88,9 +97,11 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
     setAnalyse(a)
     try { await enregistrerConcurrence(m.nom, a); signaler(message); void recharger() } catch { setAnalyse(avant); signaler('La liste n’a pas pu être enregistrée. Vérifie ta connexion et réessaie.') }
   }
-  const suivis = ordreMenace(analyse.concurrents)
+  const jour = reseau.jour
+  const suivis = ordreMenace(analyse.concurrents, jour)
   const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT
-  const fortes = suivis.filter((c) => niveau(c) === 'forte').length
+  const fortes = suivis.filter((c) => niveau(c, jour) === 'forte').length
+  const [releve, setReleve] = useState<{ c: Concurrent | null; r: Releve | null } | null>(null)
   const proche = suivis.filter((c) => !c.complementaire && c.distance !== null).map((c) => c.distance!).sort((a, b) => a - b)[0]
   const taches = (reseau.actionsLibres?.[m.nom] ?? []).filter((t) => !t.faite && t.action.startsWith('Riposte à '))
   return (
@@ -109,7 +120,7 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
         ) : surPC ? (
           <TableContainer>
             <Table size="small" aria-label="Concurrents suivis">
-              <TableHead><TableRow><TableCell>Concurrent</TableCell><TableCell>Famille</TableCell><TableCell align="right">Distance</TableCell><TableCell align="right">CA annuel</TableCell><TableCell>Menace</TableCell><TableCell /></TableRow></TableHead>
+              <TableHead><TableRow><TableCell>Concurrent</TableCell><TableCell>Famille</TableCell><TableCell align="right">Distance</TableCell><TableCell align="right">CA annuel</TableCell><TableCell>Prix face à V and B</TableCell><TableCell>Menace</TableCell><TableCell /></TableRow></TableHead>
               <TableBody>
                 {suivis.map((c) => (
                   <TableRow key={c.id} hover>
@@ -117,7 +128,8 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
                     <TableCell><Pastille ton="type">{c.enseigne ? `${libelleFamille(c.famille)} · ${c.enseigne}` : libelleFamille(c.famille)}</Pastille></TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{libelleDistance(c.distance) || '—'}</TableCell>
                     <TableCell align="right"><CA c={c} reseau={reseau} /></TableCell>
-                    <TableCell><Menace c={c} /></TableCell>
+                    <TableCell><IndicePrix c={c} jour={jour} /></TableCell>
+                    <TableCell><Menace c={c} jour={jour} /></TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       {!lecture && <IconButton onClick={() => setRiposte(c)} aria-label={`Riposte à ${c.nom}`} sx={{ width: 48, height: 48 }}><FlagOutlined /></IconButton>}
                       {!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
@@ -135,7 +147,7 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
                   <Typography sx={{ fontWeight: 600 }}>{c.nom}</Typography>
                   <Typography variant="body2" color="text.secondary">{[libelleFamille(c.famille), c.enseigne, libelleDistance(c.distance)].filter(Boolean).join(' · ')}</Typography>
                   {c.remarque && <Typography variant="body2">« {c.remarque} »</Typography>}
-                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}><Menace c={c} /><CA c={c} reseau={reseau} /></Box>
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5, flexWrap: 'wrap' }}><Menace c={c} jour={jour} /><IndicePrix c={c} jour={jour} /><CA c={c} reseau={reseau} /></Box>
                 </Box>
                 {!lecture && <IconButton onClick={() => setRiposte(c)} aria-label={`Riposte à ${c.nom}`} sx={{ width: 48, height: 48 }}><FlagOutlined /></IconButton>}
                 {!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
@@ -145,9 +157,12 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
         )}
       </Paper>
 
+      <RelevesPrix analyse={analyse} reperes={reperes} jour={jour} lecture={lecture} surPC={surPC} ouvrir={(c, r) => setReleve({ c, r })} />
+
       {!lecture && <Reperage m={m} analyse={analyse} reperes={reperes} enregistrer={enregistrer} par={profil?.nom ?? ''} le={reseau.jour} />}
 
       {edition !== undefined && <FenetreConcurrent reseau={reseau} analyse={analyse} c={edition} par={profil?.nom ?? ''} le={reseau.jour} m={m} onFermer={(msg) => { setEdition(undefined); if (msg) signaler(msg) }} />}
+      {releve && <FenetreReleve analyse={analyse} reperes={reperes} c={releve.c} r={releve.r} par={profil?.nom ?? ''} jour={jour} m={m} onFermer={(msg) => { setReleve(null); if (msg) signaler(msg) }} />}
       {riposte && <FenetreRiposte reseau={reseau} magasin={m.nom} c={riposte} onFermer={(msg) => { setRiposte(null); if (msg) signaler(msg) }} />}
       {bandeau}
     </Box>
@@ -238,7 +253,7 @@ function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { resea
   const distanceSaisie = km.trim() ? Number(km.replace(',', '.')) : null
   const valide = !!nom.trim() && (distanceSaisie === null || (Number.isFinite(distanceSaisie) && distanceSaisie >= 0))
   const enregistrer = async () => {
-    const base: Concurrent = c ?? { id: nouvelId(), nom: '', famille, enseigne: '', activite: '', adresse: '', distance: null, siren: '', source: 'saisie', tranche: '', caPublie: null, caSaisi: null, complementaire: false, notes: {}, remarque: '', par, le }
+    const base: Concurrent = c ?? { id: nouvelId(), nom: '', famille, enseigne: '', activite: '', adresse: '', distance: null, siren: '', source: 'saisie', tranche: '', caPublie: null, caSaisi: null, complementaire: false, notes: {}, remarque: '', par, le, releves: [] }
     const ligne: Concurrent = {
       ...base, nom: nom.trim().slice(0, 160), famille, enseigne: famille === 'reseau' || famille === 'bar' ? enseigne : '', adresse: adresse.trim().slice(0, 200),
       distance: base.source === 'annuaire' ? base.distance : distanceSaisie === null ? null : Math.round(distanceSaisie * 1000),
@@ -249,9 +264,10 @@ function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { resea
   }
   const retirer = c ? async () => { await enregistrerConcurrence(m.nom, { ...analyse, concurrents: analyse.concurrents.filter((x) => x.id !== c.id) }); return `${c.nom} n’est plus suivi.` } : undefined
   const estime = c ? caConcurrent({ ...c, caSaisi: null }, reperes) : null
+  const indice = c ? indicePrix(c, le) : null
   return (
     <Fenetre titre={c ? c.nom : 'Ajouter un concurrent'} ouvert onFermer={onFermer} valide={valide} enregistrer={enregistrer}
-      supprimer={retirer} libelleSuppression={c ? `Ne plus suivre « ${c.nom} » ? Ses notes partent avec.` : undefined}>
+      supprimer={retirer} libelleSuppression={c ? `Ne plus suivre « ${c.nom} » ? Ses notes et ses relevés de prix partent avec.` : undefined}>
       <TextField label="Nom" value={nom} onChange={(e) => setNom(e.target.value)} required autoFocus={!c} slotProps={{ htmlInput: { maxLength: 160 } }} />
       <TextField select label="Famille" value={famille} onChange={(e) => setFamille(e.target.value as Famille)}>
         {FAMILLES.map((f) => <MenuItem key={f.cle} value={f.cle} sx={{ minHeight: 48 }}>{f.libelle}</MenuItem>)}
@@ -270,7 +286,12 @@ function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { resea
       {!complementaire && (
         <Box>
           <Typography sx={{ fontWeight: 600, mb: 0.5 }}>Menace, de 1 (faible) à 5 (forte)</Typography>
-          {CRITERES.map((k) => (
+          {CRITERES.map((k) => k.cle === 'prix' && indice ? (
+            <Box key={k.cle} sx={{ py: 0.75 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{k.libelle}</Typography>
+              <Typography variant="body2">{`Note ${noteDepuisEcart(indice.ecart)}, d’après les relevés : ${libelleEcart(indice.ecart)} en moyenne face à V and B sur ${indice.produits} produit${indice.produits > 1 ? 's' : ''}`}</Typography>
+            </Box>
+          ) : (
             <Box key={k.cle} sx={{ py: 0.75 }}>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{k.libelle}</Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>{k.question}</Typography>
@@ -283,6 +304,150 @@ function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { resea
         </Box>
       )}
       <TextField label="Remarque" value={remarque} onChange={(e) => setRemarque(e.target.value)} multiline minRows={2} slotProps={{ htmlInput: { maxLength: 500 } }} />
+    </Fenetre>
+  )
+}
+
+// ── Relevés de prix (Joseph, 10/12/2026) ────────────────────────────
+// Synthèse produit × concurrent : dernier prix relevé, écart avec V and B, le moins cher en évidence, relevés anciens grisés
+interface LigneProduit { cle: string; libelle: string; vandb: number | null; cases: Map<string, Releve> }
+function lignesProduits(analyse: Analyse, reperes: Reperes, cs: Concurrent[]): LigneProduit[] {
+  const m = new Map<string, LigneProduit>()
+  for (const p of reperes.panier) m.set(p.id, { cle: p.id, libelle: p.libelle, vandb: null, cases: new Map() })
+  const libres: LigneProduit[] = []
+  for (const c of cs) for (const r of derniersReleves(c)) {
+    const k = cleProduit(r)
+    let l = m.get(k)
+    if (!l) { l = { cle: k, libelle: r.produit, vandb: null, cases: new Map() }; m.set(k, l); libres.push(l) }
+    l.cases.set(c.id, r)
+  }
+  const l = [...m.values()].filter((x) => x.cases.size)
+  for (const x of l) x.vandb = dernierPrixVandB(analyse, x.cle)
+  const ordre = (x: LigneProduit) => (libres.includes(x) ? 1 : 0)
+  return l.sort((a, b) => ordre(a) - ordre(b) || (ordre(a) ? a.libelle.localeCompare(b.libelle, 'fr') : 0))
+}
+function PrixReleve({ r, jour, moinsCher }: { r: Releve; jour: string; moinsCher: boolean }) {
+  const vieux = aRefaire(r, jour), e = ecartReleve(r)
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', color: vieux ? 'text.secondary' : 'text.primary' }}>
+      <span style={{ fontWeight: moinsCher ? 700 : 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{libellePrix(r.prix)}</span>
+      <Typography component="span" variant="body2" sx={{ whiteSpace: 'nowrap', color: vieux || e === null ? 'text.secondary' : tonEcart(e) === 'rouge' ? 'error.main' : tonEcart(e) === 'orange' ? 'warning.dark' : 'success.dark', fontWeight: 600 }}>
+        {[e !== null ? libelleEcart(e) : '', r.promo ? 'promo' : '', vieux ? 'à refaire' : '', moinsCher ? 'le moins cher' : ''].filter(Boolean).join(' · ')}
+      </Typography>
+    </Box>
+  )
+}
+function RelevesPrix({ analyse, reperes, jour, lecture, surPC, ouvrir }: { analyse: Analyse; reperes: Reperes; jour: string; lecture: boolean; surPC: boolean; ouvrir: (c: Concurrent | null, r: Releve | null) => void }) {
+  const cs = ordreMenace(analyse.concurrents, jour).filter((c) => c.releves.length)
+  const lignes = lignesProduits(analyse, reperes, cs)
+  const anciens = cs.reduce((n, c) => n + derniersReleves(c).filter((r) => aRefaire(r, jour)).length, 0)
+  const releves = new Set(lignes.map((l) => l.cle))
+  const manquants = reperes.panier.filter((p) => !releves.has(p.id))
+  // Le moins cher d'une ligne, parmi les prix à jour (hors promotions) et celui de V and B
+  const moinsCher = (l: LigneProduit) => {
+    const prix = [...l.cases.values()].filter((r) => !r.promo && !aRefaire(r, jour)).map((r) => r.prix)
+    if (l.vandb !== null) prix.push(l.vandb)
+    return prix.length > 1 ? Math.min(...prix) : null
+  }
+  const caseReleve = (c: Concurrent, l: LigneProduit, min: number | null) => {
+    const r = l.cases.get(c.id)
+    if (!r) return <Typography component="span" color="text.secondary">—</Typography>
+    const contenu = <PrixReleve r={r} jour={jour} moinsCher={min !== null && !r.promo && !aRefaire(r, jour) && r.prix === min} />
+    return lecture ? contenu : <Button onClick={() => ouvrir(c, r)} aria-label={`Relevé ${l.libelle} chez ${c.nom}`} sx={{ minHeight: 48, color: 'inherit', textTransform: 'none', px: 1 }}>{contenu}</Button>
+  }
+  const prixVandB = (l: LigneProduit, min: number | null) => (l.vandb === null ? <Typography component="span" color="text.secondary">—</Typography> : (
+    <Box component="span" sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <span style={{ fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{libellePrix(l.vandb)}</span>
+      {min !== null && l.vandb === min && <Typography component="span" variant="body2" sx={{ color: 'success.dark', fontWeight: 600, whiteSpace: 'nowrap' }}>le moins cher</Typography>}
+    </Box>
+  ))
+  return (
+    <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 } }}>
+      <Titre action={!lecture && analyse.concurrents.length > 0 && <Button variant="outlined" startIcon={<SellOutlined />} onClick={() => ouvrir(null, null)} sx={{ minHeight: 48 }}>Ajouter un relevé</Button>}>Relevés de prix</Titre>
+      {!analyse.concurrents.length ? (
+        <Typography color="text.secondary">Les relevés de prix se font chez les concurrents suivis : commence par en ajouter un.</Typography>
+      ) : !lignes.length ? (
+        <Typography color="text.secondary">Aucun relevé pour le moment. Relève en priorité les produits du panier de référence du réseau.</Typography>
+      ) : (
+        <>
+          {anciens > 0 && <Box sx={{ mb: 1.5 }}><Pastille ton="orange">{`${anciens} relevé${anciens > 1 ? 's' : ''} de plus de 6 mois à refaire`}</Pastille></Box>}
+          {surPC ? (
+            <TableContainer>
+              <Table size="small" aria-label="Relevés de prix">
+                <TableHead><TableRow><TableCell>Produit</TableCell><TableCell align="right">V and B</TableCell>{cs.map((c) => <TableCell key={c.id} align="right">{c.nom}</TableCell>)}</TableRow></TableHead>
+                <TableBody>
+                  {lignes.map((l) => { const min = moinsCher(l); return (
+                    <TableRow key={l.cle} hover>
+                      <TableCell sx={{ fontWeight: 600 }}>{l.libelle}</TableCell>
+                      <TableCell align="right">{prixVandB(l, min)}</TableCell>
+                      {cs.map((c) => <TableCell key={c.id} align="right">{caseReleve(c, l, min)}</TableCell>)}
+                    </TableRow>
+                  ) })}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          ) : (
+            <Box component="ul" aria-label="Relevés de prix" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {lignes.map((l) => { const min = moinsCher(l); return (
+                <Box component="li" key={l.cle} sx={{ py: 1, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Typography sx={{ fontWeight: 600, flex: 1 }}>{l.libelle}</Typography><Typography variant="body2" color="text.secondary">V and B</Typography>{prixVandB(l, min)}</Box>
+                  {cs.filter((c) => l.cases.has(c.id)).map((c) => (
+                    <Box key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>{c.nom}</Typography>{caseReleve(c, l, min)}</Box>
+                  ))}
+                </Box>
+              ) })}
+            </Box>
+          )}
+          {manquants.length > 0 && <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>{`Panier de référence pas encore relevé : ${manquants.map((p) => p.libelle).join(', ')}.`}</Typography>}
+        </>
+      )}
+    </Paper>
+  )
+}
+
+const LIBRE = '__libre'
+const montant = (v: string) => { const n = Number(v.replace(/\s/g, '').replace(',', '.')); return v.trim() && Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n * 100) / 100 : null }
+const texteMontant = (n: number | null) => (n === null ? '' : String(n).replace('.', ','))
+function FenetreReleve({ analyse, reperes, c, r, par, jour, m, onFermer }: { analyse: Analyse; reperes: Reperes; c: Concurrent | null; r: Releve | null; par: string; jour: string; m: Magasin; onFermer: (msg?: string) => void }) {
+  const [concurrent, setConcurrent] = useState(c?.id ?? (analyse.concurrents.length === 1 ? analyse.concurrents[0].id : ''))
+  const [produit, setProduit] = useState(r ? (r.ref && reperes.panier.some((p) => p.id === r.ref) ? r.ref : LIBRE) : '')
+  const [libre, setLibre] = useState(r && !(r.ref && reperes.panier.some((p) => p.id === r.ref)) ? r.produit : '')
+  const [prix, setPrix] = useState(texteMontant(r?.prix ?? null))
+  const [prixVandB, setPrixVandB] = useState(texteMontant(r?.prixVandB ?? null))
+  const [le, setLe] = useState(r?.le ?? jour)
+  const [promo, setPromo] = useState(!!r?.promo)
+  const choisir = (v: string) => {
+    setProduit(v)
+    if (v !== LIBRE && !prixVandB.trim()) setPrixVandB(texteMontant(dernierPrixVandB(analyse, v)))
+  }
+  const libelle = produit === LIBRE ? libre.trim().slice(0, 120) : reperes.panier.find((p) => p.id === produit)?.libelle ?? ''
+  const p = montant(prix), pv = montant(prixVandB)
+  const e = p !== null && pv !== null ? ecartReleve({ prix: p, prixVandB: pv }) : null
+  const valide = !!concurrent && !!libelle && p !== null && (!prixVandB.trim() || pv !== null) && /^\d{4}-\d{2}-\d{2}$/.test(le) && le <= jour
+  const cible = analyse.concurrents.find((x) => x.id === concurrent)
+  const ecrire = (releves: (x: Concurrent) => Releve[]) => enregistrerConcurrence(m.nom, { ...analyse, concurrents: analyse.concurrents.map((x) => (x.id === concurrent ? { ...x, releves: releves(x) } : x)) })
+  const enregistrer = async () => {
+    const ligne: Releve = { id: r?.id ?? nouvelId(), ref: produit === LIBRE ? '' : produit, produit: libelle, prix: p!, prixVandB: pv, promo, le, par: r?.par || par }
+    await ecrire((x) => (r ? x.releves.map((y) => (y.id === r.id ? ligne : y)) : [...x.releves, ligne]))
+    return r ? 'Relevé enregistré.' : `Relevé ajouté chez ${cible?.nom ?? 'le concurrent'}.`
+  }
+  const supprimer = r ? async () => { await ecrire((x) => x.releves.filter((y) => y.id !== r.id)); return 'Relevé supprimé.' } : undefined
+  return (
+    <Fenetre titre={r ? `Relevé chez ${c?.nom ?? ''}` : 'Ajouter un relevé de prix'} ouvert onFermer={onFermer} valide={valide} enregistrer={enregistrer}
+      supprimer={supprimer} libelleSuppression={r ? `Supprimer le relevé « ${r.produit} » du ${r.le.split('-').reverse().join('/')} ?` : undefined}>
+      <TextField select label="Concurrent" value={concurrent} onChange={(x) => setConcurrent(x.target.value)} disabled={!!r} required>
+        {ordreMenace(analyse.concurrents, jour).map((x) => <MenuItem key={x.id} value={x.id} sx={{ minHeight: 48 }}>{x.nom}</MenuItem>)}
+      </TextField>
+      <TextField select label="Produit" value={produit} onChange={(x) => choisir(x.target.value)} required>
+        {reperes.panier.map((x) => <MenuItem key={x.id} value={x.id} sx={{ minHeight: 48 }}>{x.libelle}</MenuItem>)}
+        <MenuItem value={LIBRE} sx={{ minHeight: 48 }}>Autre produit</MenuItem>
+      </TextField>
+      {produit === LIBRE && <TextField label="Produit relevé (marque, format)" value={libre} onChange={(x) => setLibre(x.target.value)} required slotProps={{ htmlInput: { maxLength: 120 } }} />}
+      <TextField label={`Prix chez ${cible?.nom ?? 'le concurrent'} (€ TTC)`} value={prix} onChange={(x) => setPrix(x.target.value.replace(/[^\d,.]/g, ''))} required slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 9 } }} />
+      <TextField label="Prix V and B (€ TTC)" value={prixVandB} onChange={(x) => setPrixVandB(x.target.value.replace(/[^\d,.]/g, ''))} slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 9 } }}
+        helperText={e !== null ? `Écart : ${libelleEcart(e)} ${e < 0 ? '(moins cher que nous)' : e > 0 ? '(plus cher que nous)' : '(même prix)'}` : 'Sans lui, le relevé ne compte pas dans la comparaison'} />
+      <ChampDate label="Date du relevé" value={le} onChange={(x) => setLe(x.target.value)} slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: jour } }} />
+      <FormControlLabel control={<Switch checked={promo} onChange={(x) => setPromo(x.target.checked)} />} label="Prix promotionnel : affiché, mais hors de l’écart moyen" sx={{ minHeight: 48, ml: 0 }} />
     </Fenetre>
   )
 }

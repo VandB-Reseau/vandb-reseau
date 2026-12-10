@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **relevés de prix chez les concurrents** (équipe seule). Onglet Concurrence de la fiche : relevé par
+  concurrent (produit du panier ou libre, prix TTC chez lui et chez V and B, date, promotion), écart en %, indice prix du
+  concurrent (qui donne la note « prix » de la menace), synthèse produit × concurrent avec le moins cher en évidence,
+  relevés de plus de 6 mois grisés « à refaire ». Page Concurrence, vue « Prix » : écart moyen par enseigne et produits
+  du panier où V and B est le plus souvent plus cher. Panier de référence réglé par le Directeur (Repères). Fiche avant
+  visite : relevés à faire, avec la tâche à créer. Sans migration.
 - Sprint 22 : **recherche dans les actualités** de l'Accueil (équipe et franchisé). Champ en tête du fil sur PC, picto
   loupe sur téléphone ; mots-clés sans accents, sur tout l'historique (communications, campagnes, bonnes pratiques,
   comptes rendus), combinés au filtre par type ; nombre de publications trouvées et « Effacer la recherche ». Sans migration.
