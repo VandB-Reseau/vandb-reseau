@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -16,7 +16,7 @@ import type { Theme } from '@mui/material/styles'
 import CalculateOutlined from '@mui/icons-material/CalculateOutlined'
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined'
 import { useAuth } from '../auth/AuthContext'
-import { chargerSimulations, type SimulationGardee } from '../data/pilotage'
+import { chargerSimulations, retirerSimulation, type SimulationGardee } from '../data/pilotage'
 import { LISTE_SIMULATEURS } from '../lib/listeSimulateurs'
 import { ecartMontant as ecartBrut, moins, montant } from '../lib/format'
 import type { ParametresReseau } from '../moteur/types'
@@ -52,9 +52,16 @@ export function EvenementsGardes({ magasin, parametres: p }: { magasin: string; 
   })
   // Joseph (11/12/2026) : le simulateur s'ouvre dans l'onglet, sans quitter la fiche
   const simuler = () => setParams((x) => { const n = new URLSearchParams(x); n.set('vue', 'evenements'); n.set('partie', 'simuler'); n.set('sim', 'soiree'); return n })
-  const bouton = (g: SimulationGardee) => (peutSaisir || g.realise) && (
-    <Button startIcon={<FactCheckOutlined />} onClick={() => setOuvert(g)} aria-label={`${g.realise ? 'Bilan de' : 'Saisir le réalisé de'} ${g.nom}`} sx={{ minHeight: 48, whiteSpace: 'nowrap' }}>
-      {g.realise ? 'Bilan' : 'Saisir le réalisé'}
+  // Joseph (11/12/2026) : l'événement se rouvre d'un clic (détail de la simulation, réalisé) et se supprime
+  const rouvrir = (g: SimulationGardee) => setParams((x) => { const n = new URLSearchParams(x); n.set('vue', 'evenements'); n.set('partie', 'simuler'); n.set('sim', g.type); n.set('rouvrir', String(g.id)); return n })
+  // Comme la règle de la table : son auteur, ou le Directeur
+  const peutSupprimer = (g: SimulationGardee) => !!profil && !profil.apercu && (g.auteur === profil.id || profil.role === 'directeur')
+  const supprimer = async (g: SimulationGardee) => { await retirerSimulation(g.id); await recharger() }
+  const ouvrir = (g: SimulationGardee) => setOuvert(g)
+  const clic = (g: SimulationGardee) => ({ onClick: (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('button')) ouvrir(g) }, sx: { cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } } })
+  const bouton = (g: SimulationGardee) => (
+    <Button startIcon={<FactCheckOutlined />} onClick={() => ouvrir(g)} aria-label={`${g.realise || !peutSaisir ? 'Ouvrir' : 'Saisir le réalisé de'} ${g.nom}`} sx={{ minHeight: 48, whiteSpace: 'nowrap' }}>
+      {g.realise || !peutSaisir ? 'Ouvrir' : 'Saisir le réalisé'}
     </Button>
   )
   const res = (v: number | null | undefined) => (v === null || v === undefined ? '–' : montant(v))
@@ -66,10 +73,11 @@ export function EvenementsGardes({ magasin, parametres: p }: { magasin: string; 
   return (
     <Stack spacing={2} component="section" aria-label="Événements du magasin">
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <Typography variant="h2" sx={{ flex: '1 1 auto' }}>Événements</Typography>
+        <Typography variant="h2" sx={{ flex: '1 1 auto' }}>Marché extérieur</Typography>
         {peutSaisir && lignes.length > 0 && <Button variant="outlined" startIcon={<CalculateOutlined />} onClick={simuler} sx={{ minHeight: 48 }}>Simuler un événement</Button>}
       </Box>
-      {ouvert && <PanneauBilan simulation={ouvert} toutes={gardees} parametres={p} peutSaisir={peutSaisir} fermer={() => setOuvert(null)} enregistre={async () => { await recharger() }} />}
+      {ouvert && <PanneauBilan simulation={ouvert} toutes={gardees} parametres={p} peutSaisir={peutSaisir} fermer={() => setOuvert(null)} enregistre={async () => { await recharger() }}
+        rouvrir={() => rouvrir(ouvert)} supprimer={peutSupprimer(ouvert) ? () => supprimer(ouvert) : undefined} />}
       {lignes.length === 0 ? (
         <EtatVide titre="Aucun événement pour l’instant" texte="Une soirée, un contrat extérieur, un gros marché ou une ouverture un dimanche, simulés puis gardés, se suivent ici : prévu, réalisé, charges et an passé."
           action={peutSaisir ? <Button variant="contained" startIcon={<CalculateOutlined />} onClick={simuler} sx={{ minHeight: 48 }}>Simuler un événement</Button> : undefined} />
@@ -77,7 +85,7 @@ export function EvenementsGardes({ magasin, parametres: p }: { magasin: string; 
         <Card sx={{ borderRadius: '12px' }}>
           <Box component="ul" aria-label="Liste des événements" sx={{ listStyle: 'none', m: 0, p: 0 }}>
             {lignes.map(({ g, prevu, reel, resume }, i) => (
-              <Box component="li" key={g.id} sx={{ px: 2, py: 1.5, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
+              <Box component="li" key={g.id} onClick={clic(g).onClick} sx={{ ...clic(g).sx, px: 2, py: 1.5, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
                 <Typography sx={{ fontWeight: 700 }}>{nomDe(g)} · {editionDe(g)}</Typography>
                 <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>{titreDe(g)} · prévu {res(prevu?.resultat)}{reel ? ` · réalisé ${montant(reel.resultat)}` : ''}</Typography>
                 {resume && <Typography sx={{ fontSize: '0.875rem', mt: 0.5, fontWeight: 600 }}>{resume}</Typography>}
@@ -105,7 +113,7 @@ export function EvenementsGardes({ magasin, parametres: p }: { magasin: string; 
               {lignes.map(({ g, prevu, reel, pr, resume }) => {
                 const ecart = prevu && reel ? reel.resultat - prevu.resultat : null
                 return (
-                  <TableRow key={g.id}>
+                  <TableRow key={g.id} {...clic(g)}>
                     <TableCell sx={{ '&&': { whiteSpace: 'normal' }, minWidth: 220 }}>
                       <Typography sx={{ fontWeight: 700, fontSize: '0.875rem' }}>{nomDe(g)}</Typography>
                       {resume && <Typography color="text.secondary" sx={{ fontSize: '0.8125rem' }}>{resume}</Typography>}

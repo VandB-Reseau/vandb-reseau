@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **rouvrir et supprimer un événement**. Un clic sur un événement l'ouvre avec le détail de sa simulation
+  (résumé, chiffres clés, « Voir dans le simulateur ») puis le réalisé ; « Supprimer » avec confirmation (auteur ou
+  Directeur). Onglets renommés : « Événements » devient « Marché extérieur », « Marché extérieur » devient
+  « Prospection » (fiche et menu). Sans migration.
 - Sprint 22 : **toutes les notifications dans les process**. Réglages › Utilisateurs › Process gagne une carte
   « Notifications » : une ligne par événement de la cloche, avec les rôles prévenus (tâche en retard, comptes rendus de
   visite et d'échange, visite en retard, nine box mise à jour, alerte du budget, alerte du carnet, commentaire sur un

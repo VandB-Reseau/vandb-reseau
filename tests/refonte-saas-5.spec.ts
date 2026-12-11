@@ -154,7 +154,7 @@ test('51A : dix entrées dans le menu, Équipe et Paramètres au menu du compte,
   const nav = page.getByRole('navigation', { name: 'Navigation principale' })
   // 29/11/2026 : Siège et Réglages repliés, ouverts d'un clic
   for (const r of [/^Siège/, /^Réglages/]) await nav.getByRole('button', { name: r }).click()
-  await expect(nav.getByRole('button')).toHaveText(['Accueil', 'Tâches', 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Déploiements', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Marché extérieur', 'Concurrence', 'Siège', 'Animation', 'Demandes', 'Réglages', 'Équipe', 'Paramètres', 'Utilisateurs'].map((t) => new RegExp(`^(\\d+)?${t}`)))
+  await expect(nav.getByRole('button')).toHaveText(['Accueil', 'Tâches', 'Agenda', 'Magasins', 'Santé du parc', 'Visites', 'Carnet', 'Déploiements', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Prospection', 'Concurrence', 'Siège', 'Animation', 'Demandes', 'Réglages', 'Équipe', 'Paramètres', 'Utilisateurs'].map((t) => new RegExp(`^(\\d+)?${t}`)))
   // 309 (18/11/2026) : Paramètres revient dans le menu latéral
   await nav.getByRole('button', { name: 'Paramètres', exact: true }).click()
   await expect(page).toHaveURL(/#\/parametres\/reglages/)
@@ -190,7 +190,7 @@ test('56A : la barre du franchisé sur téléphone, Accueil, Magasin, Tâches et
   const barre = page.getByRole('navigation', { name: 'Navigation principale' })
   await expect(barre.getByRole('button')).toHaveCount(4)
   await barre.getByRole('button', { name: 'Plus' }).click()
-  for (const m of ['Mon budget', 'Simulateurs', 'Marché extérieur', 'Mes demandes', 'Bonnes pratiques']) await expect(page.getByRole('menuitem', { name: m })).toBeVisible()
+  for (const m of ['Mon budget', 'Simulateurs', 'Prospection', 'Mes demandes', 'Bonnes pratiques']) await expect(page.getByRole('menuitem', { name: m })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Bonnes pratiques' }).click()
   await expect(page).toHaveURL(/#\/infos/)
   await lisible(page, isMobile)

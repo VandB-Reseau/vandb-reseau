@@ -54,7 +54,7 @@ for (const largeur of [375, 430]) {
     await seConnecter(page)
     await page.goto('./#/magasins/Lyon%20Test')
     const onglets = page.getByRole('tablist', { name: 'Rubriques de Lyon Test' })
-    await expect(onglets.getByRole('tab')).toHaveText(['Vue d’ensemble', /^Carnet/, 'Tâches', 'Chiffres', 'Budget', 'Événements', 'Marché extérieur', 'Concurrence', 'Nine box', 'Équipements', 'Historique'])
+    await expect(onglets.getByRole('tab')).toHaveText(['Vue d’ensemble', /^Carnet/, 'Tâches', 'Chiffres', 'Budget', 'Marché extérieur', 'Prospection', 'Concurrence', 'Nine box', 'Équipements', 'Historique'])
     expect(await largeurTenue(page)).toBe(true)
     for (const t of await onglets.getByRole('tab').all()) {
       const b = (await t.boundingBox())!
@@ -69,7 +69,7 @@ for (const largeur of [375, 430]) {
     await onglets.getByRole('tab', { name: 'Historique' }).click()
     await expect(page).toHaveURL(/vue=activite/)
     expect(await largeurTenue(page)).toBe(true)
-    await onglets.getByRole('tab', { name: 'Marché extérieur' }).click()
+    await onglets.getByRole('tab', { name: 'Prospection' }).click()
     await expect(page).toHaveURL(/vue=exterieur/)
   })
 }

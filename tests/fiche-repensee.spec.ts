@@ -84,7 +84,7 @@ test('203 : après réouverture sur le dernier onglet, les autres onglets resten
   await seConnecter(page)
   const onglets = page.getByRole('tablist', { name: /^Rubriques de/ })
   await page.goto('./#/magasins/Lyon%20Test?vue=evenements')
-  await expect(onglets.getByRole('tab', { name: 'Événements', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(onglets.getByRole('tab', { name: 'Marché extérieur', exact: true })).toHaveAttribute('aria-selected', 'true')
   await page.goto('./#/magasins/Brest%20Test')
   await expect(page).toHaveURL(/vue=evenements/)
   for (const [nom, vue] of [['Vue d’ensemble', null], ['Historique', 'activite'], ['Chiffres', 'chiffres'], ['Budget', 'budget']] as const) {
@@ -92,6 +92,6 @@ test('203 : après réouverture sur le dernier onglet, les autres onglets resten
     await expect(onglets.getByRole('tab', { name: nom, exact: true })).toHaveAttribute('aria-selected', 'true')
     if (vue) await expect(page).toHaveURL(new RegExp(`vue=${vue}`))
     else await expect(page).not.toHaveURL(/vue=/)
-    await expect(onglets.getByRole('tab', { name: 'Événements', exact: true })).toHaveAttribute('aria-selected', 'false')
+    await expect(onglets.getByRole('tab', { name: 'Marché extérieur', exact: true })).toHaveAttribute('aria-selected', 'false')
   }
 })

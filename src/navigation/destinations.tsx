@@ -91,7 +91,7 @@ export const budgetPrevisionnel: Destination = { chemin: '/budgets', libelle: 'B
 // Simulateurs de l'équipe (choix 157, Joseph 14/11/2026) : un magasin ou plusieurs, juste sous le Budget prévisionnel
 export const simulateursEquipe: Destination = { chemin: '/simulateurs', libelle: 'Simulateurs', court: 'Simuler', description: 'Simuler pour un magasin, ou un levier sur plusieurs magasins', icone: <CalculateOutlined />, iconeActive: <Calculate />, sprint: 'Choix 157' }
 // Marché extérieur (Joseph, 16/11/2026) : le plan d'action d'un magasin, aussi depuis le menu, comme les Simulateurs
-export const marcheExterieur: Destination = { chemin: '/marche-exterieur', libelle: 'Marché extérieur', court: 'Extérieur', description: 'Repérer les entreprises et prescripteurs autour d’un magasin, bâtir son plan d’action', icone: <HandshakeOutlined />, iconeActive: <Handshake />, sprint: 'Marché extérieur' }
+export const marcheExterieur: Destination = { chemin: '/marche-exterieur', libelle: 'Prospection', court: 'Prospection', description: 'Repérer les entreprises et prescripteurs autour d’un magasin, bâtir son plan d’action', icone: <HandshakeOutlined />, iconeActive: <Handshake />, sprint: 'Marché extérieur' }
 // Pilotage (Joseph, 17/11/2026, propositions 286 à 292) : rapports, graphes et tableaux croisés sur tous les sujets
 export const pilotageRapports: Destination = { chemin: '/pilotage', libelle: 'Pilotage', court: 'Pilotage', description: 'Rapports, graphes et tableaux croisés sur tous les indicateurs', icone: <InsightsOutlined />, iconeActive: <Insights />, sprint: 'Pilotage' }
 // Concurrence (Joseph, 08/12/2026) : magasins exposés, enseignes concurrentes, repères des estimations de CA

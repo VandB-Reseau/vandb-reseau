@@ -23,7 +23,7 @@ const bouton = { sx: { width: 48, height: 48 } }
 export function PageMarcheExterieur() {
   return (
     <Box>
-      <PageHeader titre="Marché extérieur" />
+      <PageHeader titre="Prospection" />
       <AvecReseau>{(reseau) => <Contenu reseau={reseau} />}</AvecReseau>
     </Box>
   )

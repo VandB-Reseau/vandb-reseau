@@ -688,9 +688,9 @@ const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'budget', libelle: 'Budget', icone: <RequestQuoteOutlined /> },
   // Joseph (11/12/2026) : plus d'onglet Simulateurs, doublon de la page Simulateurs du menu
   // Joseph (11/12/2026) : les événements gardés depuis les simulateurs, prévu, réalisé et charges
-  { vue: 'evenements', libelle: 'Événements', icone: <CelebrationOutlined /> },
+  { vue: 'evenements', libelle: 'Marché extérieur', icone: <CelebrationOutlined /> },
   // Joseph (16/11/2026) : le franchisé bâtit lui aussi son plan marché extérieur
-  { vue: 'exterieur', libelle: 'Marché extérieur', icone: <HandshakeOutlined /> },
+  { vue: 'exterieur', libelle: 'Prospection', icone: <HandshakeOutlined /> },
   // Joseph (18/11/2026) : comme la fiche de l'équipe, les équipements ont leur onglet avant l'Historique
   { vue: 'equipements', libelle: 'Équipements', icone: <HandymanOutlined /> },
   { vue: 'historique', libelle: 'Historique', icone: <EventNoteOutlined /> },
@@ -876,7 +876,7 @@ function ProfilFranchise({ reseau, m, message, retour, exterieur, infos }: { res
       telephone={coach?.telephone} libelleAppel="Coach"
       actions={<>
         {/* Téléphone : le marché extérieur s'ouvre d'ici, Budget et Simuler restent dans la barre (Joseph, 16/11/2026) */}
-        {exterieur && <Tooltip title="Marché extérieur"><IconButton onClick={exterieur} aria-label="Marché extérieur" sx={rond}><HandshakeOutlined /></IconButton></Tooltip>}
+        {exterieur && <Tooltip title="Prospection"><IconButton onClick={exterieur} aria-label="Prospection" sx={rond}><HandshakeOutlined /></IconButton></Tooltip>}
         <Tooltip title="Message"><IconButton onClick={message} aria-label="Écrire un message" sx={rond}><ChatBubbleOutlineOutlined /></IconButton></Tooltip>
         <Tooltip title="Infos du magasin"><IconButton onClick={infos} aria-label="Infos du magasin" sx={rond}><InfoOutlined /></IconButton></Tooltip>
       </>} />

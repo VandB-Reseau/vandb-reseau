@@ -707,6 +707,22 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   const enPDF = () => { document.body.classList.add('simulation-seule'); window.print() }
   const recharger = () => chargerSimulations(magasin).then(setGardees).catch(() => setGardees(null))
   useEffect(() => { void recharger() }, [magasin]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Saisies d'une simulation gardée reprises dans son simulateur
+  const reprendre = (g: SimulationGardee) => {
+    // Simulation gardée avant le choix du coût horaire : son montant saisi reste en montant libre
+    const d = g.donnees as Record<string, unknown>
+    const donnees = 'coutHoraire' in d && !('modeHeure' in d) ? { ...d, modeHeure: 'libre' } : d
+    setEtats((e) => ({ ...e, [g.type]: fusionner(e[g.type], donnees) }))
+    toucher(g.type)
+  }
+  // Joseph (11/12/2026) : un événement rouvert depuis l'onglet Événements arrive chargé dans son simulateur (« rouvrir »)
+  const aRouvrir = Number(params.get('rouvrir')) || null
+  useEffect(() => {
+    if (!aRouvrir || !gardees) return
+    const g = gardees.find((x) => x.id === aRouvrir)
+    if (g) reprendre(g)
+    setParams((x) => { const n = new URLSearchParams(x); n.delete('rouvrir'); if (g) n.set('sim', g.type); return n }, { replace: true })
+  }, [aRouvrir, gardees]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setNom(''); setMessage(null) }, [choisi])
   const s = parametresSimulateurs(p)
   const simulateur = SIMULATEURS.find((x) => x.cle === choisi)!
@@ -2909,11 +2925,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     finally { setOccupe(false) }
   }
   const rouvrir = (g: SimulationGardee) => {
-    // Simulation gardée avant le choix du coût horaire : son montant saisi reste en montant libre
-    const d = g.donnees as Record<string, unknown>
-    const donnees = 'coutHoraire' in d && !('modeHeure' in d) ? { ...d, modeHeure: 'libre' } : d
-    setEtats((e) => ({ ...e, [g.type]: fusionner(e[g.type], donnees) }))
-    toucher(g.type)
+    reprendre(g)
     choisir(g.type)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -3079,7 +3091,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                     <Button startIcon={<ReplayOutlined />} onClick={() => rouvrir(g)} sx={{ minHeight: 48 }}>Rouvrir</Button>
                     {/* Joseph (11/12/2026) : un événement gardé se suit dans l'onglet Événements de la fiche */}
                     {TYPES_EVENEMENT.has(g.type) && g.bilanPossible && (
-                      <Button component={RouterLink} to={`${lienFiche(magasin)}?vue=evenements`} startIcon={<FactCheckOutlined />} aria-label={`Suivre ${g.nom} dans les événements`} sx={{ minHeight: 48 }}>Événements</Button>
+                      <Button component={RouterLink} to={`${lienFiche(magasin)}?vue=evenements`} startIcon={<FactCheckOutlined />} aria-label={`Suivre ${g.nom} dans le marché extérieur`} sx={{ minHeight: 48 }}>Marché extérieur</Button>
                     )}
                     {peutCopier && <Button startIcon={<ContentCopyOutlined />} onClick={() => { setCopie(g); setCible(null) }} aria-label={`Copier ${g.nom} vers un autre magasin`} sx={{ minHeight: 48 }}>Copier vers…</Button>}
                     {(g.auteur === profil?.id || profil?.role === 'directeur') && !profil?.apercu && (

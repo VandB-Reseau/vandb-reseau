@@ -80,7 +80,7 @@ test('réalisé saisi après l’événement : comparé au prévu et à l’édi
   expect(patch.corps).toEqual({ evenement: 'Fête de la bière', edition: 2026, realise: { ca: 1800, tauxMarge: 0.55, couts: 620, note: 'Pluie à 21 h, moins de monde' } })
   const ligne = ligneDe(page, isMobile, 'Réalisé 2026')
   await expect(ligne).toContainText(/Réalisé 2026 : résultat 316\s€, −\s?324\s€ par rapport au prévu · 2025 : 455\s€/)
-  await expect(ligne.getByRole('button', { name: 'Bilan de Fête de la bière 2026' })).toBeVisible()
+  await expect(ligne.getByRole('button', { name: 'Ouvrir Fête de la bière 2026' })).toBeVisible()
 })
 
 test('simulation gardée avant le bilan : le prévu se reprend à la main', async ({ page }) => {
@@ -106,7 +106,7 @@ test('simulation gardée avant le bilan : le prévu se reprend à la main', asyn
 test('garder un événement relève son prévu ; avant la mise à jour 0056, pas de bilan', async ({ page }) => {
   const ecritures = await connecter(page, { simulations: [edition2026], sansBilan: true }, 'vue=chiffres&partie=simulateurs&sim=soiree')
   await expect(liste(page)).toContainText('Fête de la bière 2026')
-  await expect(page.getByRole('link', { name: /dans les événements/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /dans le marché extérieur/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Garder', exact: true }).click()
   await expect(page.getByText('Simulation gardée.')).toBeVisible()
   const ecrite = ecritures.find((e) => e.table === 'simulations' && e.methode === 'POST')!.corps as { donnees: { _prevu: Record<string, number> } }
@@ -163,8 +163,8 @@ test('charges de l’événement ligne à ligne : prévu, réalisé, heures de l
 
 test('simulations gardées : un événement mène à l’onglet Événements', async ({ page }) => {
   await connecter(page, { simulations: [detaillee, embauche] }, 'vue=chiffres&partie=simulateurs&sim=soiree')
-  await expect(liste(page).getByRole('link', { name: 'Suivre Vendeur d’été dans les événements' })).toHaveCount(0)
-  await liste(page).getByRole('link', { name: 'Suivre Soirée Beaujolais dans les événements' }).click()
+  await expect(liste(page).getByRole('link', { name: 'Suivre Vendeur d’été dans le marché extérieur' })).toHaveCount(0)
+  await liste(page).getByRole('link', { name: 'Suivre Soirée Beaujolais dans le marché extérieur' }).click()
   await expect(evenements(page)).toContainText('Soirée Beaujolais')
 })
 
@@ -174,8 +174,47 @@ test('aucun événement gardé : l’onglet propose d’en simuler un', async ({
   await page.getByRole('button', { name: 'Simuler un événement' }).click()
   // Joseph (11/12/2026) : le simulateur s'ouvre dans l'onglet, la fiche reste ouverte ; un bouton ramène à la liste
   await expect(page).toHaveURL(/magasins\/.+vue=evenements&partie=simuler&sim=soiree/)
-  await expect(page.getByRole('tab', { name: 'Événements', selected: true })).toHaveCount(1)
+  await expect(page.getByRole('tab', { name: 'Marché extérieur', selected: true })).toHaveCount(1)
   await expect(liste(page)).toBeVisible()
   await page.getByRole('button', { name: 'Retour aux événements' }).click()
   await expect(page.getByText('Aucun événement pour l’instant')).toBeVisible()
+})
+
+// Joseph (11/12/2026) : un clic sur l'événement le rouvre (détail de la simulation, réalisé), et il se supprime
+test('un événement se rouvre d’un clic : détail de la simulation, puis le simulateur', async ({ page, isMobile }) => {
+  const avecIndicateurs = { ...edition2026, donnees: { ...edition2026.donnees, _indicateurs: [{ libelle: 'Gain de la soirée', valeur: '640 €' }, { libelle: 'Couverts à atteindre', valeur: '80' }] } }
+  await connecter(page, { simulations: [avecIndicateurs] })
+  await expect(page.getByRole('heading', { name: 'Marché extérieur', level: 2 })).toBeVisible()
+  await ligneDe(page, isMobile, 'Fête de la bière').getByText(/Fête de la bière/).first().click()
+  const panneau = page.getByRole('dialog', { name: /Bilan/ })
+  const simulation = panneau.getByRole('region', { name: 'La simulation' })
+  await expect(simulation).toContainText('Gardée par Paul MULTI le 10/04/2026')
+  await expect(simulation).toContainText('Gain de 640 €.')
+  await expect(simulation).toContainText(/Couverts à atteindre\s*80/)
+  // Pas son auteur ni Directeur : pas de suppression
+  await expect(panneau.getByRole('button', { name: 'Supprimer' })).toHaveCount(0)
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+  await simulation.getByRole('button', { name: 'Voir dans le simulateur' }).click()
+  await expect(page).toHaveURL(/vue=evenements&partie=simuler&sim=soiree$/)
+  await expect(page.getByLabel('Nom de l’événement')).toHaveValue('Fête de la bière')
+})
+
+test('supprimer un événement : confirmation, puis il disparaît', async ({ page, isMobile }) => {
+  const mien = { ...edition2026, auteur: '00000000-0000-0000-0000-000000000001' }
+  const ecritures = await connecter(page, { simulations: [mien, edition2025] })
+  await page.getByRole('button', { name: 'Saisir le réalisé de Fête de la bière 2026' }).click()
+  const panneau = page.getByRole('dialog', { name: /Bilan/ })
+  await panneau.getByRole('button', { name: 'Supprimer' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Supprimer cet événement ?' })
+  await expect(confirmation).toContainText('« Fête de la bière 2026 » disparaît du magasin')
+  await confirmation.getByRole('button', { name: 'Garder' }).click()
+  await expect(confirmation).toHaveCount(0)
+  expect(ecritures.filter((e) => e.methode === 'DELETE')).toEqual([])
+  await panneau.getByRole('button', { name: 'Supprimer' }).click()
+  await confirmation.getByRole('button', { name: 'Supprimer' }).click()
+  await expect(panneau).toHaveCount(0)
+  expect(ecritures.filter((e) => e.table === 'simulations' && e.methode === 'DELETE')).toHaveLength(1)
+  await expect(ligneDe(page, isMobile, 'Fête de la bière 2026')).toHaveCount(0)
+  await expect(evenements(page)).toContainText('Fête de la bière')
 })
