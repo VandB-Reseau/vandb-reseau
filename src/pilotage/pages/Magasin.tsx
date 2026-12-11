@@ -137,7 +137,7 @@ type Message = { gravite: 'success' | 'error' | 'warning'; texte: string; detail
 // sante : santé, leviers et chiffres du réseau, fournis par la fiche, affichés dans la puce « Santé et leviers »
 // Joseph (14/11/2026) : mode « simulateurs », onglet Simulateurs de la fiche, au même niveau que Chiffres et Budget
 export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }: { nom: string; mode?: 'chiffres' | 'budget' | 'simulateurs' | 'evenements'; sante?: ReactNode; santeLibelle?: string }) {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const partieUrl = params.get('partie') ?? undefined
   const location = useLocation()
   const navigate = useNavigate()
@@ -171,7 +171,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
   const voulu = partieUrl ?? etatLien?.onglet ?? defaut
   const onglet = mode === 'simulateurs' ? 'simulateurs' : partieConnue(voulu) && voulu !== 'simulateurs' && (voulu !== 'sante' || !!sante) ? partieDe(voulu) : defaut
   useEffect(() => {
-    if (mode === 'evenements' || partieUrl === onglet) return
+    if (mode === 'evenements' || mode === 'simulateurs' || partieUrl === onglet) return
     const { onglet: _o, ...reste } = etatLien ?? {}
     navigate(lienMagasin(nom, onglet), { replace: true, state: { ...reste, section: sectionDe(voulu) ?? undefined } })
   }, [partieUrl, onglet, nom]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -243,8 +243,6 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
   const { d } = donnees
   // Lot 38 : un budget validé se calcule avec les paramètres réseau du jour de sa validation
   const parametres = parametresDuBudget(ligne, donnees.parametres)
-  // Joseph (11/12/2026) : les événements gardés depuis les simulateurs ont leur onglet dans la fiche
-  if (mode === 'evenements') return <EvenementsGardes key={ligne.magasin} magasin={ligne.magasin} parametres={parametres} />
   const resolu = hypothesesDe(ligne, d, brouillon)
   const b = resolu ? calculerBudget(resolu.hypotheses, parametres) : null
   const modifie = JSON.stringify(brouillon) !== JSON.stringify(ligne.ajustements)
@@ -304,6 +302,21 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
     if (!h) throw new Error('budget')
     await enregistrerAjustements(ligne.magasin, annee, c, h.hypotheses)
     recharger()
+  }
+
+  // Joseph (11/12/2026) : les événements gardés depuis les simulateurs ont leur onglet dans la fiche ; « Simuler un
+  // événement » y ouvre le simulateur sans quitter la fiche (partie « simuler »), un bouton ramène à la liste
+  if (mode === 'evenements') {
+    if (partieUrl !== 'simuler') return <EvenementsGardes key={ligne.magasin} magasin={ligne.magasin} parametres={parametres} />
+    const versListe = () => setParams((x) => { const n = new URLSearchParams(x); n.delete('partie'); n.delete('sim'); return n })
+    return (
+      <Stack spacing={2}>
+        <Box><Button startIcon={<ArrowBack />} onClick={versListe} className="pas-a-l-impression" sx={{ minHeight: 48 }}>Retour aux événements</Button></Box>
+        <Simulateurs key={`simulateurs-${ligne.magasin}`} magasin={ligne.magasin} budget={b} hypotheses={resolu?.hypotheses ?? null} parametres={parametres}
+          depart={departDe(ligne.ajustements)} peutGarder={!!profil && profil.role !== 'aucun' && !profil.apercu}
+          budgetValide={ligne.statut === 'valide'} mettreAuBudget={peutAjuster && resolu ? mettreAuBudget : null} />
+      </Stack>
+    )
   }
 
   // Export du budget tel qu'à l'écran, ajustements en cours compris

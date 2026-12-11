@@ -18,6 +18,7 @@ import RemoveOutlined from '@mui/icons-material/RemoveOutlined'
 import { Section } from './Section'
 import { useReseau } from '../data/ReseauContext'
 import { horsLigne } from '../lib/horsLigne'
+import { lienSimulateurs } from '../lib/format'
 import { Fenetre } from './EditionEquipe'
 import { useAuth } from '../auth/AuthContext'
 import { useApercu } from '../auth/Apercu'
@@ -115,7 +116,7 @@ export function SectionEquipements({ reseau, m, signaler }: { reseau: Reseau; m:
       )}
       {tireuses !== null && (
         <Box>
-          <Button component={RouterLink} to={`/magasins/${encodeURIComponent(m.nom)}?vue=simulateurs&partie=simulateurs&sim=tireuses`} sx={{ minHeight: 48, mt: 1 }}>
+          <Button component={RouterLink} to={lienSimulateurs(m.nom, 'tireuses')} sx={{ minHeight: 48, mt: 1 }}>
             {`Simuler le parc de ${tireuses} tireuse${tireuses > 1 ? 's' : ''}`}
           </Button>
         </Box>

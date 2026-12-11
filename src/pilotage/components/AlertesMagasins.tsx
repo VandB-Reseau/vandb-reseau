@@ -18,6 +18,7 @@ import PeopleOutlineOutlined from '@mui/icons-material/PeopleOutlineOutlined'
 import ShoppingBasketOutlined from '@mui/icons-material/ShoppingBasketOutlined'
 import { chargerActions, type Action } from '../data/pilotage'
 import { useChargement } from '../data/useChargement'
+import { lienSimulateurs } from '../../lib/format'
 import { ecartPts, ecartTaux, lienMagasin, montant, MOIS_LONGS, panier as prixPanier, taux } from '../lib/format'
 import { universLibelle } from '../moteur/types'
 import { TYPES_ALERTE, type Alerte, type TypeAlerte } from '../moteur/alertes'
@@ -52,7 +53,7 @@ const PREMIERES = 6
 // Panier : 1 article à 12 € TTC vendu à 1 client sur N rattrape la baisse ; marge : les points perdus ; CA et tickets : le
 // meilleur levier ; trésorerie : le coup dur. Le réel en retard n'a pas de simulateur.
 export function lienSimulateur(a: Alerte): string | null {
-  const sim = (cle: string, pre?: object) => `/magasins/${encodeURIComponent(a.magasin)}?vue=simulateurs&partie=simulateurs&sim=${cle}${pre ? `&pre=${encodeURIComponent(JSON.stringify(pre))}` : ''}`
+  const sim = (cle: string, pre?: object) => lienSimulateurs(a.magasin, cle, pre ? JSON.stringify(pre) : null)
   switch (a.type) {
     case 'panier': {
       const manque = a.panier / (1 + a.ecart) - a.panier

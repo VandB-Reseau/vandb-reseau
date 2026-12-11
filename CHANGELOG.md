@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **plus d'onglet Simulateurs dans la fiche magasin** (doublon de la page Simulateurs du menu). Les liens
+  vers un simulateur (alertes, marché extérieur, équipements, recherche, anciennes adresses) ouvrent la page Simulateurs
+  sur le magasin ; le franchisé a sa propre page Simulateurs (choix du magasin s'il en a plusieurs). Dans l'onglet
+  Événements, « Simuler un événement » ouvre le simulateur sans quitter la fiche, avec « Retour aux événements ».
+  Sans migration.
 - Sprint 22 : **événements de la fiche et charges du réalisé**. Nouvel onglet « Événements » de la fiche magasin (équipe
   et franchisé) : les simulations d'événement gardées (soirée, contrat extérieur, prix du fût, dimanche ou férié) par
   édition, résultat prévu, réalisé, écart et édition précédente ; les simulations gardées y renvoient. Bilan : charges

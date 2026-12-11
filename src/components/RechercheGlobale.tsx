@@ -13,7 +13,7 @@ import PersonOutline from '@mui/icons-material/PersonOutlineOutlined'
 import SupervisorAccountOutlined from '@mui/icons-material/SupervisorAccountOutlined'
 import { useReseau } from '../data/ReseauContext'
 import { normaliser } from '../data/filtres'
-import { lienCoach, lienDirecteur, lienFiche, lienFranchise, lienRR } from '../lib/format'
+import { lienCoach, lienDirecteur, lienFiche, lienFranchise, lienRR, lienSimulateurs } from '../lib/format'
 import { franchises } from '../data/personnes'
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined'
@@ -48,7 +48,7 @@ const ACTIONS: { choix: Choix | 'message'; libelle: string; avecMagasin: string;
 
 // Geste et magasin tapés ensemble (Joseph, 29/11/2026, proposition 5 de la navigation) : « visite agde »,
 // « tache manosque », « carnet sete », « budget sete ». Le premier mot reconnu donne le geste, le reste cherche le magasin.
-type Geste = { mots: string[]; libelle: (m: string) => string; faire?: Choix | 'message'; vue?: string }
+type Geste = { mots: string[]; libelle: (m: string) => string; faire?: Choix | 'message'; vue?: string; lien?: (m: string) => string }
 const GESTES: Geste[] = [
   { mots: ['visite', 'visiter'], libelle: (m) => `Saisir une visite à ${m}`, faire: 'visite' },
   { mots: ['appel', 'appeler', 'telephone'], libelle: (m) => `Noter un appel à ${m}`, faire: 'appel' },
@@ -56,7 +56,7 @@ const GESTES: Geste[] = [
   { mots: ['carnet', 'note'], libelle: (m) => `Carnet de ${m}`, vue: 'carnet' },
   { mots: ['budget'], libelle: (m) => `Budget de ${m}`, vue: 'budget' },
   { mots: ['chiffres', 'ca'], libelle: (m) => `Chiffres de ${m}`, vue: 'chiffres' },
-  { mots: ['simuler', 'simulateur', 'simulateurs'], libelle: (m) => `Simuler pour ${m}`, vue: 'simulateurs&partie=simulateurs' },
+  { mots: ['simuler', 'simulateur', 'simulateurs'], libelle: (m) => `Simuler pour ${m}`, lien: (m) => lienSimulateurs(m) },
 ]
 // Un mot tapé désigne un geste s'il en est le début (trois lettres au moins, « ca » mis à part)
 const gesteDu = (mot: string) => GESTES.find((g) => g.mots.some((x) => x === mot || (mot.length >= 3 && x.startsWith(mot))))
@@ -134,7 +134,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
           const magasins = opts.filter((o) => o.type === 'Magasins' && normaliser(`${o.libelle} ${o.detail}`).includes(lu.reste))
             .sort((a, b) => Number(!normaliser(a.libelle).includes(lu.reste)) - Number(!normaliser(b.libelle).includes(lu.reste))).slice(0, 3)
           if (magasins.length) {
-            return magasins.map((m) => ({ type: 'Actions' as const, libelle: lu.geste.libelle(m.libelle), detail: m.detail, cible: lu.geste.vue ? `${lienFiche(m.libelle)}?vue=${lu.geste.vue}` : '',
+            return magasins.map((m) => ({ type: 'Actions' as const, libelle: lu.geste.libelle(m.libelle), detail: m.detail, cible: lu.geste.lien ? lu.geste.lien(m.libelle) : lu.geste.vue ? `${lienFiche(m.libelle)}?vue=${lu.geste.vue}` : '',
               cle: `g-${lu.geste.mots[0]}-${m.libelle}`, faire: lu.geste.faire ? { choix: lu.geste.faire, magasin: m.libelle } : undefined }))
           }
         }
@@ -150,7 +150,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
         const surMagasin: Resultat[] = avecActions && premier ? [...ACTIONS.filter((a) => a.avecMagasin)
           .map((a) => ({ type: 'Actions' as const, libelle: `${a.avecMagasin} ${premier.libelle}`, detail: '', cible: '', cle: `a-${a.choix}-${premier.libelle}`, faire: { choix: a.choix, magasin: premier.libelle } })),
           { type: 'Actions' as const, libelle: `Carnet de ${premier.libelle}`, detail: '', cible: `${lienFiche(premier.libelle)}?vue=carnet`, cle: `a-carnet-${premier.libelle}` },
-          { type: 'Actions' as const, libelle: `Simuler pour ${premier.libelle}`, detail: '', cible: `${lienFiche(premier.libelle)}?vue=simulateurs&partie=simulateurs`, cle: `a-simuler-${premier.libelle}` }] : []
+          { type: 'Actions' as const, libelle: `Simuler pour ${premier.libelle}`, detail: '', cible: lienSimulateurs(premier.libelle), cle: `a-simuler-${premier.libelle}` }] : []
         const messages: Resultat[] = []
         if (reseau && messagerie && t.length >= 3) {
           for (const x of [...messagerie.messages].reverse()) {

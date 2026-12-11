@@ -50,7 +50,8 @@ export function EvenementsGardes({ magasin, parametres: p }: { magasin: string; 
     const pr = precedenteDe(g, gardees ?? [], p)
     return { g, prevu, reel, pr, resume: resumeBilan(g, gardees ?? [], p) }
   })
-  const simuler = () => setParams((x) => { const n = new URLSearchParams(x); n.set('vue', 'simulateurs'); n.delete('partie'); n.set('sim', 'soiree'); return n })
+  // Joseph (11/12/2026) : le simulateur s'ouvre dans l'onglet, sans quitter la fiche
+  const simuler = () => setParams((x) => { const n = new URLSearchParams(x); n.set('vue', 'evenements'); n.set('partie', 'simuler'); n.set('sim', 'soiree'); return n })
   const bouton = (g: SimulationGardee) => (peutSaisir || g.realise) && (
     <Button startIcon={<FactCheckOutlined />} onClick={() => setOuvert(g)} aria-label={`${g.realise ? 'Bilan de' : 'Saisir le réalisé de'} ${g.nom}`} sx={{ minHeight: 48, whiteSpace: 'nowrap' }}>
       {g.realise ? 'Bilan' : 'Saisir le réalisé'}
