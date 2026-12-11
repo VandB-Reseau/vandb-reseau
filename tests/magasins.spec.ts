@@ -81,7 +81,7 @@ test('la recherche globale ouvre une fiche magasin ou une fiche Coach', async ({
   // Le champ est affiché d'emblée, sans bouton à toucher : dans la barre du haut sur téléphone, en tête du menu sur PC
   const champ = page.getByLabel('Recherche globale')
   await expect(champ).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Rechercher' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rechercher', exact: true })).toHaveCount(0)
   const zone = await champ.boundingBox()
   if (isMobile) {
     const bande = await page.locator('header').boundingBox()

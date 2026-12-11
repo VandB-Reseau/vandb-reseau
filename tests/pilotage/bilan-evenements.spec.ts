@@ -22,7 +22,7 @@ const ancienne: SimulationSimulee = { id: 5, store_name: NOM, type: 'exterieur',
 const embauche: SimulationSimulee = { id: 6, store_name: NOM, type: 'embauche', nom: 'Vendeur d’été', donnees: {}, resume: '', ...auteur, cree_le: '2026-03-01T08:00:00Z' }
 const franchise: OptionsSimulation = { acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: [NOM] } }
 
-async function connecter(page: Page, pilotage: OptionsPilotage) {
+async function connecter(page: Page, pilotage: OptionsPilotage, vue = 'vue=evenements') {
   await simulerSupabase(page, franchise)
   const ecritures = await simulerPilotage(page, { magasins, role: 'franchise', ...pilotage })
   await page.goto('./')
@@ -30,10 +30,13 @@ async function connecter(page: Page, pilotage: OptionsPilotage) {
   await page.getByLabel('Mot de passe').fill(COMPTE.motDePasse)
   await page.getByRole('button', { name: 'Se connecter' }).click()
   await page.getByRole('heading', { level: 1 }).first().waitFor()
-  await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=chiffres&partie=simulateurs&sim=soiree`)
+  await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?${vue}`)
   return ecritures
 }
 const liste = (page: Page) => page.getByRole('region', { name: 'Simulations gardées' })
+// Onglet Événements (Joseph, 11/12/2026) : tableau sur PC, lignes sur téléphone
+const evenements = (page: Page) => page.getByRole('region', { name: 'Événements du magasin' })
+const ligneDe = (page: Page, isMobile: boolean, texte: string) => evenements(page).getByRole(isMobile ? 'listitem' : 'row').filter({ hasText: texte })
 
 test.beforeEach(async ({ page }) => {
   const erreurs: string[] = []
@@ -46,10 +49,10 @@ test.afterEach(async ({ page }) => {
 
 test('réalisé saisi après l’événement : comparé au prévu et à l’édition de l’an passé', async ({ page, isMobile }) => {
   const ecritures = await connecter(page, { simulations: [edition2026, edition2025, embauche] })
-  await expect(liste(page)).toContainText('Fête de la bière 2026')
-  // Seuls les événements ont un bilan ; l'édition 2025 affiche son réalisé
-  await expect(liste(page).getByRole('listitem').filter({ hasText: 'Vendeur d’été' }).getByRole('button', { name: /réalisé|Bilan/ })).toHaveCount(0)
-  await expect(liste(page).getByRole('listitem').filter({ hasText: 'Fête de la bière en juin' })).toContainText(/Réalisé 2025 : résultat 455\s€/)
+  // Seuls les événements sont dans l'onglet ; l'édition 2025 affiche son réalisé
+  await expect(evenements(page)).toContainText('Fête de la bière')
+  await expect(evenements(page)).not.toContainText('Vendeur d’été')
+  await expect(ligneDe(page, isMobile, 'Réalisé 2025')).toContainText(/Réalisé 2025 : résultat 455\s€/)
   expect(await textesTropPetits(page)).toEqual([])
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 
@@ -75,7 +78,7 @@ test('réalisé saisi après l’événement : comparé au prévu et à l’édi
   await expect(panneau).toHaveCount(0)
   const patch = ecritures.find((e) => e.table === 'simulations' && e.methode === 'PATCH')!
   expect(patch.corps).toEqual({ evenement: 'Fête de la bière', edition: 2026, realise: { ca: 1800, tauxMarge: 0.55, couts: 620, note: 'Pluie à 21 h, moins de monde' } })
-  const ligne = liste(page).getByRole('listitem').filter({ hasText: 'Fête de la bière 2026' })
+  const ligne = ligneDe(page, isMobile, 'Réalisé 2026')
   await expect(ligne).toContainText(/Réalisé 2026 : résultat 316\s€, −\s?324\s€ par rapport au prévu · 2025 : 455\s€/)
   await expect(ligne.getByRole('button', { name: 'Bilan de Fête de la bière 2026' })).toBeVisible()
 })
@@ -101,9 +104,9 @@ test('simulation gardée avant le bilan : le prévu se reprend à la main', asyn
 })
 
 test('garder un événement relève son prévu ; avant la mise à jour 0056, pas de bilan', async ({ page }) => {
-  const ecritures = await connecter(page, { simulations: [edition2026], sansBilan: true })
+  const ecritures = await connecter(page, { simulations: [edition2026], sansBilan: true }, 'vue=chiffres&partie=simulateurs&sim=soiree')
   await expect(liste(page)).toContainText('Fête de la bière 2026')
-  await expect(page.getByRole('button', { name: /Saisir le réalisé/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /dans les événements/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Garder', exact: true }).click()
   await expect(page.getByText('Simulation gardée.')).toBeVisible()
   const ecrite = ecritures.find((e) => e.table === 'simulations' && e.methode === 'POST')!.corps as { donnees: { _prevu: Record<string, number> } }
@@ -111,4 +114,63 @@ test('garder un événement relève son prévu ; avant la mise à jour 0056, pas
   for (const k of ['ca', 'marge', 'couts', 'resultat']) expect(Number.isFinite(pv[k])).toBe(true)
   // Les coûts se déduisent pour retomber sur le résultat du simulateur : marge − 3 % du CA − coûts
   expect(pv.marge - pv.ca * 0.03 - pv.couts).toBeCloseTo(pv.resultat, 6)
+  // Charges ligne à ligne relevées (11/12/2026) : leur somme fait les coûts
+  const lignes = (pv as unknown as { lignes: { montant: number }[] }).lignes
+  expect(lignes.length).toBeGreaterThan(0)
+  expect(lignes.reduce((a, l) => a + l.montant, 0)).toBeCloseTo(pv.couts, 6)
+})
+
+// Charges ligne à ligne (Joseph, 11/12/2026) : prévu détaillé, réalisé saisi sur les mêmes lignes, heures de l'équipe
+// valorisées au coût d'une heure du prévu, redevance et publicité en ligne, plus gros dépassement
+const detaillee: SimulationSimulee = {
+  id: 7, store_name: NOM, type: 'soiree', nom: 'Soirée Beaujolais', resume: 'Gain de 390 €.', ...auteur, cree_le: '2026-09-01T08:00:00Z', evenement: 'Soirée Beaujolais', edition: 2026,
+  // CA 2 000, marge 1 200, redevance 60, charges 750 (sécurité 300, location 150, équipe 300 pour 12 h) → 390 €
+  donnees: { nom: 'Soirée Beaujolais', mois: 11, _prevu: { ca: 2000, marge: 1200, couts: 750, resultat: 390, lignes: [
+    { cle: 'securite', libelle: 'Sécurité', montant: 300 }, { cle: 'location', libelle: 'Location (matériel, salle)', montant: 150 },
+    { cle: 'equipe', libelle: 'Heures de l’équipe en place', montant: 300, heures: 12 },
+  ] } },
+}
+
+test('charges de l’événement ligne à ligne : prévu, réalisé, heures de l’équipe, plus gros dépassement', async ({ page, isMobile }) => {
+  const ecritures = await connecter(page, { simulations: [detaillee] })
+  await page.getByRole('button', { name: 'Saisir le réalisé de Soirée Beaujolais' }).click()
+  const panneau = page.getByRole('dialog', { name: /Bilan/ })
+  const charges = panneau.getByRole('region', { name: 'Réalisé : charges HT' })
+  await expect(charges).toContainText(/Charges HT · 750\s€/)
+  await expect(panneau.getByLabel('Réalisé : coûts HT')).toHaveCount(0)
+  // Réalisé : sécurité 480, location 150, équipe 14 h à 25 € = 350 → 980 ; 1 200 − 60 − 980 = 160
+  await panneau.getByLabel('Réalisé : Sécurité', { exact: true }).fill('480')
+  await panneau.getByLabel('Réalisé : Heures de l’équipe en place, heures').fill('14')
+  await expect(charges).toContainText(/Charges HT · 980\s€/)
+  await expect(charges).toContainText(/350\s€ à 25\s€ l’heure/)
+  const tableau = panneau.getByRole('table', { name: 'Prévu, réalisé et édition précédente' })
+  await expect(tableau.getByRole('row').filter({ hasText: 'Redevance et publicité' })).toHaveText(/60\s€60\s€/)
+  await expect(tableau.getByRole('row').filter({ hasText: 'Charges de l’événement' })).toHaveText(/750\s€980\s€\+\s?230\s€/)
+  await expect(tableau.getByRole('row').filter({ hasText: 'Sécurité' })).toHaveText(/Sécurité300\s€480\s€\+\s?180\s€/)
+  await expect(tableau.getByRole('row').filter({ hasText: 'Heures de l’équipe' })).toHaveText(/\(12 h → 14 h\)300\s€350\s€\+\s?50\s€/)
+  await expect(tableau.getByRole('row').filter({ hasText: 'Résultat' })).toHaveText(/Résultat390\s€160\s€−\s?230\s€/)
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+  await panneau.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(panneau).toHaveCount(0)
+  const patch = ecritures.find((e) => e.table === 'simulations' && e.methode === 'PATCH')!
+  expect((patch.corps as { realise: unknown }).realise).toEqual({ ca: 2000, tauxMarge: 0.6, couts: 980, lignes: [
+    { cle: 'securite', libelle: 'Sécurité', montant: 480 }, { cle: 'location', libelle: 'Location (matériel, salle)', montant: 150 },
+    { cle: 'equipe', libelle: 'Heures de l’équipe en place', montant: 350, heures: 14 },
+  ] })
+  await expect(ligneDe(page, isMobile, 'Soirée Beaujolais')).toContainText(/plus gros dépassement : sécurité \+\s?180\s€/)
+})
+
+test('simulations gardées : un événement mène à l’onglet Événements', async ({ page }) => {
+  await connecter(page, { simulations: [detaillee, embauche] }, 'vue=chiffres&partie=simulateurs&sim=soiree')
+  await expect(liste(page).getByRole('link', { name: 'Suivre Vendeur d’été dans les événements' })).toHaveCount(0)
+  await liste(page).getByRole('link', { name: 'Suivre Soirée Beaujolais dans les événements' }).click()
+  await expect(evenements(page)).toContainText('Soirée Beaujolais')
+})
+
+test('aucun événement gardé : l’onglet propose d’en simuler un', async ({ page }) => {
+  await connecter(page, { simulations: [embauche] })
+  await expect(page.getByText('Aucun événement pour l’instant')).toBeVisible()
+  await page.getByRole('button', { name: 'Simuler un événement' }).click()
+  await expect(liste(page)).toBeVisible()
 })

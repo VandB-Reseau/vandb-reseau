@@ -1,6 +1,7 @@
 import { EcartsAudit, RangeePhotos } from '../components/GrilleAudit'
 import { grillesDeDepart, libelleGrille } from '../data/grilles'
 import CalculateOutlined from '@mui/icons-material/CalculateOutlined'
+import CelebrationOutlined from '@mui/icons-material/CelebrationOutlined'
 import { suiviEtRR } from '../data/charge'
 import { DialogPratique } from '../components/BonnesPratiques'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -119,8 +120,8 @@ const lienAvisGoogle = (nom: string) => `https://www.google.com/search?q=${encod
 // visites et journal ; Chiffres regroupe le suivi face au budget, la santé, les leviers et les saisies (une seule source,
 // la caisse) ; Budget ne garde que les étapes du budget. Les bonnes pratiques sont dans l'Activité (Joseph, 14/11/2026 :
 // plus d'onglet « Ressources » ; anciens liens « ?vue=pratiques » ouverts sur le filtre Bonnes pratiques).
-type VueFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'actions' | 'visites' | 'journal' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'exterieur' | 'concurrence' | 'pratiques' | 'equipements'
-type OngletFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'exterieur' | 'concurrence' | 'equipements'
+type VueFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'actions' | 'visites' | 'journal' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'evenements' | 'exterieur' | 'concurrence' | 'pratiques' | 'equipements'
+type OngletFiche = 'fiche' | 'carnet' | 'activite' | 'taches' | 'chiffres' | 'ninebox' | 'budget' | 'simulateurs' | 'evenements' | 'exterieur' | 'concurrence' | 'equipements'
 const rubriquesFiche: Rubrique<OngletFiche>[] = [
   { vue: 'fiche', libelle: 'Vue d’ensemble', icone: <StorefrontOutlined /> },
   // Joseph (24/11/2026, proposition A) : le carnet de l'équipe, notes en off et comptes rendus, jamais lu par le franchisé
@@ -131,6 +132,8 @@ const rubriquesFiche: Rubrique<OngletFiche>[] = [
   { vue: 'budget', libelle: 'Budget', icone: <RequestQuoteOutlined /> },
   // Joseph (14/11/2026) : les simulateurs au même niveau que Chiffres et Budget, juste après eux
   { vue: 'simulateurs', libelle: 'Simulateurs', icone: <CalculateOutlined /> },
+  // Joseph (11/12/2026) : une simulation d'événement gardée devient un événement suivi ici (prévu, réalisé, charges)
+  { vue: 'evenements', libelle: 'Événements', icone: <CelebrationOutlined /> },
   // Joseph (16/11/2026) : plan d'action marché extérieur en 6 étapes, pour l'équipe et le franchisé
   { vue: 'exterieur', libelle: 'Marché extérieur', icone: <HandshakeOutlined /> },
   // Joseph (08/12/2026) : l'analyse de la concurrence remplace le bloc « Concurrents à 2 km »
@@ -146,7 +149,7 @@ const rubriquesFiche: Rubrique<OngletFiche>[] = [
 // Vague 3 (23A) : plus de sous-onglets dans Activité ; les anciennes adresses (actions, visites, journal) ouvrent le fil
 // sur le bon filtre
 const ongletDe = (v: VueFiche): OngletFiche => (v === 'actions' ? 'taches' : v === 'visites' || v === 'journal' || v === 'activite' || v === 'pratiques' ? 'activite' : v)
-const VUES: VueFiche[] = ['fiche', 'carnet', 'activite', 'taches', 'actions', 'visites', 'journal', 'chiffres', 'ninebox', 'budget', 'simulateurs', 'exterieur', 'concurrence', 'pratiques', 'equipements']
+const VUES: VueFiche[] = ['fiche', 'carnet', 'activite', 'taches', 'actions', 'visites', 'journal', 'chiffres', 'ninebox', 'budget', 'simulateurs', 'evenements', 'exterieur', 'concurrence', 'pratiques', 'equipements']
 // Anciens liens vers un onglet regroupé : l'onglet qui l'accueille, ouvert sur sa partie
 const anciennesVues: Record<string, VueFiche> = { sante: 'ninebox', campagnes: 'actions', fil: 'journal' }
 const filtreActivite = (v: VueFiche, fil: string | null): FiltreActivite =>
@@ -322,6 +325,7 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
 
         {vue === 'budget' && <OngletBudget nom={m.nom} mode="budget" />}
         {vue === 'simulateurs' && <OngletBudget nom={m.nom} mode="simulateurs" />}
+        {vue === 'evenements' && <OngletBudget nom={m.nom} mode="evenements" />}
         {vue === 'exterieur' && <MarcheExterieur key={m.nom} reseau={reseau} m={m} />}
         {vue === 'concurrence' && <AnalyseConcurrence key={m.nom} reseau={reseau} m={m} />}
         {vue === 'equipements' && <SectionEquipements reseau={reseau} m={m} signaler={setConfirmation} />}

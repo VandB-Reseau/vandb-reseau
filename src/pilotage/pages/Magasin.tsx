@@ -57,6 +57,7 @@ import { SuiviBudget } from '../components/SuiviBudget'
 import { TravauxMagasin } from '../components/TravauxMagasin'
 import { BaseCAMagasin } from '../components/BaseCAMagasin'
 import { EvenementsMagasin } from '../components/EvenementsMagasin'
+import { EvenementsGardes } from '../components/EvenementsGardes'
 import { AchatsMagasin, CapaciteAutofinancement, FinancementsMagasin } from '../components/InvestissementsMagasin'
 import { PretsMagasin } from '../components/PretsMagasin'
 import { pretsDeLAnnee, pretsDeuxAnnees, pretsValides } from '../moteur/financement'
@@ -135,7 +136,7 @@ type Message = { gravite: 'success' | 'error' | 'warning'; texte: string; detail
 // ou « budget » (étapes du budget, onglet Budget) ; sans mode (espace du contrôle de gestion), les trois espaces en onglets.
 // sante : santé, leviers et chiffres du réseau, fournis par la fiche, affichés dans la puce « Santé et leviers »
 // Joseph (14/11/2026) : mode « simulateurs », onglet Simulateurs de la fiche, au même niveau que Chiffres et Budget
-export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }: { nom: string; mode?: 'chiffres' | 'budget' | 'simulateurs'; sante?: ReactNode; santeLibelle?: string }) {
+export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }: { nom: string; mode?: 'chiffres' | 'budget' | 'simulateurs' | 'evenements'; sante?: ReactNode; santeLibelle?: string }) {
   const [params] = useSearchParams()
   const partieUrl = params.get('partie') ?? undefined
   const location = useLocation()
@@ -170,7 +171,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
   const voulu = partieUrl ?? etatLien?.onglet ?? defaut
   const onglet = mode === 'simulateurs' ? 'simulateurs' : partieConnue(voulu) && voulu !== 'simulateurs' && (voulu !== 'sante' || !!sante) ? partieDe(voulu) : defaut
   useEffect(() => {
-    if (partieUrl === onglet) return
+    if (mode === 'evenements' || partieUrl === onglet) return
     const { onglet: _o, ...reste } = etatLien ?? {}
     navigate(lienMagasin(nom, onglet), { replace: true, state: { ...reste, section: sectionDe(voulu) ?? undefined } })
   }, [partieUrl, onglet, nom]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,6 +243,8 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
   const { d } = donnees
   // Lot 38 : un budget validé se calcule avec les paramètres réseau du jour de sa validation
   const parametres = parametresDuBudget(ligne, donnees.parametres)
+  // Joseph (11/12/2026) : les événements gardés depuis les simulateurs ont leur onglet dans la fiche
+  if (mode === 'evenements') return <EvenementsGardes key={ligne.magasin} magasin={ligne.magasin} parametres={parametres} />
   const resolu = hypothesesDe(ligne, d, brouillon)
   const b = resolu ? calculerBudget(resolu.hypotheses, parametres) : null
   const modifie = JSON.stringify(brouillon) !== JSON.stringify(ligne.ajustements)

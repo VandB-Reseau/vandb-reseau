@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
-  bilanEvenement, chiffresSaisis, cleEvenement, editionParDefaut, editionPrecedente, lirePrevu, lireRealise, prevuDuSimulateur,
+  bilanCharges, bilanEvenement, chiffresSaisis, cleEvenement, editionParDefaut, editionPrecedente, lirePrevu, lireRealise, plusGrosDepassement, prevuDuSimulateur,
 } from '../../../src/pilotage/moteur/bilanEvenement'
 import { parametresParDefaut } from '../../../src/pilotage/moteur/parametres'
 
@@ -69,4 +69,49 @@ test('même événement d’une année à l’autre, année de l’édition, éd
   expect(editionPrecedente(liste, liste[3])?.id).toBe(2)
   expect(editionPrecedente(liste, liste[0])).toBeNull()
   expect(editionPrecedente(liste, { id: 9, evenement: '', edition: 2030 })).toBeNull()
+})
+
+// Charges ligne à ligne (Joseph, 11/12/2026)
+test('prévu détaillé : les lignes retombent sur les coûts, sinon une ligne « Autres »', () => {
+  // Coûts 1 200 − 60 − 640 = 500 ; lignes 300 + 150 = 450 → « Autres coûts » 50
+  const pv = prevuDuSimulateur({ ca: 2000, marge: 1200, redevance: 60, resultat: 640 }, [
+    { cle: 'securite', libelle: 'Sécurité', montant: 300 }, { cle: 'location', libelle: 'Location', montant: 150 }, { cle: 'deco', libelle: 'Décoration', montant: 0 },
+  ])
+  expect(pv.lignes).toEqual([{ cle: 'securite', libelle: 'Sécurité', montant: 300 }, { cle: 'location', libelle: 'Location', montant: 150 }, { cle: 'autres', libelle: 'Autres coûts', montant: 50 }])
+  // Lignes au-dessus des coûts (recettes du simulateur) : « Autres recettes » négatif
+  expect(prevuDuSimulateur({ ca: 100, marge: 50, redevance: 3, resultat: 37 }, [{ cle: 'a', libelle: 'A', montant: 20 }]).lignes!.at(-1)).toEqual({ cle: 'autres', libelle: 'Autres recettes', montant: -10 })
+})
+
+test('réalisé détaillé : coûts = somme des lignes ; redevance et publicité en ligne du bilan', () => {
+  const r = chiffresSaisis({ ca: 2000, tauxMarge: 0.6, couts: 0, lignes: [{ cle: 'securite', libelle: 'Sécurité', montant: 480 }, { cle: 'equipe', libelle: 'Équipe', montant: 350, heures: 14 }] }, p)
+  proche(r.couts, 830); proche(r.resultat, 1200 - 60 - 830)
+  const l = Object.fromEntries(bilanEvenement(prevuDuSimulateur({ ca: 2000, marge: 1200, redevance: 60, resultat: 640 }), r).map((x) => [x.cle, x]))
+  proche(l.redevance.prevu, 60); proche(l.redevance.reel, 60)
+})
+
+test('bilan des charges : lignes du prévu, du réalisé et de l’an passé, plus gros dépassement', () => {
+  const pv = prevuDuSimulateur({ ca: 2000, marge: 1200, redevance: 60, resultat: 390 }, [
+    { cle: 'securite', libelle: 'Sécurité', montant: 300 }, { cle: 'equipe', libelle: 'Équipe', montant: 300, heures: 12 }, { cle: 'location', libelle: 'Location', montant: 150 },
+  ])
+  const reel = chiffresSaisis({ ca: 2000, tauxMarge: 0.6, couts: 0, lignes: [
+    { cle: 'securite', libelle: 'Sécurité', montant: 480 }, { cle: 'equipe', libelle: 'Équipe', montant: 350, heures: 14 }, { cle: 'location', libelle: 'Location', montant: 100 },
+  ] }, p)
+  const avant = chiffresSaisis({ ca: 1500, tauxMarge: 0.6, couts: 0, lignes: [{ cle: 'securite', libelle: 'Sécurité', montant: 250 }, { cle: 'traiteur', libelle: 'Traiteur', montant: 90 }] }, p)
+  const c = Object.fromEntries(bilanCharges(pv, reel, avant).map((x) => [x.cle, x]))
+  expect(Object.keys(c)).toEqual(['securite', 'equipe', 'location', 'traiteur'])
+  proche(c.securite.ecart, 180); expect(c.securite.favorable).toBe(false); proche(c.securite.ecartPrecedent, 230)
+  proche(c.location.ecart, -50); expect(c.location.favorable).toBe(true)
+  expect(c.equipe.heuresPrevues).toBe(12); expect(c.equipe.heuresReelles).toBe(14)
+  expect(c.traiteur.prevu).toBe(0); proche(c.traiteur.ecartPrecedent, -90)
+  expect(plusGrosDepassement(pv, reel)).toEqual({ libelle: 'Sécurité', ecart: 180 })
+  // Sans détail nulle part : pas de lignes
+  expect(bilanCharges(prevuDuSimulateur({ ca: 1, marge: 1, redevance: 0, resultat: 1 }), null)).toEqual([])
+})
+
+test('soirée gardée avant le détail : ses lignes se relisent dans ses saisies, le reste est l’équipe', () => {
+  const v = lirePrevu({ lignes: { securite: 200, deco: 0 }, couts: 50, extras: 100, _prevu: { ca: 2000, marge: 1200, couts: 500, resultat: 640 } }, null, p)!
+  expect(v.lignes).toEqual([
+    { cle: 'securite', libelle: 'Sécurité', montant: 200 }, { cle: 'divers', libelle: 'Divers', montant: 50 },
+    { cle: 'extras', libelle: 'Extras de personnel', montant: 100 }, { cle: 'equipe', libelle: 'Heures de l’équipe en place', montant: 150 },
+  ])
 })

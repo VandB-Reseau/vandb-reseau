@@ -20,8 +20,8 @@ import { ChampMontant } from './ChampMontant'
 import { ChampTaux } from './ChampTaux'
 import { enregistrerBilan, type SimulationGardee, type TypeSimulation } from '../data/pilotage'
 import {
-  bilanEvenement, chiffresSaisis, editionParDefaut, editionPrecedente, lirePrevu, lireRealise,
-  type ChiffresEvenement, type CleBilan, type LigneBilan, type RealiseSaisi,
+  bilanCharges, bilanEvenement, chiffresSaisis, editionParDefaut, editionPrecedente, lirePrevu, lireRealise, plusGrosDepassement,
+  type ChiffresEvenement, type CleBilan, type LigneBilan, type LigneCharge, type RealiseSaisi,
 } from '../moteur/bilanEvenement'
 import type { ParametresReseau } from '../moteur/types'
 import { ecartMontant as ecartBrut, ecartPts as ptsBrut, ecartTaux as tauxBrut, moins, montant, taux } from '../lib/format'
@@ -43,7 +43,7 @@ export function libelleCA(g: Pick<SimulationGardee, 'type' | 'donnees'>): string
   if (g.type === 'ouverture') return 'CA HT gagné sur la journée'
   return 'CA HT de l’année'
 }
-const LIBELLES: Record<CleBilan, string> = { ca: 'CA HT', marge: 'Marge', taux: 'Taux de marge', couts: 'Coûts de l’événement', resultat: 'Résultat' }
+const LIBELLES: Record<CleBilan, string> = { ca: 'CA HT', marge: 'Marge', taux: 'Taux de marge', redevance: 'Redevance et publicité', couts: 'Charges de l’événement', resultat: 'Résultat' }
 const nomEvenementDe = (g: SimulationGardee) => g.evenement ?? (typeof g.donnees.nom === 'string' && g.donnees.nom.trim() ? g.donnees.nom.trim() : g.nom)
 export const editionDe = (g: SimulationGardee) => g.edition ?? editionParDefaut(g.creeLe, typeof g.donnees.mois === 'number' ? g.donnees.mois : null)
 
@@ -68,12 +68,23 @@ export function resumeBilan(g: SimulationGardee, toutes: SimulationGardee[], p: 
   const pr = precedenteDe(g, toutes, p)
   const morceaux: string[] = []
   if (reel) morceaux.push(`Réalisé ${editionDe(g)} : résultat ${montant(reel.resultat)}${prevu ? `, ${ecartMontant(reel.resultat - prevu.resultat)} par rapport au prévu` : ''}`)
+  // Joseph (11/12/2026) : la charge qui a le plus dérapé
+  const pire = plusGrosDepassement(prevu, reel)
+  if (pire) morceaux.push(`plus gros dépassement : ${pire.libelle.charAt(0).toLowerCase()}${pire.libelle.slice(1)} ${ecartMontant(pire.ecart)}`)
   if (pr) morceaux.push(`${pr.edition} : ${montant(pr.chiffres.resultat)}${pr.realise ? '' : ' prévus'}`)
   return morceaux.length ? `${morceaux.join(' · ')}.` : null
 }
 
-const vide = { ca: 0, tauxMarge: 0, couts: 0 }
-const saisieDe = (c: ChiffresEvenement | null) => (c ? { ca: Math.round(c.ca), tauxMarge: c.ca > 0 ? Math.round((c.marge / c.ca) * 1000) / 1000 : 0, couts: Math.round(c.couts) } : vide)
+type Saisie = { ca: number; tauxMarge: number; couts: number; lignes?: LigneCharge[] }
+const vide: Saisie = { ca: 0, tauxMarge: 0, couts: 0 }
+// Réalisé prérempli du prévu, charges ligne à ligne comprises (« Autres recettes » n'est pas une charge à saisir)
+const saisieDe = (c: ChiffresEvenement | null): Saisie => (c ? {
+  ca: Math.round(c.ca), tauxMarge: c.ca > 0 ? Math.round((c.marge / c.ca) * 1000) / 1000 : 0, couts: Math.round(c.couts),
+  ...(c.lignes ? { lignes: c.lignes.filter((l) => l.montant > 0).map((l) => ({ ...l, montant: Math.round(l.montant), ...(l.heures !== undefined ? { heures: Math.round(l.heures * 10) / 10 } : {}) })) } : {}),
+} : vide)
+const total = (l: LigneCharge[]) => l.reduce((a, x) => a + Math.max(0, x.montant), 0)
+
+const LIGNE_COUT = { cle: 'couts' as const }
 
 export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir, fermer, enregistre }: {
   simulation: SimulationGardee
@@ -89,7 +100,9 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
   const [evenement, setEvenement] = useState(nomEvenementDe(g))
   const [edition, setEdition] = useState(String(editionDe(g)))
   // Réalisé prérempli du prévu : on corrige ce qui a bougé
-  const [reel, setReel] = useState(depart.realise ? { ca: depart.realise.ca, tauxMarge: depart.realise.tauxMarge, couts: depart.realise.couts } : saisieDe(depart.prevu))
+  const [reel, setReel] = useState<Saisie>(depart.realise ? { ca: depart.realise.ca, tauxMarge: depart.realise.tauxMarge, couts: depart.realise.couts, ...(depart.realise.lignes ? { lignes: depart.realise.lignes } : {}) } : saisieDe(depart.prevu))
+  // Coût d'une heure de l'équipe au prévu : les heures réelles s'y valorisent
+  const coutHeure = (cle: string) => { const l = depart.prevu?.lignes?.find((x) => x.cle === cle); return l?.heures ? l.montant / l.heures : null }
   const [prevuMain, setPrevuMain] = useState(depart.realise?.prevu ?? vide)
   const [note, setNote] = useState(depart.realise?.note ?? '')
   const [occupe, setOccupe] = useState(false)
@@ -98,8 +111,10 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
   const annee = Number(edition)
   const anneeLisible = Number.isInteger(annee) && annee >= 2000 && annee <= 2100
   const prevu = prevuReleve ? depart.prevu : prevuMain.ca > 0 ? chiffresSaisis(prevuMain, p) : null
-  const chiffresReels = reel.ca > 0 || reel.couts > 0 ? chiffresSaisis(reel, p) : null
+  const coutsReels = reel.lignes ? total(reel.lignes) : reel.couts
+  const chiffresReels = reel.ca > 0 || coutsReels > 0 ? chiffresSaisis(reel, p) : null
   const precedente = precedenteDe(g, toutes, p, evenement, anneeLisible ? annee : editionDe(g))
+  const charges = bilanCharges(prevu, chiffresReels, precedente?.chiffres ?? null)
   const lignes = bilanEvenement(prevu, chiffresReels, precedente?.chiffres ?? null)
   const autres = [...new Set(toutes.filter((x) => TYPES_EVENEMENT.has(x.type) && x.id !== g.id).map(nomEvenementDe))].sort((a, b) => a.localeCompare(b, 'fr'))
   const lectureSeule = !peutSaisir
@@ -108,7 +123,7 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
     if (!anneeLisible) return
     setOccupe(true); setErreur(false)
     try {
-      const realise: RealiseSaisi | null = chiffresReels ? { ...reel, ...(note.trim() ? { note: note.trim().slice(0, 300) } : {}), ...(!prevuReleve && prevuMain.ca > 0 ? { prevu: prevuMain } : {}) } : null
+      const realise: RealiseSaisi | null = chiffresReels ? { ...reel, couts: coutsReels, ...(note.trim() ? { note: note.trim().slice(0, 300) } : {}), ...(!prevuReleve && prevuMain.ca > 0 ? { prevu: prevuMain } : {}) } : null
       await enregistrerBilan(g.id, { evenement: evenement.trim() || null, edition: annee, realise: realise as Record<string, unknown> | null })
       await enregistre()
       fermer()
@@ -121,19 +136,34 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
       {enfant}
     </Box>
   )
-  const saisies = (titre: string, v: typeof reel, maj: (x: typeof reel) => void, prefixe: string) => (
+  // Une charge du réalisé : en euros, ou en heures pour l'équipe (valorisées au coût d'une heure du prévu)
+  const champCharge = (v: Saisie, maj: (x: Saisie) => void, prefixe: string, l: LigneCharge, i: number) => {
+    const changer = (x: Partial<LigneCharge>) => maj({ ...v, lignes: v.lignes!.map((y, j) => (j === i ? { ...y, ...x } : y)) })
+    const h = coutHeure(l.cle)
+    return h !== null && l.heures !== undefined
+      ? <Box key={l.cle}>{champ(`${l.libelle}, en heures`, <ChampMontant libelle={`${prefixe} : ${l.libelle}, heures`} valeur={l.heures} unite="h" onChange={(x) => changer({ heures: x, montant: Math.round(Math.max(0, x) * h) })} largeur={130} desactive={lectureSeule} />)}
+          <Typography color="text.secondary" sx={{ fontSize: '0.8125rem', mt: 0.5 }}>{montant(l.montant)} à {montant(h)} l’heure</Typography></Box>
+      : <Box key={l.cle}>{champ(l.libelle, <ChampMontant libelle={`${prefixe} : ${l.libelle}`} valeur={l.montant} onChange={(x) => changer({ montant: x })} largeur={160} desactive={lectureSeule} />)}</Box>
+  }
+  const saisies = (titre: string, v: Saisie, maj: (x: Saisie) => void, prefixe: string) => (
     <Box component="section" aria-label={titre}>
       <Typography component="h3" sx={{ fontWeight: 700, mb: 1 }}>{titre}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
         {champ(libelleCA(g), <ChampMontant libelle={`${prefixe} : ${libelleCA(g)}`} valeur={v.ca} onChange={(x) => maj({ ...v, ca: x })} largeur={160} desactive={lectureSeule} />)}
         {champ('Taux de marge', <ChampTaux libelle={`${prefixe} : taux de marge`} valeur={v.tauxMarge} onChange={(x) => maj({ ...v, tauxMarge: x ?? 0 })} largeur={130} desactive={lectureSeule} />)}
-        {champ('Coûts HT, tout compris', <ChampMontant libelle={`${prefixe} : coûts HT`} valeur={v.couts} onChange={(x) => maj({ ...v, couts: x })} largeur={160} desactive={lectureSeule} />)}
+        {!v.lignes && champ('Coûts HT, tout compris', <ChampMontant libelle={`${prefixe} : coûts HT`} valeur={v.couts} onChange={(x) => maj({ ...v, couts: x })} largeur={160} desactive={lectureSeule} />)}
       </Box>
+      {v.lignes && (
+        <Box component="section" aria-label={`${titre} : charges HT`} sx={{ mt: 2 }}>
+          <Typography component="h4" sx={{ fontWeight: 600, mb: 1 }}>Charges HT · {montant(total(v.lignes))}</Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>{v.lignes.map((l, i) => champCharge(v, maj, prefixe, l, i))}</Box>
+        </Box>
+      )}
     </Box>
   )
   const valeur = (l: LigneBilan, v: number | null) => (v === null ? '–' : l.cle === 'taux' ? taux(v) : montant(v))
   const ecart = (l: LigneBilan, v: number | null) => (v === null ? '–' : l.cle === 'taux' ? ecartPts(v) : ecartMontant(v))
-  const couleur = (l: LigneBilan, v: number | null) => (v === null || Math.abs(v) < 0.005 || l.cle === 'taux' && Math.abs(v) < 0.0005 ? 'text.secondary' : (l.cle === 'couts' ? v < 0 : v > 0) ? 'success.dark' : 'error.main')
+  const couleur = (l: Pick<LigneBilan, 'cle'>, v: number | null) => (v === null || Math.abs(v) < 0.005 || l.cle === 'taux' && Math.abs(v) < 0.0005 ? 'text.secondary' : (l.cle === 'couts' || l.cle === 'redevance' ? v < 0 : v > 0) ? 'success.dark' : 'error.main')
   const resultat = lignes.find((l) => l.cle === 'resultat')!
   const phrase = resultat.reel !== null
     ? `Résultat réalisé ${montant(resultat.reel)}${resultat.ecart !== null ? `, ${ecartMontant(resultat.ecart)} par rapport au prévu${resultat.ecartPart !== null ? ` (${ecartTaux(resultat.ecartPart)})` : ''}` : ''}${precedente && resultat.ecartPrecedent !== null ? ` ; ${ecartMontant(resultat.ecartPrecedent)} par rapport à ${precedente.edition}` : ''}.`
@@ -176,7 +206,7 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
                 </TableRow>
               </TableHead>
               <TableBody>
-                {lignes.map((l) => (
+                {lignes.flatMap((l) => [
                   <TableRow key={l.cle} sx={l.cle === 'resultat' ? { '& td, & th': { fontWeight: 700, borderTop: 2, borderColor: 'divider' } } : undefined}>
                     <TableCell component="th" scope="row">{l.cle === 'ca' ? libelleCA(g) : LIBELLES[l.cle]}</TableCell>
                     <TableCell align="right">{valeur(l, l.prevu)}</TableCell>
@@ -184,8 +214,19 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
                     <TableCell align="right" sx={{ color: couleur(l, l.ecart), fontWeight: 600 }}>{ecart(l, l.ecart)}</TableCell>
                     {precedente && <TableCell align="right">{valeur(l, l.precedent)}</TableCell>}
                     {precedente && <TableCell align="right" sx={{ color: couleur(l, l.ecartPrecedent), fontWeight: 600 }}>{ecart(l, l.ecartPrecedent)}</TableCell>}
-                  </TableRow>
-                ))}
+                  </TableRow>,
+                  // Joseph (11/12/2026) : les charges ligne à ligne, sous leur total
+                  ...(l.cle === 'couts' ? charges.map((c) => (
+                    <TableRow key={`charge-${c.cle}`} sx={{ '& td, & th': { color: 'text.secondary' } }}>
+                      <TableCell component="th" scope="row" sx={{ pl: 4 }}>{c.libelle}{c.heuresPrevues !== null || c.heuresReelles !== null ? ` (${[c.heuresPrevues, c.heuresReelles].map((x) => (x === null ? '–' : `${x.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h`)).join(' → ')})` : ''}</TableCell>
+                      <TableCell align="right">{c.prevu === null ? '–' : montant(c.prevu)}</TableCell>
+                      <TableCell align="right">{c.reel === null ? '–' : montant(c.reel)}</TableCell>
+                      <TableCell align="right" sx={{ '&&': { color: couleur(LIGNE_COUT, c.ecart) }, fontWeight: 600 }}>{c.ecart === null ? '–' : ecartMontant(c.ecart)}</TableCell>
+                      {precedente && <TableCell align="right">{c.precedent === null ? '–' : montant(c.precedent)}</TableCell>}
+                      {precedente && <TableCell align="right" sx={{ '&&': { color: couleur(LIGNE_COUT, c.ecartPrecedent) }, fontWeight: 600 }}>{c.ecartPrecedent === null ? '–' : ecartMontant(c.ecartPrecedent)}</TableCell>}
+                    </TableRow>
+                  )) : []),
+                ])}
               </TableBody>
             </Table>
           </Box>

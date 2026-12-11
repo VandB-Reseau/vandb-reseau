@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **événements de la fiche et charges du réalisé**. Nouvel onglet « Événements » de la fiche magasin (équipe
+  et franchisé) : les simulations d'événement gardées (soirée, contrat extérieur, prix du fût, dimanche ou férié) par
+  édition, résultat prévu, réalisé, écart et édition précédente ; les simulations gardées y renvoient. Bilan : charges
+  ligne à ligne relevées à « Garder » (sécurité, location, heures de l'équipe, tireuse, livraisons…), réalisé saisi sur
+  les mêmes lignes (heures de l'équipe en heures), ligne « Redevance et publicité », écart par charge, comparaison à
+  l'an passé par charge, plus gros dépassement dans la ligne courte. Sans migration.
 - Sprint 22 : **déploiements en volets** (Ancrage local). Un chantier range ses étapes par volet : une seule ligne,
   une adhésion, un porteur et une tâche par magasin ; avancement par volet (mini-barres cliquables) et filtre par volet
   dans Magasins et Planning ; un volet peut être « non concerné » dans un magasin (ses étapes ne comptent plus). Bouton
