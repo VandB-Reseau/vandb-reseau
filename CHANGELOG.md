@@ -44,7 +44,8 @@ rangée sous son sprint quand le sprint se termine.
   lit le réseau selon son rôle, rien de plus. Nouvel onglet « Process » de Réglages › Utilisateurs : qui fait, qui
   valide, qui est prévenu, pour le budget (le Coach qui valide quitte l'onglet Droits), les ouvertures et reprises (qui
   est prévenu d'une étape en retard) et les déploiements (porteur par défaut Coach ou RR, qui est prévenu d'un retard en
-  plus du porteur). Chaque réglage est noté dans le journal des accès. **Migration à passer :
+  plus du porteur). Chaque réglage est noté dans le journal des accès. Les Coachs et RR de l'équipe sans compte
+  apparaissent sous « Équipe sans accès », avec « Ouvrir l'accès » sur leur ligne. **Migration à passer :
   `0060_administrateur_process.sql`**, puis **redéployer la fonction Supabase `comptes`**.
 - Sprint 22 : **événements de la fiche et charges du réalisé**. Nouvel onglet « Événements » de la fiche magasin (équipe
   et franchisé) : les simulations d'événement gardées (soirée, contrat extérieur, prix du fût, dimanche ou férié) par

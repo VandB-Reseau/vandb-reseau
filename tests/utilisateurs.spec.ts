@@ -195,3 +195,24 @@ test('un Administrateur gère les comptes, sauf ceux des Directeurs, et ne nomme
   await page.goto('./#/parametres/reglages')
   await expect(page.getByRole('heading', { level: 1, name: 'Utilisateurs' })).toHaveCount(0)
 })
+
+// Joseph (11/12/2026) : les Coachs et RR de l'équipe sans compte se voient, avec « Ouvrir l'accès » sur leur ligne
+test('l’équipe sans accès s’affiche et son accès s’ouvre depuis sa ligne', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  await seConnecter(page, { ecritures, utilisateurs: comptes(), comptes: {} })
+  await page.goto('./#/parametres/utilisateurs')
+  const bloc = isMobile ? page.getByRole('region', { name: 'Équipe sans accès' }) : page.getByRole('table', { name: 'Équipe sans accès' })
+  await expect(bloc).toBeVisible()
+  // Camille a un compte, l'ancien Coach coupé aussi : ils n'y sont pas
+  await expect(bloc.getByText('Camille TESTARD')).toHaveCount(0)
+  const ouvrir = bloc.getByRole('button', { name: /^Ouvrir l’accès de / }).first()
+  const nom = (await ouvrir.getAttribute('aria-label'))!.replace('Ouvrir l’accès de ', '')
+  await ouvrir.click()
+  const panneau = page.getByRole('dialog', { name: `Ouvrir l’accès de ${nom}` })
+  const email = panneau.getByRole('textbox', { name: 'Email' })
+  if (!(await email.inputValue())) await email.fill('equipe@exemple.test')
+  await panneau.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect.poll(() => ecritures.find((e) => e.table === 'rpc/definir_role')?.corps).toBeTruthy()
+  expect((ecritures.find((e) => e.table === 'rpc/definir_role')!.corps as { p_role: string }).p_role).toMatch(/^(coach|rr)$/)
+  expect(await textesTropPetits(page)).toEqual([])
+})

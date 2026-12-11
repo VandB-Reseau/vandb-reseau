@@ -84,6 +84,7 @@ function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) 
   const vue: Vue = v === 'franchises' || v === 'droits' || v === 'process' || v === 'journal' ? v : 'collaborateurs'
   const [liste, setListe] = useState<Utilisateur[] | null | undefined>(undefined)
   const [ajout, setAjout] = useState(false)
+  const [aOuvrir, setAOuvrir] = useState<SansAcces | null>(null)
   const { signaler, bandeau } = useMessageAnnulable()
   const lire = useCallback(() => listerUtilisateurs().then(setListe).catch(() => setListe(null)), [])
   useEffect(() => { void lire() }, [lire])
@@ -109,12 +110,14 @@ function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) 
           <EmptyState icone={<BadgeOutlined />} titre="Gestion des utilisateurs pas encore activée" texte="Elle s’ouvre dès que la mise à jour 0059 de la base est passée." />
         )}
         {liste && vue === 'collaborateurs' && <ListeComptes reseau={reseau} directeur={directeur} comptes={collaborateurs} genre="collaborateurs" relire={lire} signaler={signaler} />}
+        {liste && vue === 'collaborateurs' && <EquipeSansAcces personnes={sansAcces(reseau, liste)} ouvrir={setAOuvrir} />}
         {liste && vue === 'franchises' && <ListeComptes reseau={reseau} directeur={directeur} comptes={franchisesListe} genre="franchises" relire={lire} signaler={signaler} />}
         {vue === 'droits' && <Droits signaler={signaler} />}
         {vue === 'process' && <Process reseau={reseau} signaler={signaler} />}
         {vue === 'journal' && <JournalAcces />}
       </Box>
       {ajout && liste && vue === 'collaborateurs' && <AjoutCollaborateur reseau={reseau} directeur={directeur} comptes={liste} onFermer={(m) => { setAjout(false); if (m) { signaler(m); void lire() } }} />}
+      {aOuvrir && liste && <AjoutCollaborateur reseau={reseau} directeur={directeur} comptes={liste} initial={aOuvrir} onFermer={(m) => { setAOuvrir(null); if (m) { signaler(m); void lire() } }} />}
       {ajout && liste && vue === 'franchises' && <AjoutFranchise reseau={reseau} comptes={liste} onFermer={(m) => { setAjout(false); if (m) { signaler(m); void lire() } }} />}
       {bandeau}
     </Box>
@@ -246,16 +249,16 @@ const nomAffiche = (reseau: Reseau, role: RoleCollaborateur, nom: string) => (ro
 
 const rolesPermis = (directeur: boolean) => ROLES_COLLABORATEURS.filter((r) => directeur || r.role !== 'directeur')
 
-function AjoutCollaborateur({ reseau, directeur, comptes, onFermer }: { reseau: Reseau; directeur: boolean; comptes: Utilisateur[]; onFermer: (m?: string) => void }) {
-  const [role, setRole] = useState<RoleCollaborateur>('coach')
-  const [nom, setNom] = useState('')
-  const [email, setEmail] = useState('')
+function AjoutCollaborateur({ reseau, directeur, comptes, initial, onFermer }: { reseau: Reseau; directeur: boolean; comptes: Utilisateur[]; initial?: SansAcces; onFermer: (m?: string) => void }) {
+  const [role, setRole] = useState<RoleCollaborateur>(initial?.role ?? 'coach')
+  const [nom, setNom] = useState(initial?.cle ?? '')
+  const [email, setEmail] = useState(initial?.email ?? '')
   const [fin, setFin] = useState('')
   const [identifiants, setIdentifiants] = useState<{ email: string; motDePasse: string; message: string } | null>(null)
   const valide = emailValide(email) && nomValide(reseau, role, nom)
   if (identifiants) return <DialogIdentifiants nom={nomAffiche(reseau, role, nom)} email={identifiants.email} motDePasse={identifiants.motDePasse} onFermer={() => onFermer(identifiants.message)} />
   return (
-    <Fenetre titre="Ajouter un collaborateur" ouvert onFermer={(m) => { if (m !== '') onFermer(m) }} valide={valide} sansRechargement enregistrer={async () => {
+    <Fenetre titre={initial ? `Ouvrir l’accès de ${initial.nom}` : 'Ajouter un collaborateur'} ouvert onFermer={(m) => { if (m !== '') onFermer(m) }} valide={valide} sansRechargement enregistrer={async () => {
       const adresse = email.trim().toLowerCase()
       const existant = comptes.find((u) => u.email.toLowerCase() === adresse)
       if (existant && roleEffectif(existant) === 'franchise') throw new ErreurUtilisateurs('Ce compte est l’accès d’un franchisé. Coupe d’abord cet accès.')
@@ -274,6 +277,49 @@ function AjoutCollaborateur({ reseau, directeur, comptes, onFermer }: { reseau: 
       <TextField required label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
       <ChampDate label="Dernier jour d’accès" value={fin} onChange={(e) => setFin(e.target.value)} fullWidth helperText="Vide : accès sans date de fin." />
     </Fenetre>
+  )
+}
+
+// Coachs et RR de l'équipe qui n'ont pas encore de compte (ni ouvert, ni coupé) : un accès à ouvrir depuis leur fiche
+interface SansAcces { role: 'coach' | 'rr'; cle: string; nom: string; email: string }
+function sansAcces(reseau: Reseau, comptes: Utilisateur[]): SansAcces[] {
+  const a = (role: string, cle: string) => comptes.some((u) => (u.role === role && u.nom === cle) || (u.role === 'sans_acces' && u.roleAvant === role && u.nomAvant === cle))
+  const email = (cle: string, e?: string) => String(e || reseau.personnes[cle]?.email || '')
+  return [
+    ...reseau.rrs.filter((r) => !a('rr', r.id)).map((r) => ({ role: 'rr' as const, cle: r.id, nom: r.nom, email: email(`rr:${r.id}`, r.email) })),
+    ...reseau.equipe.filter((c) => !c.fictif && !a('coach', c.nom)).map((c) => ({ role: 'coach' as const, cle: c.nom, nom: c.nom, email: email(`coach:${c.nom}`, c.email) })),
+  ].sort((x, y) => x.nom.localeCompare(y.nom, 'fr'))
+}
+function EquipeSansAcces({ personnes, ouvrir }: { personnes: SansAcces[]; ouvrir: (p: SansAcces) => void }) {
+  const theme = useTheme()
+  const telephone = useMediaQuery(theme.breakpoints.down('md'))
+  if (!personnes.length) return null
+  const bouton = (p: SansAcces) => <Button variant="outlined" size="small" startIcon={<LockOpenOutlined />} onClick={() => ouvrir(p)} aria-label={`Ouvrir l’accès de ${p.nom}`} sx={{ minHeight: 40, whiteSpace: 'nowrap' }}>Ouvrir l’accès</Button>
+  return (
+    <Box sx={{ mt: 3 }}>
+      <Typography variant="h2" sx={{ fontSize: '1.125rem', mb: 1 }}>{`Équipe sans accès (${personnes.length})`}</Typography>
+      {telephone ? (
+        <CarteLignes label="Équipe sans accès">
+          {personnes.map((p) => <LigneCompacte key={`${p.role}:${p.cle}`} titre={p.nom} detail={`${libelleRoleCompte(p.role)}${p.email ? ` · ${p.email}` : ''}`} onClick={() => ouvrir(p)} label={`Ouvrir l’accès de ${p.nom}`} fin={<Pastille ton="orange">Sans accès</Pastille>} />)}
+        </CarteLignes>
+      ) : (
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small" aria-label="Équipe sans accès">
+            <TableHead><TableRow><TableCell>Nom</TableCell><TableCell>Rôle</TableCell><TableCell>Email</TableCell><TableCell /></TableRow></TableHead>
+            <TableBody>
+              {personnes.map((p) => (
+                <TableRow key={`${p.role}:${p.cle}`}>
+                  <TableCell sx={{ fontWeight: 600 }}>{p.nom}</TableCell>
+                  <TableCell>{libelleRoleCompte(p.role)}</TableCell>
+                  <TableCell sx={{ color: 'text.secondary' }}>{p.email || 'À renseigner'}</TableCell>
+                  <TableCell align="right">{bouton(p)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+    </Box>
   )
 }
 
