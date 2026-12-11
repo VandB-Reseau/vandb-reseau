@@ -60,6 +60,7 @@ import { enregistrerActionLibre, supprimerActionLibre } from '../data/chargement
 import { tacheExterieurFranchise } from '../data/espaceFranchise'
 import { mesCles } from '../data/messagerie'
 import { notifierTache } from '../lib/notifications'
+import { lienSimulateurs } from '../lib/format'
 const formatNombre = (n: number) => n.toLocaleString('fr-FR')
 
 const ETAPES = [
@@ -724,7 +725,7 @@ function EtapePlan({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: M
   const taches = tachesDuPlan(reseau.actionsLibres?.[m.nom], plan)
   const lignes = ordrePlan(plan.cibles)
   const s = synthese(plan, reseau.actionsLibres?.[m.nom])
-  const lien = (o: Offre) => `/magasins/${encodeURIComponent(m.nom)}?vue=simulateurs&partie=simulateurs&sim=${o}`
+  const lien = (o: Offre) => lienSimulateurs(m.nom, o)
   const suivie = (a: ActionLibre): ActionSuivie => ({ visite: null, libre: a, magasin: m.nom, date: a.creeLe, index: -1, a, cle: cleLibre(a.id) })
   const cocher = async (x: ActionSuivie, faite: boolean) => {
     setEnCours(x.cle)

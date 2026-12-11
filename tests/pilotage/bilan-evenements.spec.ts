@@ -172,5 +172,10 @@ test('aucun événement gardé : l’onglet propose d’en simuler un', async ({
   await connecter(page, { simulations: [embauche] })
   await expect(page.getByText('Aucun événement pour l’instant')).toBeVisible()
   await page.getByRole('button', { name: 'Simuler un événement' }).click()
+  // Joseph (11/12/2026) : le simulateur s'ouvre dans l'onglet, la fiche reste ouverte ; un bouton ramène à la liste
+  await expect(page).toHaveURL(/magasins\/.+vue=evenements&partie=simuler&sim=soiree/)
+  await expect(page.getByRole('tab', { name: 'Événements', selected: true })).toHaveCount(1)
   await expect(liste(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Retour aux événements' }).click()
+  await expect(page.getByText('Aucun événement pour l’instant')).toBeVisible()
 })

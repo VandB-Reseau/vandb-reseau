@@ -1,5 +1,4 @@
 import useMediaQuery from '@mui/material/useMediaQuery'
-import CalculateOutlined from '@mui/icons-material/CalculateOutlined'
 import { SectionEquipements } from '../components/Equipements'
 import HandymanOutlined from '@mui/icons-material/HandymanOutlined'
 import { MarcheExterieur } from '../components/MarcheExterieur'
@@ -20,6 +19,8 @@ import ExpandLessOutlined from '@mui/icons-material/ExpandLessOutlined'
 import { OngletBudget } from '../components/OngletBudget'
 import { Link as RouterLink, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Box from '@mui/material/Box'
+import MenuItem from '@mui/material/MenuItem'
+import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import Chip from '@mui/material/Chip'
@@ -75,7 +76,7 @@ import { useApercu } from '../auth/Apercu'
 import { SectionReunionsFranchise } from '../components/Reunions'
 import { SondagesARepondre } from '../components/Questions'
 import { SectionChallengesFranchise } from '../components/Challenges'
-import { dateCourte, dateLongue, lienFiche, telLien } from '../lib/format'
+import { dateCourte, dateLongue, lienFiche, lienSimulateurs, telLien } from '../lib/format'
 import { actionsDes, echeanceDate, enRetard } from '../data/actions'
 import { analyser, caDe, chiffresDuMagasin, decalerMois, dernierAudit, estVisite, typesContact, formatEuros, formatKEuros, formatPourcent, formatValeur, libelleAudit, libelleMois, moisPrecedent, type ChampChiffre } from '../data/chiffres'
 import { campagnesDuMagasin, executionMagasin, libellesExecution, magasinsConcernes, phase, libellesPhase, type Execution } from '../data/campagnes'
@@ -592,13 +593,30 @@ function AccueilFranchise({ reseau }: { reseau: Reseau }) {
 }
 
 // ── Mes magasins ── un seul magasin : sa fiche directement (Joseph, 23/10/2026)
-// Simulateurs (choix 125, Joseph 13/11/2026) : l'entrée du menu ouvre la puce Simulateurs des chiffres de son magasin
+// Simulateurs (choix 125, Joseph 13/11/2026) ; Joseph (11/12/2026) : plus d'onglet dans la fiche, l'entrée du menu est
+// la page des simulateurs, sur le magasin choisi (le premier par défaut)
 export function SimulateursFranchise() {
+  const [params, setParams] = useSearchParams()
+  const choisir = (nom: string) => setParams((p) => { const n = new URLSearchParams(p); n.set('magasin', nom); return n }, { replace: true })
   return (
     <AvecReseau>
-      {(reseau) => reseau.magasins.length
-        ? <Navigate to={`${lienFiche(reseau.magasins[0].nom)}?vue=simulateurs`} replace />
-        : <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="Ton Coach ou ton Responsable Régional peut rattacher tes magasins à ton accès." />}
+      {(reseau) => {
+        const noms = reseau.magasins.map((m) => m.nom)
+        if (!noms.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="Ton Coach ou ton Responsable Régional peut rattacher tes magasins à ton accès." />
+        const voulu = params.get('magasin')
+        const nom = voulu && noms.includes(voulu) ? voulu : noms[0]
+        return (
+          <Box>
+            <PageHeader titre="Simulateurs" />
+            {noms.length > 1 && (
+              <TextField select label="Magasin" value={nom} onChange={(e) => choisir(e.target.value)} sx={{ mb: 3, minWidth: 260, '& .MuiInputBase-root': { minHeight: 48 } }}>
+                {noms.map((n) => <MenuItem key={n} value={n} sx={{ minHeight: 48 }}>{n}</MenuItem>)}
+              </TextField>
+            )}
+            <OngletBudget key={nom} nom={nom} mode="simulateurs" />
+          </Box>
+        )
+      }}
     </AvecReseau>
   )
 }
@@ -662,14 +680,13 @@ export function MagasinsFranchise() {
 // face au budget, chiffres du mois et saisies
 // 314 (Joseph, 18/11/2026) : mêmes onglets que la fiche de l'équipe (Tâches, Historique) au lieu d'« Activité » et de ses
 // sous-onglets ; les anciennes adresses (visites, campagnes, pratiques) mènent à l'onglet qui les contient
-type VueFiche = 'fiche' | 'taches' | 'chiffres' | 'budget' | 'simulateurs' | 'evenements' | 'exterieur' | 'equipements' | 'historique'
+type VueFiche = 'fiche' | 'taches' | 'chiffres' | 'budget' | 'evenements' | 'exterieur' | 'equipements' | 'historique'
 const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'fiche', libelle: 'Vue d’ensemble', icone: <StorefrontOutlined /> },
   { vue: 'taches', libelle: 'Tâches', icone: <TaskAltOutlined /> },
   { vue: 'chiffres', libelle: 'Chiffres', icone: <QueryStatsOutlined /> },
   { vue: 'budget', libelle: 'Budget', icone: <RequestQuoteOutlined /> },
-  // Joseph (14/11/2026) : les simulateurs au même niveau que Chiffres et Budget
-  { vue: 'simulateurs', libelle: 'Simulateurs', icone: <CalculateOutlined /> },
+  // Joseph (11/12/2026) : plus d'onglet Simulateurs, doublon de la page Simulateurs du menu
   // Joseph (11/12/2026) : les événements gardés depuis les simulateurs, prévu, réalisé et charges
   { vue: 'evenements', libelle: 'Événements', icone: <CelebrationOutlined /> },
   // Joseph (16/11/2026) : le franchisé bâtit lui aussi son plan marché extérieur
@@ -678,7 +695,7 @@ const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'equipements', libelle: 'Équipements', icone: <HandymanOutlined /> },
   { vue: 'historique', libelle: 'Historique', icone: <EventNoteOutlined /> },
 ]
-const VUES_F: VueFiche[] = ['fiche', 'taches', 'chiffres', 'budget', 'simulateurs', 'evenements', 'exterieur', 'equipements', 'historique']
+const VUES_F: VueFiche[] = ['fiche', 'taches', 'chiffres', 'budget', 'evenements', 'exterieur', 'equipements', 'historique']
 const ANCIENNES_VUES_F: Record<string, VueFiche> = { visites: 'historique', pratiques: 'historique', activite: 'historique', campagnes: 'taches' }
 const PARTIES_BUDGET_F = ['budget', 'visualiser', 'echanges', 'depart', 'ventes', 'calendrier', 'investissements', 'equipe', 'fraisBudget', 'resultat', 'tresoBudget', 'travaux']
 
@@ -885,14 +902,17 @@ export function FicheMagasinFranchise() {
   const demandee = params.get('vue') ?? 'fiche'
   const brute = (VUES_F.find((v) => v === demandee) ?? ANCIENNES_VUES_F[demandee] ?? 'fiche') as VueFiche
   const partie = params.get('partie')
-  const vue: VueFiche = (brute === 'budget' || brute === 'chiffres') && partie ? (PARTIES_BUDGET_F.includes(partie) ? 'budget' : partie === 'simulateurs' ? 'simulateurs' : 'chiffres') : brute
+  const vue: VueFiche = (brute === 'budget' || brute === 'chiffres') && partie ? (PARTIES_BUDGET_F.includes(partie) ? 'budget' : 'chiffres') : brute
+  // Anciens liens vers l'onglet Simulateurs : la page Simulateurs, sur ce magasin et ce simulateur
+  const versSimulateurs = demandee === 'simulateurs' || partie === 'simulateurs'
   useEffect(() => {
-    if (demandee !== 'fiche' && demandee !== 'messages' && vue !== demandee) setParams((p) => { const n = new URLSearchParams(p); n.set('vue', vue); return n }, { replace: true })
-  }, [demandee, vue, setParams])
+    if (demandee !== 'fiche' && demandee !== 'messages' && !versSimulateurs && vue !== demandee) setParams((p) => { const n = new URLSearchParams(p); n.set('vue', vue); return n }, { replace: true })
+  }, [demandee, vue, versSimulateurs, setParams])
   const changerVue = (v: VueFiche) => setParams((p) => { const n = new URLSearchParams(p); n.delete('partie'); n.delete('etape'); if (v === 'fiche') n.delete('vue'); else n.set('vue', v); return n }, { replace: true })
   const groupe = lienFil({ genre: 'magasin', magasin: nom, equipe: false })
   // Anciens liens vers l'onglet Messages : le groupe du magasin
   if (params.get('vue') === 'messages') return <Navigate to={groupe} replace />
+  if (versSimulateurs) return <Navigate to={lienSimulateurs(nom, params.get('sim'), params.get('pre'))} replace />
   return (
     <AvecReseau>
       {(reseau) => {
@@ -911,7 +931,6 @@ export function FicheMagasinFranchise() {
               {vue === 'taches' && <OngletTachesF reseau={reseau} m={m} />}
               {vue === 'chiffres' && <OngletBudget nom={m.nom} mode="chiffres" santeLibelle="Chiffres du mois" sante={<OngletChiffres reseau={reseau} m={m} />} />}
               {vue === 'budget' && <OngletBudget nom={m.nom} mode="budget" />}
-              {vue === 'simulateurs' && <OngletBudget nom={m.nom} mode="simulateurs" />}
               {vue === 'evenements' && <OngletBudget nom={m.nom} mode="evenements" />}
               {vue === 'exterieur' && <MarcheExterieur key={m.nom} reseau={reseau} m={m} />}
               {vue === 'equipements' && <SectionEquipements reseau={reseau} m={m} signaler={setConfirmation} />}

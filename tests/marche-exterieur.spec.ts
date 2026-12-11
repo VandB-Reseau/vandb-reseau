@@ -207,7 +207,7 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   // Les deux actions sont des tâches du magasin, rattachées à la cible
   const taches = () => { const e = ecritures.filter((x) => x.table === 'app_config' && (x.corps as { key?: string }).key === 'actions').at(-1); return e ? JSON.parse((e.corps as { value: string }).value)[NOM] ?? [] : [] }
   await expect.poll(() => taches().filter((t: { exterieur?: { nom: string } }) => t.exterieur?.nom === 'Traiteur Du Test (Saveurs Simulees)').length).toBe(2)
-  await expect(page.getByRole('link', { name: 'Chiffrer Traiteur Du Test (Saveurs Simulees) : Contrat extérieur' })).toHaveAttribute('href', /vue=simulateurs&partie=simulateurs&sim=exterieur$/)
+  await expect(page.getByRole('link', { name: 'Chiffrer Traiteur Du Test (Saveurs Simulees) : Contrat extérieur' })).toHaveAttribute('href', /simulateurs\?magasin=.+&sim=exterieur$/)
   await expect(page.getByText('20 %')).toBeVisible() // 8 000 € sur un objectif de 40 000 €
   // L'action se garde juste après les notes : on attend la dernière écriture, celle qui porte le CA visé
   const traiteurEcrit = () => derniere(ecritures, 'exterieur_magasins')?.[NOM]?.cibles?.find((c: { nom: string }) => c.nom.startsWith('Traiteur'))

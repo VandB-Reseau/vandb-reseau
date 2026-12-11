@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
@@ -96,8 +96,16 @@ export function SimulateursEquipe() {
 
 function UnMagasin({ noms, d, parametres, annee, recharger }: { noms: string[]; d: DonneesBudgets; parametres: ParametresReseau; annee: number; recharger: () => void }) {
   const { profil } = useAuth()
-  const [nom, setNom] = useState<string>(() => { const x = lireDernier(); return x && noms.includes(x) ? x : noms[0] })
-  const choisir = (m: string | null) => { if (m) { setNom(m); ecrireDernier(m) } }
+  // Un lien vers un magasin (alerte, marché extérieur, ancienne adresse de la fiche) l'ouvre directement (Joseph, 11/12/2026)
+  const [params, setParams] = useSearchParams()
+  const demande = params.get('magasin')
+  const [nom, setNom] = useState<string>(() => { const x = demande && noms.includes(demande) ? demande : lireDernier(); return x && noms.includes(x) ? x : noms[0] })
+  useEffect(() => { if (demande && noms.includes(demande)) { setNom(demande); ecrireDernier(demande) } }, [demande]) // eslint-disable-line react-hooks/exhaustive-deps
+  const choisir = (m: string | null) => {
+    if (!m) return
+    setNom(m); ecrireDernier(m)
+    if (demande) setParams((x) => { const n = new URLSearchParams(x); n.delete('magasin'); return n }, { replace: true })
+  }
   const ligne = d.magasins.find((l) => l.magasin === nom) ?? null
   const p = parametresDuBudget(ligne, parametres)
   const resolu = ligne ? hypothesesDe(ligne, d) : null
