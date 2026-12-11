@@ -28,6 +28,7 @@ import PrintOutlined from '@mui/icons-material/PrintOutlined'
 import SendOutlined from '@mui/icons-material/SendOutlined'
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined'
 import { useAuth } from '../auth/AuthContext'
+import { peutValiderBudget } from '../auth/roles'
 import { hautEntete } from '../../components/Collant'
 import { AFaireFranchise } from '../components/AFaireFranchise'
 import { BarreEnregistrement } from '../components/BarreEnregistrement'
@@ -213,7 +214,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
 
   const directeur = profil?.role === 'directeur'
   // Joseph, 29/10/2026 : le budget est validé par le RR (ses magasins) ou par le Directeur
-  const peutValider = directeur || profil?.role === 'rr'
+  const peutValider = peutValiderBudget(profil)
   const peutSaisir = !!profil && profil.role !== 'aucun'
   const franchise = profil?.role === 'franchise'
   // Dans la fiche du magasin de l'app réseau : ni fil d'Ariane ni précédent et suivant, la fiche les porte

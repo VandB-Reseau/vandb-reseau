@@ -10,17 +10,18 @@ import type { Profil } from './roles'
 interface EtatPilotage { profil: Profil | null; pret: boolean }
 const Ctx = createContext<EtatPilotage>({ profil: null, pret: false })
 
-export async function lireDroits(): Promise<{ parametreur: boolean; controleGestion: boolean }> {
+// valideur (0059) : le Coach valide les budgets de ses magasins quand le Directeur l'a ouvert (page Utilisateurs › Droits)
+export async function lireDroits(): Promise<{ parametreur: boolean; controleGestion: boolean; valideur: boolean }> {
   try {
     const { data, error } = await pilotage().rpc('mes_droits')
-    const d = !error && data && typeof data === 'object' ? (data as { parametrer?: unknown; controle_gestion?: unknown }) : {}
-    return { parametreur: d.parametrer === true, controleGestion: d.controle_gestion === true }
+    const d = !error && data && typeof data === 'object' ? (data as { parametrer?: unknown; controle_gestion?: unknown; valider_budget?: unknown }) : {}
+    return { parametreur: d.parametrer === true, controleGestion: d.controle_gestion === true, valideur: d.valider_budget === true }
   } catch {
-    return { parametreur: false, controleGestion: false }
+    return { parametreur: false, controleGestion: false, valideur: false }
   }
 }
 
-type Droits = { id: string; parametreur: boolean; controleGestion: boolean }
+type Droits = { id: string; parametreur: boolean; controleGestion: boolean; valideur: boolean }
 let droitsLus: Droits | null = null
 
 export function PilotageAuthProvider({ children }: { children: ReactNode }) {
@@ -33,7 +34,7 @@ export function PilotageAuthProvider({ children }: { children: ReactNode }) {
     if (!id) return
     let actif = true
     lireDroits().then((d) => {
-      const memes = droitsLus?.id === id && droitsLus.parametreur === d.parametreur && droitsLus.controleGestion === d.controleGestion
+      const memes = droitsLus?.id === id && droitsLus.parametreur === d.parametreur && droitsLus.controleGestion === d.controleGestion && droitsLus.valideur === d.valideur
       if (!memes) droitsLus = { id, ...d }
       if (actif) setDroits(droitsLus)
     })
@@ -48,7 +49,7 @@ export function PilotageAuthProvider({ children }: { children: ReactNode }) {
       : equipe ? { id: profil.id, email: profil.email, nom: profil.nom, role: profil.role === 'direction' ? 'directeur' : profil.role, apercu: true }
       // Direction (0038) : les budgets de tout le réseau, comme le Directeur, en lecture seule
       : profil.role === 'direction' ? { id: profil.id, email: profil.email, nom: profil.nom, role: 'directeur', apercu: true }
-      : { id: profil.id, email: profil.email, nom: profil.nom, role: profil.role, parametreur: droits!.parametreur, controleGestion: droits!.controleGestion },
+      : { id: profil.id, email: profil.email, nom: profil.nom, role: profil.role, parametreur: droits!.parametreur, controleGestion: droits!.controleGestion, valideur: droits!.valideur },
   }
   return <Ctx.Provider value={valeur}>{children}</Ctx.Provider>
 }

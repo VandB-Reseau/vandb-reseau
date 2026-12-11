@@ -11,6 +11,8 @@ export interface Profil {
   role: Role
   // Périmètre : vide = tout le réseau ; sinon identifiants RR / Coach couverts, ou franchisé et ses magasins
   perimetre: { rr?: string[]; coachs?: string[]; franchise?: string; magasins?: string[] }
+  finAcces?: string // dernier jour d'accès, posé par le Directeur (0059)
+  expire?: boolean  // accès arrivé à sa fin : plus rien à lire
 }
 
 export const roleLibelle: Record<Role, string> = {

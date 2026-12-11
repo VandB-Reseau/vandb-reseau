@@ -26,6 +26,7 @@ Qui l'utilise, surtout sur PC (le téléphone est soigné mais secondaire) :
 | Contrôle de gestion | Budgets et chiffres de tous les magasins | Paramètres des budgets, avec le Directeur |
 | Franchisé | Ses magasins seulement, jamais les comparaisons au réseau | Son budget, ses quadrimestres, le statut de ses tâches |
 
+Les comptes, les rôles, les fins d'accès et deux interrupteurs de droits se gèrent dans Réglages › Utilisateurs (Directeur).
 Le détail des droits est dans [regles-metier.md](regles-metier.md) ; leur mise en œuvre dans
 [architecture.md](architecture.md).
 
@@ -110,6 +111,7 @@ Ordre pour reconstruire une base vide : app 0001 à 0038, pilotage 0001 à 0038,
 | `0056_bilan_evenements.sql` | Réalisé des événements gardés en simulation | Les simulateurs marchent, sans bilan |
 | `0057_deploiements_chantiers.sql` | Le franchisé lit les chantiers de déploiement partagés de son magasin | L'équipe suit les déploiements ; le franchisé n'en voit rien |
 | `0058_etapes_ouverture_taches.sql` | Le franchisé voit et coche les étapes d'ouverture qui lui reviennent | L'équipe a les étapes dans ses tâches ; le franchisé n'en voit rien |
+| `0059_utilisateurs_droits.sql` (puis redéployer la fonction `comptes`) | Page Utilisateurs : rôles, second Directeur, couper et rouvrir, fins d'accès, interrupteurs, journal | La page dit « pas encore activée » ; les accès s'ouvrent encore depuis les fiches |
 
 ### Réglages à faire dans Paramètres (Directeur)
 

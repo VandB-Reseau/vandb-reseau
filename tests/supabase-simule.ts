@@ -10,7 +10,7 @@ export const COMPTE = { email: 'joseph@vandb.test', motDePasse: 'bon-mot-de-pass
 export interface Ecriture { methode: string; table: string; corps: unknown; filtre: string }
 
 // Accès lu dans la base (fonction mon_acces) ; null : fonctions pas encore créées (script non passé)
-export interface AccesSimule { role: string; franchise?: string; magasins?: string[]; coach?: string; rr?: string; direction?: string }
+export interface AccesSimule { role: string; franchise?: string; magasins?: string[]; coach?: string; rr?: string; direction?: string; fin_acces?: string }
 // Accès Direction (0054) : comptes en lecture ouverts par le Directeur
 export interface AccesDirectionSimule { user_id: string; email: string; nom: string; derniere_connexion?: string | null }
 export interface AccesFranchiseSimule { user_id: string; email: string; franchise: string; magasins: string[]; ouvert_le?: string; derniere_connexion?: string | null }
@@ -58,10 +58,13 @@ export interface PropositionsSimulees { equipe: Record<string, unknown>[]; mienn
 export interface ChallengesSimules { equipe: Record<string, unknown>[]; franchise: Record<string, unknown>[] }
 // Fonction Supabase « comptes » (supabase/functions/comptes) : absente = pas encore déployée
 export interface ComptesSimules { equipe?: string[] }
+// Page Utilisateurs (migration 0059) : comptes au format de liste_utilisateurs ; absent = migration pas encore passée
+export interface UtilisateurSimule { user_id: string; email: string; role: string; nom?: string; role_avant?: string; nom_avant?: string; franchise?: string; magasins?: string[]; controle_gestion?: boolean; fin?: string | null; derniere_connexion?: string | null; moi?: boolean }
+export interface JournalSimule { id: number; le: string; par_email: string; cible_email: string; action: string; detail: string }
 // Refonte vague 4 (migration 0043) : entretiens RR–Coach et demandes des franchisés ; null = table absente
 // Rapports de l'onglet Pilotage (script 0050_rapports_pilotage.sql) : définitions seules
 export interface RapportSimule { id: number; titre: string; definition: Record<string, unknown>; modele: boolean; partage: boolean; publics?: string[]; auteur: string; role: string; moi?: boolean }
-export interface OptionsSimulation { bandesRepliees?: boolean; entretiens?: Record<string, unknown>[] | null; demandes?: Record<string, unknown>[] | null; magasinsEnPlus?: (typeof magasinsFictifs)[number][]; chiffresFermes?: boolean; chiffresCaisse?: Record<string, unknown>[] | null; surchargesMagasins?: Record<string, unknown>[]; affectationsEnPlus?: Record<string, unknown>[]; comptes?: ComptesSimules; userMetadata?: Record<string, unknown>; challenges?: ChallengesSimules; propositions?: PropositionsSimulees; questions?: QuestionsSimulees; reunions?: ReunionsSimulees; reactionsPratiques?: ReactionsPratiquesSimulees; lecturesPratiques?: Record<string, { lus: string[]; non_lus: string[] }> | null; reactionsVisites?: ReactionsPratiquesSimulees; communications?: CommunicationSimulee[] | null; messagerie?: MessagerieSimulee | null; perimetreRecu?: PerimetreRecu[]; suiviEnConfig?: boolean; fichesEnConfig?: boolean; acces?: AccesSimule | null; accesFranchises?: AccesFranchiseSimule[]; accesEquipe?: AccesEquipeSimule[]; accesDirection?: AccesDirectionSimule[] | null; reperesEquipe?: unknown; espace?: EspaceSimule; appMetadata?: Record<string, unknown>; panne?: boolean; historique?: Record<string, unknown>[] | null; ecritures?: Ecriture[]; persister?: boolean; config?: Record<string, unknown>; sansPhotos?: boolean; campagnesRegions?: { id: string; rr: string; valeur: unknown }[] | null; preferences?: Record<string, unknown> | null; overpass?: 'panne' | 'vide' | 'principalSature'; rapports?: RapportSimule[] | null }
+export interface OptionsSimulation { bandesRepliees?: boolean; entretiens?: Record<string, unknown>[] | null; demandes?: Record<string, unknown>[] | null; magasinsEnPlus?: (typeof magasinsFictifs)[number][]; chiffresFermes?: boolean; chiffresCaisse?: Record<string, unknown>[] | null; surchargesMagasins?: Record<string, unknown>[]; affectationsEnPlus?: Record<string, unknown>[]; comptes?: ComptesSimules; userMetadata?: Record<string, unknown>; challenges?: ChallengesSimules; propositions?: PropositionsSimulees; questions?: QuestionsSimulees; reunions?: ReunionsSimulees; reactionsPratiques?: ReactionsPratiquesSimulees; lecturesPratiques?: Record<string, { lus: string[]; non_lus: string[] }> | null; reactionsVisites?: ReactionsPratiquesSimulees; communications?: CommunicationSimulee[] | null; messagerie?: MessagerieSimulee | null; perimetreRecu?: PerimetreRecu[]; suiviEnConfig?: boolean; fichesEnConfig?: boolean; acces?: AccesSimule | null; accesFranchises?: AccesFranchiseSimule[]; accesEquipe?: AccesEquipeSimule[]; accesDirection?: AccesDirectionSimule[] | null; utilisateurs?: UtilisateurSimule[]; interrupteurs?: Record<string, boolean>; journalAcces?: JournalSimule[]; reperesEquipe?: unknown; espace?: EspaceSimule; appMetadata?: Record<string, unknown>; panne?: boolean; historique?: Record<string, unknown>[] | null; ecritures?: Ecriture[]; persister?: boolean; config?: Record<string, unknown>; sansPhotos?: boolean; campagnesRegions?: { id: string; rr: string; valeur: unknown }[] | null; preferences?: Record<string, unknown> | null; overpass?: 'panne' | 'vide' | 'principalSature'; rapports?: RapportSimule[] | null }
 // Image PNG de 40 × 40 px, rouge
 export const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAL0lEQVR4nO3NMQ0AAAgDsMmZfxXIwgQJT5P+zbQvIhaLxWKxWCwWi8VisVgsFt9ZvKLWW/PEN6QAAAAASUVORK5CYII='
 
@@ -175,7 +178,8 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
       const corps = req.postDataJSON() as { action: string; email?: string; user?: string }
       options.ecritures?.push({ methode: 'POST', table: 'functions/comptes', corps, filtre: '' })
       if (corps.action === 'creer') {
-        if (options.comptes.equipe?.includes(String(corps.email))) return route.fulfill({ status: 409, json: { erreur: 'compte_equipe' } })
+        if (options.comptes.equipe?.includes(String(corps.email)) && (corps as { equipe?: boolean }).equipe !== true) return route.fulfill({ status: 409, json: { erreur: 'compte_equipe' } })
+        options.utilisateurs?.push({ user_id: 'u-nouveau', email: String(corps.email), role: '' })
         return route.fulfill({ json: { user_id: 'u-nouveau', email: corps.email, mot_de_passe: 'Abcd-Efgh-Jk23' } })
       }
       if (corps.action === 'reinitialiser') return route.fulfill({ json: { user_id: corps.user, mot_de_passe: 'Mnop-Qrst-Uv45' } })
@@ -315,7 +319,7 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         l.remis_le = new Date().toISOString()
         return route.fulfill({ json: true })
       }
-      if (fn === 'mon_acces') return route.fulfill({ json: { role: acces.role, coach: acces.coach ?? null, rr: acces.rr ?? null, direction: acces.direction ?? null, franchise: acces.franchise ?? null, magasins: acces.magasins ?? [] } })
+      if (fn === 'mon_acces') return route.fulfill({ json: { role: acces.role, coach: acces.coach ?? null, rr: acces.rr ?? null, direction: acces.direction ?? null, franchise: acces.franchise ?? null, magasins: acces.magasins ?? [], fin_acces: acces.fin_acces ?? null } })
       if (fn === 'espace_franchise') {
         const apercu = Array.isArray(corps.p_magasins)
         if (apercu ? acces.role !== 'directeur' : acces.role !== 'franchise') return route.fulfill({ status: 400, json: { code: 'P0001', message: 'acces_refuse' } })
@@ -752,6 +756,31 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         }
         return route.fulfill({ status: 200, json: null })
       }
+      // Utilisateurs et droits (0059) : absents tant que le test ne les donne pas (les anciennes fonctions prennent le relais)
+      if (['liste_utilisateurs', 'definir_role', 'couper_acces', 'rouvrir_acces', 'definir_fin_acces', 'droits_du_reseau', 'regler_droit'].includes(fn)) {
+        const us = options.utilisateurs
+        if (!us) return absente()
+        const refus = (m: string) => route.fulfill({ status: 400, json: { code: 'P0001', message: m } })
+        if (fn === 'droits_du_reseau') return route.fulfill({ json: { coach_valide_budget: false, controle_gestion_parametres: true, ...options.interrupteurs } })
+        if (acces.role !== 'directeur') return refus('acces_refuse')
+        if (fn === 'liste_utilisateurs') return route.fulfill({ json: us.map((u) => ({ derniere_connexion: null, fin: null, magasins: [], controle_gestion: false, moi: false, ...u })) })
+        if (fn === 'regler_droit') { options.interrupteurs = { ...options.interrupteurs, [String(corps.p_cle)]: corps.p_actif === true }; return route.fulfill({ json: null }) }
+        const u = us.find((x) => x.user_id === corps.p_user)
+        if (!u) return refus('compte_introuvable')
+        if (u.moi) return refus('son_compte')
+        if (fn === 'definir_role') {
+          if (u.role === 'franchise') return refus('compte_franchise')
+          if (u.role === 'directeur' && corps.p_role !== 'directeur' && !us.some((x) => x !== u && x.role === 'directeur' && !x.fin)) return refus('dernier_directeur')
+          Object.assign(u, { role: String(corps.p_role), nom: String(corps.p_nom), controle_gestion: corps.p_role === 'controle_gestion' })
+        }
+        if (fn === 'couper_acces') {
+          if (u.role === 'directeur' && !us.some((x) => x !== u && x.role === 'directeur' && !x.fin)) return refus('dernier_directeur')
+          Object.assign(u, { role_avant: u.role, nom_avant: u.nom, role: 'sans_acces', nom: '' })
+        }
+        if (fn === 'rouvrir_acces') { if (u.role === 'sans_acces') Object.assign(u, { role: u.role_avant ?? '', nom: u.nom_avant ?? '', role_avant: '', nom_avant: '' }); if (u.fin && u.fin < '2026-10-27') u.fin = null }
+        if (fn === 'definir_fin_acces') u.fin = (corps.p_fin as string | null) ?? null
+        return route.fulfill({ json: null })
+      }
       // Accès de l'équipe et repères réseau (script 0005_cloisonnement_equipe.sql)
       if (fn === 'reperes_equipe') {
         if (!['directeur', 'rr', 'coach', 'direction'].includes(acces.role)) return route.fulfill({ status: 400, json: { code: 'P0001', message: 'acces_refuse' } })
@@ -801,6 +830,7 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
     // Schéma du budget sans son simulateur (tests/pilotage/supabase-simule.ts) : schéma pas exposé
     if ((req.headers()['accept-profile'] ?? req.headers()['content-profile']) === 'pilotage') return route.fulfill({ status: 406, json: { code: 'PGRST106', message: 'Invalid schema: pilotage' } })
     const table = url.pathname.replace('/rest/v1/', '')
+    if (table === 'acces_journal') return options.journalAcces ? route.fulfill({ json: options.journalAcces }) : route.fulfill({ status: 404, json: { code: '42P01', message: 'relation "public.acces_journal" does not exist' } })
     if (table === 'suivi_magasins' && options.suiviEnConfig) return route.fulfill({ status: 404, json: { code: '42P01', message: 'relation "public.suivi_magasins" does not exist' } })
     if (table === 'fiches_personnes' && options.fichesEnConfig) return route.fulfill({ status: 404, json: { code: '42P01', message: 'relation "public.fiches_personnes" does not exist' } })
     // Préférences : notées seulement quand le test s'en occupe (sinon chaque fiche ouverte en écrirait une)

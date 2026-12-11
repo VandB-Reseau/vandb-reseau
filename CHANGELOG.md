@@ -38,6 +38,13 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **utilisateurs et droits gérés dans l'app** (Directeur). Réglages › Utilisateurs : collaborateurs et
+  franchisés séparés ; création de tout compte depuis l'app (Coach, RR, Directeur, Direction, contrôle de gestion), rôle
+  changé sans recréer le compte, second Directeur (jamais zéro Directeur permanent), mot de passe provisoire pour tout
+  compte, couper et rouvrir avec le rôle d'avant, date de fin d'accès, actions en masse, tableau « qui voit, qui modifie
+  quoi » avec deux interrupteurs (le Coach valide les budgets de ses magasins ; le contrôle de gestion modifie les
+  paramètres), journal des accès. **Migration à passer : `0059_utilisateurs_droits.sql`**, puis **redéployer la fonction
+  Supabase `comptes`**.
 - Sprint 22 : **relevés de prix chez les concurrents** (équipe seule). Onglet Concurrence de la fiche : relevé par
   concurrent (produit du panier ou libre, prix TTC chez lui et chez V and B, date, promotion), écart en %, indice prix du
   concurrent (qui donne la note « prix » de la menace), synthèse produit × concurrent avec le moins cher en évidence,

@@ -22,8 +22,8 @@ import { dateCourte } from '../lib/format'
 
 const emailValide = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 
-// Identifiants à transmettre au franchisé : affichés une seule fois, copiés ou envoyés depuis la messagerie du Directeur
-function DialogIdentifiants({ nom, email, motDePasse, onFermer }: { nom: string; email: string; motDePasse: string; onFermer: () => void }) {
+// Identifiants à transmettre (franchisé ou collaborateur) : affichés une seule fois, copiés ou envoyés depuis la messagerie du Directeur
+export function DialogIdentifiants({ nom, email, motDePasse, onFermer }: { nom: string; email: string; motDePasse: string; onFermer: () => void }) {
   const [copie, setCopie] = useState(false)
   const adresse = `${window.location.origin}${window.location.pathname}`
   const texte = `Bonjour,\n\nTon accès à l’app V and B est ouvert.\n\nAdresse : ${adresse}\nEmail : ${email}\nMot de passe provisoire : ${motDePasse}\n\nTu choisiras ton mot de passe à la première connexion.`

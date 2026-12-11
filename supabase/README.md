@@ -9,7 +9,7 @@ changement, numérotée dans l'ordre où elle s'applique. Carte du schéma : [do
 
 | Dossier | Contenu | Journal en base |
 | --- | --- | --- |
-| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0058, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0059** | `public.journal_migrations` |
+| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0058, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0060** | `public.journal_migrations` |
 | `migrations/pilotage/NNNN_*.sql` | Historique du schéma `pilotage` (0001 à 0038), venu du dépôt `vandb-pilotage` à l'identique ; déjà passé en ligne, **figé** : on n'y ajoute plus rien | `pilotage.journal_migrations` |
 
 Les deux séries ont des numéros communs (0001 à 0038) : on désigne une migration historique du pilotage par
@@ -76,6 +76,7 @@ pilotage 0001 à 0038, puis app 0039 et suivantes (0039 et 0040 lisent le schém
 | `0056_bilan_evenements` | Schéma `pilotage` : réalisé, nom de l'événement et édition sur les simulations gardées — **à passer** | 29/11/2026 |
 | `0057_deploiements_chantiers` | Chantiers de déploiement partagés lus par le franchisé (`animation_franchise()`, clé `deploiements`) — **à passer** | 07/12/2026 |
 | `0058_etapes_ouverture_taches` | Étapes d'ouverture lues par le franchisé (`animation_franchise()`, clé `ouvertures`) et cochées par `etape_ouverture_franchise()` — **à passer** | 09/12/2026 |
+| `0059_utilisateurs_droits` | Utilisateurs et droits gérés dans l'app : rôles (`definir_role`), couper et rouvrir, fin d'accès (`mon_role()` renvoie `expire`), interrupteurs (`droits_reglages`), journal des accès ; touche aussi le schéma `pilotage` s'il existe (contrôle de gestion, validation des budgets par le Coach). Redéployer la fonction `comptes` — **à passer** | 11/12/2026 |
 
 ## Historique du pilotage (`migrations/pilotage/`)
 
