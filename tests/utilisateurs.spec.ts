@@ -216,3 +216,33 @@ test('l’équipe sans accès s’affiche et son accès s’ouvre depuis sa lign
   expect((ecritures.find((e) => e.table === 'rpc/definir_role')!.corps as { p_role: string }).p_role).toMatch(/^(coach|rr)$/)
   expect(await textesTropPetits(page)).toEqual([])
 })
+
+// Toutes les notifications dans les process (Joseph, 11/12/2026, migration 0061) : une ligne par événement
+test('le Directeur règle qui est prévenu de chaque notification', async ({ page }) => {
+  const ecritures: Ecriture[] = []
+  await seConnecter(page, { ecritures, utilisateurs: comptes() })
+  await page.goto('./#/parametres/utilisateurs?vue=process')
+  const notifications = page.getByRole('region', { name: 'Notifications' })
+  await expect(notifications.getByText('La personne à qui elle est confiée')).toBeVisible()
+  const comptesRendus = notifications.getByRole('group', { name: 'Compte rendu de visite publié' })
+  await expect(comptesRendus.getByRole('checkbox', { name: 'Coach' })).toBeChecked()
+  await expect(comptesRendus.getByRole('checkbox', { name: 'Franchisé' })).toHaveCount(0)
+  // Le carnet n'est jamais proposé au franchisé ; le budget, si
+  await expect(notifications.getByRole('group', { name: 'Alerte notée dans le carnet' }).getByRole('checkbox', { name: 'Franchisé' })).toHaveCount(0)
+  const budget = notifications.getByRole('group', { name: /^Alerte du budget/ })
+  await expect(budget.getByRole('checkbox', { name: 'Franchisé' })).not.toBeChecked()
+  await budget.getByRole('checkbox', { name: 'Responsable Régional' }).check()
+  await expect.poll(() => (ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps as { p_process: string; p_reglage: Record<string, string[]> } | undefined))
+    .toMatchObject({ p_process: 'notifications', p_reglage: { alerteBudget: ['rr'], compteRenduVisite: ['directeur', 'direction', 'rr', 'coach'], tacheRetard: [] } })
+  expect(await textesTropPetits(page)).toEqual([])
+})
+
+test('la cloche suit les process : tâche en retard ajoutée, rapport du mois retiré', async ({ page, isMobile }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('vandb-notifications-lues', '[]') } catch { /* rien */ } })
+  await seConnecter(page, { config: { process: { notifications: { tacheRetard: ['directeur'], rapportMois: [] } } } })
+  if (isMobile) await page.goto('./#/magasins?vue=liste')
+  await page.getByRole('button', { name: /^Notifications/ }).click()
+  const volet = page.getByRole('dialog', { name: 'Notifications' })
+  await expect(volet.getByText('Recrutement de l’équipe · Dax Test · Franchisé 27')).toBeVisible()
+  await expect(volet.getByText('Rapport de septembre 2026')).toHaveCount(0)
+})
