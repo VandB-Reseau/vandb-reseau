@@ -7,7 +7,7 @@ import { associesEnPlace } from './associes'
 import { coachA } from './charge'
 import { champsSuivi } from './compteRendu'
 import { magasinsConcernes, type Constat } from './campagnes'
-import { etapesAFaire } from './deploiements'
+import { etapesAFaire, libelleEtape } from './deploiements'
 import { etapesEnTache, type GenreParcours } from './ouvertures'
 
 // campagne : tâche née d'un point d'une campagne (Joseph, 18/11/2026) ; son état est le constat du point dans le magasin
@@ -42,7 +42,7 @@ export function tachesDeploiements(reseau: Reseau, magasins: Set<string> | null)
   if (reseau.espace) return []
   return etapesAFaire(reseau, magasins).map((x) => ({
     visite: null, libre: null, magasin: x.m.nom, date: x.t.debut || '', index: -1,
-    a: { action: `${x.t.libelle} : ${x.e.libelle}`, porteur: x.porteur, echeance: x.prevu },
+    a: { action: `${x.t.libelle} : ${libelleEtape(x.e)}`, porteur: x.porteur, echeance: x.prevu },
     cle: cleDeploiement(x.t.id, x.e.id), deploiement: { id: x.t.id, etape: x.e.id, nom: x.t.libelle },
   }))
 }

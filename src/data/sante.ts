@@ -194,11 +194,13 @@ export type Ton = 'positif' | 'partiel' | 'negatif'
 export interface OptionDeploiement { libelle: string; ton: Ton }
 // Chantier de déploiement (Joseph, 07/12/2026) : une thématique peut porter des étapes ordonnées, les magasins concernés
 // (absent : tous), des dates de début et de fin visée, une description, et être partagée avec les franchisés concernés
-export interface EtapeChantier { id: string; libelle: string }
+// volet : partie du chantier à laquelle l'étape appartient (Joseph, 11/12/2026 : un chantier, plusieurs volets)
+export interface EtapeChantier { id: string; libelle: string; volet?: string }
 export interface Thematique { id: string; libelle: string; options: OptionDeploiement[]; etapes?: EtapeChantier[]; magasins?: string[]; debut?: string; cible?: string; description?: string; franchise?: boolean }
 export interface ChangementDeploiement { date: string; thematique: string; etat: string }
 // Dates d'une étape dans un magasin : prévue, faite (AAAA-MM-JJ)
-export interface DatesEtape { prevu?: string; fait?: string }
+// na : étape sans objet dans ce magasin (volet non concerné), elle ne compte plus
+export interface DatesEtape { prevu?: string; fait?: string; na?: boolean }
 // Où en est le magasin face au chantier (Joseph, 08/12/2026) : partant, en attente (et pourquoi) ou réticent, avec une date
 // cible propre au magasin et un commentaire. Lu par l'équipe seule : animation_franchise() ne le renvoie jamais.
 export type Adhesion = 'partant' | 'attente' | 'reticent'

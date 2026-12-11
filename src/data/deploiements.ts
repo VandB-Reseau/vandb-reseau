@@ -4,17 +4,39 @@
 import type { Magasin, Reseau } from './modele'
 import { coachA } from './charge'
 import { caDe, decalerMois } from './chiffres'
-import { concerne, depuisDeploiement, tonDe, type Adhesion, type AdhesionChantier, type DatesEtape, type EtapeChantier, type Thematique } from './sante'
+import { concerne, depuisDeploiement, tonDe, type Adhesion, type AdhesionChantier, type Deploiements, type DatesEtape, type EtapeChantier, type Thematique } from './sante'
 
 export type EtatMagasin = 'termine' | 'retard' | 'encours' | 'afaire'
 export const libelleEtatMagasin: Record<EtatMagasin, string> = { termine: 'Fait', retard: 'En retard', encours: 'En cours', afaire: 'À venir' }
 export const tonEtatMagasin = { termine: 'vert', retard: 'rouge', encours: 'gris', afaire: 'gris' } as const
 
-// Magasins suivis par un chantier : concernés, hors magasins à venir sauf s'ils sont nommés dans le chantier
-export const magasinsDuChantier = (reseau: Reseau, t: Thematique): Magasin[] =>
-  reseau.magasins.filter((m) => concerne(t, m.nom) && (m.statut !== 'avenir' || !!t.magasins?.includes(m.nom)))
-
 export const datesEtapes = (reseau: Reseau, magasin: string, t: Thematique): Record<string, DatesEtape> => reseau.deploiements.etapes?.[magasin]?.[t.id] ?? {}
+// Étapes qui comptent dans un magasin : celles d'un volet non concerné (sans objet) sont écartées
+export const etapesApplicables = (t: Thematique, dates: Record<string, DatesEtape>): EtapeChantier[] => (t.etapes ?? []).filter((e) => !dates[e.id]?.na)
+
+// Magasins suivis par un chantier : concernés, hors magasins à venir sauf s'ils sont nommés dans le chantier, et hors
+// magasins où toutes les étapes sont sans objet
+export const magasinsDuChantier = (reseau: Reseau, t: Thematique): Magasin[] =>
+  reseau.magasins.filter((m) => concerne(t, m.nom) && (m.statut !== 'avenir' || !!t.magasins?.includes(m.nom))
+    && (!t.etapes?.length || etapesApplicables(t, datesEtapes(reseau, m.nom, t)).length > 0))
+
+// ── Volets d'un chantier (Joseph, 11/12/2026) : un seul chantier, ses étapes rangées par volet ──
+export const voletsDe = (t: Thematique): string[] => [...new Set((t.etapes ?? []).map((e) => e.volet?.trim() ?? '').filter(Boolean))]
+// Le chantier réduit aux étapes d'un volet : mêmes magasins, adhésions et porteurs, pour filtrer et compter par volet
+export const chantierDuVolet = (t: Thematique, volet: string): Thematique => ({ ...t, etapes: (t.etapes ?? []).filter((e) => (e.volet?.trim() ?? '') === volet) })
+// Étapes rangées volet par volet, dans l'ordre d'apparition des volets (les étapes sans volet d'abord)
+export function rangerParVolet(etapes: EtapeChantier[]): EtapeChantier[] {
+  const ordre = ['', ...new Set(etapes.map((e) => e.volet?.trim() ?? '').filter(Boolean))]
+  return [...etapes].sort((a, b) => ordre.indexOf(a.volet?.trim() ?? '') - ordre.indexOf(b.volet?.trim() ?? ''))
+}
+// Étapes groupées par volet (les étapes sans volet d'abord)
+export function groupesVolets(etapes: EtapeChantier[]): { volet: string; etapes: EtapeChantier[] }[] {
+  const g = new Map<string, EtapeChantier[]>()
+  for (const e of rangerParVolet(etapes)) { const v = e.volet?.trim() ?? ''; g.set(v, [...(g.get(v) ?? []), e]) }
+  return [...g].map(([volet, l]) => ({ volet, etapes: l }))
+}
+// Libellé d'une étape avec son volet : « Apéro des voisins · Devis »
+export const libelleEtape = (e: EtapeChantier) => (e.volet ? `${e.volet} · ${e.libelle}` : e.libelle)
 
 // Adhésion du magasin au chantier (Joseph, 08/12/2026), équipe seule
 export const libelleAdhesion: Record<Adhesion, string> = { partant: 'Partant', attente: 'En attente', reticent: 'Réticent' }
@@ -40,13 +62,13 @@ export interface SuiviMagasin {
 
 export function suiviMagasin(reseau: Reseau, m: Magasin, t: Thematique): SuiviMagasin {
   const jour = reseau.jour
-  const etapes = t.etapes ?? []
   const dates = datesEtapes(reseau, m.nom, t)
+  const etapes = etapesApplicables(t, dates)
   const porteur = porteurChantier(reseau, m, t)
   const ton = tonDe(t, reseau.deploiements.valeurs[m.nom]?.[t.id])
   const adhesion = adhesionDe(reseau, m.nom, t)
   const cible = adhesion.cible || t.cible || ''
-  if (!etapes.length) {
+  if (!t.etapes?.length) {
     // Chantier sans étapes : l'état saisi, en retard si la date visée est passée
     const fin = ton === 'positif' ? depuisDeploiement(reseau.deploiements, m.nom, t.id) : ''
     const etat: EtatMagasin = ton === 'positif' ? 'termine' : cible && cible < jour ? 'retard' : ton === 'partiel' ? 'encours' : 'afaire'
@@ -142,3 +164,101 @@ export const nouvelId = (prefixe: string) => `${prefixe}${Date.now().toString(36
 // Étapes proposées pour un nouveau chantier, modifiables
 export const etapesParDefaut = (): EtapeChantier[] => ['Validation du projet', 'Devis et commande', 'Travaux ou installation', 'Formation de l’équipe', 'Mise en place terminée']
   .map((libelle, i) => ({ id: `e${i + 1}`, libelle }))
+
+// ── Regrouper des chantiers en un seul (Joseph, 11/12/2026) ──
+// Chaque chantier regroupé devient un volet du premier (son nom, sans la partie commune). Ses étapes gardent leurs dates
+// (un chantier sans étapes devient une étape « Mise en place », faite à la date de son état « fait »). Un magasin qui
+// n'était pas concerné par un chantier y voit ses étapes sans objet. Porteur : le premier renseigné. Adhésion : la plus
+// récente, avec la date cible la plus tardive et les commentaires mis bout à bout. Les autres chantiers sont supprimés.
+const sansAccents = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export function nomCommun(libelles: string[]): string {
+  if (libelles.length < 2) return ''
+  const mots = libelles.map((l) => l.trim().split(/\s+/))
+  const communs: string[] = []
+  for (let i = 0; mots.every((m) => i < m.length - 1 && sansAccents(m[i]) === sansAccents(mots[0][i])); i++) communs.push(mots[0][i])
+  return communs.join(' ').replace(/[\s\-–—:·,]+$/, '')
+}
+export const nomDuVolet = (libelle: string, commun: string) => (commun && libelle.startsWith(commun) ? libelle.slice(commun.length).replace(/^[\s\-–—:·,(]+/, '').replace(/\)$/, '').trim() : '') || libelle
+
+export function regrouperChantiers(d: Deploiements, ids: string[], libelle: string, tousMagasins: string[]): string {
+  const sources = ids.map((id) => d.thematiques.find((t) => t.id === id)).filter((t): t is Thematique => !!t)
+  if (sources.length < 2) return sources[0]?.id ?? ''
+  const id = sources[0].id
+  const commun = nomCommun(sources.map((t) => t.libelle))
+  const etapes: EtapeChantier[] = []
+  const correspondance = new Map<string, Map<string, string>>() // chantier → étape d'origine → nouvelle étape
+  for (const t of sources) {
+    const volet = nomDuVolet(t.libelle, commun)
+    const c = new Map<string, string>()
+    const liste = t.etapes?.length ? t.etapes : [{ id: 'fait', libelle: 'Mise en place' }]
+    for (const e of liste) {
+      // Les étapes déjà en volet (chantier déjà regroupé) gardent le leur
+      const nouvelle = { id: `${t.id}-${e.id}`, libelle: e.libelle, volet: e.volet || volet }
+      etapes.push(nouvelle); c.set(e.id, nouvelle.id)
+    }
+    correspondance.set(t.id, c)
+  }
+  const toutes = sources.some((t) => !Array.isArray(t.magasins))
+  const dates = (l: (string | undefined)[]) => l.filter((x): x is string => !!x).sort()
+  const description = sources.map((t) => t.description?.trim() ? `${nomDuVolet(t.libelle, commun)} : ${t.description.trim()}` : '').filter(Boolean).join('\n')
+  const cible: Thematique = {
+    id, libelle: libelle.trim() || commun || sources[0].libelle, options: sources[0].options, etapes,
+    ...(toutes ? {} : { magasins: [...new Set(sources.flatMap((t) => t.magasins ?? []))] }),
+    ...(dates(sources.map((t) => t.debut))[0] ? { debut: dates(sources.map((t) => t.debut))[0] } : {}),
+    ...(dates(sources.map((t) => t.cible)).at(-1) ? { cible: dates(sources.map((t) => t.cible)).at(-1) } : {}),
+    ...(description ? { description } : {}),
+    ...(sources.some((t) => t.franchise) ? { franchise: true } : {}),
+  }
+  const magasins = new Set([...Object.keys(d.etapes ?? {}), ...Object.keys(d.porteurs ?? {}), ...Object.keys(d.adhesions ?? {}), ...Object.keys(d.valeurs), ...sources.flatMap((t) => t.magasins ?? []), ...(toutes && sources.some((t) => Array.isArray(t.magasins)) ? tousMagasins : [])])
+  for (const m of magasins) {
+    // Étapes : dates reprises, sans objet là où le chantier ne concernait pas le magasin
+    const nouvelles: Record<string, DatesEtape> = {}
+    for (const t of sources) {
+      const c = correspondance.get(t.id)!
+      const avant = d.etapes?.[m]?.[t.id] ?? {}
+      if (!concerne(t, m)) { for (const n of c.values()) nouvelles[n] = { na: true }; continue }
+      if (t.etapes?.length) { for (const [e, n] of c) if (avant[e] && Object.keys(avant[e]).length) nouvelles[n] = { ...avant[e] } }
+      else if (tonDe(t, d.valeurs[m]?.[t.id]) === 'positif') nouvelles[c.get('fait')!] = { fait: depuisDeploiement(d, m, t.id) || d.journal?.[m]?.filter((x) => x.thematique === t.id).at(-1)?.date || '' }
+    }
+    for (const n of Object.keys(nouvelles)) if (nouvelles[n].fait === '') delete nouvelles[n].fait
+    const porteur = sources.map((t) => d.porteurs?.[m]?.[t.id]).find(Boolean)
+    const adhesionsM = sources.map((t) => d.adhesions?.[m]?.[t.id]).filter((a): a is AdhesionChantier => !!a && !!Object.keys(a).length)
+    // Ce qui appartenait aux chantiers regroupés disparaît, puis le chantier unique est écrit
+    for (const t of sources) {
+      delete d.etapes?.[m]?.[t.id]; delete d.porteurs?.[m]?.[t.id]; delete d.adhesions?.[m]?.[t.id]
+      if (d.valeurs[m]) delete d.valeurs[m][t.id]
+      if (d.journal?.[m]) d.journal[m] = d.journal[m].filter((x) => x.thematique !== t.id)
+    }
+    if (Object.keys(nouvelles).length) ((d.etapes ??= {})[m] ??= {})[id] = nouvelles
+    if (porteur) ((d.porteurs ??= {})[m] ??= {})[id] = porteur
+    if (adhesionsM.length) {
+      const recente = [...adhesionsM].sort((a, b) => (a.le ?? '').localeCompare(b.le ?? '')).at(-1)!
+      const commentaires = [...new Set(adhesionsM.map((a) => a.commentaire?.trim()).filter(Boolean))].join('\n')
+      const cibleM = dates(adhesionsM.map((a) => a.cible)).at(-1)
+      ;((d.adhesions ??= {})[m] ??= {})[id] = Object.fromEntries(Object.entries({ ...recente, cible: cibleM, commentaire: commentaires }).filter(([, v]) => v)) as AdhesionChantier
+    }
+    // État du chantier unique : suit ses étapes, daté du dernier jour fait
+    const applicables = etapes.filter((e) => !nouvelles[e.id]?.na)
+    const faites = applicables.filter((e) => nouvelles[e.id]?.fait)
+    const ton = applicables.length && faites.length === applicables.length ? 'positif' : faites.length ? 'partiel' : null
+    const etat = ton ? cible.options.find((o) => o.ton === ton)?.libelle : undefined
+    if (etat) {
+      const date = faites.map((e) => nouvelles[e.id].fait!).sort().at(-1)!
+      ;(d.valeurs[m] ??= {})[id] = etat
+      ;(d.journal ??= {})[m] = [...(d.journal[m] ?? []), { date, thematique: id, etat }].sort((a, b) => a.date.localeCompare(b.date))
+    }
+    for (const parM of [d.etapes ?? {}, d.porteurs ?? {}, d.adhesions ?? {}, d.valeurs] as Record<string, Record<string, unknown>>[]) if (parM[m] && !Object.keys(parM[m]).length) delete parM[m]
+    if (d.journal?.[m] && !d.journal[m].length) delete d.journal[m]
+  }
+  const autres = new Set(sources.slice(1).map((t) => t.id))
+  d.thematiques = d.thematiques.filter((t) => !autres.has(t.id)).map((t) => (t.id === id ? cible : t))
+  return id
+}
+
+// Garde-fou à la création : un chantier qui porte déjà un mot marquant du nom saisi (5 lettres ou plus)
+export function chantierProche(libelle: string, chantiers: Thematique[]): Thematique | undefined {
+  const mots = (x: string) => new Set(sansAccents(x).split(/[^a-z0-9]+/).filter((m) => m.length >= 5))
+  const saisis = mots(libelle)
+  if (!saisis.size) return undefined
+  return chantiers.find((t) => [...mots(t.libelle)].some((m) => saisis.has(m)))
+}

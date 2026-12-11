@@ -42,7 +42,7 @@ import ChatBubbleOutlineOutlined from '@mui/icons-material/ChatBubbleOutlineOutl
 import { CarteLignes, GrillePhotos, Initiales, LigneCompacte, MiniCourbe, Pastille, Puces, TitreSection, type Ton } from '../components/Social'
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
 import { concerne } from '../data/sante'
-import { datesEtapes, libelleEtatMagasin, suiviMagasin, tonEtatMagasin } from '../data/deploiements'
+import { datesEtapes, etapesApplicables, libelleEtape, libelleEtatMagasin, suiviMagasin, tonEtatMagasin } from '../data/deploiements'
 import { ProfilPersonne, rond } from '../components/Portefeuille'
 import { ARCHIVES_FIL, BandeRepliable, FilActivite } from './Accueil'
 import { BarrePartager } from '../components/Publication'
@@ -466,7 +466,7 @@ function SectionIntegration({ reseau, magasins }: { reseau: Reseau; magasins: Ma
 
 // ── Déploiements partagés (Joseph, 07/12/2026) : le chantier de son magasin, ses étapes et leurs dates, en lecture ──
 function SectionDeploiementsFranchise({ reseau, m }: { reseau: Reseau; m: Magasin }) {
-  const chantiers = reseau.deploiements.thematiques.filter((t) => t.franchise && concerne(t, m.nom))
+  const chantiers = reseau.deploiements.thematiques.filter((t) => t.franchise && concerne(t, m.nom) && (!t.etapes?.length || etapesApplicables(t, datesEtapes(reseau, m.nom, t)).length > 0))
   if (!chantiers.length) return null
   return (
     <Box component="section" aria-label="Déploiements">
@@ -479,11 +479,11 @@ function SectionDeploiementsFranchise({ reseau, m }: { reseau: Reseau; m: Magasi
             <LigneCompacte avatar={<Initiales nom={t.libelle} icone={<RocketLaunchOutlined />} />} titre={t.libelle}
               detail={[t.etapes?.length ? `${s.faites} étape${s.faites > 1 ? 's' : ''} faite${s.faites > 1 ? 's' : ''} sur ${s.total}` : '', t.cible ? `fin visée le ${dateCourte(t.cible)}` : '', s.porteur ? `suivi par ${s.porteur}` : ''].filter(Boolean).join(' · ')}
               fin={<Pastille ton={tonEtatMagasin[s.etat]}>{libelleEtatMagasin[s.etat]}</Pastille>} />
-            {(t.etapes ?? []).map((e) => {
+            {etapesApplicables(t, dates).map((e) => {
               const d = dates[e.id]
               const retard = !d?.fait && !!d?.prevu && d.prevu < reseau.jour
               return (
-                <LigneCompacte key={e.id} titre={e.libelle} detail={d?.fait ? `Faite le ${dateCourte(d.fait)}` : d?.prevu ? `Prévue le ${dateCourte(d.prevu)}` : 'Date à fixer'}
+                <LigneCompacte key={e.id} titre={libelleEtape(e)} detail={d?.fait ? `Faite le ${dateCourte(d.fait)}` : d?.prevu ? `Prévue le ${dateCourte(d.prevu)}` : 'Date à fixer'}
                   fin={<Pastille ton={d?.fait ? 'vert' : retard ? 'rouge' : 'gris'}>{d?.fait ? 'Fait' : retard ? 'En retard' : 'À venir'}</Pastille>} />
               )
             })}
