@@ -134,6 +134,15 @@ test('une étape en retard que je porte arrive dans la cloche', async ({ page, i
   await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Concept 2.0 : Devis signé · Annecy Test')).toBeVisible()
 })
 
+// Process (0060) : le Directeur demandé parmi les prévenus d'un retard, sans porter l'étape
+test('les rôles prévenus dans les process reçoivent le retard d’une étape qu’ils ne portent pas', async ({ page, isMobile }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('vandb-notifications-lues', '[]') } catch { /* rien */ } })
+  await seConnecter(page, { config: { deploiements, process: { deploiements: { porteur: 'coach', prevenus: ['directeur'] } } } })
+  if (isMobile) await page.goto('./#/magasins?vue=liste')
+  await page.getByRole('button', { name: /^Notifications/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Concept 2.0 : Devis signé · Annecy Test')).toBeVisible()
+})
+
 // Adhésion du magasin (Joseph, 08/12/2026) : partant, en attente et pourquoi, réticent ; date cible et commentaire
 test('l’équipe note l’adhésion, la raison, la date cible et un commentaire du magasin', async ({ page, isMobile }) => {
   const ecritures: Ecriture[] = []

@@ -1,4 +1,5 @@
 import { couleurEvenement, dansCharte } from '../theme/theme'
+import { normaliserProcess } from './process'
 import { prendreTablesTouchees, relireToutLaProchaineFois, type Touche } from '../lib/tablesTouchees'
 import { normaliserRituels, type Rituel } from './rituels'
 import { normaliserTempsForts, type TempsFort } from './tempsForts'
@@ -93,7 +94,7 @@ type LuConfig = { data: { key: string; value: unknown }[] | null; error: { messa
 interface Lectures { config: LuConfig; surcharges: Lu; affectations: Lu; coachs: Lu; recrues: Lu; visites: Tout; evenements: Lu; finances: Tout; suivi: Tout; regions: Lu; fiches: Tout; fermes: boolean }
 type Partie = keyof Lectures
 
-const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'parcours_ouverture', 'parcours_reprise', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins', 'concurrence_reperes']
+const CLES_CONFIG = ['store_adds', 'store_renames', 'drs_data', 'params', 'cs_deletes', 'sante_parc', 'deploiements', 'fiches_personnes', 'notes_magasins', 'audits', 'grilles_audit', 'bonnes_pratiques', 'campagnes', 'associes', 'actions', 'derniere_sauvegarde', 'grille_ninebox', 'preparations_visites', 'ouvertures_magasins', 'concurrents_magasins', 'mots_franchise', 'objectifs_magasins', 'plans_magasins', 'rituels', 'demandes_themes', 'temps_forts', 'parcours_integration', 'parcours_ouverture', 'parcours_reprise', 'integration_magasins', 'equipements_magasins', 'exterieur_magasins', 'concurrence_reperes', 'process']
 const SUIVI = 'store_name,cle,valeur'
 const lectures: { [P in Partie]: () => Promise<Lectures[P]> } = {
   config: async () => await supabase.from('app_config').select('key,value').in('key', CLES_CONFIG) as LuConfig,
@@ -233,6 +234,7 @@ export function assemblerReseau(tables: Tables, jour = new Date().toISOString().
   reseau.rituels = normaliserRituels(json<unknown>(cle('rituels'), null))
   reseau.tempsForts = normaliserTempsForts(json<unknown>(cle('temps_forts'), []))
   reseau.parcoursIntegration = normaliserParcours(json<unknown>(cle('parcours_integration'), null))
+  reseau.process = normaliserProcess(json<unknown>(cle('process'), null))
   reseau.parcoursOuverture = normaliserModele(json<unknown>(cle('parcours_ouverture'), null), ouvertureParDefaut)
   reseau.parcoursReprise = normaliserModele(json<unknown>(cle('parcours_reprise'), null), repriseParDefaut)
   reseau.integration = normaliserIntegration(json<unknown>(cle('integration_magasins'), {}))

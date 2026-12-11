@@ -77,6 +77,7 @@ pilotage 0001 à 0038, puis app 0039 et suivantes (0039 et 0040 lisent le schém
 | `0057_deploiements_chantiers` | Chantiers de déploiement partagés lus par le franchisé (`animation_franchise()`, clé `deploiements`) — **à passer** | 07/12/2026 |
 | `0058_etapes_ouverture_taches` | Étapes d'ouverture lues par le franchisé (`animation_franchise()`, clé `ouvertures`) et cochées par `etape_ouverture_franchise()` — **à passer** | 09/12/2026 |
 | `0059_utilisateurs_droits` | Utilisateurs et droits gérés dans l'app : rôles (`definir_role`), couper et rouvrir, fin d'accès (`mon_role()` renvoie `expire`), interrupteurs (`droits_reglages`), journal des accès ; touche aussi le schéma `pilotage` s'il existe (contrôle de gestion, validation des budgets par le Coach). Redéployer la fonction `comptes` — **à passer** | 11/12/2026 |
+| `0060_administrateur_process` | Administrateur (`administrateurs`, `designer_administrateur`) : gère les utilisateurs, droits et process comme le Directeur, sauf les Directeurs et les autres Administrateurs ; process du réseau (`regler_process`, clé `process` d'`app_config`). Redéployer la fonction `comptes` — **à passer** | 11/12/2026 |
 
 ## Historique du pilotage (`migrations/pilotage/`)
 

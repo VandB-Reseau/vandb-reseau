@@ -150,6 +150,7 @@ export interface Reseau {
   interlocuteursDemandes?: Record<string, string> // thème de demande → interlocuteur (vague 4, 37A), clé demandes_themes
   plans?: Record<string, import('./planAction').Priorite[]> // plan d'action par magasin (refonte vague 4, 31A, 0043)
   tempsForts?: import('./tempsForts').TempsFort[] // temps forts de l'année (vague 5, 48A), clé temps_forts d'app_config
+  process?: import('./process').ReglagesProcess // qui est prévenu, porteur par défaut (0060, clé process d'app_config)
   parcoursOuverture?: import('./ouvertures').EtapeModele[] // étapes d'une ouverture réglées par le Directeur (08/12/2026)
   parcoursReprise?: import('./ouvertures').EtapeModele[] // étapes d'une reprise réglées par le Directeur (08/12/2026)
   parcoursIntegration?: import('./integration').EtapeParcours[] // étapes du parcours des nouveaux magasins (vague 5, 50A)
