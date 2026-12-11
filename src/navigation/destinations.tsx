@@ -114,7 +114,9 @@ export const parametres: Destination[] = [
 // Vague 5 (51A) : dix entrées. La santé du parc devient une vue des Magasins, Budgets et Performance deviennent Chiffres,
 // Équipe et Paramètres passent au menu du compte. Joseph (10/11/2026) : le Budget prévisionnel ressort de Chiffres.
 export interface Rubrique { titre: string; destinations: Destination[] }
-export function rubriquesMenu(sansParametres?: boolean): Rubrique[] {
+// Administrateur (0060) : un RR, un Coach ou la Direction qui gère aussi les utilisateurs ; Réglages réduit à Utilisateurs
+export const reglagesAdministrateur: Rubrique = { titre: 'Réglages', destinations: parametres.filter((d) => d.chemin === '/parametres/utilisateurs') }
+export function rubriquesMenu(sansParametres?: boolean, administrateur?: boolean): Rubrique[] {
   return [
     { titre: 'Mon travail', destinations: [accueil, taches, agenda] },
     // Joseph (17/11/2026) : Réseau = Magasins, Santé du parc, Visites ; les chiffres et outils passent sous Performance
@@ -122,7 +124,7 @@ export function rubriquesMenu(sansParametres?: boolean): Rubrique[] {
     { titre: 'Performance', destinations: [chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence] },
     { titre: 'Siège', destinations: [infosReseau, demandes] },
     // 309 (Joseph, 18/11/2026) : Équipe et Paramètres visibles dans le menu du Directeur, plus seulement dans le menu du compte
-    ...(sansParametres ? [] : [{ titre: 'Réglages', destinations: parametres }]),
+    ...(sansParametres ? (administrateur ? [reglagesAdministrateur] : []) : [{ titre: 'Réglages', destinations: parametres }]),
   ]
 }
 

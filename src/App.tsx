@@ -151,8 +151,11 @@ const anciensLiens = [
 // equipeSeule : Coach ou Responsable Régional, sans la partie Paramètres (les fiches des personnes restent ouvertes)
 function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; bandeau?: ReactNode }) {
   const { pathname } = useLocation()
+  const { profil } = useAuth()
   usePrechargement()
-  if (equipeSeule && (pathname === '/equipe' || pathname.startsWith('/parametres') || pathname === '/plus/direction' || pathname.startsWith('/plus/evolution') || pathname === '/evolution' || pathname === '/plus/charge')) return <Navigate to="/" replace />
+  // Administrateur (0060) : seule page des Réglages ouverte à un RR, un Coach ou la Direction
+  const utilisateurs = !!profil?.administrateur && pathname === '/parametres/utilisateurs'
+  if (equipeSeule && !utilisateurs && (pathname === '/equipe' || pathname.startsWith('/parametres') || pathname === '/plus/direction' || pathname.startsWith('/plus/evolution') || pathname === '/evolution' || pathname === '/plus/charge')) return <Navigate to="/" replace />
   return (
     <AppShell sansParametres={equipeSeule} bandeau={bandeau}>
       <RetourEnHaut />

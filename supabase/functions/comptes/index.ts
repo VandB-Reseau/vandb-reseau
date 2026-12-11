@@ -1,8 +1,9 @@
 // Fonction Supabase « comptes » : comptes créés, réinitialisés et supprimés depuis l'app (23/10/2026 ; tous les comptes
 // depuis le 11/12/2026, page Utilisateurs). À coller dans Supabase > Edge Functions > Deploy a new function > Via Editor,
 // sous le nom « comptes » (puis redéployer à chaque changement de ce fichier).
-// Réservée au Directeur de réseau (rôle relu dans la base, jamais dans le jeton ; un Directeur arrivé à sa fin d'accès
-// est refusé). Aucun e-mail envoyé par Supabase : le Directeur transmet lui-même les identifiants, et le mot de passe
+// Réservée au Directeur de réseau et à l'Administrateur (0060) (rôle relu dans la base, jamais dans le jeton ; un compte
+// arrivé à sa fin d'accès est refusé). L'Administrateur ne touche ni au compte d'un Directeur ni à celui d'un autre
+// Administrateur. Aucun e-mail envoyé par Supabase : le Directeur transmet lui-même les identifiants, et le mot de passe
 // provisoire est changé à la première connexion. Chaque action est notée dans le journal des accès (migration 0059).
 //   { action: 'creer', email }                 → crée le compte d'un franchisé (refusé si c'est un compte de l'équipe)
 //   { action: 'creer', email, equipe: true }   → crée le compte d'un collaborateur ; le rôle se pose ensuite par definir_role
@@ -55,6 +56,19 @@ async function noter(par: User, cible: { id?: string; email?: string } | null, a
 }
 
 // Fin d'accès passée (0059) : le compte n'a plus de droits, même Directeur
+// Administrateur (0060) : un RR, un Coach ou la Direction désigné par le Directeur
+async function estAdministrateur(u: User): Promise<boolean> {
+  if (!['rr', 'coach', 'direction'].includes(role(u))) return false
+  const { data, error } = await base.from('administrateurs').select('user_id').eq('user_id', u.id).maybeSingle()
+  return !error && !!data
+}
+// Compte qu'un Administrateur ne touche pas : un Directeur (même coupé) ou un autre Administrateur
+async function reserve(u: User): Promise<boolean> {
+  if (role(u) === 'directeur' || String(u.app_metadata?.role_avant ?? '') === 'directeur') return true
+  const { data, error } = await base.from('administrateurs').select('user_id').eq('user_id', u.id).maybeSingle()
+  return error ? true : !!data
+}
+
 async function accesTermine(u: User): Promise<boolean> {
   const { data, error } = await base.from('acces_temporaires').select('fin').eq('user_id', u.id).maybeSingle()
   if (error || !data?.fin) return false
@@ -69,8 +83,11 @@ Deno.serve(async (req) => {
     const { data: connecte } = await base.auth.getUser(jeton)
     if (!connecte?.user) return reponse({ erreur: 'non_connecte' }, 401)
     const { data: moi } = await base.auth.admin.getUserById(connecte.user.id)
-    if (!moi?.user || role(moi.user) !== 'directeur' || await accesTermine(moi.user)) return reponse({ erreur: 'acces_refuse' }, 403)
+    if (!moi?.user || await accesTermine(moi.user)) return reponse({ erreur: 'acces_refuse' }, 403)
+    const estDirecteur = role(moi.user) === 'directeur'
+    if (!estDirecteur && !await estAdministrateur(moi.user)) return reponse({ erreur: 'acces_refuse' }, 403)
     const directeur = moi.user
+    const interdit = async (u: User) => !estDirecteur && await reserve(u)
 
     const corps = await req.json().catch(() => ({})) as { action?: string; email?: unknown; user?: unknown; equipe?: unknown }
     if (corps.action === 'creer') {
@@ -80,7 +97,10 @@ Deno.serve(async (req) => {
       if (existant) {
         if (corps.equipe !== true && EQUIPE.includes(role(existant))) return reponse({ erreur: 'compte_equipe' }, 409)
         // Compte déjà créé mais jamais utilisé : on redonne un mot de passe provisoire ; sinon il garde le sien
-        if (!existant.last_sign_in_at) return await provisoire(existant)
+        if (!existant.last_sign_in_at) {
+          if (await interdit(existant)) return reponse({ erreur: 'compte_reserve' }, 409)
+          return await provisoire(existant)
+        }
         return reponse({ user_id: existant.id, email: existant.email, existant: true })
       }
       const mot = motDePasse()
@@ -94,6 +114,7 @@ Deno.serve(async (req) => {
       const { data } = await base.auth.admin.getUserById(corps.user)
       if (!data?.user) return corps.action === 'supprimer' ? reponse({ supprime: true }) : reponse({ erreur: 'compte_introuvable' }, 404)
       if (data.user.id === directeur.id) return reponse({ erreur: 'son_compte' }, 409)
+      if (await interdit(data.user)) return reponse({ erreur: 'compte_reserve' }, 409)
       if (corps.action === 'reinitialiser') {
         await noter(directeur, data.user, 'Nouveau mot de passe provisoire')
         return await provisoire(data.user)

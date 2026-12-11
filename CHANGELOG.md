@@ -43,6 +43,15 @@ rangée sous son sprint quand le sprint se termine.
   sur le magasin ; le franchisé a sa propre page Simulateurs (choix du magasin s'il en a plusieurs). Dans l'onglet
   Événements, « Simuler un événement » ouvre le simulateur sans quitter la fiche, avec « Retour aux événements ».
   Sans migration.
+- Sprint 22 : **Administrateur et process** (Joseph, « au plus simple »). Le Directeur désigne un Administrateur parmi
+  les RR, Coachs et comptes Direction : il gère les utilisateurs (comptes, rôles, fins d'accès, franchisés, droits,
+  process, journal) sans nommer de Directeur ni toucher aux comptes des Directeurs et des autres Administrateurs ; il
+  lit le réseau selon son rôle, rien de plus. Nouvel onglet « Process » de Réglages › Utilisateurs : qui fait, qui
+  valide, qui est prévenu, pour le budget (le Coach qui valide quitte l'onglet Droits), les ouvertures et reprises (qui
+  est prévenu d'une étape en retard) et les déploiements (porteur par défaut Coach ou RR, qui est prévenu d'un retard en
+  plus du porteur). Chaque réglage est noté dans le journal des accès. Les Coachs et RR de l'équipe sans compte
+  apparaissent sous « Équipe sans accès », avec « Ouvrir l'accès » sur leur ligne. **Migration à passer :
+  `0060_administrateur_process.sql`**, puis **redéployer la fonction Supabase `comptes`**.
 - Sprint 22 : **événements de la fiche et charges du réalisé**. Nouvel onglet « Événements » de la fiche magasin (équipe
   et franchisé) : les simulations d'événement gardées (soirée, contrat extérieur, prix du fût, dimanche ou férié) par
   édition, résultat prévu, réalisé, écart et édition précédente ; les simulations gardées y renvoient. Bilan : charges

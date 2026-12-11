@@ -1504,3 +1504,59 @@ RESET ROLE;
 RESET request.jwt.claim.sub;
 UPDATE auth.users SET raw_app_meta_data = '{}' WHERE id IN ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000a1');
 DELETE FROM public.acces_temporaires;
+-- ── Administrateur et process (0060) ; 0054, rejouée plus haut, a remis son mon_acces : on repasse 0060
+\ir ../migrations/0060_administrateur_process.sql
+INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000ad', 'assistante@exemple.fr', '{}'),
+  ('00000000-0000-0000-0000-0000000000a2', 'admin2@exemple.fr', '{}')
+ON CONFLICT (id) DO UPDATE SET raw_app_meta_data = excluded.raw_app_meta_data;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.definir_role('00000000-0000-0000-0000-0000000000ad', 'direction', 'Anne ASSISTANTE');
+SELECT public.definir_role('00000000-0000-0000-0000-0000000000a2', 'direction', 'Alex SECOND');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+SELECT pg_temp.attendre('Administrateur : pas encore désigné, rien à gérer', pg_temp.refuse('SELECT public.liste_utilisateurs()'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT pg_temp.attendre('Administrateur : jamais un franchisé', pg_temp.refuse('SELECT public.designer_administrateur(''00000000-0000-0000-0000-00000000000f'', true)'), 1);
+SELECT public.designer_administrateur('00000000-0000-0000-0000-0000000000ad', true);
+SELECT public.designer_administrateur('00000000-0000-0000-0000-0000000000a2', true);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Administrateur : le Coach n''en désigne pas', pg_temp.refuse('SELECT public.designer_administrateur(''00000000-0000-0000-0000-00000000000c'', true)'), 1);
+SELECT pg_temp.attendre('Process : refusé au Coach', pg_temp.refuse('SELECT public.regler_process(''ouvertures'', ''{"prevenus":["coach"]}'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+SELECT pg_temp.attendre('Administrateur : le sait par mon_acces', (public.mon_acces()->>'administrateur')::boolean::int, 1);
+SELECT pg_temp.attendre('Administrateur : voit tous les comptes', (SELECT (jsonb_array_length(public.liste_utilisateurs()) >= 6)::int), 1);
+SELECT pg_temp.attendre('Administrateur : lit le journal', (SELECT (count(*) > 0)::int FROM public.acces_journal), 1);
+SELECT pg_temp.attendre('Administrateur : lit les accès des franchisés', (SELECT count(*) FROM public.acces_franchises), 1);
+SELECT pg_temp.attendre('Administrateur : change le rôle d''un Coach', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-00000000000c'', ''coach'', ''Coach Nord'')'), 0);
+SELECT pg_temp.attendre('Administrateur : coupe et rouvre un franchisé', pg_temp.refuse('SELECT public.couper_acces(''00000000-0000-0000-0000-00000000000f''); SELECT public.rouvrir_acces(''00000000-0000-0000-0000-00000000000f'')'), 0);
+SELECT pg_temp.attendre('Administrateur : règle un droit du réseau', pg_temp.refuse('SELECT public.regler_droit(''controle_gestion_parametres'', true)'), 0);
+SELECT pg_temp.attendre('Administrateur : ne nomme pas de Directeur', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-0000000000a1'', ''directeur'', ''X'')'), 1);
+SELECT pg_temp.attendre('Administrateur : ne touche pas au compte d''un Directeur', pg_temp.refuse('SELECT public.definir_fin_acces(''00000000-0000-0000-0000-00000000000d'', ''2099-01-01'')'), 1);
+SELECT pg_temp.attendre('Administrateur : ne coupe pas un Directeur', pg_temp.refuse('SELECT public.couper_acces(''00000000-0000-0000-0000-00000000000d'')'), 1);
+SELECT pg_temp.attendre('Administrateur : ne touche pas à un autre Administrateur', pg_temp.refuse('SELECT public.couper_acces(''00000000-0000-0000-0000-0000000000a2'')'), 1);
+SELECT pg_temp.attendre('Administrateur : ni à son propre compte', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-0000000000ad'', ''rr'', ''rr1'')'), 1);
+SELECT pg_temp.attendre('Administrateur : ne désigne pas d''Administrateur', pg_temp.refuse('SELECT public.designer_administrateur(''00000000-0000-0000-0000-00000000000c'', true)'), 1);
+SELECT pg_temp.attendre('Administrateur : n''écrit pas les réglages directement', pg_temp.refuse('INSERT INTO public.app_config (key, value) VALUES (''process'', ''{}'')'), 1);
+SELECT public.regler_process('deploiements', '{"porteur":"rr","prevenus":["directeur","directeur"]}');
+SELECT pg_temp.attendre('Process : réglage rangé et nettoyé',
+  (SELECT (public.json_sur(value)->'deploiements' = '{"porteur":"rr","prevenus":["directeur"]}'::jsonb)::int FROM public.app_config WHERE key = 'process'), 1);
+SELECT pg_temp.attendre('Process : rôle inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''ouvertures'', ''{"prevenus":["franchise"]}'')'), 1);
+SELECT pg_temp.attendre('Process : process inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''budget'', ''{"prevenus":[]}'')'), 1);
+SELECT pg_temp.attendre('Process : porteur inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''deploiements'', ''{"porteur":"directeur"}'')'), 1);
+-- Coupé ou arrivé à sa fin d'accès : il ne gère plus rien
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.definir_fin_acces('00000000-0000-0000-0000-0000000000ad', public.aujourdhui_paris() - 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
+SELECT pg_temp.attendre('Administrateur : fin d''accès passée, plus rien à gérer', pg_temp.refuse('SELECT public.liste_utilisateurs()'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.definir_fin_acces('00000000-0000-0000-0000-0000000000ad', NULL);
+SELECT public.definir_role('00000000-0000-0000-0000-0000000000ad', 'controle_gestion', 'Anne ASSISTANTE');
+SELECT pg_temp.attendre('Administrateur : retiré quand le rôle ne le permet plus',
+  (SELECT count(*) FROM jsonb_array_elements(public.liste_utilisateurs()) x WHERE x->>'email' = 'assistante@exemple.fr' AND (x->>'administrateur')::boolean), 0);
+SELECT pg_temp.attendre('Journal : désignations et process notés',
+  (SELECT count(DISTINCT action) FROM public.acces_journal WHERE action IN ('Administrateur', 'Process')), 2);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+DELETE FROM public.administrateurs;
+UPDATE auth.users SET raw_app_meta_data = '{}' WHERE id IN ('00000000-0000-0000-0000-0000000000ad', '00000000-0000-0000-0000-0000000000a2');

@@ -25,6 +25,14 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   (« macro, pas case par case ») : seuls deux interrupteurs se règlent, « le Coach valide les budgets de ses magasins »
   (non par défaut) et « le contrôle de gestion modifie les paramètres des budgets » (oui par défaut). Chaque changement
   d'accès est noté dans le journal des accès.
+- **Administrateur et process** (Joseph, 11/12/2026, « au plus simple ») : pas de profils libres avec des droits case
+  par case. Le Directeur désigne un Administrateur parmi les RR, Coachs et comptes Direction : il gère les utilisateurs,
+  les droits et les process comme le Directeur, sans nommer de Directeur ni toucher aux comptes des Directeurs et des
+  autres Administrateurs, et lit le réseau selon son rôle seulement. Process réglables (« qui fait, qui valide, qui est
+  prévenu ») : seul le budget a une validation (Directeur, RR, et le Coach si on l'ouvre) ; il ne notifie pas (le budget
+  reste du pilotage). Ouvertures et reprises : qui est prévenu d'une étape en retard (par défaut RR et Directeur).
+  Déploiements : porteur par défaut (Coach, ou RR) et qui est prévenu d'un retard en plus du porteur. Le franchisé n'est
+  jamais parmi les prévenus de l'équipe.
 - « Le siège propose, on se met d'accord » : le budget d'un magasin est proposé par le siège, discuté avec le franchisé,
   validé par le RR (ses magasins) ou le Directeur. Le RR valide ou rouvre sans modifier.
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé

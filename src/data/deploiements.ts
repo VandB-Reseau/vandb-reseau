@@ -47,7 +47,9 @@ export const adhesionDe = (reseau: Reseau, magasin: string, t: Thematique): Adhe
 
 // Porteur du chantier dans le magasin : celui choisi, sinon son Coach, sinon son Responsable Régional
 export function porteurChantier(reseau: Reseau, m: Magasin, t: Thematique): string {
-  return reseau.deploiements.porteurs?.[m.nom]?.[t.id] || coachA(m, reseau.jour) || m.rr?.nom || ''
+  // Porteur par défaut réglé dans les process (0060) : le Coach du magasin, sinon son RR ; ou l'inverse
+  const coach = coachA(m, reseau.jour), rr = m.rr?.nom
+  return reseau.deploiements.porteurs?.[m.nom]?.[t.id] || (reseau.process?.deploiements.porteur === 'rr' ? rr || coach : coach || rr) || ''
 }
 
 export interface SuiviMagasin {
