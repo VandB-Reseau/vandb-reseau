@@ -1506,6 +1506,7 @@ UPDATE auth.users SET raw_app_meta_data = '{}' WHERE id IN ('00000000-0000-0000-
 DELETE FROM public.acces_temporaires;
 -- ── Administrateur et process (0060) ; 0054, rejouée plus haut, a remis son mon_acces : on repasse 0060
 \ir ../migrations/0060_administrateur_process.sql
+\ir ../migrations/0061_process_notifications.sql
 INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000ad', 'assistante@exemple.fr', '{}'),
   ('00000000-0000-0000-0000-0000000000a2', 'admin2@exemple.fr', '{}')
@@ -1544,6 +1545,18 @@ SELECT pg_temp.attendre('Process : réglage rangé et nettoyé',
 SELECT pg_temp.attendre('Process : rôle inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''ouvertures'', ''{"prevenus":["franchise"]}'')'), 1);
 SELECT pg_temp.attendre('Process : process inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''budget'', ''{"prevenus":[]}'')'), 1);
 SELECT pg_temp.attendre('Process : porteur inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''deploiements'', ''{"porteur":"directeur"}'')'), 1);
+-- Notifications (0061) : une ligne par événement, rôles permis seulement ; le franchisé lit ses réglages, sans les écrire
+SELECT public.regler_process('notifications', '{"alerteBudget":["rr","franchise","rr"],"tacheRetard":["porteur"]}');
+SELECT pg_temp.attendre('Notifications : réglage rangé et nettoyé',
+  (SELECT (public.json_sur(value)->'notifications' = '{"alerteBudget":["franchise","rr"],"tacheRetard":["porteur"]}'::jsonb)::int FROM public.app_config WHERE key = 'process'), 1);
+SELECT pg_temp.attendre('Notifications : carnet jamais au franchisé', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"alerteCarnet":["franchise"]}'')'), 1);
+SELECT pg_temp.attendre('Notifications : événement inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"medianes":["rr"]}'')'), 1);
+SELECT pg_temp.attendre('Notifications : les autres process restent', (SELECT (public.json_sur(value) ? 'deploiements')::int FROM public.app_config WHERE key = 'process'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Notifications : le franchisé lit ses réglages', (public.notifications_franchise() ? 'alerteBudget')::int, 1);
+SELECT pg_temp.attendre('Notifications : le franchisé ne les règle pas', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"alerteBudget":[]}'')'), 1);
+SELECT pg_temp.attendre('Notifications : le franchisé ne lit toujours pas app_config', (SELECT count(*) FROM public.app_config WHERE key = 'process'), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
 -- Coupé ou arrivé à sa fin d'accès : il ne gère plus rien
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
 SELECT public.definir_fin_acces('00000000-0000-0000-0000-0000000000ad', public.aujourdhui_paris() - 1);

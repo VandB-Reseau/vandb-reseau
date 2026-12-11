@@ -33,6 +33,15 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   reste du pilotage). Ouvertures et reprises : qui est prévenu d'une étape en retard (par défaut RR et Directeur).
   Déploiements : porteur par défaut (Coach, ou RR) et qui est prévenu d'un retard en plus du porteur. Le franchisé n'est
   jamais parmi les prévenus de l'équipe.
+- **Toutes les notifications dans les process** (Joseph, 11/12/2026, migration 0061) : une ligne par événement de la
+  cloche, cochée par rôle. Fixes : tâche confiée (à qui elle est confiée), mention ou réponse dans le carnet. Réglables,
+  avec leur réglage par défaut : tâche en retard (personne ; « son porteur » proposé), compte rendu de visite publié
+  (l'équipe), compte rendu d'échange publié (l'équipe ; franchisé proposé), visite en retard sur le délai de la nine box
+  (RR et Coach), nine box mise à jour quand le magasin change de case (Directeur et RR), alerte du budget (personne, le
+  budget reste du pilotage ; franchisé proposé), alerte notée dans le carnet (Directeur, Direction, RR), commentaire sur
+  un budget (tous, franchisé compris), rapport du mois (l'équipe), clôture du mois (le franchisé ; Coach et RR proposés).
+  Le franchisé n'est proposé que pour ce qu'il voit déjà : jamais le carnet, la nine box, le rythme de visite ni le
+  rapport du mois. Chaque rôle n'est prévenu que pour les magasins de son périmètre.
 - « Le siège propose, on se met d'accord » : le budget d'un magasin est proposé par le siège, discuté avec le franchisé,
   validé par le RR (ses magasins) ou le Directeur. Le RR valide ou rouvre sans modifier.
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé

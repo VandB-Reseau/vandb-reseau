@@ -4,17 +4,18 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Reseau } from './modele'
 import type { Profil } from '../auth/roles'
-import { actionsDes, monNomPorteur, portePar } from './actions'
-import { lienCompteRendu, visitesDuMagasin } from './visites'
-import { caDe, decalerMois, libelleMois } from './chiffres'
+import { actionsDes, echeanceDate, monNomPorteur, portePar } from './actions'
+import { anneeDe, libellePasVu, lienCompteRendu, suiviRythme, visitesDuMagasin } from './visites'
+import { caDe, decalerMois, libelleMois, typesContact } from './chiffres'
+import { tendance } from './sante'
 import { brancher, preferenceChangee } from '../lib/preferences'
 import { pilotage } from '../pilotage/lib/supabase'
 import { evenementsCarnet } from './carnet'
 import { etapesAFaire, libelleEtape } from './deploiements'
 import { projetsDuReseau } from './ouvertures'
-import { PROCESS_DEFAUT } from './process'
+import { PROCESS_DEFAUT, prevenu, type ReglagesProcess } from './process'
 
-export type GenreNotification = 'commentaire' | 'tache' | 'retard' | 'compteRendu' | 'rapport' | 'cloture' | 'note'
+export type GenreNotification = 'commentaire' | 'tache' | 'retard' | 'compteRendu' | 'rapport' | 'cloture' | 'note' | 'alerte' | 'sante'
 export interface NotificationApp { id: string; genre: GenreNotification; titre: string; detail: string; quand: string; lien: string }
 
 const CLE = 'vandb-notifications-lues'
@@ -60,6 +61,17 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
   const depuis = ilYA(reseau.jour, JOURS)
   const r: NotificationApp[] = []
   const process = reseau.process ?? PROCESS_DEFAUT
+  const role = profil?.role
+  const voit = (e: Parameters<typeof prevenu>[1]) => prevenu(process, e, role)
+  // Tâche en retard (process, 0061) : son porteur et/ou les rôles cochés, sur leur périmètre ; personne par défaut
+  if (voit('tacheRetard') || (moi && prevenu(process, 'tacheRetard', 'porteur'))) {
+    for (const x of actionsDes(reseau, null)) {
+      const e = echeanceDate(x.a)
+      if (x.a.faite || !e || e >= reseau.jour || e < depuis) continue
+      if (!voit('tacheRetard') && !portePar(x.a, moi)) continue
+      r.push({ id: `tr:${x.cle}:${e}`, genre: 'retard', titre: 'Tâche en retard', detail: `${x.a.action} · ${x.magasin}${x.a.porteur ? ` · ${x.a.porteur}` : ''}`, quand: e, lien: '/taches' })
+    }
+  }
   if (moi) {
     for (const x of actionsDes(reseau, null)) {
       if (x.a.faite || !portePar(x.a, moi)) continue
@@ -92,17 +104,39 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
     }
   }
   if (profil?.role !== 'franchise' && !reseau.espace) {
-    // Carnet du magasin (Joseph, 24/11/2026) : mentions, réponses, et pour le RR et le Directeur les nouvelles alertes
-    for (const e of evenementsCarnet(reseau, moi, depuis, profil?.role === 'rr' || profil?.role === 'directeur' || profil?.role === 'direction')) r.push({ ...e, genre: 'note', quand: e.quand.slice(0, 10) })
+    // Carnet du magasin (Joseph, 24/11/2026) : mentions, réponses, et les nouvelles alertes pour les rôles prévenus (0061)
+    for (const e of evenementsCarnet(reseau, moi, depuis, voit('alerteCarnet'))) r.push({ ...e, genre: 'note', quand: e.quand.slice(0, 10) })
+    // Visite en retard (0061) : le délai de la nine box vient d'être dépassé ; la base ne renvoie au Coach et au RR que leurs magasins
+    if (voit('visiteRetard')) {
+      for (const l of suiviRythme(reseau, anneeDe(reseau.jour))) {
+        if (!l.alerte || !l.echeance || l.echeance < depuis || l.echeance > reseau.jour) continue
+        r.push({ id: `vr:${l.magasin.nom}:${l.echeance}`, genre: 'retard', titre: 'Visite en retard', detail: `${libellePasVu(l)} · ${l.magasin.nom}`, quand: l.echeance, lien: `/magasins/${encodeURIComponent(l.magasin.nom)}` })
+      }
+    }
+    // Nine box mise à jour (0061) : le magasin vient de changer de case
+    if (voit('nineBox')) {
+      for (const m of reseau.magasins) {
+        const t = tendance(reseau.evaluations, m.nom)
+        if (!t?.precedente || t.depuis < depuis || t.depuis > reseau.jour) continue
+        r.push({ id: `nb:${m.nom}:${t.depuis}`, genre: 'sante', titre: `Nine box à jour · ${m.nom}`, detail: `${t.precedente.libelle} → ${t.actuelle.libelle}`, quand: t.depuis, lien: `/magasins/${encodeURIComponent(m.nom)}` })
+      }
+    }
   }
-  if (profil?.role !== 'franchise') {
+  if (profil?.role !== 'franchise' && voit('rapportMois')) {
     // Vague 3 (29A) : un nouveau mois de caisse, un nouveau rapport du mois
     const mois = Object.values(reseau.chiffres).map((l) => l.filter((c) => caDe(c) !== null).at(-1)?.mois ?? '').sort().at(-1)
     if (mois) r.push({ id: `rapport:${mois}`, genre: 'rapport', titre: `Rapport de ${libelleMois(mois)}`, detail: 'Chiffres, visites, tâches et objectifs du mois sur ton périmètre', quand: `${decalerMois(mois, 1)}-01`, lien: '/performance?vue=rapports' })
+  }
+  // Comptes rendus de visite et d'échange (appel, point), réglés séparément (0061) ; le franchisé ne reçoit que
+  // ceux d'échange, que la base lui renvoie déjà (0055)
+  const visite = voit('compteRenduVisite') && profil?.role !== 'franchise', echange = voit('compteRenduEchange')
+  if (visite || echange) {
     for (const m of reseau.magasins) {
       for (const v of visitesDuMagasin(reseau, m.nom)) {
         if (!v.id || v.prevue || v.date < depuis || v.date > reseau.jour || (moi && v.visiteurs.includes(moi))) continue
-        r.push({ id: `v:${v.id}`, genre: 'compteRendu', titre: 'Compte rendu publié', detail: `${v.visiteurs.join(', ') || 'Visite'} · ${m.nom}`, quand: v.date, lien: lienCompteRendu(v) })
+        const estEchange = typesContact.includes(v.type)
+        if (estEchange ? !echange : !visite) continue
+        r.push({ id: `v:${v.id}`, genre: 'compteRendu', titre: estEchange ? 'Compte rendu d’échange publié' : 'Compte rendu publié', detail: `${v.visiteurs.join(', ') || 'Visite'} · ${m.nom}`, quand: v.date, lien: lienCompteRendu(v) })
       }
     }
   }
@@ -155,20 +189,37 @@ async function rappelsClotureFranchise(jour: string, magasins: string[]): Promis
   } catch { return [] }
 }
 
+// Alertes du budget (0061) : seulement pour les rôles prévenus (personne par défaut, le budget se suit dans Budgets).
+// Le calcul du pilotage n'est chargé qu'à ce moment-là.
+async function alertesBudget(jour: string): Promise<NotificationApp[]> {
+  try {
+    const [{ chargerAlertes }, { texteAlerte }] = await Promise.all([import('../pilotage/data/pilotage'), import('../pilotage/components/AlertesMagasins')])
+    return (await chargerAlertes()).map((a) => ({
+      id: `ab:${a.type}:${a.magasin}:${'univers' in a ? a.univers : ''}:${'mois' in a ? a.mois : 'quadrimestre' in a ? a.quadrimestre : jour.slice(0, 7)}`,
+      genre: 'alerte' as const, titre: `Alerte du budget · ${a.magasin}`, detail: texteAlerte(a), quand: jour,
+      lien: `/magasins/${encodeURIComponent(a.magasin)}?vue=budget`,
+    }))
+  } catch { return [] }
+}
+
 export function useNotificationsApp(reseau: Reseau | null, profil: Profil | null, actif: boolean) {
   const lues = useSyncExternalStore(abonner, lire, () => null)
   const [commentaires, setCommentaires] = useState<NotificationApp[] | null>(null)
   const jour = reseau?.jour
-  const franchise = profil?.role === 'franchise'
   const monNom = reseau ? monNomPorteur(reseau, profil) : ''
-  const sesMagasins = franchise && reseau ? reseau.magasins.filter((m) => !m.fermeture || m.fermeture.date > reseau.jour).map((m) => m.nom).join('|') : ''
+  const process: ReglagesProcess = reseau?.process ?? PROCESS_DEFAUT
+  const role = profil?.role
+  const avecCommentaires = prevenu(process, 'commentaireBudget', role), avecAlertes = prevenu(process, 'alerteBudget', role)
+  // Clôture du mois : les magasins ouverts du compte, pour les rôles prévenus (le franchisé par défaut)
+  const sesMagasins = prevenu(process, 'clotureMois', role) && reseau ? reseau.magasins.filter((m) => !m.fermeture || m.fermeture.date > reseau.jour).map((m) => m.nom).join('|') : ''
   useEffect(() => {
     if (!actif || !jour) return
     let vivant = true
-    void Promise.all([commentairesRecents(ilYA(jour, JOURS), profil?.id, monNom), sesMagasins ? rappelsClotureFranchise(jour, sesMagasins.split('|')) : Promise.resolve([])])
-      .then(([c, r]) => vivant && setCommentaires([...c, ...r]))
+    void Promise.all([avecCommentaires ? commentairesRecents(ilYA(jour, JOURS), profil?.id, monNom) : Promise.resolve([]),
+      sesMagasins ? rappelsClotureFranchise(jour, sesMagasins.split('|')) : Promise.resolve([]), avecAlertes ? alertesBudget(jour) : Promise.resolve([])])
+      .then(([c, r, a]) => vivant && setCommentaires([...c, ...r, ...a]))
     return () => { vivant = false }
-  }, [actif, jour, profil?.id, sesMagasins, monNom])
+  }, [actif, jour, profil?.id, sesMagasins, monNom, avecCommentaires, avecAlertes])
   const toutes = useMemo(() => (reseau && actif ? [...(commentaires ?? []), ...notificationsDuReseau(reseau, profil)] : [])
     .sort((a, b) => b.quand.localeCompare(a.quand) || a.id.localeCompare(b.id)), [reseau, profil, actif, commentaires])
   // Première fois sur cet appareil : ce qui existe déjà n'est pas signalé comme nouveau

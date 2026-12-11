@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **toutes les notifications dans les process**. Réglages › Utilisateurs › Process gagne une carte
+  « Notifications » : une ligne par événement de la cloche, avec les rôles prévenus (tâche en retard, comptes rendus de
+  visite et d'échange, visite en retard, nine box mise à jour, alerte du budget, alerte du carnet, commentaire sur un
+  budget, rapport du mois, clôture du mois ; tâche confiée et mentions restent à la personne concernée). Réglages par
+  défaut identiques à la cloche d'avant ; nouveaux : visite en retard (RR, Coach), nine box (Directeur, RR), tâche en
+  retard et alerte du budget (personne). **Migration à passer : `0061_process_notifications.sql`.**
 - Sprint 22 : **plus d'onglet Simulateurs dans la fiche magasin** (doublon de la page Simulateurs du menu). Les liens
   vers un simulateur (alertes, marché extérieur, équipements, recherche, anciennes adresses) ouvrent la page Simulateurs
   sur le magasin ; le franchisé a sa propre page Simulateurs (choix du magasin s'il en a plusieurs). Dans l'onglet

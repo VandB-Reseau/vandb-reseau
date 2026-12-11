@@ -56,7 +56,7 @@ import {
 } from '../data/utilisateurs'
 import { dateCourte, dateHeure } from '../lib/format'
 import { useReseau } from '../data/ReseauContext'
-import { PROCESS_DEFAUT, reglerProcess, type ReglagesProcess, type RoleDeploiement, type RoleOuverture } from '../data/process'
+import { EVENEMENTS_NOTIFICATION, PROCESS_DEFAUT, reglerProcess, type ReglagesProcess, type RoleDeploiement, type RoleNotification, type RoleOuverture } from '../data/process'
 
 // Utilisateurs (Joseph, 11/12/2026) : tous les comptes et leurs droits se gèrent dans l'app, plus jamais dans Supabase.
 // Collaborateurs et franchisés séparés (choix de Joseph), droits du réseau en tableau lisible avec deux interrupteurs
@@ -460,9 +460,10 @@ function Droits({ signaler }: { signaler: (m: string) => void }) {
 
 // ── Process : qui fait, qui valide, qui est prévenu (0060). Le budget garde sa validation ; seul le Coach se règle.
 const LIBELLE_ROLE_PROCESS: Record<RoleOuverture, string> = { directeur: 'Directeur de réseau', rr: 'Responsable Régional', coach: 'Coach' }
-function LigneProcess({ quoi, children }: { quoi: string; children: ReactNode }) {
+const LIBELLE_ROLE_NOTIFICATION: Record<RoleNotification, string> = { porteur: 'Son porteur', directeur: 'Directeur de réseau', direction: 'Direction', rr: 'Responsable Régional', coach: 'Coach', franchise: 'Franchisé' }
+function LigneProcess({ quoi, children, large }: { quoi: string; children: ReactNode; large?: boolean }) {
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px 1fr' }, gap: { xs: 0.5, md: 2 }, alignItems: 'center', py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `${large ? 300 : 200}px 1fr` }, gap: { xs: 0.5, md: 2 }, alignItems: 'center', py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
       <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>{quoi}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2 }}>{children}</Box>
     </Box>
@@ -512,7 +513,7 @@ function Process({ reseau, signaler }: { reseau: Reseau; signaler: (m: string) =
             : caseRole('Coach (ses magasins)', (i ?? INTERRUPTEURS_DEFAUT).coach_valide_budget, i === null ? undefined : (oui) => void coachValide(oui))}
         </LigneProcess>
         <LigneProcess quoi="Qui est prévenu">
-          <Typography variant="body2" color="text.secondary">Pas de notification : le budget se suit dans Budgets</Typography>
+          <Typography variant="body2" color="text.secondary">Commentaires et alertes du budget : voir Notifications</Typography>
         </LigneProcess>
       </CarteProcess>
       <CarteProcess titre="Ouvertures et reprises">
@@ -543,6 +544,25 @@ function Process({ reseau, signaler }: { reseau: Reseau; signaler: (m: string) =
           {(['rr', 'directeur'] as RoleDeploiement[]).map((r) => caseRole(LIBELLE_ROLE_PROCESS[r], p.deploiements.prevenus.includes(r),
             (oui) => void enregistrer('deploiements', { ...p.deploiements, prevenus: basculer(p.deploiements.prevenus, r, oui) })))}
         </LigneProcess>
+      </CarteProcess>
+      <CarteProcess titre="Notifications">
+        <LigneProcess large quoi="Tâche confiée">
+          <Typography variant="body2">La personne à qui elle est confiée</Typography>
+        </LigneProcess>
+        <LigneProcess large quoi="Mention ou réponse dans le carnet">
+          <Typography variant="body2">La personne citée ou qui suit la discussion</Typography>
+        </LigneProcess>
+        <LigneProcess large quoi="Étape d’ouverture ou de déploiement en retard">
+          <Typography variant="body2" color="text.secondary">Réglé dans Ouvertures et reprises, et dans Déploiements</Typography>
+        </LigneProcess>
+        {EVENEMENTS_NOTIFICATION.map((e) => (
+          <LigneProcess large key={e.cle} quoi={e.libelle}>
+            <Box role="group" aria-label={e.libelle} sx={{ display: 'contents' }}>
+              {e.permis.map((r) => caseRole(LIBELLE_ROLE_NOTIFICATION[r], p.notifications[e.cle].includes(r),
+                (oui) => void enregistrer('notifications', { ...p.notifications, [e.cle]: basculer(p.notifications[e.cle], r, oui) })))}
+            </Box>
+          </LigneProcess>
+        ))}
       </CarteProcess>
     </Box>
   )
