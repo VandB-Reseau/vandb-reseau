@@ -13,6 +13,8 @@ import TableCell from '@mui/material/TableCell'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
+import DeleteOutlineOutlined from '@mui/icons-material/DeleteOutlineOutlined'
+import ReplayOutlined from '@mui/icons-material/ReplayOutlined'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import type { Theme } from '@mui/material/styles'
@@ -86,13 +88,21 @@ const total = (l: LigneCharge[]) => l.reduce((a, x) => a + Math.max(0, x.montant
 
 const LIGNE_COUT = { cle: 'couts' as const }
 
-export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir, fermer, enregistre }: {
+// Chiffres clés relevés sur les cartes de résultat au moment de « Garder »
+type Indicateur = { libelle: string; valeur: string }
+const indicateursDe = (g: SimulationGardee): Indicateur[] => (Array.isArray(g.donnees._indicateurs) ? (g.donnees._indicateurs as unknown[]) : [])
+  .filter((x): x is Indicateur => !!x && typeof (x as Indicateur).libelle === 'string' && typeof (x as Indicateur).valeur === 'string')
+
+export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir, fermer, enregistre, rouvrir, supprimer }: {
   simulation: SimulationGardee
   toutes: SimulationGardee[]
   parametres: Redevances
   peutSaisir: boolean
   fermer: () => void
   enregistre: () => Promise<void>
+  // Joseph (11/12/2026) : revoir la simulation dans son simulateur, et supprimer l'événement
+  rouvrir?: () => void
+  supprimer?: () => Promise<void>
 }) {
   const telephone = useMediaQuery((t: Theme) => t.breakpoints.down('md'))
   const depart = useMemo(() => chiffresDe(g, p), [g, p])
@@ -107,6 +117,14 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
   const [note, setNote] = useState(depart.realise?.note ?? '')
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState(false)
+  const [confirmer, setConfirmer] = useState(false)
+  const [erreurSuppression, setErreurSuppression] = useState(false)
+  const indicateurs = indicateursDe(g)
+  const effacer = async () => {
+    if (!supprimer) return
+    setOccupe(true); setErreurSuppression(false)
+    try { await supprimer(); setConfirmer(false); fermer() } catch { setErreurSuppression(true) } finally { setOccupe(false) }
+  }
 
   const annee = Number(edition)
   const anneeLisible = Number.isInteger(annee) && annee >= 2000 && annee <= 2100
@@ -174,6 +192,24 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
       <DialogTitle id="titre-bilan">Bilan · {g.nom}</DialogTitle>
       <DialogContent>
         <Stack spacing={2.5} sx={{ pt: 0.5 }}>
+          <Box component="section" aria-label="La simulation" sx={{ border: 1, borderColor: 'divider', borderRadius: '12px', p: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Typography component="h3" sx={{ fontWeight: 700, flex: '1 1 auto' }}>La simulation</Typography>
+              {rouvrir && <Button startIcon={<ReplayOutlined />} onClick={rouvrir} sx={{ minHeight: 48 }}>Voir dans le simulateur</Button>}
+            </Box>
+            <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>Gardée{g.auteurNom ? ` par ${g.auteurNom}` : ''} le {new Date(g.creeLe).toLocaleDateString('fr-FR')}</Typography>
+            {g.resume && <Typography sx={{ mt: 1 }}>{g.resume}</Typography>}
+            {indicateurs.length > 0 && (
+              <Box component="dl" sx={{ m: 0, mt: 1.5, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(170px, 1fr))' } }}>
+                {indicateurs.map((x) => (
+                  <Box key={x.libelle} sx={{ minWidth: 0 }}>
+                    <Typography component="dt" color="text.secondary" sx={{ fontSize: '0.8125rem' }}>{x.libelle}</Typography>
+                    <Typography component="dd" sx={{ m: 0, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{x.valeur}</Typography>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
             {champ('Événement', (
               <Autocomplete freeSolo options={autres} value={evenement} inputValue={evenement} onInputChange={(_, v) => setEvenement(v.slice(0, 80))} disabled={lectureSeule}
@@ -236,9 +272,21 @@ export function PanneauBilan({ simulation: g, toutes, parametres: p, peutSaisir,
         </Stack>
       </DialogContent>
       <DialogActions>
+        {supprimer && <Button color="error" startIcon={<DeleteOutlineOutlined />} onClick={() => { setErreurSuppression(false); setConfirmer(true) }} sx={{ minHeight: 48, mr: 'auto' }}>Supprimer</Button>}
         <Button color="inherit" onClick={fermer} sx={{ minHeight: 48 }}>{lectureSeule ? 'Fermer' : 'Annuler'}</Button>
         {!lectureSeule && <Button variant="contained" onClick={() => void enregistrer()} disabled={occupe || !anneeLisible} sx={{ minHeight: 48 }}>Enregistrer</Button>}
       </DialogActions>
+      <Dialog open={confirmer} onClose={() => setConfirmer(false)} maxWidth="xs" fullWidth aria-labelledby="titre-supprimer-evenement">
+        <DialogTitle id="titre-supprimer-evenement">Supprimer cet événement ?</DialogTitle>
+        <DialogContent>
+          <Typography>« {g.nom} » disparaît du magasin, avec sa simulation et son réalisé.</Typography>
+          {erreurSuppression && <Typography role="alert" sx={{ mt: 1, fontWeight: 600, color: 'error.main' }}>L’événement n’a pas été supprimé. Vérifie ta connexion, puis réessaie.</Typography>}
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setConfirmer(false)} sx={{ minHeight: 48 }}>Garder</Button>
+          <Button variant="contained" color="error" onClick={() => void effacer()} disabled={occupe} sx={{ minHeight: 48 }}>Supprimer</Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   )
 }

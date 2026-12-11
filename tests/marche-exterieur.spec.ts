@@ -247,7 +247,7 @@ test('Marché extérieur : le franchisé bâtit le plan de son magasin', async (
   // Téléphone : l'onglet n'est pas dans la barre (Tâches et Budget y restent), le bouton du haut l'ouvre
   if (isMobile) {
     await page.goto(`./#/magasins/${encodeURIComponent(NOM)}`)
-    await page.getByRole('button', { name: 'Marché extérieur' }).click()
+    await page.getByRole('button', { name: 'Prospection' }).click()
   }
   await page.getByRole('button', { name: /^Étape Cibles/ }).click()
   await expect(page.getByRole('heading', { name: 'Mes cibles · 1' })).toBeVisible()
@@ -297,11 +297,11 @@ test('Marché extérieur depuis le menu : on choisit le magasin, puis son plan',
   await page.goto('./')
   if (isMobile) {
     await page.getByRole('button', { name: 'Mon compte' }).click()
-    await page.getByRole('menu').getByRole('menuitem', { name: 'Marché extérieur' }).click()
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Prospection' }).click()
   } else {
-    await page.getByRole('navigation').getByRole('button', { name: 'Marché extérieur' }).click()
+    await page.getByRole('navigation').getByRole('button', { name: 'Prospection' }).click()
   }
-  await expect(page.getByRole('heading', { level: 1, name: 'Marché extérieur' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Prospection' })).toBeVisible()
   await page.getByRole('combobox', { name: 'Magasin' }).fill(NOM)
   await page.getByRole('option', { name: NOM }).click()
   await expect(page.getByRole('link', { name: 'Fiche du magasin' })).toHaveAttribute('href', new RegExp(encodeURIComponent(NOM)))

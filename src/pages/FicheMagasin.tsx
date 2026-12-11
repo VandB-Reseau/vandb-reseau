@@ -131,9 +131,9 @@ const rubriquesFiche: Rubrique<OngletFiche>[] = [
   { vue: 'budget', libelle: 'Budget', icone: <RequestQuoteOutlined /> },
   // Joseph (11/12/2026) : plus d'onglet Simulateurs, doublon de la page Simulateurs du menu (ouverte sur le magasin)
   // Joseph (11/12/2026) : une simulation d'événement gardée devient un événement suivi ici (prévu, réalisé, charges)
-  { vue: 'evenements', libelle: 'Événements', icone: <CelebrationOutlined /> },
+  { vue: 'evenements', libelle: 'Marché extérieur', icone: <CelebrationOutlined /> },
   // Joseph (16/11/2026) : plan d'action marché extérieur en 6 étapes, pour l'équipe et le franchisé
-  { vue: 'exterieur', libelle: 'Marché extérieur', icone: <HandshakeOutlined /> },
+  { vue: 'exterieur', libelle: 'Prospection', icone: <HandshakeOutlined /> },
   // Joseph (08/12/2026) : l'analyse de la concurrence remplace le bloc « Concurrents à 2 km »
   { vue: 'concurrence', libelle: 'Concurrence', icone: <StoreMallDirectoryOutlined /> },
   // Joseph (13/11/2026) : la nine box du magasin a son onglet, avec son évolution

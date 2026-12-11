@@ -165,6 +165,12 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   heures, au coût d'une heure du prévu. Les charges ne viennent pas de la compta : les quadrimestres et les frais sont
   par magasin et par période, pas par événement. Prévu gardé avant ce détail : une soirée relit ses lignes dans ses
   saisies, les autres simulateurs gardent un seul total.
+- Rouvrir et supprimer un événement (Joseph, 11/12/2026) : un clic sur l'événement l'ouvre : détail de la simulation
+  (résumé, chiffres clés, « Voir dans le simulateur » qui la recharge telle que gardée), puis le réalisé. Il se supprime
+  après confirmation, par son auteur ou le Directeur (même règle que les simulations gardées).
+- Noms des onglets (Joseph, 11/12/2026) : l'onglet « Événements » de la fiche s'appelle « Marché extérieur » (les deals
+  annuels et événements), et l'ancien « Marché extérieur » (repérage des entreprises, plan d'action) s'appelle
+  « Prospection », dans la fiche comme dans le menu. Adresses (`vue=evenements`, `vue=exterieur`) inchangées.
 
 ## Marché extérieur et concurrence
 
