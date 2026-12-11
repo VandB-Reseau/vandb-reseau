@@ -145,6 +145,14 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   ou moins, 4 à −5 %, 3 sous 0, 2 sous +5 %, 1 au-delà. Panier de référence commun (10 à 15 produits, marque et format
   précisés par le Directeur) pour comparer les magasins ; proposition de départ de 12 produits à préciser. Équipe seule.
   Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+- **Repères de la concurrence dans les Paramètres** (Joseph, 11/12/2026) : l'onglet « Repères » de la page Concurrence
+  disparaît. Le CA moyen par salarié, le CA moyen des enseignes et le panier de référence se règlent dans Paramètres ›
+  Réglages › Concurrence (Directeur), chacun avec son propre enregistrement ; une enseigne sans CA moyen y est signalée
+  « à renseigner ». L'équipe garde la lecture : CA moyen en colonne dans l'onglet Enseignes, panier suivi dans l'onglet
+  Prix (magasins qui l'ont relevé, concurrent moins cher, écart moyen, dernier relevé). Le panier se range par univers :
+  la cave, le bar (surtout la pression) et l'extérieur (le prix du fût de 30 l le moins cher), 15 produits au plus par
+  univers. Chaque produit porte un prix de vente **conseillé** V and B (jamais imposé : le franchisé reste libre de ses
+  prix) ; un relevé reprend le dernier prix V and B connu du magasin, sinon ce prix conseillé, toujours corrigeable.
 - **Enseignes proposées et leur CA moyen** (Joseph, 08/12/2026) : 14 réseaux de caves, caves-bars et bars à bières
   (dont Chope et Compagnie, Orge & Houblon, Beer's Corner, Inter Caves, Nysa, Le Repaire de Bacchus), chacun avec un CA
   moyen d'une boutique et sa source : « annoncé » (CA potentiel affiché par l'enseigne, souvent optimiste) ou
