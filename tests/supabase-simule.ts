@@ -10,7 +10,7 @@ export const COMPTE = { email: 'joseph@vandb.test', motDePasse: 'bon-mot-de-pass
 export interface Ecriture { methode: string; table: string; corps: unknown; filtre: string }
 
 // Accès lu dans la base (fonction mon_acces) ; null : fonctions pas encore créées (script non passé)
-export interface AccesSimule { role: string; franchise?: string; magasins?: string[]; coach?: string; rr?: string; direction?: string; fin_acces?: string }
+export interface AccesSimule { administrateur?: boolean; role: string; franchise?: string; magasins?: string[]; coach?: string; rr?: string; direction?: string; fin_acces?: string }
 // Accès Direction (0054) : comptes en lecture ouverts par le Directeur
 export interface AccesDirectionSimule { user_id: string; email: string; nom: string; derniere_connexion?: string | null }
 export interface AccesFranchiseSimule { user_id: string; email: string; franchise: string; magasins: string[]; ouvert_le?: string; derniere_connexion?: string | null }
@@ -59,7 +59,7 @@ export interface ChallengesSimules { equipe: Record<string, unknown>[]; franchis
 // Fonction Supabase « comptes » (supabase/functions/comptes) : absente = pas encore déployée
 export interface ComptesSimules { equipe?: string[] }
 // Page Utilisateurs (migration 0059) : comptes au format de liste_utilisateurs ; absent = migration pas encore passée
-export interface UtilisateurSimule { user_id: string; email: string; role: string; nom?: string; role_avant?: string; nom_avant?: string; franchise?: string; magasins?: string[]; controle_gestion?: boolean; fin?: string | null; derniere_connexion?: string | null; moi?: boolean }
+export interface UtilisateurSimule { user_id: string; email: string; role: string; nom?: string; role_avant?: string; nom_avant?: string; franchise?: string; magasins?: string[]; controle_gestion?: boolean; administrateur?: boolean; fin?: string | null; derniere_connexion?: string | null; moi?: boolean }
 export interface JournalSimule { id: number; le: string; par_email: string; cible_email: string; action: string; detail: string }
 // Refonte vague 4 (migration 0043) : entretiens RR–Coach et demandes des franchisés ; null = table absente
 // Rapports de l'onglet Pilotage (script 0050_rapports_pilotage.sql) : définitions seules
@@ -319,7 +319,7 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         l.remis_le = new Date().toISOString()
         return route.fulfill({ json: true })
       }
-      if (fn === 'mon_acces') return route.fulfill({ json: { role: acces.role, coach: acces.coach ?? null, rr: acces.rr ?? null, direction: acces.direction ?? null, franchise: acces.franchise ?? null, magasins: acces.magasins ?? [], fin_acces: acces.fin_acces ?? null } })
+      if (fn === 'mon_acces') return route.fulfill({ json: { role: acces.role, coach: acces.coach ?? null, rr: acces.rr ?? null, direction: acces.direction ?? null, franchise: acces.franchise ?? null, magasins: acces.magasins ?? [], fin_acces: acces.fin_acces ?? null, administrateur: acces.administrateur === true } })
       if (fn === 'espace_franchise') {
         const apercu = Array.isArray(corps.p_magasins)
         if (apercu ? acces.role !== 'directeur' : acces.role !== 'franchise') return route.fulfill({ status: 400, json: { code: 'P0001', message: 'acces_refuse' } })
@@ -756,18 +756,33 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         }
         return route.fulfill({ status: 200, json: null })
       }
-      // Utilisateurs et droits (0059) : absents tant que le test ne les donne pas (les anciennes fonctions prennent le relais)
-      if (['liste_utilisateurs', 'definir_role', 'couper_acces', 'rouvrir_acces', 'definir_fin_acces', 'droits_du_reseau', 'regler_droit'].includes(fn)) {
+      // Utilisateurs et droits (0059) : absents tant que le test ne les donne pas (les anciennes fonctions prennent le relais).
+      // Administrateur et process (0060) : un Administrateur gère comme le Directeur, sauf Directeurs et Administrateurs.
+      if (['liste_utilisateurs', 'definir_role', 'couper_acces', 'rouvrir_acces', 'definir_fin_acces', 'droits_du_reseau', 'regler_droit', 'designer_administrateur', 'regler_process'].includes(fn)) {
         const us = options.utilisateurs
         if (!us) return absente()
         const refus = (m: string) => route.fulfill({ status: 400, json: { code: 'P0001', message: m } })
         if (fn === 'droits_du_reseau') return route.fulfill({ json: { coach_valide_budget: false, controle_gestion_parametres: true, ...options.interrupteurs } })
-        if (acces.role !== 'directeur') return refus('acces_refuse')
-        if (fn === 'liste_utilisateurs') return route.fulfill({ json: us.map((u) => ({ derniere_connexion: null, fin: null, magasins: [], controle_gestion: false, moi: false, ...u })) })
+        const directeur = acces.role === 'directeur'
+        if (!directeur && !(acces.administrateur && ['rr', 'coach', 'direction'].includes(acces.role))) return refus('acces_refuse')
+        if (fn === 'liste_utilisateurs') return route.fulfill({ json: us.map((u) => ({ derniere_connexion: null, fin: null, magasins: [], controle_gestion: false, administrateur: false, moi: false, ...u })) })
         if (fn === 'regler_droit') { options.interrupteurs = { ...options.interrupteurs, [String(corps.p_cle)]: corps.p_actif === true }; return route.fulfill({ json: null }) }
+        if (fn === 'regler_process') {
+          const actuel = configEcrite.has('process') ? JSON.parse(configEcrite.get('process')!) as Record<string, unknown> : {}
+          configEcrite.set('process', JSON.stringify({ ...actuel, [String(corps.p_process)]: corps.p_reglage }))
+          return route.fulfill({ json: null })
+        }
+        if (fn === 'definir_role' && corps.p_role === 'directeur' && !directeur) return refus('directeur_reserve')
         const u = us.find((x) => x.user_id === corps.p_user)
         if (!u) return refus('compte_introuvable')
         if (u.moi) return refus('son_compte')
+        if (fn === 'designer_administrateur') {
+          if (!directeur) return refus('acces_refuse')
+          if (corps.p_oui === true && !['rr', 'coach', 'direction'].includes(u.role)) return refus('administrateur_role')
+          u.administrateur = corps.p_oui === true
+          return route.fulfill({ json: null })
+        }
+        if (!directeur && (u.administrateur || u.role === 'directeur' || u.role_avant === 'directeur')) return refus('compte_reserve')
         if (fn === 'definir_role') {
           if (u.role === 'franchise') return refus('compte_franchise')
           if (u.role === 'directeur' && corps.p_role !== 'directeur' && !us.some((x) => x !== u && x.role === 'directeur' && !x.fin)) return refus('dernier_directeur')

@@ -112,7 +112,10 @@ test('franchisés à part, droits en tableau avec interrupteurs, journal des acc
   const tableau = page.getByRole('table', { name: 'Qui voit, qui modifie quoi' })
   const valider = tableau.getByRole('row', { name: /Valider un budget/ })
   await expect(valider.getByRole('cell').nth(3)).toHaveText('Non')
-  await page.getByRole('switch', { name: /Le Coach valide les budgets/ }).check()
+  // Le Coach qui valide se règle dans les process (0060)
+  await page.getByRole('tab', { name: 'Process' }).click()
+  await page.getByRole('region', { name: 'Budget annuel' }).getByRole('checkbox', { name: 'Coach (ses magasins)' }).check()
+  await page.getByRole('tab', { name: 'Droits' }).click()
   await expect(valider.getByRole('cell').nth(3)).toHaveText('Ses magasins')
   expect(ecritures.find((e) => e.table === 'rpc/regler_droit')?.corps).toEqual({ p_cle: 'coach_valide_budget', p_actif: true })
   expect(await textesTropPetits(page)).toEqual([])
@@ -140,4 +143,55 @@ test('un accès arrivé à sa fin le dit à la personne', async ({ page }) => {
   await page.getByRole('button', { name: 'Se connecter' }).click()
   await expect(page.getByText('Ton accès a pris fin')).toBeVisible()
   await expect(page.getByText(/s’est terminé le 20 oct\. 2026/)).toBeVisible()
+})
+
+// Administrateur et process (Joseph, 11/12/2026, migration 0060)
+test('le Directeur règle les process et désigne un Administrateur', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  await seConnecter(page, { ecritures, utilisateurs: comptes() })
+  await page.goto('./#/parametres/utilisateurs?vue=process')
+  const ouvertures = page.getByRole('region', { name: 'Ouvertures et reprises' })
+  await expect(ouvertures.getByRole('checkbox', { name: 'Responsable Régional' })).toBeChecked()
+  await ouvertures.getByRole('checkbox', { name: 'Coach' }).check()
+  await expect.poll(() => ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps).toEqual({ p_process: 'ouvertures', p_reglage: { prevenus: ['rr', 'directeur', 'coach'] } })
+  const deploiements = page.getByRole('region', { name: 'Déploiements' })
+  await expect(deploiements.getByRole('checkbox', { name: 'Le porteur' })).toBeDisabled()
+  await deploiements.getByLabel('Porteur par défaut').click()
+  await page.getByRole('option', { name: 'Responsable Régional du magasin' }).click()
+  await expect.poll(() => ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps).toEqual({ p_process: 'deploiements', p_reglage: { porteur: 'rr', prevenus: [] } })
+  await deploiements.getByRole('checkbox', { name: 'Directeur de réseau' }).check()
+  await expect.poll(() => ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps).toEqual({ p_process: 'deploiements', p_reglage: { porteur: 'rr', prevenus: ['directeur'] } })
+  expect(await textesTropPetits(page)).toEqual([])
+  // Désigner Dora (Direction) Administrateur depuis son compte
+  await page.getByRole('tab', { name: 'Collaborateurs' }).click()
+  const fiche = await ouvrirCompte(page, isMobile, 'Dora GENERALE')
+  await fiche.getByRole('switch', { name: /^Administrateur/ }).check()
+  await fiche.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('Dora GENERALE est Administrateur.')).toBeVisible()
+  expect(ecritures.find((e) => e.table === 'rpc/designer_administrateur')?.corps).toEqual({ p_user: 'u-dora', p_oui: true })
+})
+
+test('un Administrateur gère les comptes, sauf ceux des Directeurs, et ne nomme pas de Directeur', async ({ page, isMobile }) => {
+  const us = comptes().map((u) => (u.user_id === 'u-moi' ? { ...u, moi: false } : u.user_id === 'u-dora' ? { ...u, moi: true, administrateur: true } : u))
+  await seConnecter(page, { acces: { role: 'direction', direction: 'Dora GENERALE', administrateur: true }, utilisateurs: us })
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Mon compte' }).click()
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Utilisateurs', exact: true }).click()
+  } else {
+    const menu = page.getByRole('navigation', { name: 'Navigation principale' })
+    await menu.getByRole('button', { name: 'Réglages' }).click()
+    await menu.getByRole('button', { name: 'Utilisateurs' }).click()
+  }
+  await expect(page.getByRole('heading', { level: 1, name: 'Utilisateurs' })).toBeVisible()
+  // Le compte du Directeur reste en lecture
+  await expect(page.getByRole('button', { name: 'Gérer l’accès de directeur@exemple.test' })).toHaveCount(0)
+  const fiche = await ouvrirCompte(page, isMobile, 'Camille TESTARD')
+  await fiche.getByLabel('Rôle').click()
+  await expect(page.getByRole('option', { name: 'Responsable Régional' })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Directeur de réseau' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(fiche.getByRole('switch', { name: /^Administrateur/ })).toHaveCount(0)
+  // Les autres réglages restent fermés
+  await page.goto('./#/parametres/reglages')
+  await expect(page.getByRole('heading', { level: 1, name: 'Utilisateurs' })).toHaveCount(0)
 })

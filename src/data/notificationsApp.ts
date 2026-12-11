@@ -12,6 +12,7 @@ import { pilotage } from '../pilotage/lib/supabase'
 import { evenementsCarnet } from './carnet'
 import { etapesAFaire, libelleEtape } from './deploiements'
 import { projetsDuReseau } from './ouvertures'
+import { PROCESS_DEFAUT } from './process'
 
 export type GenreNotification = 'commentaire' | 'tache' | 'retard' | 'compteRendu' | 'rapport' | 'cloture' | 'note'
 export interface NotificationApp { id: string; genre: GenreNotification; titre: string; detail: string; quand: string; lien: string }
@@ -58,6 +59,7 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
   const moi = monNomPorteur(reseau, profil)
   const depuis = ilYA(reseau.jour, JOURS)
   const r: NotificationApp[] = []
+  const process = reseau.process ?? PROCESS_DEFAUT
   if (moi) {
     for (const x of actionsDes(reseau, null)) {
       if (x.a.faite || !portePar(x.a, moi)) continue
@@ -66,24 +68,26 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
       if (confiee && date >= depuis) r.push({ id: `t:${x.cle}`, genre: 'tache', titre: 'Tâche confiée', detail: `${x.libre?.auteur ? `${x.libre.auteur} · ` : ''}${x.a.action} · ${x.magasin}`, quand: date, lien: '/taches' })
       // Refonte vague 4 (38B) : la cloche dit ce qui s'est passé ; une tâche en retard est à faire, elle vit dans À traiter
     }
-    // Déploiements (Joseph, 07/12/2026) : une étape que je porte vient de dépasser sa date prévue
+    // Déploiements (Joseph, 07/12/2026) : une étape que je porte vient de dépasser sa date prévue ; les rôles prévenus
+    // en plus du porteur se règlent dans les process (0060)
     if (!reseau.espace) {
+      const aussi = (process.deploiements.prevenus as string[]).includes(profil?.role ?? '')
       for (const x of etapesAFaire(reseau, null)) {
-        if (x.porteur !== moi || !x.prevu || x.prevu >= reseau.jour || x.prevu < depuis) continue
+        if ((x.porteur !== moi && !aussi) || !x.prevu || x.prevu >= reseau.jour || x.prevu < depuis) continue
         r.push({ id: `dep:${x.t.id}:${x.m.nom}:${x.e.id}`, genre: 'retard', titre: 'Étape de déploiement en retard', detail: `${x.t.libelle} : ${libelleEtape(x.e)} · ${x.m.nom}`, quand: x.prevu, lien: `/deploiements?chantier=${encodeURIComponent(x.t.id)}` })
       }
     }
   }
-  // Ouvertures et reprises (Joseph, 08/12/2026) : une étape vient de dépasser sa date prévue, pour le RR (ses magasins,
-  // la base ne lui renvoie qu'eux) et le Directeur
-  if ((profil?.role === 'rr' || profil?.role === 'directeur') && !reseau.espace) {
+  // Ouvertures et reprises (Joseph, 08/12/2026) : une étape vient de dépasser sa date prévue, pour les rôles prévenus
+  // (process, 0060 ; par défaut le RR et le Directeur). La base ne renvoie au RR et au Coach que leurs magasins.
+  if ((process.ouvertures.prevenus as string[]).includes(profil?.role ?? '') && !reseau.espace) {
     const { ouvertures, reprises } = projetsDuReseau(reseau)
     for (const p of [...ouvertures, ...reprises]) {
       for (const x of p.e.etapes) {
         if (x.etat !== 'retard' || x.prevu < depuis) continue
         const genre = p.e.genre === 'ouverture' ? 'd’ouverture' : 'de reprise'
         r.push({ id: `ouv:${p.e.genre}:${p.m.nom}:${x.id}:${x.prevu}`, genre: 'retard', titre: `Étape ${genre} en retard`, detail: `${x.libelle} · ${p.m.nom}`, quand: x.prevu,
-          lien: profil.role === 'directeur' ? '/evolution?vue=projets' : `/magasins/${encodeURIComponent(p.m.nom)}` })
+          lien: profil?.role === 'directeur' ? '/evolution?vue=projets' : `/magasins/${encodeURIComponent(p.m.nom)}` })
       }
     }
   }

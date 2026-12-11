@@ -40,7 +40,7 @@ import { useTotalEchanges } from '../data/echanges'
 import { BoutonCreer } from '../components/Creer'
 import { useInstallation } from '../lib/installation'
 import { brandStripe } from '../theme/theme'
-import { barreFranchise, barreTelephone, rubriquesFranchise, menuTelephoneRubriques, parametres, plusFranchise, rubriquesMenu, type Destination, type Rubrique } from '../navigation/destinations'
+import { barreFranchise, barreTelephone, reglagesAdministrateur, rubriquesFranchise, menuTelephoneRubriques, parametres, plusFranchise, rubriquesMenu, type Destination, type Rubrique } from '../navigation/destinations'
 import { CreerProvider } from '../components/Creer'
 import { SelecteurPerimetre } from '../components/SelecteurPerimetre'
 import { SelecteurMonMagasin } from '../components/SelecteurMonMagasin'
@@ -210,6 +210,7 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
   const { pathname } = useLocation()
   const naviguer = useNavigate()
   const c = useCompteurs(sansCompteur)
+  const { profil } = useAuth()
   const [depliees, setDepliees] = useState<string[]>(lireDepliees)
   const basculer = (titre: string) => setDepliees((l) => {
     const n = l.includes(titre) ? l.filter((x) => x !== titre) : [...l, titre]
@@ -273,7 +274,7 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
       {!franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurPerimetre /></Box>}
       {franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurMonMagasin /></Box>}
       <Box component="nav" aria-label="Navigation principale" sx={{ px: 1, flex: 1, overflowY: 'auto' }}>
-        {(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres)).map(rubrique)}
+        {(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres, !!profil?.administrateur)).map(rubrique)}
       </Box>
       <Box sx={{ px: 1, pb: 1.5, pt: 1, borderTop: '1px solid', borderColor: 'divider', display: 'grid', gap: 0.5 }}>
         <MenuCompte ligne liens={[]} />
@@ -399,7 +400,7 @@ export function AppShell({ children, franchise, bandeau, sansParametres = false,
             <Box id="entete-actions-page" sx={{ display: 'flex', flexShrink: 0, '&:empty': { display: 'none' } }} />
             <EnvoisEnAttente court />
             <Cloche />
-            <MenuCompte liens={franchise ? [] : [...menuTelephoneRubriques(profil?.role, sansParametres), ...(sansParametres ? [] : [{ titre: 'Réglages', destinations: parametres }])]} />
+            <MenuCompte liens={franchise ? [] : [...menuTelephoneRubriques(profil?.role, sansParametres), ...(sansParametres ? (profil?.administrateur ? [reglagesAdministrateur] : []) : [{ titre: 'Réglages', destinations: parametres }])]} />
           </Toolbar>
           {/* Filet de la charte sous la barre (60 + 4 = 64 px) */}
           <Box aria-hidden data-filet="" sx={{ height: 4, background: brandStripe }} />

@@ -15,7 +15,7 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null)
 
-interface Acces { role?: string; coach?: string | null; rr?: string | null; direction?: string | null; directeur?: string | null; franchise?: string | null; magasins?: string[] | null; fin_acces?: string | null }
+interface Acces { administrateur?: boolean; role?: string; coach?: string | null; rr?: string | null; direction?: string | null; directeur?: string | null; franchise?: string | null; magasins?: string[] | null; fin_acces?: string | null }
 
 // Rôle et périmètre du compte. Ils sont lus dans la base (fonction mon_acces) : le jeton de connexion
 // peut dater d'une heure. Sans cette fonction (script pas encore passé), on lit app_metadata,
@@ -25,7 +25,8 @@ function profilDepuis(session: Session | null, acces: Acces | null): Profil | nu
   const email = session.user.email ?? ''
   const meta = acces ?? ((session.user.app_metadata ?? {}) as Acces)
   // Fin d'accès (0059) : dernier jour d'accès ; le lendemain, la base renvoie le rôle « expire »
-  const base = { id: session.user.id, email, nom: nomDepuisEmail(email), ...(acces?.fin_acces ? { finAcces: String(acces.fin_acces).slice(0, 10) } : {}) }
+  const base = { id: session.user.id, email, nom: nomDepuisEmail(email), ...(acces?.fin_acces ? { finAcces: String(acces.fin_acces).slice(0, 10) } : {}),
+    ...(acces?.administrateur === true ? { administrateur: true } : {}) }
   if (meta.role === 'coach' && meta.coach) return { ...base, role: 'coach', perimetre: { coachs: [meta.coach] } }
   if (meta.role === 'rr' && meta.rr) return { ...base, role: 'rr', perimetre: { rr: [meta.rr] } }
   if (meta.role === 'franchise' && acces?.franchise) return { ...base, role: 'franchise', perimetre: { franchise: acces.franchise, magasins: acces.magasins ?? [] } }

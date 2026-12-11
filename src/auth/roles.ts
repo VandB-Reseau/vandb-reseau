@@ -13,6 +13,7 @@ export interface Profil {
   perimetre: { rr?: string[]; coachs?: string[]; franchise?: string; magasins?: string[] }
   finAcces?: string // dernier jour d'accès, posé par le Directeur (0059)
   expire?: boolean  // accès arrivé à sa fin : plus rien à lire
+  administrateur?: boolean // RR, Coach ou Direction désigné par le Directeur : gère aussi les utilisateurs (0060)
 }
 
 export const roleLibelle: Record<Role, string> = {

@@ -23,11 +23,15 @@ export interface Utilisateur {
   franchise: string
   magasins: string[]
   controleGestion: boolean // désigné au contrôle de gestion (en plus de son rôle, ou seul)
+  administrateur: boolean // RR, Coach ou Direction qui gère aussi les utilisateurs (0060)
   fin: string // dernier jour d'accès (AAAA-MM-JJ), vide si sans fin
   derniereConnexion: string
   creeLe: string
   moi: boolean
 }
+
+// Compte qu'un Administrateur ne gère pas (0060) : un Directeur, même coupé, ou un autre Administrateur
+export const compteReserve = (u: Utilisateur) => u.administrateur || u.role === 'directeur' || u.roleAvant === 'directeur'
 
 // Rôle à afficher : le contrôle de gestion désigné sans autre rôle en est un
 export const roleEffectif = (u: Utilisateur) => (u.role === 'sans_acces' ? u.roleAvant || '' : u.role === '' && u.controleGestion ? 'controle_gestion' : u.role)
@@ -42,7 +46,10 @@ export function etatCompte(u: Utilisateur, jour: string): Etat {
 
 export class ErreurUtilisateurs extends Error {}
 const messages: Record<string, string> = {
-  acces_refuse: 'Seul le Directeur de réseau gère les utilisateurs.',
+  acces_refuse: 'Seul le Directeur de réseau ou un Administrateur gère les utilisateurs.',
+  compte_reserve: 'Le compte d’un Directeur ou d’un Administrateur se gère par le Directeur de réseau.',
+  directeur_reserve: 'Seul le Directeur de réseau nomme un Directeur.',
+  administrateur_role: 'Un Administrateur est un Responsable Régional, un Coach ou la Direction.',
   son_compte: 'Ton propre compte ne se modifie pas ici.',
   dernier_directeur: 'Il faut toujours au moins un Directeur de réseau sans date de fin. Nomme d’abord un autre Directeur.',
   compte_franchise: 'Ce compte est l’accès d’un franchisé. Coupe d’abord cet accès.',
@@ -69,7 +76,7 @@ export async function listerUtilisateurs(): Promise<Utilisateur[] | null> {
   if (error || !Array.isArray(data)) return null
   return (data as Ligne[]).map((u) => ({
     userId: String(u.user_id), email: texte(u.email), role: texte(u.role), nom: texte(u.nom), roleAvant: texte(u.role_avant), nomAvant: texte(u.nom_avant),
-    franchise: texte(u.franchise), magasins: Array.isArray(u.magasins) ? u.magasins.map(String) : [], controleGestion: u.controle_gestion === true,
+    franchise: texte(u.franchise), magasins: Array.isArray(u.magasins) ? u.magasins.map(String) : [], controleGestion: u.controle_gestion === true, administrateur: u.administrateur === true,
     fin: texte(u.fin).slice(0, 10), derniereConnexion: texte(u.derniere_connexion).slice(0, 10), creeLe: texte(u.cree_le).slice(0, 10), moi: u.moi === true,
   }))
 }
@@ -82,6 +89,7 @@ export const definirRole = (userId: string, role: RoleCollaborateur, nom: string
 export const couperAccesCompte = (userId: string) => appel('couper_acces', { p_user: userId })
 export const rouvrirAcces = (userId: string) => appel('rouvrir_acces', { p_user: userId })
 export const definirFinAcces = (userId: string, fin: string) => appel('definir_fin_acces', { p_user: userId, p_fin: fin || null })
+export const designerAdministrateur = (userId: string, oui: boolean) => appel('designer_administrateur', { p_user: userId, p_oui: oui })
 export const reglerDroit = (cle: CleDroit, actif: boolean) => appel('regler_droit', { p_cle: cle, p_actif: actif })
 
 // ── Fonction Supabase « comptes » : créer, réinitialiser, supprimer
@@ -128,8 +136,8 @@ export async function lireJournal(limite = 200): Promise<EntreeJournal[] | null>
 }
 
 // ── Tableau « Qui voit, qui modifie quoi », par rôle, d'après les interrupteurs
-export type Niveau = 'tout' | 'perimetre' | 'lecture' | 'siens' | 'non'
-export const LIBELLE_NIVEAU: Record<Niveau, string> = { tout: 'Tout le réseau', perimetre: 'Ses magasins', lecture: 'Lecture seule', siens: 'Les siens', non: 'Non' }
+export type Niveau = 'tout' | 'perimetre' | 'lecture' | 'siens' | 'admin' | 'non'
+export const LIBELLE_NIVEAU: Record<Niveau, string> = { tout: 'Tout le réseau', perimetre: 'Ses magasins', lecture: 'Lecture seule', siens: 'Les siens', admin: 'Si Administrateur', non: 'Non' }
 export const COLONNES_DROITS = ['Directeur', 'Responsable Régional', 'Coach', 'Direction', 'Contrôle de gestion', 'Franchisé'] as const
 export function tableauDroits(i: Interrupteurs): { sujet: string; niveaux: Niveau[] }[] {
   return [
@@ -142,6 +150,6 @@ export function tableauDroits(i: Interrupteurs): { sujet: string; niveaux: Nivea
     { sujet: 'Médianes et comparaisons du réseau', niveaux: ['tout', 'tout', 'tout', 'tout', 'tout', 'non'] },
     { sujet: 'Paramètres des budgets', niveaux: ['tout', 'lecture', 'non', 'lecture', i.controle_gestion_parametres ? 'tout' : 'lecture', 'non'] },
     { sujet: 'Magasins, affectations, équipe, campagnes', niveaux: ['tout', 'lecture', 'lecture', 'lecture', 'non', 'non'] },
-    { sujet: 'Utilisateurs et droits', niveaux: ['tout', 'non', 'non', 'non', 'non', 'non'] },
+    { sujet: 'Utilisateurs, droits et process', niveaux: ['tout', 'admin', 'admin', 'admin', 'non', 'non'] },
   ]
 }

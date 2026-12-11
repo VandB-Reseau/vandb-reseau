@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
@@ -27,6 +27,8 @@ import BadgeOutlined from '@mui/icons-material/BadgeOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined'
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined'
+import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined'
+import Checkbox from '@mui/material/Checkbox'
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined'
 import KeyOutlined from '@mui/icons-material/KeyOutlined'
 import LockOutlined from '@mui/icons-material/LockOutlined'
@@ -47,23 +49,26 @@ import { creerEtOuvrirAcces } from '../data/espaceFranchise'
 import { franchises } from '../data/personnes'
 import type { Reseau } from '../data/modele'
 import {
-  COLONNES_DROITS, ErreurUtilisateurs, INTERRUPTEURS_DEFAUT, LIBELLE_NIVEAU, ROLES_COLLABORATEURS, couperAccesCompte, creerCompteCollaborateur, definirFinAcces, definirRole,
+  COLONNES_DROITS, ErreurUtilisateurs, compteReserve, designerAdministrateur, INTERRUPTEURS_DEFAUT, LIBELLE_NIVEAU, ROLES_COLLABORATEURS, couperAccesCompte, creerCompteCollaborateur, definirFinAcces, definirRole,
   etatCompte, libelleRoleCompte, lireInterrupteurs, lireJournal, listerUtilisateurs, messageUtilisateurs, nouveauMotDePasseCompte, reglerDroit, roleEffectif,
   rouvrirAcces, supprimerCompteUtilisateur, tableauDroits, type CleDroit, type EntreeJournal, type Etat, type Interrupteurs, type Niveau, type RoleCollaborateur,
   type Utilisateur,
 } from '../data/utilisateurs'
 import { dateCourte, dateHeure } from '../lib/format'
+import { useReseau } from '../data/ReseauContext'
+import { PROCESS_DEFAUT, reglerProcess, type ReglagesProcess, type RoleDeploiement, type RoleOuverture } from '../data/process'
 
 // Utilisateurs (Joseph, 11/12/2026) : tous les comptes et leurs droits se gèrent dans l'app, plus jamais dans Supabase.
 // Collaborateurs et franchisés séparés (choix de Joseph), droits du réseau en tableau lisible avec deux interrupteurs
-// généraux (« macro, pas case par case »), journal des accès. Directeur de réseau seul.
-type Vue = 'collaborateurs' | 'franchises' | 'droits' | 'journal'
+// généraux (« macro, pas case par case »), journal des accès. Directeur de réseau, ou un Administrateur (0060) qui ne
+// touche ni aux Directeurs ni aux autres Administrateurs. Process (0060) : qui fait, qui valide, qui est prévenu.
+type Vue = 'collaborateurs' | 'franchises' | 'droits' | 'process' | 'journal'
 const emailValide = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 
 export function Utilisateurs() {
   const { profil } = useAuth()
-  if (profil?.role !== 'directeur') return <Navigate to="/" replace />
-  return <AvecReseau>{(reseau) => <Contenu reseau={reseau} />}</AvecReseau>
+  if (profil?.role !== 'directeur' && !profil?.administrateur) return <Navigate to="/" replace />
+  return <AvecReseau>{(reseau) => <Contenu reseau={reseau} directeur={profil.role === 'directeur'} />}</AvecReseau>
 }
 
 const TON_ETAT: Record<Etat, Ton> = { actif: 'vert', coupe: 'gris', termine: 'rouge', sans_role: 'orange' }
@@ -73,10 +78,10 @@ function PastilleEtat({ u, jour }: { u: Utilisateur; jour: string }) {
   return <Pastille ton={e === 'actif' && u.fin ? 'orange' : TON_ETAT[e]}>{libelle}</Pastille>
 }
 
-function Contenu({ reseau }: { reseau: Reseau }) {
+function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) {
   const [params, setParams] = useSearchParams()
   const v = params.get('vue')
-  const vue: Vue = v === 'franchises' || v === 'droits' || v === 'journal' ? v : 'collaborateurs'
+  const vue: Vue = v === 'franchises' || v === 'droits' || v === 'process' || v === 'journal' ? v : 'collaborateurs'
   const [liste, setListe] = useState<Utilisateur[] | null | undefined>(undefined)
   const [ajout, setAjout] = useState(false)
   const { signaler, bandeau } = useMessageAnnulable()
@@ -95,6 +100,7 @@ function Contenu({ reseau }: { reseau: Reseau }) {
         { vue: 'collaborateurs', libelle: 'Collaborateurs', icone: <BadgeOutlined /> },
         { vue: 'franchises', libelle: 'Franchisés', icone: <StorefrontOutlined /> },
         { vue: 'droits', libelle: 'Droits', icone: <AdminPanelSettingsOutlined /> },
+        { vue: 'process', libelle: 'Process', icone: <AccountTreeOutlined /> },
         { vue: 'journal', libelle: 'Journal', icone: <HistoryOutlined /> },
       ]} />
       <Box sx={{ mt: 2 }}>
@@ -102,12 +108,13 @@ function Contenu({ reseau }: { reseau: Reseau }) {
         {(vue === 'collaborateurs' || vue === 'franchises') && liste === null && (
           <EmptyState icone={<BadgeOutlined />} titre="Gestion des utilisateurs pas encore activée" texte="Elle s’ouvre dès que la mise à jour 0059 de la base est passée." />
         )}
-        {liste && vue === 'collaborateurs' && <ListeComptes reseau={reseau} comptes={collaborateurs} genre="collaborateurs" relire={lire} signaler={signaler} />}
-        {liste && vue === 'franchises' && <ListeComptes reseau={reseau} comptes={franchisesListe} genre="franchises" relire={lire} signaler={signaler} />}
+        {liste && vue === 'collaborateurs' && <ListeComptes reseau={reseau} directeur={directeur} comptes={collaborateurs} genre="collaborateurs" relire={lire} signaler={signaler} />}
+        {liste && vue === 'franchises' && <ListeComptes reseau={reseau} directeur={directeur} comptes={franchisesListe} genre="franchises" relire={lire} signaler={signaler} />}
         {vue === 'droits' && <Droits signaler={signaler} />}
+        {vue === 'process' && <Process reseau={reseau} signaler={signaler} />}
         {vue === 'journal' && <JournalAcces />}
       </Box>
-      {ajout && liste && vue === 'collaborateurs' && <AjoutCollaborateur reseau={reseau} comptes={liste} onFermer={(m) => { setAjout(false); if (m) { signaler(m); void lire() } }} />}
+      {ajout && liste && vue === 'collaborateurs' && <AjoutCollaborateur reseau={reseau} directeur={directeur} comptes={liste} onFermer={(m) => { setAjout(false); if (m) { signaler(m); void lire() } }} />}
       {ajout && liste && vue === 'franchises' && <AjoutFranchise reseau={reseau} comptes={liste} onFermer={(m) => { setAjout(false); if (m) { signaler(m); void lire() } }} />}
       {bandeau}
     </Box>
@@ -116,7 +123,7 @@ function Contenu({ reseau }: { reseau: Reseau }) {
 
 // ── Listes : tableau sur PC, lignes sur téléphone ; puces pour filtrer ; actions en masse par cases à cocher (PC)
 type Filtre = 'tous' | 'actifs' | 'coupes' | RoleCollaborateur
-function ListeComptes({ reseau, comptes, genre, relire, signaler }: { reseau: Reseau; comptes: Utilisateur[]; genre: 'collaborateurs' | 'franchises'; relire: () => Promise<void>; signaler: (m: string, annuler?: () => void) => void }) {
+function ListeComptes({ reseau, directeur, comptes, genre, relire, signaler }: { reseau: Reseau; directeur: boolean; comptes: Utilisateur[]; genre: 'collaborateurs' | 'franchises'; relire: () => Promise<void>; signaler: (m: string, annuler?: () => void) => void }) {
   const theme = useTheme()
   const telephone = useMediaQuery(theme.breakpoints.down('md'))
   const [filtre, setFiltre] = useState<Filtre>('tous')
@@ -130,7 +137,9 @@ function ListeComptes({ reseau, comptes, genre, relire, signaler }: { reseau: Re
   ]
   const visibles = comptes.filter((u) => filtre === 'tous' || (filtre === 'coupes' ? ['coupe', 'termine'].includes(etatCompte(u, jour)) : filtre === 'actifs' ? etatCompte(u, jour) === 'actif' : roleEffectif(u) === filtre))
   const nomDe = (u: Utilisateur) => (genre === 'franchises' ? u.franchise || u.nomAvant : roleEffectif(u) === 'rr' ? nomAffiche(reseau, 'rr', u.nom || u.nomAvant) : u.nom || u.nomAvant) || u.email
-  const cles = useMemo(() => visibles.filter((u) => !u.moi).map((u) => u.userId), [visibles])
+  // Un Administrateur ne gère ni les Directeurs ni les autres Administrateurs : ces lignes restent en lecture
+  const fige = (u: Utilisateur) => u.moi || (!directeur && compteReserve(u))
+  const cles = useMemo(() => visibles.filter((u) => !fige(u)).map((u) => u.userId), [visibles, directeur]) // eslint-disable-line react-hooks/exhaustive-deps
   const sel = useSelection(cles)
   const choisis = comptes.filter((u) => sel.choisis.has(u.userId))
   const enMasse = async (action: (u: Utilisateur) => Promise<void>, message: string) => {
@@ -145,9 +154,9 @@ function ListeComptes({ reseau, comptes, genre, relire, signaler }: { reseau: Re
       ? <EmptyState icone={<BadgeOutlined />} titre="Aucun collaborateur" texte="Ajoute un Coach, un Responsable Régional, un Directeur, la Direction ou le contrôle de gestion." />
       : <EmptyState icone={<StorefrontOutlined />} titre="Aucun franchisé n’a d’accès" texte="Ouvre un accès pour qu’un franchisé retrouve ses magasins dans l’app." />
   }
-  const role = (u: Utilisateur) => genre === 'franchises' ? (u.magasins.join(', ') || 'Aucun magasin') : `${libelleRoleCompte(roleEffectif(u))}${u.controleGestion && roleEffectif(u) !== 'controle_gestion' ? ' · contrôle de gestion' : ''}`
+  const role = (u: Utilisateur) => genre === 'franchises' ? (u.magasins.join(', ') || 'Aucun magasin') : `${libelleRoleCompte(roleEffectif(u))}${u.controleGestion && roleEffectif(u) !== 'controle_gestion' ? ' · contrôle de gestion' : ''}${u.administrateur ? ' · Administrateur' : ''}`
   const connexion = (u: Utilisateur) => (u.derniereConnexion ? dateCourte(u.derniereConnexion) : 'Jamais connecté')
-  const ouvrir = (u: Utilisateur) => { if (!u.moi) setOuvert(u) }
+  const ouvrir = (u: Utilisateur) => { if (!fige(u)) setOuvert(u) }
   return (
     <>
       <Box role="group" aria-label="Filtrer les comptes" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
@@ -158,7 +167,7 @@ function ListeComptes({ reseau, comptes, genre, relire, signaler }: { reseau: Re
         <CarteLignes label={genre === 'franchises' ? 'Franchisés' : 'Collaborateurs'}>
           {visibles.map((u) => (
             <LigneCompacte key={u.userId} titre={nomDe(u)} detail={`${role(u)} · ${connexion(u)}`} fin={u.moi ? <Pastille ton="type">Toi</Pastille> : <PastilleEtat u={u} jour={jour} />}
-              onClick={u.moi ? undefined : () => ouvrir(u)} label={u.moi ? undefined : `Gérer l’accès de ${nomDe(u)}`} />
+              onClick={fige(u) ? undefined : () => ouvrir(u)} label={fige(u) ? undefined : `Gérer l’accès de ${nomDe(u)}`} />
           ))}
         </CarteLignes>
       )}
@@ -177,10 +186,10 @@ function ListeComptes({ reseau, comptes, genre, relire, signaler }: { reseau: Re
             </TableHead>
             <TableBody>
               {visibles.map((u) => (
-                <TableRow key={u.userId} hover={!u.moi} onClick={() => ouvrir(u)} sx={{ cursor: u.moi ? 'default' : 'pointer' }}>
-                  <TableCell padding="checkbox">{!u.moi && <CaseLigne s={sel} cle={u.userId} nom={nomDe(u)} />}</TableCell>
+                <TableRow key={u.userId} hover={!fige(u)} onClick={() => ouvrir(u)} sx={{ cursor: fige(u) ? 'default' : 'pointer' }}>
+                  <TableCell padding="checkbox">{!fige(u) && <CaseLigne s={sel} cle={u.userId} nom={nomDe(u)} />}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>
-                    {u.moi ? nomDe(u) : <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); ouvrir(u) }} aria-label={`Gérer l’accès de ${nomDe(u)}`}
+                    {fige(u) ? nomDe(u) : <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); ouvrir(u) }} aria-label={`Gérer l’accès de ${nomDe(u)}`}
                       sx={{ all: 'unset', cursor: 'pointer', fontWeight: 600, minHeight: 40, display: 'inline-flex', alignItems: 'center', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' } }}>{nomDe(u)}</Box>}
                   </TableCell>
                   <TableCell>{role(u)}</TableCell>
@@ -199,7 +208,7 @@ function ListeComptes({ reseau, comptes, genre, relire, signaler }: { reseau: Re
         <Button variant="outlined" startIcon={<EventBusyOutlined />} onClick={() => setFinEnMasse(true)}>Fin d’accès</Button>
       </BarreSelection>
       {finEnMasse && <DialogFinEnMasse nombre={choisis.length} onFermer={(fin) => { setFinEnMasse(false); if (fin !== null) void enMasse((u) => definirFinAcces(u.userId, fin), fin ? `Fin d’accès au ${dateCourte(fin)}.` : 'Fins d’accès retirées.') }} />}
-      {ouvert && <FicheCompte reseau={reseau} u={ouvert} nom={nomDe(ouvert)} onFermer={(m, annuler) => { setOuvert(null); if (m) { signaler(m, annuler); void relire() } }} />}
+      {ouvert && <FicheCompte reseau={reseau} directeur={directeur} u={ouvert} nom={nomDe(ouvert)} onFermer={(m, annuler) => { setOuvert(null); if (m) { signaler(m, annuler); void relire() } }} />}
     </>
   )
 }
@@ -235,7 +244,9 @@ const nomValide = (reseau: Reseau, role: RoleCollaborateur, nom: string) =>
   role === 'coach' ? reseau.equipe.some((c) => c.nom === nom) : role === 'rr' ? reseau.rrs.some((r) => r.id === nom) : !!nom.trim()
 const nomAffiche = (reseau: Reseau, role: RoleCollaborateur, nom: string) => (role === 'rr' ? reseau.rrs.find((r) => r.id === nom)?.nom ?? nom : nom.trim())
 
-function AjoutCollaborateur({ reseau, comptes, onFermer }: { reseau: Reseau; comptes: Utilisateur[]; onFermer: (m?: string) => void }) {
+const rolesPermis = (directeur: boolean) => ROLES_COLLABORATEURS.filter((r) => directeur || r.role !== 'directeur')
+
+function AjoutCollaborateur({ reseau, directeur, comptes, onFermer }: { reseau: Reseau; directeur: boolean; comptes: Utilisateur[]; onFermer: (m?: string) => void }) {
   const [role, setRole] = useState<RoleCollaborateur>('coach')
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
@@ -248,6 +259,7 @@ function AjoutCollaborateur({ reseau, comptes, onFermer }: { reseau: Reseau; com
       const adresse = email.trim().toLowerCase()
       const existant = comptes.find((u) => u.email.toLowerCase() === adresse)
       if (existant && roleEffectif(existant) === 'franchise') throw new ErreurUtilisateurs('Ce compte est l’accès d’un franchisé. Coupe d’abord cet accès.')
+      if (existant && !directeur && compteReserve(existant)) throw new ErreurUtilisateurs('Le compte d’un Directeur ou d’un Administrateur se gère par le Directeur de réseau.')
       const compte = existant ? { userId: existant.userId, motDePasse: '' } : await creerCompteCollaborateur(adresse)
       await definirRole(compte.userId, role, nom)
       if (fin) await definirFinAcces(compte.userId, fin)
@@ -256,7 +268,7 @@ function AjoutCollaborateur({ reseau, comptes, onFermer }: { reseau: Reseau; com
       return message
     }}>
       <TextField select required label="Rôle" value={role} onChange={(e) => { setRole(e.target.value as RoleCollaborateur); setNom('') }} fullWidth>
-        {ROLES_COLLABORATEURS.map((r) => <MenuItem key={r.role} value={r.role} sx={{ minHeight: 48 }}>{r.libelle}</MenuItem>)}
+        {rolesPermis(directeur).map((r) => <MenuItem key={r.role} value={r.role} sx={{ minHeight: 48 }}>{r.libelle}</MenuItem>)}
       </TextField>
       <ChampNom reseau={reseau} role={role} nom={nom} setNom={setNom} />
       <TextField required label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} fullWidth />
@@ -298,17 +310,21 @@ function AjoutFranchise({ reseau, comptes, onFermer }: { reseau: Reseau; comptes
 }
 
 // Panneau d'un compte : rôle, fin d'accès, mot de passe, couper ou rouvrir, supprimer
-function FicheCompte({ reseau, u, nom: titre, onFermer }: { reseau: Reseau; u: Utilisateur; nom: string; onFermer: (m?: string, annuler?: () => void) => void }) {
+function FicheCompte({ reseau, directeur, u, nom: titre, onFermer }: { reseau: Reseau; directeur: boolean; u: Utilisateur; nom: string; onFermer: (m?: string, annuler?: () => void) => void }) {
   const franchise = roleEffectif(u) === 'franchise'
   const coupe = u.role === 'sans_acces'
   const roleDepart = (ROLES_COLLABORATEURS.some((r) => r.role === roleEffectif(u)) ? roleEffectif(u) : 'coach') as RoleCollaborateur
   const [role, setRole] = useState<RoleCollaborateur>(roleDepart)
   const [nom, setNom] = useState(coupe ? u.nomAvant : u.nom)
   const [fin, setFin] = useState(u.fin)
+  const [admin, setAdmin] = useState(u.administrateur)
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [identifiants, setIdentifiants] = useState('')
   const roleChange = !franchise && !coupe && (role !== roleEffectif(u) || nom !== u.nom)
+  // Administrateur (0060) : désigné par le Directeur, seulement sur un RR, un Coach ou la Direction
+  const adminPossible = directeur && !franchise && !coupe && ['rr', 'coach', 'direction'].includes(role)
+  const adminChange = adminPossible ? admin !== u.administrateur : false
   const valide = franchise || coupe || nomValide(reseau, role, nom)
   const agir = async (action: () => Promise<string | void>, message: string, annuler?: () => void) => {
     setEnvoi(true); setErreur('')
@@ -321,6 +337,8 @@ function FicheCompte({ reseau, u, nom: titre, onFermer }: { reseau: Reseau; u: U
       enregistrer={async () => {
         if (roleChange) await definirRole(u.userId, role, nom)
         if (fin !== u.fin) await definirFinAcces(u.userId, fin)
+        if (adminChange) await designerAdministrateur(u.userId, admin)
+        if (adminChange && !roleChange && fin === u.fin) return admin ? `${titre} est Administrateur.` : `${titre} n’est plus Administrateur.`
         return roleChange ? `${nomAffiche(reseau, role, nom)} est ${libelleRoleCompte(role)}.` : fin !== u.fin ? (fin ? `Accès de ${titre} jusqu’au ${dateCourte(fin)}.` : `Accès de ${titre} sans date de fin.`) : ''
       }}>
       <Typography variant="body2" color="text.secondary">{`${u.email} · ${u.derniereConnexion ? `connecté le ${dateCourte(u.derniereConnexion)}` : 'jamais connecté'}`}</Typography>
@@ -329,9 +347,11 @@ function FicheCompte({ reseau, u, nom: titre, onFermer }: { reseau: Reseau; u: U
       {!franchise && !coupe && (
         <>
           <TextField select required label="Rôle" value={role} onChange={(e) => { setRole(e.target.value as RoleCollaborateur); setNom('') }} fullWidth>
-            {ROLES_COLLABORATEURS.map((r) => <MenuItem key={r.role} value={r.role} sx={{ minHeight: 48 }}>{r.libelle}</MenuItem>)}
+            {rolesPermis(directeur).map((r) => <MenuItem key={r.role} value={r.role} sx={{ minHeight: 48 }}>{r.libelle}</MenuItem>)}
           </TextField>
           <ChampNom reseau={reseau} role={role} nom={nom} setNom={setNom} />
+          {adminPossible && <FormControlLabel control={<Switch checked={admin} onChange={(e) => setAdmin(e.target.checked)} />}
+            label="Administrateur : gère aussi les utilisateurs, les droits et les process" sx={{ minHeight: 48, m: 0 }} />}
         </>
       )}
       <ChampDate label="Dernier jour d’accès" value={fin} onChange={(e) => setFin(e.target.value)} fullWidth helperText="Vide : accès sans date de fin." />
@@ -350,7 +370,7 @@ function FicheCompte({ reseau, u, nom: titre, onFermer }: { reseau: Reseau; u: U
 }
 
 // ── Droits : deux interrupteurs généraux, puis le tableau « qui voit, qui modifie quoi »
-const TON_NIVEAU: Record<Niveau, Ton> = { tout: 'vert', perimetre: 'vert', siens: 'vert', lecture: 'gris', non: 'type' }
+const TON_NIVEAU: Record<Niveau, Ton> = { tout: 'vert', perimetre: 'vert', siens: 'vert', lecture: 'gris', admin: 'gris', non: 'type' }
 function Droits({ signaler }: { signaler: (m: string) => void }) {
   const [i, setI] = useState<Interrupteurs | null | undefined>(undefined)
   const [erreur, setErreur] = useState('')
@@ -366,10 +386,8 @@ function Droits({ signaler }: { signaler: (m: string) => void }) {
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
       <Paper variant="outlined" sx={{ p: 2, display: 'grid', gap: 1 }} role="region" aria-label="Interrupteurs du réseau">
-        {i === undefined ? <Skeleton variant="rounded" height={96} /> : (
+        {i === undefined ? <Skeleton variant="rounded" height={48} /> : (
           <>
-            <FormControlLabel disabled={i === null} control={<Switch checked={valeurs.coach_valide_budget} onChange={(e) => void regler('coach_valide_budget', e.target.checked)} />}
-              label="Le Coach valide les budgets de ses magasins, comme le Responsable Régional" sx={{ minHeight: 48, m: 0 }} />
             <FormControlLabel disabled={i === null} control={<Switch checked={valeurs.controle_gestion_parametres} onChange={(e) => void regler('controle_gestion_parametres', e.target.checked)} />}
               label="Le contrôle de gestion modifie les paramètres des budgets" sx={{ minHeight: 48, m: 0 }} />
             {i === null && <Typography variant="body2" color="text.secondary">Ces réglages s’ouvrent dès que la mise à jour 0059 de la base est passée.</Typography>}
@@ -390,6 +408,96 @@ function Droits({ signaler }: { signaler: (m: string) => void }) {
           </TableBody>
         </Table>
       </TableContainer>
+    </Box>
+  )
+}
+
+// ── Process : qui fait, qui valide, qui est prévenu (0060). Le budget garde sa validation ; seul le Coach se règle.
+const LIBELLE_ROLE_PROCESS: Record<RoleOuverture, string> = { directeur: 'Directeur de réseau', rr: 'Responsable Régional', coach: 'Coach' }
+function LigneProcess({ quoi, children }: { quoi: string; children: ReactNode }) {
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '200px 1fr' }, gap: { xs: 0.5, md: 2 }, alignItems: 'center', py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+      <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.secondary' }}>{quoi}</Typography>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2 }}>{children}</Box>
+    </Box>
+  )
+}
+function CarteProcess({ titre, children }: { titre: string; children: ReactNode }) {
+  return (
+    <Paper variant="outlined" component="section" aria-label={titre} sx={{ px: 2, pt: 1.5, pb: 0.5 }}>
+      <Typography variant="h3" sx={{ fontSize: '1rem', fontWeight: 700, mb: 1 }}>{titre}</Typography>
+      {children}
+    </Paper>
+  )
+}
+function Process({ reseau, signaler }: { reseau: Reseau; signaler: (m: string) => void }) {
+  const { recharger } = useReseau()
+  const [p, setP] = useState<ReglagesProcess>(reseau.process ?? PROCESS_DEFAUT)
+  const [i, setI] = useState<Interrupteurs | null | undefined>(undefined)
+  const [erreur, setErreur] = useState('')
+  useEffect(() => { lireInterrupteurs().then(setI).catch(() => setI(null)) }, [])
+  const enregistrer = async <K extends keyof ReglagesProcess>(cle: K, valeur: ReglagesProcess[K]) => {
+    setErreur('')
+    const avant = p
+    setP({ ...p, [cle]: valeur })
+    try { await reglerProcess(cle, valeur); await recharger(); signaler('Process enregistré.') } catch (e) { setP(avant); setErreur(messageUtilisateurs(e)) }
+  }
+  const coachValide = async (actif: boolean) => {
+    setErreur('')
+    const avant = i
+    setI({ ...(i ?? INTERRUPTEURS_DEFAUT), coach_valide_budget: actif })
+    try { await reglerDroit('coach_valide_budget', actif); signaler('Process enregistré.') } catch (e) { setI(avant); setErreur(messageUtilisateurs(e)) }
+  }
+  const basculer = <T extends string>(liste: T[], x: T, oui: boolean): T[] => (oui ? [...liste, x] : liste.filter((y) => y !== x))
+  const caseRole = (libelle: string, coche: boolean, changer?: (oui: boolean) => void) => (
+    <FormControlLabel key={libelle} disabled={!changer} control={<Checkbox checked={coche} onChange={(e) => changer?.(e.target.checked)} />} label={libelle} sx={{ minHeight: 48, m: 0 }} />
+  )
+  return (
+    <Box sx={{ display: 'grid', gap: 2 }}>
+      {erreur && <Alert severity="error">{erreur}</Alert>}
+      <CarteProcess titre="Budget annuel">
+        <LigneProcess quoi="Qui fait">
+          <Typography variant="body2">Coach, Responsable Régional ou Directeur de réseau, discuté avec le franchisé</Typography>
+        </LigneProcess>
+        <LigneProcess quoi="Qui valide">
+          {caseRole('Directeur de réseau', true)}
+          {caseRole('Responsable Régional (ses magasins)', true)}
+          {i === undefined ? <Skeleton variant="rounded" width={200} height={32} />
+            : caseRole('Coach (ses magasins)', (i ?? INTERRUPTEURS_DEFAUT).coach_valide_budget, i === null ? undefined : (oui) => void coachValide(oui))}
+        </LigneProcess>
+        <LigneProcess quoi="Qui est prévenu">
+          <Typography variant="body2" color="text.secondary">Pas de notification : le budget se suit dans Budgets</Typography>
+        </LigneProcess>
+      </CarteProcess>
+      <CarteProcess titre="Ouvertures et reprises">
+        <LigneProcess quoi="Qui fait">
+          <Typography variant="body2">Le responsable de chaque étape, réglé avec les étapes dans Paramètres</Typography>
+        </LigneProcess>
+        <LigneProcess quoi="Qui valide">
+          <Typography variant="body2" color="text.secondary">Pas de validation</Typography>
+        </LigneProcess>
+        <LigneProcess quoi="Prévenu d’un retard">
+          {(['directeur', 'rr', 'coach'] as RoleOuverture[]).map((r) => caseRole(LIBELLE_ROLE_PROCESS[r], p.ouvertures.prevenus.includes(r),
+            (oui) => void enregistrer('ouvertures', { prevenus: basculer(p.ouvertures.prevenus, r, oui) })))}
+        </LigneProcess>
+      </CarteProcess>
+      <CarteProcess titre="Déploiements">
+        <LigneProcess quoi="Qui fait">
+          <TextField select size="small" label="Porteur par défaut" value={p.deploiements.porteur} sx={{ minWidth: 260, my: 0.5 }}
+            onChange={(e) => void enregistrer('deploiements', { ...p.deploiements, porteur: e.target.value === 'rr' ? 'rr' : 'coach' })}>
+            <MenuItem value="coach" sx={{ minHeight: 48 }}>Coach du magasin</MenuItem>
+            <MenuItem value="rr" sx={{ minHeight: 48 }}>Responsable Régional du magasin</MenuItem>
+          </TextField>
+        </LigneProcess>
+        <LigneProcess quoi="Qui valide">
+          <Typography variant="body2" color="text.secondary">Pas de validation</Typography>
+        </LigneProcess>
+        <LigneProcess quoi="Prévenu d’un retard">
+          {caseRole('Le porteur', true)}
+          {(['rr', 'directeur'] as RoleDeploiement[]).map((r) => caseRole(LIBELLE_ROLE_PROCESS[r], p.deploiements.prevenus.includes(r),
+            (oui) => void enregistrer('deploiements', { ...p.deploiements, prevenus: basculer(p.deploiements.prevenus, r, oui) })))}
+        </LigneProcess>
+      </CarteProcess>
     </Box>
   )
 }
