@@ -59,6 +59,11 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 
 ## Carnet, comptes rendus et commentaires
 
+- **Volets d'un déploiement** (Joseph, 11/12/2026) : un déploiement en plusieurs parties (Ancrage local : apéro des
+  voisins, associations…) est un seul chantier dont les étapes sont rangées par volet, jamais plusieurs chantiers
+  dupliqués. Un magasin y a une ligne, une adhésion, un porteur et une tâche ; un volet peut être sans objet pour un
+  magasin. Des chantiers déjà dupliqués se regroupent depuis l'app (Directeur) : l'adhésion la plus récente l'emporte,
+  la date cible la plus tardive, les commentaires sont mis bout à bout.
 - **Adhésion au déploiement** (Joseph, 08/12/2026) : pour chaque magasin d'un chantier, l'équipe note où il en est
   (Partant, En attente, Réticent), la raison de l'attente ou de la réticence (liste courte ou raison libre), une date
   cible propre au magasin et un commentaire. La date cible du magasin remplace celle du chantier pour le retard et la

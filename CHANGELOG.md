@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **déploiements en volets** (Ancrage local). Un chantier range ses étapes par volet : une seule ligne,
+  une adhésion, un porteur et une tâche par magasin ; avancement par volet (mini-barres cliquables) et filtre par volet
+  dans Magasins et Planning ; un volet peut être « non concerné » dans un magasin (ses étapes ne comptent plus). Bouton
+  « Regrouper » (Directeur) : plusieurs chantiers deviennent les volets d'un seul (dates, porteurs et adhésions repris,
+  adhésion la plus récente gardée, commentaires mis bout à bout), avec « Annuler ». Garde-fou : un nouveau chantier au
+  nom proche d'un chantier existant propose d'y ajouter un volet. Sans migration.
 - Sprint 22 : **utilisateurs et droits gérés dans l'app** (Directeur). Réglages › Utilisateurs : collaborateurs et
   franchisés séparés ; création de tout compte depuis l'app (Coach, RR, Directeur, Direction, contrôle de gestion), rôle
   changé sans recréer le compte, second Directeur (jamais zéro Directeur permanent), mot de passe provisoire pour tout

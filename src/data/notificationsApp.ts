@@ -10,7 +10,7 @@ import { caDe, decalerMois, libelleMois } from './chiffres'
 import { brancher, preferenceChangee } from '../lib/preferences'
 import { pilotage } from '../pilotage/lib/supabase'
 import { evenementsCarnet } from './carnet'
-import { etapesAFaire } from './deploiements'
+import { etapesAFaire, libelleEtape } from './deploiements'
 import { projetsDuReseau } from './ouvertures'
 
 export type GenreNotification = 'commentaire' | 'tache' | 'retard' | 'compteRendu' | 'rapport' | 'cloture' | 'note'
@@ -70,7 +70,7 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
     if (!reseau.espace) {
       for (const x of etapesAFaire(reseau, null)) {
         if (x.porteur !== moi || !x.prevu || x.prevu >= reseau.jour || x.prevu < depuis) continue
-        r.push({ id: `dep:${x.t.id}:${x.m.nom}:${x.e.id}`, genre: 'retard', titre: 'Étape de déploiement en retard', detail: `${x.t.libelle} : ${x.e.libelle} · ${x.m.nom}`, quand: x.prevu, lien: `/deploiements?chantier=${encodeURIComponent(x.t.id)}` })
+        r.push({ id: `dep:${x.t.id}:${x.m.nom}:${x.e.id}`, genre: 'retard', titre: 'Étape de déploiement en retard', detail: `${x.t.libelle} : ${libelleEtape(x.e)} · ${x.m.nom}`, quand: x.prevu, lien: `/deploiements?chantier=${encodeURIComponent(x.t.id)}` })
       }
     }
   }
