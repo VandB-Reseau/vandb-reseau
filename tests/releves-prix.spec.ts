@@ -84,7 +84,7 @@ test('Relevés de prix : indice, synthèse, relevés à refaire, saisie d’un r
   await expect(page.getByRole('dialog', { name: 'Nicolas Fictif' }).getByText('Note 3, d’après les relevés : −4 % en moyenne face à V and B sur 2 produits')).toBeVisible()
 })
 
-test('Relevés de prix du réseau : écart par enseigne, produits plus chers, panier du Directeur', async ({ page }) => {
+test('Relevés de prix du réseau : écart par enseigne, panier par univers, panier réglé dans les Paramètres', async ({ page }) => {
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures, persister: true, config })
   await page.goto('./#/concurrence?vue=prix')
@@ -95,23 +95,38 @@ test('Relevés de prix du réseau : écart par enseigne, produits plus chers, pa
   await expect(nicolas).toContainText('Annecy Test')
   await expect(nicolas).toContainText('Lyon Test')
   await expect(enseignes.getByRole('row').filter({ hasText: 'Grande distribution' })).toContainText('+10 %')
-  const produits = page.getByRole('table', { name: 'Produits du panier' })
-  await expect(produits.getByRole('row').nth(1)).toContainText('Champagne brut de grande marque 75 cl')
-  await expect(produits.getByRole('row').nth(1)).toContainText('2 relevés sur 2')
+  // Panier de référence par univers : cave, bar (pression), extérieur (fût de 30 l)
+  const produits = page.getByRole('table', { name: 'Panier de référence' })
+  const champagne = produits.getByRole('row').filter({ hasText: 'Champagne brut de grande marque 75 cl' })
+  await expect(champagne).toContainText('2 relevés sur 2')
+  await expect(champagne).toContainText('1 oct. 2026')
+  await expect(produits.getByRole('row', { name: 'Bar', exact: true })).toBeVisible()
+  await expect(produits.getByRole('row').filter({ hasText: 'Fût de bière 30 l, le moins cher' })).toContainText('Jamais relevé')
   expect(await textesTropPetits(page)).toEqual([])
 
-  await page.goto('./#/concurrence?vue=reperes')
-  const panier = page.getByRole('list', { name: 'Panier de référence' })
-  await expect(panier.getByRole('listitem')).toHaveCount(12)
-  await page.getByRole('button', { name: 'Modifier' }).last().click()
-  const d = page.getByRole('dialog', { name: 'Panier de référence' })
-  await d.getByLabel('Produit 1', { exact: true }).fill('Champagne Brut Fictif 75 cl')
-  await d.getByRole('button', { name: 'Retirer Pastis 1 l' }).click()
-  await d.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect.poll(() => configEcrite(ecritures, 'concurrence_reperes')?.panier?.length).toBe(11)
+  // Le Directeur règle le panier dans les Paramètres : marque et format, prix conseillé, un produit retiré
+  await page.getByRole('link', { name: 'Modifier' }).click()
+  await expect(page).toHaveURL(/rubrique=concurrence/)
+  const r = page.getByRole('region', { name: 'Panier de référence' })
+  const cave = r.getByRole('group', { name: 'Cave' })
+  await cave.getByLabel('Produit 1 (marque, format)', { exact: true }).fill('Champagne Brut Fictif 75 cl')
+  await cave.getByRole('button', { name: 'Retirer Pastis 1 l' }).click()
+  const exterieur = r.getByRole('group', { name: 'Extérieur' })
+  await exterieur.getByLabel('Prix conseillé V and B (€ TTC)').fill('89,90')
+  await r.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect.poll(() => configEcrite(ecritures, 'concurrence_reperes')?.panier?.length).toBe(16)
   const ecrit = configEcrite(ecritures, 'concurrence_reperes')
-  expect(ecrit.panier[0]).toEqual({ id: 'champagne', libelle: 'Champagne Brut Fictif 75 cl' })
+  expect(ecrit.panier[0]).toEqual({ id: 'champagne', libelle: 'Champagne Brut Fictif 75 cl', univers: 'cave', prixConseille: null })
+  expect(ecrit.panier.find((p: { id: string }) => p.id === 'fut-30')).toEqual({ id: 'fut-30', libelle: 'Fût de bière 30 l, le moins cher', univers: 'exterieur', prixConseille: 89.9 })
   expect(ecrit.enseignes.length).toBeGreaterThan(10)
+
+  // Sans prix V and B connu dans le magasin, le relevé reprend le prix conseillé
+  await page.goto(fiche)
+  await page.getByRole('button', { name: 'Ajouter un relevé' }).click()
+  const d = page.getByRole('dialog', { name: 'Ajouter un relevé de prix' })
+  await d.getByRole('combobox', { name: 'Produit' }).click()
+  await page.getByRole('option', { name: 'Fût de bière 30 l, le moins cher' }).click()
+  await expect(d.getByLabel('Prix V and B (€ TTC)')).toHaveValue('89,9')
 })
 
 test('Relevés de prix : à faire dans la fiche avant visite, avec la tâche', async ({ page }) => {

@@ -56,6 +56,9 @@ import { modeleDe } from '../data/ouvertures'
 import CelebrationOutlined from '@mui/icons-material/CelebrationOutlined'
 import FlagOutlined from '@mui/icons-material/FlagOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
+import SellOutlined from '@mui/icons-material/SellOutlined'
+import { ReglagesConcurrence } from '../components/ReglagesConcurrence'
+import { REPERES_DEFAUT } from '../data/concurrence'
 
 type Cle = keyof ParametresReseau
 const champs: { cle: Cle; libelle: string; aide: string; min: number; max: number }[] = [
@@ -242,10 +245,10 @@ function RegleVisite({ reseau }: { reseau: Reseau }) {
 // Sur PC, le sommaire reste à gauche et la rubrique s'affiche à droite.
 // Refonte vague 2 (Joseph, 09/11/2026, 14A) : un seul endroit pour régler l'outil, en 4 groupes ; les réglages des budgets
 // (hypothèses du réseau, paramètres de l'année, imports de caisse) quittent la page Budgets pour venir ici
-export type Rubrique = 'interlocuteurs' | 'tempsforts' | 'etapes' | 'parcours' | 'charge' | 'chiffres' | 'visite' | 'ninebox' | 'thematiques' | 'audits' | 'photos' | 'historique' | 'hypotheses' | 'budget' | 'imports'
+export type Rubrique = 'concurrence' | 'interlocuteurs' | 'tempsforts' | 'etapes' | 'parcours' | 'charge' | 'chiffres' | 'visite' | 'ninebox' | 'thematiques' | 'audits' | 'photos' | 'historique' | 'hypotheses' | 'budget' | 'imports'
 type Groupe = 'Visites et suivi' | 'Animation' | 'Budgets' | 'Données' | 'Historique'
 const GROUPES: Groupe[] = ['Visites et suivi', 'Animation', 'Budgets', 'Données', 'Historique']
-const GROUPE: Record<Rubrique, Groupe> = { interlocuteurs: 'Animation', tempsforts: 'Animation', etapes: 'Animation', parcours: 'Animation', charge: 'Visites et suivi', chiffres: 'Visites et suivi', visite: 'Visites et suivi', ninebox: 'Visites et suivi', thematiques: 'Visites et suivi', audits: 'Visites et suivi',
+const GROUPE: Record<Rubrique, Groupe> = { concurrence: 'Visites et suivi', interlocuteurs: 'Animation', tempsforts: 'Animation', etapes: 'Animation', parcours: 'Animation', charge: 'Visites et suivi', chiffres: 'Visites et suivi', visite: 'Visites et suivi', ninebox: 'Visites et suivi', thematiques: 'Visites et suivi', audits: 'Visites et suivi',
   hypotheses: 'Budgets', budget: 'Budgets', imports: 'Données', photos: 'Données', historique: 'Historique' }
 function rubriques(reseau: Reseau): { id: Rubrique; libelle: string; detail: string; icone: ReactNode }[] {
   const p = reseau.parametres, s = reseau.seuils
@@ -258,6 +261,7 @@ function rubriques(reseau: Reseau): { id: Rubrique; libelle: string; detail: str
     { id: 'ninebox', libelle: 'Nine box', detail: 'Grille de notation, notes des magasins', icone: <GridViewOutlined /> },
     { id: 'thematiques', libelle: 'Thématiques de déploiement', detail: ths ? `${ths} thématique${ths > 1 ? 's' : ''}` : 'Aucune thématique', icone: <RocketLaunchOutlined /> },
     { id: 'audits', libelle: 'Grilles d’audit', detail: 'Critères et seuils de conformité', icone: <FactCheckOutlined /> },
+    { id: 'concurrence', libelle: 'Concurrence', detail: `${(reseau.reperesConcurrence ?? REPERES_DEFAUT).panier.length} produits au panier · CA moyen des enseignes`, icone: <SellOutlined /> },
     { id: 'tempsforts', libelle: 'Temps forts de l’année', detail: `${(reseau.tempsForts ?? []).length} temps fort${(reseau.tempsForts ?? []).length > 1 ? 's' : ''}`, icone: <CelebrationOutlined /> },
     { id: 'etapes', libelle: 'Étapes d’ouverture et de reprise', detail: `${modeleDe(reseau, 'ouverture').length} étapes d’ouverture · ${modeleDe(reseau, 'reprise').length} de reprise`, icone: <StorefrontOutlined /> },
     { id: 'parcours', libelle: 'Parcours d’intégration', detail: `${(reseau.parcoursIntegration ?? parcoursParDefaut).length} étapes sur 6 mois`, icone: <FlagOutlined /> },
@@ -274,6 +278,7 @@ function ContenuRubrique({ id, reseau, signaler }: { id: Rubrique; reseau: Resea
   return (
     // Les cartes gardent leur propre marge haute quand elles s'enchaînent ; la première colle au sommaire ou au retour
     <Box sx={{ '& > .MuiCard-root:first-of-type': { mt: 0 } }}>
+      {id === 'concurrence' && <ReglagesConcurrence reseau={reseau} signaler={signaler} />}
       {id === 'interlocuteurs' && <RegleInterlocuteurs reseau={reseau} signaler={signaler} />}
       {id === 'tempsforts' && <RegleTempsForts reseau={reseau} signaler={signaler} />}
       {id === 'etapes' && <><RegleEtapes reseau={reseau} genre="ouverture" signaler={signaler} /><RegleEtapes reseau={reseau} genre="reprise" signaler={signaler} /></>}
