@@ -88,15 +88,29 @@ export const analyseVide = (): AnalyseConcurrence => ({ rayon: 5, concurrents: [
 export interface Enseigne { nom: string; famille: Famille; caMoyen: number | null; source?: string } // CA moyen d'une boutique, € HT
 // retirees : enseignes proposées par défaut que le Directeur a retirées, pour qu'elles ne reviennent pas
 export interface Reperes { caParSalarie: Record<Famille, number>; enseignes: Enseigne[]; retirees?: string[]; panier: ProduitPanier[] }
-// Panier de référence : les produits à relever partout, fixés par le Directeur pour comparer les magasins entre eux
-export interface ProduitPanier { id: string; libelle: string }
+// Panier de référence : les produits à relever partout, fixés par le Directeur pour comparer les magasins entre eux. Rangé
+// par univers (Joseph, 11/12/2026) : la cave, le bar (surtout la pression) et l'extérieur (le fût de 30 l le moins cher).
+// prixConseille : prix de vente conseillé V and B (€ TTC), prérempli dans un relevé quand le magasin n'a pas encore de prix
+// connu. Un prix conseillé, jamais imposé : le franchisé reste libre de ses prix de revente.
+export type UniversPanier = 'cave' | 'bar' | 'exterieur'
+export const UNIVERS_PANIER: { cle: UniversPanier; libelle: string }[] = [
+  { cle: 'cave', libelle: 'Cave' }, { cle: 'bar', libelle: 'Bar' }, { cle: 'exterieur', libelle: 'Extérieur' },
+]
+export const MAX_PRODUITS_UNIVERS = 15
+export interface ProduitPanier { id: string; libelle: string; univers: UniversPanier; prixConseille: number | null }
 // Proposition de départ, à préciser par le Directeur (marque et format exacts de la référence suivie)
-export const PANIER_DEFAUT: ProduitPanier[] = [
-  ['champagne', 'Champagne brut de grande marque 75 cl'], ['cremant', 'Crémant brut 75 cl'], ['rose', 'Rosé de Provence AOP 75 cl'],
-  ['bordeaux', 'Bordeaux rouge AOC 75 cl'], ['blanc', 'Vin blanc sec de Loire 75 cl'], ['whisky', 'Whisky écossais blended 70 cl'],
-  ['whisky12', 'Whisky single malt 12 ans 70 cl'], ['rhum', 'Rhum ambré 70 cl'], ['gin', 'Gin 70 cl'], ['pastis', 'Pastis 1 l'],
-  ['biere-belge', 'Bière blonde belge 33 cl'], ['ipa', 'Bière IPA artisanale 33 cl'],
-].map(([id, libelle]) => ({ id, libelle }))
+export const PANIER_DEFAUT: ProduitPanier[] = ([
+  ['champagne', 'Champagne brut de grande marque 75 cl', 'cave'], ['cremant', 'Crémant brut 75 cl', 'cave'], ['rose', 'Rosé de Provence AOP 75 cl', 'cave'],
+  ['bordeaux', 'Bordeaux rouge AOC 75 cl', 'cave'], ['blanc', 'Vin blanc sec de Loire 75 cl', 'cave'], ['whisky', 'Whisky écossais blended 70 cl', 'cave'],
+  ['whisky12', 'Whisky single malt 12 ans 70 cl', 'cave'], ['rhum', 'Rhum ambré 70 cl', 'cave'], ['gin', 'Gin 70 cl', 'cave'], ['pastis', 'Pastis 1 l', 'cave'],
+  ['biere-belge', 'Bière blonde belge 33 cl', 'cave'], ['ipa', 'Bière IPA artisanale 33 cl', 'cave'],
+  ['demi-blonde', 'Demi de bière blonde pression 25 cl', 'bar'], ['pinte-blonde', 'Pinte de bière blonde pression 50 cl', 'bar'],
+  ['pinte-speciale', 'Pinte de bière spéciale pression 50 cl', 'bar'], ['verre-vin', 'Verre de vin rouge 12 cl', 'bar'],
+  ['fut-30', 'Fût de bière 30 l, le moins cher', 'exterieur'],
+] as [string, string, UniversPanier][]).map(([id, libelle, univers]) => ({ id, libelle, univers, prixConseille: null }))
+// Le panier rangé par univers, dans l'ordre Cave, Bar, Extérieur ; un univers vide n'apparaît pas
+export const panierParUnivers = (panier: ProduitPanier[]) => UNIVERS_PANIER.map((u) => ({ univers: u.cle, libelle: u.libelle, produits: panier.filter((p) => p.univers === u.cle) })).filter((g) => g.produits.length)
+export const libelleUnivers = (u: UniversPanier) => UNIVERS_PANIER.find((x) => x.cle === u)?.libelle ?? 'Cave'
 
 // Enseignes proposées et CA moyen d'une boutique (recherche du 08/12/2026). Aucune enseigne ne publie de CA moyen constaté
 // par boutique : « annoncé » = CA potentiel affiché par l'enseigne pour un franchisé (souvent optimiste), « estimation » =
@@ -171,12 +185,14 @@ export function normaliserReperes(v: unknown): Reperes {
   for (const d of ENSEIGNES_DEFAUT) if (!vus.has(simple(d.nom)) && !nomsDe(d.nom).some((n) => ecartees.has(simple(n)))) enseignes.push({ ...d })
   return { caParSalarie, enseignes, retirees, panier }
 }
-// Panier jamais enregistré : la proposition de départ ; enregistré (même vide) : celui du Directeur
+// Panier jamais enregistré : la proposition de départ ; enregistré (même vide) : celui du Directeur. Un produit enregistré
+// avant le rangement par univers est un produit de cave (le panier du 10/12 n'avait que la cave).
+const estUnivers = (v: unknown): v is UniversPanier => UNIVERS_PANIER.some((u) => u.cle === v)
 function normaliserPanier(v: unknown): ProduitPanier[] {
   if (!Array.isArray(v)) return PANIER_DEFAUT.map((p) => ({ ...p }))
   const vus = new Set<string>()
   return v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
-    .map((x) => ({ id: texte(x.id, 40), libelle: texte(x.libelle, 120) }))
+    .map((x): ProduitPanier => ({ id: texte(x.id, 40), libelle: texte(x.libelle, 120), univers: estUnivers(x.univers) ? x.univers : 'cave', prixConseille: prix(x.prixConseille) }))
     .filter((p) => p.id && p.libelle && !vus.has(p.id) && (vus.add(p.id), true))
 }
 const prix = (v: unknown) => { const n = nombre(v); return n !== null && n > 0 && n < 100000 ? Math.round(n * 100) / 100 : null }
@@ -301,6 +317,8 @@ export function etatReleves(c: Pick<Concurrent, 'releves'>, jour: string): { eta
   const dernier = c.releves.reduce((d, r) => (r.le > d ? r.le : d), '')
   return { etat: aRefaire({ le: dernier }, jour) ? 'a_refaire' : 'a_jour', dernier }
 }
+// Prix V and B à préremplir dans un relevé : le dernier connu dans le magasin, sinon le prix conseillé du panier
+export const prixVandBPropose = (a: AnalyseConcurrence, p: Pick<ProduitPanier, 'id' | 'prixConseille'>) => dernierPrixVandB(a, p.id) ?? p.prixConseille
 // Dernier prix V and B connu d'un produit dans le magasin (pour préremplir un relevé)
 export function dernierPrixVandB(a: AnalyseConcurrence, cle: string): number | null {
   let d: Releve | null = null
@@ -466,12 +484,25 @@ export function ecartsParEnseigne(analyses: Record<string, AnalyseConcurrence>, 
   return [...m.values()].map((e) => ({ nom: e.nom, famille: e.famille, ecart: e.somme / e.releves, releves: e.releves, magasins: [...e.magasins] }))
     .sort((a, b) => a.ecart - b.ecart || b.releves - a.releves)
 }
-// Produits du panier où V and B est le plus souvent plus cher que ses concurrents
-export interface ProduitCompare { id: string; libelle: string; releves: number; plusCher: number; ecart: number }
-export function produitsPlusChers(analyses: Record<string, AnalyseConcurrence>, magasins: string[], panier: ProduitPanier[], jour: string): ProduitCompare[] {
+// Suivi du panier sur le réseau : pour chaque produit, les relevés à jour, ceux où un concurrent est moins cher, l'écart moyen,
+// les magasins qui l'ont relevé et la date du dernier relevé (même ancien ou en promotion). Les produits jamais relevés restent.
+export interface ProduitCompare { id: string; libelle: string; univers: UniversPanier; prixConseille: number | null; releves: number; plusCher: number; ecart: number | null; magasins: number; dernier: string }
+export function suiviPanier(analyses: Record<string, AnalyseConcurrence>, magasins: string[], panier: ProduitPanier[], jour: string): ProduitCompare[] {
   return panier.map((p) => {
-    const l = magasins.flatMap((magasin) => (analyses[magasin]?.concurrents ?? []).flatMap((c) => derniersReleves(c).filter((r) => r.ref === p.id && compte(r, jour))))
+    let dernier = ''
+    const ou = new Set<string>()
+    const l: Releve[] = []
+    for (const magasin of magasins) {
+      for (const c of analyses[magasin]?.concurrents ?? []) {
+        for (const r of derniersReleves(c)) {
+          if (r.ref !== p.id) continue
+          ou.add(magasin)
+          if (r.le > dernier) dernier = r.le
+          if (compte(r, jour)) l.push(r)
+        }
+      }
+    }
     const e = l.map((r) => ecartReleve(r)!)
-    return { id: p.id, libelle: p.libelle, releves: l.length, plusCher: e.filter((x) => x < 0).length, ecart: e.length ? e.reduce((s, x) => s + x, 0) / e.length : 0 }
-  }).filter((p) => p.releves > 0).sort((a, b) => b.plusCher / b.releves - a.plusCher / a.releves || a.ecart - b.ecart)
+    return { id: p.id, libelle: p.libelle, univers: p.univers, prixConseille: p.prixConseille, releves: l.length, plusCher: e.filter((x) => x < 0).length, ecart: e.length ? e.reduce((s, x) => s + x, 0) / e.length : null, magasins: ou.size, dernier }
+  })
 }

@@ -45,6 +45,11 @@ rangée sous son sprint quand le sprint se termine.
   quoi » avec deux interrupteurs (le Coach valide les budgets de ses magasins ; le contrôle de gestion modifie les
   paramètres), journal des accès. **Migration à passer : `0059_utilisateurs_droits.sql`**, puis **redéployer la fonction
   Supabase `comptes`**.
+- Sprint 22 : **repères de la concurrence dans les Paramètres**. L'onglet « Repères » de la page Concurrence disparaît ;
+  Paramètres › Réglages › Concurrence règle séparément le CA moyen par salarié, les enseignes (CA moyen « à renseigner »
+  signalé) et le panier de référence, rangé par univers (Cave, Bar, Extérieur avec le fût de 30 l) avec un prix conseillé
+  V and B prérempli dans les relevés. Onglet Prix : panier suivi produit par produit ; onglet Enseignes : CA moyen en
+  colonne. Sans migration.
 - Sprint 22 : **relevés de prix chez les concurrents** (équipe seule). Onglet Concurrence de la fiche : relevé par
   concurrent (produit du panier ou libre, prix TTC chez lui et chez V and B, date, promotion), écart en %, indice prix du
   concurrent (qui donne la note « prix » de la menace), synthèse produit × concurrent avec le moins cher en évidence,

@@ -5,6 +5,7 @@ import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import MenuItem from '@mui/material/MenuItem'
+import ListSubheader from '@mui/material/ListSubheader'
 import Paper from '@mui/material/Paper'
 import Switch from '@mui/material/Switch'
 import Table from '@mui/material/Table'
@@ -35,7 +36,7 @@ import { useReseau } from '../data/ReseauContext'
 import { enregistrerActionLibre, enregistrerConcurrence } from '../data/chargement'
 import {
   CRITERES, FAMILLES, LIBELLES_NATURE, NIVEAUX, RAYONS, REPERES_DEFAUT, analyseVide, aRefaire, caConcurrent, chercherConcurrents, cleProduit, concurrentDepuis,
-  derniersReleves, dernierPrixVandB, ecartReleve, indicePrix, libelleDistance, libelleEcart, libelleFamille, libelleMontant, libellePrix, niveau, noteDepuisEcart,
+  derniersReleves, dernierPrixVandB, ecartReleve, panierParUnivers, prixVandBPropose, indicePrix, libelleDistance, libelleEcart, libelleFamille, libelleMontant, libellePrix, niveau, noteDepuisEcart,
   nouvelId, ordreMenace, tonEcart,
   type AnalyseConcurrence as Analyse, type Concurrent, type Critere, type Famille, type Releve, type Repere, type Reperes,
 } from '../data/concurrence'
@@ -313,7 +314,7 @@ function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { resea
 interface LigneProduit { cle: string; libelle: string; vandb: number | null; cases: Map<string, Releve> }
 function lignesProduits(analyse: Analyse, reperes: Reperes, cs: Concurrent[]): LigneProduit[] {
   const m = new Map<string, LigneProduit>()
-  for (const p of reperes.panier) m.set(p.id, { cle: p.id, libelle: p.libelle, vandb: null, cases: new Map() })
+  for (const p of panierParUnivers(reperes.panier).flatMap((g) => g.produits)) m.set(p.id, { cle: p.id, libelle: p.libelle, vandb: null, cases: new Map() })
   const libres: LigneProduit[] = []
   for (const c of cs) for (const r of derniersReleves(c)) {
     const k = cleProduit(r)
@@ -418,7 +419,8 @@ function FenetreReleve({ analyse, reperes, c, r, par, jour, m, onFermer }: { ana
   const [promo, setPromo] = useState(!!r?.promo)
   const choisir = (v: string) => {
     setProduit(v)
-    if (v !== LIBRE && !prixVandB.trim()) setPrixVandB(texteMontant(dernierPrixVandB(analyse, v)))
+    const ref = reperes.panier.find((x) => x.id === v)
+    if (ref && !prixVandB.trim()) setPrixVandB(texteMontant(prixVandBPropose(analyse, ref)))
   }
   const libelle = produit === LIBRE ? libre.trim().slice(0, 120) : reperes.panier.find((p) => p.id === produit)?.libelle ?? ''
   const p = montant(prix), pv = montant(prixVandB)
@@ -439,7 +441,10 @@ function FenetreReleve({ analyse, reperes, c, r, par, jour, m, onFermer }: { ana
         {ordreMenace(analyse.concurrents, jour).map((x) => <MenuItem key={x.id} value={x.id} sx={{ minHeight: 48 }}>{x.nom}</MenuItem>)}
       </TextField>
       <TextField select label="Produit" value={produit} onChange={(x) => choisir(x.target.value)} required>
-        {reperes.panier.map((x) => <MenuItem key={x.id} value={x.id} sx={{ minHeight: 48 }}>{x.libelle}</MenuItem>)}
+        {panierParUnivers(reperes.panier).flatMap((g) => [
+          <ListSubheader key={g.univers}>{g.libelle}</ListSubheader>,
+          ...g.produits.map((x) => <MenuItem key={x.id} value={x.id} sx={{ minHeight: 48 }}>{x.libelle}</MenuItem>),
+        ])}
         <MenuItem value={LIBRE} sx={{ minHeight: 48 }}>Autre produit</MenuItem>
       </TextField>
       {produit === LIBRE && <TextField label="Produit relevé (marque, format)" value={libre} onChange={(x) => setLibre(x.target.value)} required slotProps={{ htmlInput: { maxLength: 120 } }} />}
