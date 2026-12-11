@@ -10,7 +10,8 @@
 #      de la série unique marquées « -- Schéma : pilotage », 0056 et après) et
 #      supabase/tests/pilotage/regles_acces.sql (comme dans l'ancien dépôt vandb-pilotage) ;
 #   3. les deux séries ensemble, dans l'ordre de passage en ligne (app jusqu'à 0038, pilotage, puis app 0039 et
-#      suivantes), deux fois : prouve qu'elles cohabitent dans la même base.
+#      suivantes), deux fois : prouve qu'elles cohabitent dans la même base ; puis supabase/tests/utilisateurs_pilotage.sql
+#      (droits de 0059 qui touchent le schéma pilotage).
 # Usage : npm run test:base   (PostgreSQL 16 installé localement, aucun accès réseau)
 set -euo pipefail
 
@@ -73,3 +74,5 @@ echo "Pilotage : règles d'accès : OK"
 # 3. Les deux séries dans la même base
 nouvelle_base ensemble
 rejouer ensemble "App et pilotage ensemble"
+psql_ -f "$ICI/utilisateurs_pilotage.sql" >/dev/null
+echo "App et pilotage ensemble : utilisateurs et droits : OK"

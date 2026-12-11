@@ -107,7 +107,7 @@ test('un email inconnu donne un message clair', async ({ page }) => {
   await page.goto('./#/equipe/coach/No%C3%A9%20MODELE?vue=fiche')
   await page.getByLabel('Email du compte').fill('inconnu@exemple.test')
   await page.getByRole('button', { name: 'Ouvrir l’accès' }).click()
-  await expect(page.getByText('Aucun compte n’existe avec cet email. Crée-le d’abord dans Supabase.')).toBeVisible()
+  await expect(page.getByText('Aucun compte n’existe avec cet email. Crée-le dans Réglages, Utilisateurs.')).toBeVisible()
 })
 
 test('fiche avant visite : tout le magasin sur une page, téléchargeable en PDF', async ({ page, isMobile }, info) => {

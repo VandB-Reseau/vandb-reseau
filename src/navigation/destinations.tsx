@@ -14,6 +14,7 @@ import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined'
 import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined'
 import TimelineOutlined from '@mui/icons-material/TimelineOutlined'
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
+import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined'
 import HomeOutlined from '@mui/icons-material/HomeOutlined'
 import Home from '@mui/icons-material/Home'
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined'
@@ -105,6 +106,8 @@ export const evolution: Destination = { chemin: '/evolution', libelle: 'Évoluti
 export const parametres: Destination[] = [
   { chemin: '/equipe', libelle: 'Équipe', description: 'Organisation, portefeuilles, postes à pourvoir, collaborateurs, franchisés', icone: <GroupsOutlined />, iconeActive: <Groups />, sprint: 'Sprint 2' },
   { chemin: '/parametres/reglages', libelle: 'Paramètres', description: 'Charge des Coachs, import et export, alertes, nine box, audits', icone: <SettingsOutlined />, sprint: 'Sprint 5' },
+  // Utilisateurs et droits (Joseph, 11/12/2026) : tous les comptes se gèrent dans l'app, plus dans Supabase
+  { chemin: '/parametres/utilisateurs', libelle: 'Utilisateurs', description: 'Comptes, rôles, magasins rattachés, fins d’accès, droits du réseau', icone: <ManageAccountsOutlined />, sprint: 'Sprint 22' },
 ]
 
 // Menu latéral sur PC, en rubriques titrées (Joseph, 09/11/2026, choix 2A de la refonte ; Animation : vague 3, 27A).

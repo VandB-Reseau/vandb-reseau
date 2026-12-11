@@ -17,6 +17,14 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   - Direction (24/11/2026) : lecture de tout le réseau comme le Directeur, écrit seulement dans le carnet du magasin ;
   - Contrôle de gestion : compte désigné dans les paramètres des budgets, lit les budgets et chiffres de tous les
     magasins, modifie les paramètres du réseau avec le Directeur.
+- **Utilisateurs et droits** (Joseph, 11/12/2026) : tout se gère dans l'app, plus rien dans Supabase (Réglages ›
+  Utilisateurs, Directeur seul). Collaborateurs et franchisés restent séparés. Un compte change de rôle sans être
+  recréé ; un second Directeur (par exemple un DGA) se nomme depuis l'app ; il reste toujours au moins un Directeur sans
+  date de fin, et personne ne modifie son propre compte. Un accès coupé garde son rôle d'avant pour être rouvert. Une date
+  de fin d'accès coupe tout le lendemain (dernier jour inclus, heure de Paris). Les droits restent fixés par rôle
+  (« macro, pas case par case ») : seuls deux interrupteurs se règlent, « le Coach valide les budgets de ses magasins »
+  (non par défaut) et « le contrôle de gestion modifie les paramètres des budgets » (oui par défaut). Chaque changement
+  d'accès est noté dans le journal des accès.
 - « Le siège propose, on se met d'accord » : le budget d'un magasin est proposé par le siège, discuté avec le franchisé,
   validé par le RR (ses magasins) ou le Directeur. Le RR valide ou rouvre sans modifier.
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé

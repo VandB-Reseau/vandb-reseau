@@ -47,12 +47,13 @@ function BudgetMagasin() {
   )
 }
 
-// Compte sans rôle dans le réseau : espace du contrôle de gestion s'il est désigné, sinon l'accès fermé
+// Compte sans rôle dans le réseau : espace du contrôle de gestion s'il est désigné, sinon l'accès fermé.
+// Désigné mais sans le droit de modifier les paramètres (interrupteur du Directeur, 0059) : il garde la lecture.
 export function SelonControleGestion({ sinon }: { sinon: ReactNode }) {
   const [controle, setControle] = useState<boolean | null>(null)
   useEffect(() => {
     let actif = true
-    lireDroits().then((d) => { if (actif) setControle(d.parametreur) })
+    lireDroits().then((d) => { if (actif) setControle(d.parametreur || d.controleGestion) })
     return () => { actif = false }
   }, [])
   if (controle === null) return <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}><CircularProgress color="secondary" aria-label="Chargement" /></Box>

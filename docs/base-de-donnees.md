@@ -139,6 +139,9 @@ formations du réseau.
 | `campagnes_regions` | Campagnes régionales, tenues par leur RR | lecture équipe ; écriture RR auteur ou Directeur |
 | `sauvegarde_cloisonnement` | Copie d'`app_config` avant le passage de `0005` (19/10/2026) | lecture Directeur |
 | `journal_migrations` | Une ligne par migration passée en ligne, avec sa date | lecture Directeur |
+| `acces_temporaires` | Dernier jour d'accès d'un compte (0059) ; le lendemain, `mon_role()` renvoie `expire` et le compte ne lit plus rien | aucun accès direct ; `definir_fin_acces` (Directeur) |
+| `droits_reglages` | Interrupteurs du réseau (0059) : `coach_valide_budget` (non par défaut), `controle_gestion_parametres` (oui par défaut) | aucun accès direct ; `droits_du_reseau()` (lecture), `regler_droit` (Directeur) |
+| `acces_journal` | Journal des accès (0059) : qui, quand, quel compte, quelle action (rôle, coupure, magasins, fin d'accès, contrôle de gestion, interrupteur, et depuis la fonction « comptes » : création, mot de passe, suppression). Écrit par des déclencheurs (sur `auth.users`, `acces_franchises`, `acces_temporaires`, `droits_reglages`, `pilotage.controle_gestion`) | lecture Directeur ; écriture par déclencheurs et fonction « comptes » |
 
 ### Échanges (aucun accès direct, fonctions seulement)
 
@@ -209,11 +212,13 @@ déjà. Lue par `rapports_du_compte()` (les siens, les modèles du siège dont i
 de l'équipe pour un franchisé), écrite par `enregistrer_rapport` et `supprimer_rapport` (l'auteur, ou le Directeur pour un
 modèle).
 
-### Comptes des franchisés (fonction « comptes », 23/10/2026)
+### Comptes (fonction « comptes », 23/10/2026 ; tous les comptes depuis le 11/12/2026)
 
 La fonction Supabase « comptes » (`supabase/functions/comptes/index.ts`, clé `service_role` côté Supabase seulement)
-crée, réinitialise et supprime les comptes Auth des franchisés. Elle relit le rôle de l'appelant dans `auth.users`
-(Directeur seul) et refuse tout compte de l'équipe. Un compte créé reçoit un mot de passe provisoire et
+crée, réinitialise et supprime les comptes Auth. Elle relit le rôle de l'appelant dans `auth.users` (Directeur seul,
+refusé à sa fin d'accès). `creer` refuse un compte de l'équipe, sauf avec `equipe: true` (page Utilisateurs) ;
+`reinitialiser` vaut pour tout compte sauf le sien ; `supprimer` refuse le sien et celui d'un Directeur. Chaque action
+est notée dans `acces_journal`. Un compte créé reçoit un mot de passe provisoire et
 `user_metadata.mot_de_passe_provisoire = true` : l'app impose de le changer à la connexion. L'accès lui-même reste
 ouvert par `ouvrir_acces_franchise` ; supprimer le compte efface sa ligne d'`acces_franchises` (`ON DELETE CASCADE`).
 Aucun e-mail n'est envoyé par Supabase : le Directeur transmet les identifiants.
@@ -282,6 +287,7 @@ Toutes en `SECURITY DEFINER`, appelables par les seuls comptes connectés, et re
 | Fichiers | `photo_visible`, `piece_visible` (fichiers d'une tâche de l'équipe seule refusés au franchisé, 0019) | 0004, 0009, 0019 |
 | Notifications | `abonner_appareil`, `desabonner_appareil` (compte connecté) ; `comptes_de_cle`, `notifications_a_envoyer`, `notifications_tache`, `notifications_une`, `notifications_animation`, `notifications_budget` (un commentaire « équipe seule » du budget ne part jamais au franchisé, 0053), `comptes_concernes` (fonction « notifier » seule) | 0016, 0024, 0030, 0039, 0053 |
 | Accès Direction (0054) | `est_direction`, `lecteur_reseau`, `lecteur_equipe` ; `ouvrir_acces_direction(p_email, p_nom)`, `couper_acces_direction(p_user)`, `liste_acces_direction()` (Directeur seul). Rôle `direction` (nom dans la clé `direction` d'`app_metadata`) : règle `direction_lecture` (lecture seule) sur les tables de l'équipe, écriture dans `suivi_magasins` rubrique `notes` seulement (`direction_carnet_ajout`, `direction_carnet_modification`), ses `preferences` ; fonctions de lecture de l'équipe réécrites pour l'admettre. Ni messagerie privée, ni accès des franchisés, ni appareils abonnés | 0054 |
+| Utilisateurs et droits (0059) | `liste_utilisateurs()`, `definir_role(p_user, p_role, p_nom)` (rôles `directeur`, `rr`, `coach`, `direction`, `controle_gestion` ; nom rangé sous la clé du rôle), `couper_acces(p_user)` (rôle `sans_acces`, rôle d'avant dans `role_avant`, magasins d'un franchisé dans `magasins_avant`), `rouvrir_acces(p_user)`, `definir_fin_acces(p_user, p_fin)`, `regler_droit(p_cle, p_actif)` : Directeur seul, jamais sur son propre compte, jamais zéro Directeur sans date de fin (`autres_directeurs`). `mon_role()` renvoie `expire` après la fin d'accès ; `mon_acces()` donne `fin_acces` et le nom d'un Directeur (`directeur`). `droit_actif(p_cle)`, `droits_du_reseau()` (lecture des interrupteurs). Schéma `pilotage` : `est_controle_gestion()`, `peut_valider_budget()`, `mes_droits()` (clé `valider_budget`), règle `coach_validation` sur `pilotage.budgets` et `garde_budget()` (le Coach dans la branche du RR quand l'interrupteur est ouvert) | 0059 |
 | Chiffres mensuels | `couverture_caisse()` (Directeur et éditeur SQL : mois saisis couverts ou non par la caisse, 0040) ; `chiffres_mensuels()` (équipe : ses magasins, tous pour le Directeur ; rien pour les autres comptes) ; `chiffres_mensuels_internes` (interne : repères, challenges, espace du franchisé). La caisse passe devant la saisie, mois par mois | 0039 |
 | Outil | `json_sur` (lit un texte JSON sans jamais échouer) | 0004 |
 
