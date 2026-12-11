@@ -41,7 +41,8 @@ test('franchisé : le menu ouvre les simulateurs de son magasin ; embauche chiff
   } else {
     await page.getByRole('navigation').getByRole('button', { name: 'Simulateurs' }).first().click()
   }
-  await expect(page).toHaveURL(/magasins\/Annecy%20Test\?vue=simulateurs/)
+  await expect(page).toHaveURL(/#\/simulateurs/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Simulateurs' })).toBeVisible()
   await expect(simulateurs(page).getByRole('button')).toHaveCount(20)
   // 183 : « Mon meilleur levier » s'ouvre d'office ; puis l'embauche d'un vendeur en janvier : coût, EBE, % de frais de personnel, trésorerie, CA nécessaire
   await expect(page.getByRole('heading', { name: 'Mon meilleur levier' })).toBeVisible()
@@ -114,7 +115,7 @@ test('franchisé : une soirée se met dans le budget, la promo se lit en volume'
 test('Coach : les simulateurs dans les chiffres du magasin, sans toucher au budget', async ({ page }) => {
   const ecritures = await connecter(page, { appMetadata: { role: 'coach', coach: 'Hugo FICTIF' } }, { role: 'coach', simulations: [gardee] })
   await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=chiffres&partie=simulateurs&sim=investissement`)
-  await expect(page.getByRole('tab', { name: 'Simulateurs' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page).toHaveURL(/#\/simulateurs\?magasin=Annecy\+Test&sim=investissement/)
   // Exemple : travaux terrasse de 25 000 €, 20 000 € de CA au bar à 70 % : 14 000 − 600 − 8 000 = 5 400 € d'EBE par an
   await expect(page.getByRole('status')).toContainText(/Travaux terrasse de 25\s000\s€ : 5\s400\s€ d’EBE en plus par an, remboursé en 4,6 ans/)
   await expect(page.getByRole('button', { name: /Mettre dans mon budget/ })).toHaveCount(0)

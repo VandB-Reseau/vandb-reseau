@@ -44,6 +44,11 @@ rangée sous son sprint quand le sprint se termine.
   budget, rapport du mois, clôture du mois ; tâche confiée et mentions restent à la personne concernée). Réglages par
   défaut identiques à la cloche d'avant ; nouveaux : visite en retard (RR, Coach), nine box (Directeur, RR), tâche en
   retard et alerte du budget (personne). **Migration à passer : `0061_process_notifications.sql`.**
+- Sprint 22 : **plus d'onglet Simulateurs dans la fiche magasin** (doublon de la page Simulateurs du menu). Les liens
+  vers un simulateur (alertes, marché extérieur, équipements, recherche, anciennes adresses) ouvrent la page Simulateurs
+  sur le magasin ; le franchisé a sa propre page Simulateurs (choix du magasin s'il en a plusieurs). Dans l'onglet
+  Événements, « Simuler un événement » ouvre le simulateur sans quitter la fiche, avec « Retour aux événements ».
+  Sans migration.
 - Sprint 22 : **Administrateur et process** (Joseph, « au plus simple »). Le Directeur désigne un Administrateur parmi
   les RR, Coachs et comptes Direction : il gère les utilisateurs (comptes, rôles, fins d'accès, franchisés, droits,
   process, journal) sans nommer de Directeur ni toucher aux comptes des Directeurs et des autres Administrateurs ; il

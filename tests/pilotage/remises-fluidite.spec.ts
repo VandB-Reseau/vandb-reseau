@@ -117,13 +117,13 @@ test('232 et 234 : recherche des pages et des simulateurs, réouverture là où 
   else await recherche.click()
   await recherche.fill('Annecy')
   await page.getByRole('option', { name: `Simuler pour ${NOM}` }).click()
-  await expect(page).toHaveURL(/vue=simulateurs/)
+  await expect(page).toHaveURL(/#\/simulateurs\?magasin=Annecy\+Test/)
   await expect(page.getByRole('navigation', { name: 'Choisir un simulateur' })).toBeVisible()
 
   // 234 : l'app rouverte (nouvel onglet) revient sur la dernière page
   await page.evaluate(() => sessionStorage.clear())
   await page.goto('./')
-  await expect(page).toHaveURL(/#\/magasins\/Annecy%20Test\?vue=simulateurs/)
+  await expect(page).toHaveURL(/#\/simulateurs\?magasin=Annecy\+Test/)
   // Dans le même onglet, l'Accueil reste l'Accueil
   await page.goto('./')
   await page.waitForTimeout(300)

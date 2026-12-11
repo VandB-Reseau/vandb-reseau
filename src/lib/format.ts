@@ -13,6 +13,13 @@ export function lienFiche(nom: string): string {
 }
 export const lienPreparation = (nom: string) => `${lienFiche(nom)}/preparer`
 export const lienBilan = (nom: string) => `${lienFiche(nom)}/bilan`
+// Joseph (11/12/2026) : plus d'onglet Simulateurs dans la fiche ; la page Simulateurs du menu s'ouvre sur le magasin
+export function lienSimulateurs(nom: string, sim?: string | null, pre?: string | null): string {
+  const p = new URLSearchParams({ magasin: nom })
+  if (sim) p.set('sim', sim)
+  if (pre) p.set('pre', pre)
+  return `/simulateurs?${p.toString()}`
+}
 
 export function telLien(tel: string): string {
   return `tel:${tel.replace(/[^\d+]/g, '')}`

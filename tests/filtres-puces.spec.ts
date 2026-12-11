@@ -40,12 +40,13 @@ test('accueil : les filtres des Actualités ont le même rendu', async ({ page, 
   await verifierFiltres(page.getByRole('region', { name: 'Actualités' }).getByRole('group', { name: 'Filtrer le fil' }), 'Tout')
 })
 
-// Joseph (14/11/2026) : Simulateurs au même niveau que Chiffres et Budget dans la fiche magasin
-test('fiche magasin : un onglet Simulateurs, et les anciens liens des chiffres y mènent', async ({ page, isMobile }) => {
+// Joseph (11/12/2026) : plus d'onglet Simulateurs dans la fiche ; les anciens liens ouvrent la page Simulateurs sur le magasin
+test('fiche magasin : pas d’onglet Simulateurs, les anciens liens mènent à la page Simulateurs', async ({ page }) => {
   await seConnecter(page)
-  await page.goto('./#/magasins/Lyon%20Test?vue=chiffres&partie=simulateurs')
-  await expect(page).toHaveURL(/vue=simulateurs/)
-  const onglets = page.getByRole('tablist', { name: 'Rubriques de Lyon Test' })
-  if (!isMobile) await expect(onglets.getByRole('tab', { name: 'Simulateurs', selected: true })).toBeVisible()
-  else await expect(onglets.getByRole('tab', { selected: true })).toHaveText('Simulateurs')
+  await page.goto('./#/magasins/Lyon%20Test')
+  await expect(page.getByRole('tablist', { name: 'Rubriques de Lyon Test' }).getByRole('tab', { name: 'Simulateurs', exact: true })).toHaveCount(0)
+  await page.goto('./#/magasins/Lyon%20Test?vue=chiffres&partie=simulateurs&sim=soiree')
+  await expect(page).toHaveURL(/#\/simulateurs\?magasin=Lyon\+Test&sim=soiree/)
+  await page.goto('./#/magasins/Lyon%20Test?vue=simulateurs')
+  await expect(page).toHaveURL(/#\/simulateurs\?magasin=Lyon\+Test$/)
 })

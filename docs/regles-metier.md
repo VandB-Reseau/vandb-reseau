@@ -156,6 +156,9 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   pour un dimanche ou un férié, CA de l'année pour un contrat ou un marché. Même événement d'une année à l'autre : même
   nom (sans majuscules, accents ni année écrite) ; l'édition précédente est la plus proche année d'avant, son réalisé ou
   à défaut son prévu. Saisi par ceux qui gardent (Directeur, RR, Coach, franchisé sur ses magasins), pas la Direction.
+- Simulateurs (Joseph, 11/12/2026) : pas d'onglet Simulateurs dans la fiche magasin, la page Simulateurs du menu suffit
+  (ouverte sur le magasin depuis un lien). Depuis l'onglet Événements, le simulateur s'ouvre dans l'onglet, sans
+  quitter la fiche.
 - Événements et charges (Joseph, 11/12/2026) : une simulation d'événement gardée devient un événement du magasin, suivi
   dans l'onglet « Événements » de la fiche (pas dans la liste des simulations). Les charges se lisent ligne à ligne,
   au prévu comme au réalisé, avec la redevance et la publicité sur leur ligne. Les heures de l'équipe se saisissent en
