@@ -662,7 +662,7 @@ export function MagasinsFranchise() {
 // face au budget, chiffres du mois et saisies
 // 314 (Joseph, 18/11/2026) : mêmes onglets que la fiche de l'équipe (Tâches, Historique) au lieu d'« Activité » et de ses
 // sous-onglets ; les anciennes adresses (visites, campagnes, pratiques) mènent à l'onglet qui les contient
-type VueFiche = 'fiche' | 'taches' | 'chiffres' | 'budget' | 'simulateurs' | 'exterieur' | 'equipements' | 'historique'
+type VueFiche = 'fiche' | 'taches' | 'chiffres' | 'budget' | 'simulateurs' | 'evenements' | 'exterieur' | 'equipements' | 'historique'
 const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'fiche', libelle: 'Vue d’ensemble', icone: <StorefrontOutlined /> },
   { vue: 'taches', libelle: 'Tâches', icone: <TaskAltOutlined /> },
@@ -670,13 +670,15 @@ const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'budget', libelle: 'Budget', icone: <RequestQuoteOutlined /> },
   // Joseph (14/11/2026) : les simulateurs au même niveau que Chiffres et Budget
   { vue: 'simulateurs', libelle: 'Simulateurs', icone: <CalculateOutlined /> },
+  // Joseph (11/12/2026) : les événements gardés depuis les simulateurs, prévu, réalisé et charges
+  { vue: 'evenements', libelle: 'Événements', icone: <CelebrationOutlined /> },
   // Joseph (16/11/2026) : le franchisé bâtit lui aussi son plan marché extérieur
   { vue: 'exterieur', libelle: 'Marché extérieur', icone: <HandshakeOutlined /> },
   // Joseph (18/11/2026) : comme la fiche de l'équipe, les équipements ont leur onglet avant l'Historique
   { vue: 'equipements', libelle: 'Équipements', icone: <HandymanOutlined /> },
   { vue: 'historique', libelle: 'Historique', icone: <EventNoteOutlined /> },
 ]
-const VUES_F: VueFiche[] = ['fiche', 'taches', 'chiffres', 'budget', 'simulateurs', 'exterieur', 'equipements', 'historique']
+const VUES_F: VueFiche[] = ['fiche', 'taches', 'chiffres', 'budget', 'simulateurs', 'evenements', 'exterieur', 'equipements', 'historique']
 const ANCIENNES_VUES_F: Record<string, VueFiche> = { visites: 'historique', pratiques: 'historique', activite: 'historique', campagnes: 'taches' }
 const PARTIES_BUDGET_F = ['budget', 'visualiser', 'echanges', 'depart', 'ventes', 'calendrier', 'investissements', 'equipe', 'fraisBudget', 'resultat', 'tresoBudget', 'travaux']
 
@@ -910,6 +912,7 @@ export function FicheMagasinFranchise() {
               {vue === 'chiffres' && <OngletBudget nom={m.nom} mode="chiffres" santeLibelle="Chiffres du mois" sante={<OngletChiffres reseau={reseau} m={m} />} />}
               {vue === 'budget' && <OngletBudget nom={m.nom} mode="budget" />}
               {vue === 'simulateurs' && <OngletBudget nom={m.nom} mode="simulateurs" />}
+              {vue === 'evenements' && <OngletBudget nom={m.nom} mode="evenements" />}
               {vue === 'exterieur' && <MarcheExterieur key={m.nom} reseau={reseau} m={m} />}
               {vue === 'equipements' && <SectionEquipements reseau={reseau} m={m} signaler={setConfirmation} />}
               {vue === 'historique' && (

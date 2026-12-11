@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **événements de la fiche et charges du réalisé**. Nouvel onglet « Événements » de la fiche magasin (équipe
+  et franchisé) : les simulations d'événement gardées (soirée, contrat extérieur, prix du fût, dimanche ou férié) par
+  édition, résultat prévu, réalisé, écart et édition précédente ; les simulations gardées y renvoient. Bilan : charges
+  ligne à ligne relevées à « Garder » (sécurité, location, heures de l'équipe, tireuse, livraisons…), réalisé saisi sur
+  les mêmes lignes (heures de l'équipe en heures), ligne « Redevance et publicité », écart par charge, comparaison à
+  l'an passé par charge, plus gros dépassement dans la ligne courte. Sans migration.
 - Sprint 22 : **repères de la concurrence dans les Paramètres**. L'onglet « Repères » de la page Concurrence disparaît ;
   Paramètres › Réglages › Concurrence règle séparément le CA moyen par salarié, les enseignes (CA moyen « à renseigner »
   signalé) et le panier de référence, rangé par univers (Cave, Bar, Extérieur avec le fût de 30 l) avec un prix conseillé
