@@ -1,10 +1,14 @@
-// Fonction Supabase « comptes » : comptes des franchisés créés et supprimés depuis l'app (23/10/2026).
-// À coller dans Supabase > Edge Functions > Deploy a new function > Via Editor, sous le nom « comptes ».
-// Réservée au Directeur de réseau (rôle relu dans la base, jamais dans le jeton). Aucun e-mail envoyé par Supabase :
-// le Directeur transmet lui-même les identifiants, et le mot de passe provisoire est changé à la première connexion.
-//   { action: 'creer', email }        → crée le compte (ou redonne un mot de passe provisoire à un compte jamais connecté)
-//   { action: 'reinitialiser', user } → nouveau mot de passe provisoire pour un compte de franchisé
-//   { action: 'supprimer', user }     → supprime le compte d'un franchisé ; son accès part avec lui
+// Fonction Supabase « comptes » : comptes créés, réinitialisés et supprimés depuis l'app (23/10/2026 ; tous les comptes
+// depuis le 11/12/2026, page Utilisateurs). À coller dans Supabase > Edge Functions > Deploy a new function > Via Editor,
+// sous le nom « comptes » (puis redéployer à chaque changement de ce fichier).
+// Réservée au Directeur de réseau (rôle relu dans la base, jamais dans le jeton ; un Directeur arrivé à sa fin d'accès
+// est refusé). Aucun e-mail envoyé par Supabase : le Directeur transmet lui-même les identifiants, et le mot de passe
+// provisoire est changé à la première connexion. Chaque action est notée dans le journal des accès (migration 0059).
+//   { action: 'creer', email }                 → crée le compte d'un franchisé (refusé si c'est un compte de l'équipe)
+//   { action: 'creer', email, equipe: true }   → crée le compte d'un collaborateur ; le rôle se pose ensuite par definir_role
+//     (un compte déjà créé mais jamais connecté reçoit un nouveau mot de passe provisoire ; sinon il garde le sien)
+//   { action: 'reinitialiser', user } → nouveau mot de passe provisoire pour tout compte, sauf le sien
+//   { action: 'supprimer', user }     → supprime un compte, sauf le sien et celui d'un Directeur ; son accès part avec lui
 import { createClient, type User } from 'npm:@supabase/supabase-js@2.45.4'
 
 const CORS = {
@@ -44,8 +48,19 @@ async function provisoire(u: User) {
   return reponse({ user_id: u.id, email: u.email, mot_de_passe: mot })
 }
 
-// Seul un compte de franchisé (ou coupé, ou jamais rattaché) se réinitialise ou se supprime ici
-const compteFranchise = (u: User) => !EQUIPE.includes(role(u))
+// Journal des accès (0059) ; sans la table (migration pas encore passée), rien n'est noté
+async function noter(par: User, cible: { id?: string; email?: string } | null, action: string, detail = '') {
+  await base.from('acces_journal').insert({ par: par.id, par_email: par.email, cible: cible?.id ?? null, cible_email: cible?.email ?? null, action, detail })
+    .then(() => undefined, () => undefined)
+}
+
+// Fin d'accès passée (0059) : le compte n'a plus de droits, même Directeur
+async function accesTermine(u: User): Promise<boolean> {
+  const { data, error } = await base.from('acces_temporaires').select('fin').eq('user_id', u.id).maybeSingle()
+  if (error || !data?.fin) return false
+  const paris = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date())
+  return String(data.fin) < paris
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -54,15 +69,16 @@ Deno.serve(async (req) => {
     const { data: connecte } = await base.auth.getUser(jeton)
     if (!connecte?.user) return reponse({ erreur: 'non_connecte' }, 401)
     const { data: moi } = await base.auth.admin.getUserById(connecte.user.id)
-    if (!moi?.user || role(moi.user) !== 'directeur') return reponse({ erreur: 'acces_refuse' }, 403)
+    if (!moi?.user || role(moi.user) !== 'directeur' || await accesTermine(moi.user)) return reponse({ erreur: 'acces_refuse' }, 403)
+    const directeur = moi.user
 
-    const corps = await req.json().catch(() => ({})) as { action?: string; email?: unknown; user?: unknown }
+    const corps = await req.json().catch(() => ({})) as { action?: string; email?: unknown; user?: unknown; equipe?: unknown }
     if (corps.action === 'creer') {
       const email = typeof corps.email === 'string' ? corps.email.trim().toLowerCase() : ''
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reponse({ erreur: 'format' }, 400)
       const existant = await parEmail(email)
       if (existant) {
-        if (EQUIPE.includes(role(existant))) return reponse({ erreur: 'compte_equipe' }, 409)
+        if (corps.equipe !== true && EQUIPE.includes(role(existant))) return reponse({ erreur: 'compte_equipe' }, 409)
         // Compte déjà créé mais jamais utilisé : on redonne un mot de passe provisoire ; sinon il garde le sien
         if (!existant.last_sign_in_at) return await provisoire(existant)
         return reponse({ user_id: existant.id, email: existant.email, existant: true })
@@ -70,14 +86,20 @@ Deno.serve(async (req) => {
       const mot = motDePasse()
       const { data, error } = await base.auth.admin.createUser({ email, password: mot, email_confirm: true, user_metadata: { mot_de_passe_provisoire: true } })
       if (error || !data.user) throw error ?? new Error('creation')
+      await noter(directeur, data.user, 'Compte créé', corps.equipe === true ? 'collaborateur' : 'franchisé')
       return reponse({ user_id: data.user.id, email: data.user.email, mot_de_passe: mot })
     }
     if (corps.action === 'reinitialiser' || corps.action === 'supprimer') {
       if (typeof corps.user !== 'string') return reponse({ erreur: 'format' }, 400)
       const { data } = await base.auth.admin.getUserById(corps.user)
       if (!data?.user) return corps.action === 'supprimer' ? reponse({ supprime: true }) : reponse({ erreur: 'compte_introuvable' }, 404)
-      if (data.user.id === moi.user.id || !compteFranchise(data.user)) return reponse({ erreur: 'compte_equipe' }, 409)
-      if (corps.action === 'reinitialiser') return await provisoire(data.user)
+      if (data.user.id === directeur.id) return reponse({ erreur: 'son_compte' }, 409)
+      if (corps.action === 'reinitialiser') {
+        await noter(directeur, data.user, 'Nouveau mot de passe provisoire')
+        return await provisoire(data.user)
+      }
+      if (role(data.user) === 'directeur') return reponse({ erreur: 'compte_directeur' }, 409)
+      await noter(directeur, data.user, 'Compte supprimé')
       const { error } = await base.auth.admin.deleteUser(data.user.id)
       if (error) throw error
       return reponse({ supprime: true })

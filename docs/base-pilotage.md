@@ -168,3 +168,13 @@ Dans l'app réseau, un compte sans rôle désigné au contrôle de gestion ouvre
 Compte au rôle `direction` (ouvert par le Directeur dans l'app réseau, migration réseau 0054) : lit les budgets, le réel,
 les commentaires et les référentiels des budgets de tous les magasins (règles `direction_lecture`, `mes_magasins()`,
 `budgets_du_compte()` et `reel_du_compte()`), n'écrit rien dans le schéma `pilotage` (aucune règle d'écriture ne le nomme).
+
+## Utilisateurs et droits (migration 0059, série unique, 11/12/2026)
+
+La migration `0059_utilisateurs_droits.sql` touche le schéma `pilotage` quand il existe : `est_controle_gestion()`
+(désigné et pas arrivé à sa fin d'accès), `peut_parametrer()` (Directeur, ou contrôle de gestion si l'interrupteur
+`controle_gestion_parametres` est ouvert), `peut_valider_budget()` et `mes_droits()` (clé `valider_budget`), `mes_magasins()`
+réécrite pour suivre la fin d'accès du contrôle de gestion, règle `coach_validation` sur `budgets` et `garde_budget()`
+(le Coach valide ou rouvre comme le RR, sans rien modifier d'autre, quand l'interrupteur `coach_valide_budget` est ouvert),
+journal des désignations du contrôle de gestion. Contrôles : `supabase/tests/utilisateurs_pilotage.sql` (base complète).
+

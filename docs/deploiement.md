@@ -45,8 +45,8 @@ Règles :
 
 ## Fonctions Supabase (Edge Functions)
 
-Dans `supabase/functions/` : `notifier` (notifications sur le téléphone), `comptes` (comptes des franchisés, Directeur
-seul), `agenda` (agenda .ics lu par Google Agenda). Déployer : Supabase › Edge Functions › la fonction › coller
+Dans `supabase/functions/` : `notifier` (notifications sur le téléphone), `comptes` (tous les comptes : création,
+mot de passe provisoire, suppression ; Directeur seul ; à redéployer depuis la migration 0059), `agenda` (agenda .ics lu par Google Agenda). Déployer : Supabase › Edge Functions › la fonction › coller
 `index.ts` › Deploy. « Verify JWT » reste coché, sauf pour `agenda`. Détail : [supabase/README.md](../supabase/README.md).
 
 ## Réglages faits une fois (à refaire seulement pour un nouveau projet)

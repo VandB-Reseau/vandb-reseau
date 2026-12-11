@@ -26,6 +26,7 @@ import Skeleton from '@mui/material/Skeleton'
 import { chargementDiffere } from './lib/chargementDiffere'
 import { chargerEspaceFranchise } from './data/espaceFranchise'
 import { espaceFranchise } from './navigation/destinations'
+import { dateCourte } from './lib/format'
 
 // Compte rendu de visite : style de la charte, cartouches et capitales (refonte, Joseph 09/11/2026, choix 8C).
 // Vague 5 (52A) : Accueil et Actualités reprennent la grammaire sobre des autres écrans
@@ -68,6 +69,7 @@ const pilotage = () => import('./pilotage/Pilotage')
 const PagesBudgets = chargementDiffere(() => pilotage().then((m) => ({ default: m.PagesBudgets })))
 const PageSimulateurs = chargementDiffere(() => pilotage().then((m) => ({ default: m.PageSimulateurs })))
 const PagePilotage = chargementDiffere(() => import('./pages/PilotageRapports').then((m) => ({ default: m.PilotageRapports })))
+const Utilisateurs = chargementDiffere(() => import('./pages/Utilisateurs').then((m) => ({ default: m.Utilisateurs })))
 const PageConcurrence = chargementDiffere(() => import('./pages/Concurrence').then((m) => ({ default: m.PageConcurrence })))
 const PageMarcheExterieur = chargementDiffere(() => import('./pages/MarcheExterieurEquipe').then((m) => ({ default: m.PageMarcheExterieur })))
 const ExterieurFranchise = chargementDiffere(() => espace().then((m) => ({ default: m.ExterieurFranchise })))
@@ -174,6 +176,7 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
         <Route path="/parametres/charge" element={<ChargeCoachs />} />
         <Route path="/parametres/reglages" element={<Direction />} />
         <Route path="/parametres/donnees" element={<Donnees />} />
+        <Route path="/parametres/utilisateurs" element={<Utilisateurs />} />
         <Route path="/plus/direction" element={<Navigate to="/parametres/reglages" replace />} />
         <Route path="/parametres/collaborateurs" element={<Navigate to="/equipe?vue=collaborateurs" replace />} />
         <Route path="/parametres/franchises" element={<Navigate to="/equipe?vue=franchises" replace />} />
@@ -249,10 +252,12 @@ function RoutesFranchise({ apercu }: { apercu: boolean }) {
 }
 
 function AccesFerme() {
-  const { deconnexion } = useAuth()
+  const { deconnexion, profil } = useAuth()
+  const fin = profil?.expire
   return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', px: 2 }}>
-      <EmptyState icone={<LockOutlined />} titre="Ton accès n’est pas encore ouvert" texte="Ton compte existe, mais il n’est rattaché à aucun magasin. Contacte ton Coach ou la direction du réseau."
+      <EmptyState icone={<LockOutlined />} titre={fin ? 'Ton accès a pris fin' : 'Ton accès n’est pas encore ouvert'}
+        texte={fin ? `Ton accès à l’app s’est terminé${profil?.finAcces ? ` le ${dateCourte(profil.finAcces)}` : ''}. Contacte la direction du réseau pour le prolonger.` : 'Ton compte existe, mais il n’est rattaché à aucun magasin. Contacte ton Coach ou la direction du réseau.'}
         action={<Button variant="contained" onClick={() => void deconnexion()} sx={{ minHeight: 48 }}>Se déconnecter</Button>} />
     </Box>
   )
@@ -285,6 +290,7 @@ function EspaceDe({ bandeau }: { bandeau?: ReactNode }) {
   useEffect(() => { if (equipe) chargerPreferences().catch(() => { /* table absente : l'appareil suffit */ }) }, [equipe])
   if (!profil) return <AccesFerme />
   // Contrôle de gestion : compte sans rôle dans le réseau, désigné dans les paramètres des budgets
+  if (profil.expire) return <AccesFerme />
   if (profil.role === 'aucun') return <Suspense fallback={null}><SelonControleGestion sinon={<AccesFerme />} /></Suspense>
   if (franchise || vueApercu) return <MessagerieProvider><ReseauProvider key={apercu?.franchise ?? 'franchise'} charger={charger} lectureSeule cache={vueApercu ? undefined : `${profil.id}:franchise`}><RoutesFranchise apercu={vueApercu} /></ReseauProvider></MessagerieProvider>
   return <MessagerieProvider><ReseauProvider key={cle ?? 'reseau'} accesFranchises={directeur} lectureSeule={!directeur} perimetre={perimetre} cache={`${profil.id}:reseau`}><Routes_ equipeSeule={!!perimetre || profil.role === 'direction'} bandeau={bandeau} /></ReseauProvider></MessagerieProvider>

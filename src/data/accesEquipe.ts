@@ -7,7 +7,7 @@ export interface AccesEquipe { userId: string; email: string; role: RoleEquipe; 
 
 export class ErreurAccesEquipe extends Error {}
 const messages: Record<string, string> = {
-  compte_introuvable: 'Aucun compte n’existe avec cet email. Crée-le d’abord dans Supabase.',
+  compte_introuvable: 'Aucun compte n’existe avec cet email. Crée-le dans Réglages, Utilisateurs.',
   compte_directeur: 'Ce compte est celui du Directeur de réseau.',
   compte_franchise: 'Ce compte est l’accès d’un franchisé : il ne peut pas devenir un accès de l’équipe.',
   acces_refuse: 'Seul le Directeur de réseau peut gérer les accès.',
@@ -35,8 +35,17 @@ export async function ouvrirAccesEquipe(email: string, role: RoleEquipe, cle: st
   if (error) erreur(error)
 }
 
+// Couper garde le rôle d'avant pour pouvoir rouvrir depuis la page Utilisateurs (couper_acces, 0059) ;
+// sans cette fonction (migration pas encore passée), l'ancienne coupure
+export async function couperSelonBase(userId: string, ancienne: string): Promise<{ message?: string; code?: string } | null> {
+  const { error } = await supabase.rpc('couper_acces', { p_user: userId })
+  if (!error) return null
+  if (error.code !== 'PGRST202' && !error.message?.includes('Could not find the function')) return error
+  return (await supabase.rpc(ancienne, { p_user: userId })).error
+}
+
 export async function couperAccesEquipe(userId: string) {
-  const { error } = await supabase.rpc('couper_acces_equipe', { p_user: userId })
+  const error = await couperSelonBase(userId, 'couper_acces_equipe')
   if (error) erreur(error)
 }
 
@@ -68,6 +77,6 @@ export async function ouvrirAccesDirection(email: string, nom: string) {
 }
 
 export async function couperAccesDirection(userId: string) {
-  const { error } = await supabase.rpc('couper_acces_direction', { p_user: userId })
+  const error = await couperSelonBase(userId, 'couper_acces_direction')
   if (error) erreur(error)
 }

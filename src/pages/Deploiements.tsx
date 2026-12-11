@@ -28,6 +28,7 @@ import { useTheme } from '@mui/material/styles'
 import AddOutlined from '@mui/icons-material/AddOutlined'
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
 import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined'
+import CallMergeOutlined from '@mui/icons-material/CallMergeOutlined'
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import EventOutlined from '@mui/icons-material/EventOutlined'
@@ -48,12 +49,12 @@ import { useDroits } from '../auth/Droits'
 import { useReseau } from '../data/ReseauContext'
 import { porteursDu } from '../data/actions'
 import { coachA } from '../data/charge'
-import { enregistrerAvancement, enregistrerChantier } from '../data/chargement'
+import { enregistrerAvancement, enregistrerChantier, enregistrerRegroupement, restaurerDeploiements } from '../data/chargement'
 import { formatPourcent, decalerMois, libelleMois, libelleMoisCourt } from '../data/chiffres'
-import { adhesionDe, datesEtapes, etapesParDefaut, libelleAdhesion, raisonsAttente, tonAdhesion, impactChantier, IMPACT_MINIMUM, IMPACT_MOIS, libelleEtatMagasin, magasinsDuChantier, nouvelId, resumeChantier, suiviMagasin, tonEtatMagasin, type EtatMagasin, type ResumeChantier, type SuiviMagasin } from '../data/deploiements'
+import { adhesionDe, chantierDuVolet, groupesVolets, chantierProche, datesEtapes, etapesParDefaut, libelleEtape, nomCommun, nomDuVolet, rangerParVolet, voletsDe, libelleAdhesion, raisonsAttente, tonAdhesion, impactChantier, IMPACT_MINIMUM, IMPACT_MOIS, libelleEtatMagasin, magasinsDuChantier, nouvelId, resumeChantier, suiviMagasin, tonEtatMagasin, type EtatMagasin, type ResumeChantier, type SuiviMagasin } from '../data/deploiements'
 import { magasinsDu } from '../data/perimetre'
 import type { Magasin, Reseau } from '../data/modele'
-import type { Adhesion, AdhesionChantier, DatesEtape, EtapeChantier, Thematique } from '../data/sante'
+import type { Adhesion, AdhesionChantier, DatesEtape, Deploiements, EtapeChantier, Thematique } from '../data/sante'
 import { dateCourte, lienFiche } from '../lib/format'
 
 type Vue = 'chantiers' | 'magasins'
@@ -75,12 +76,22 @@ function Contenu({ reseau }: { reseau: Reseau }) {
   const [params, setParams] = useSearchParams()
   const droits = useDroitsDeploiements()
   const { signaler, bandeau } = useMessageAnnulable()
+  const { recharger } = useReseau()
   const [edition, setEdition] = useState<Thematique | null | undefined>(undefined)
+  const [ajoutVolet, setAjoutVolet] = useState('')
+  const [regrouper, setRegrouper] = useState(false)
   const id = params.get('chantier')
   const t = id ? reseau.deploiements.thematiques.find((x) => x.id === id) : undefined
   const vue: Vue = params.get('vue') === 'magasins' ? 'magasins' : 'chantiers'
-  const fermer = (msg?: string) => { setEdition(undefined); if (msg) signaler(msg) }
-  const panneau = edition !== undefined && <PanneauChantier chantier={edition} onFermer={(msg, supprime) => { fermer(msg); if (supprime) setParams({}, { replace: true }) }} />
+  const fermer = (msg?: string) => { setEdition(undefined); setAjoutVolet(''); if (msg) signaler(msg) }
+  // Garde-fou : le nom saisi ressemble à un chantier existant, on y ajoute un volet plutôt que d'en créer un autre
+  const versVolet = (t: Thematique, nom: string) => { setAjoutVolet(nomDuVolet(nom.trim(), t.libelle)); setEdition(t) }
+  const panneau = edition !== undefined && <PanneauChantier key={edition?.id ?? 'nouveau'} chantier={edition} ajoutVolet={ajoutVolet} versVolet={versVolet}
+    onFermer={(msg, supprime) => { fermer(msg); if (supprime) setParams({}, { replace: true }) }} />
+  const panneauRegrouper = regrouper && <PanneauRegrouper reseau={reseau} onFermer={(msg, avant) => {
+    setRegrouper(false)
+    if (msg) signaler(msg, avant ? () => { void restaurerDeploiements(avant).then(recharger, () => signaler('Le regroupement n’a pas pu être annulé. Réessaie dans un instant.')) } : undefined)
+  }} />
 
   if (t) {
     return (
@@ -95,7 +106,10 @@ function Contenu({ reseau }: { reseau: Reseau }) {
   return (
     <Box>
       <PageHeader titre="Déploiements" sousTitre={`${chantiers.length} chantier${chantiers.length > 1 ? 's' : ''}`}
-        actions={droits.chantiers ? <Button variant="contained" startIcon={<AddOutlined />} onClick={() => setEdition(null)} sx={{ minHeight: 48 }}>Nouveau chantier</Button> : undefined} />
+        actions={droits.chantiers ? <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          {chantiers.length > 1 && <Button variant="outlined" startIcon={<CallMergeOutlined />} onClick={() => setRegrouper(true)} sx={{ minHeight: 48 }}>Regrouper</Button>}
+          <Button variant="contained" startIcon={<AddOutlined />} onClick={() => setEdition(null)} sx={{ minHeight: 48 }}>Nouveau chantier</Button>
+        </Box> : undefined} />
       <Onglets valeur={vue} onChange={(v) => setParams(v === 'chantiers' ? {} : { vue: v }, { replace: true })} libelle="Déploiements" rubriques={[
         { vue: 'chantiers', libelle: 'Chantiers', icone: <RocketLaunchOutlined /> },
         { vue: 'magasins', libelle: 'Par magasin', court: 'Magasins', icone: <EventOutlined /> },
@@ -104,6 +118,7 @@ function Contenu({ reseau }: { reseau: Reseau }) {
         {vue === 'magasins' ? <TableauDeploiements reseau={reseau} /> : <ListeChantiers reseau={reseau} ouvrir={(c) => setParams({ chantier: c.id })} />}
       </Box>
       {panneau}
+      {panneauRegrouper}
       {bandeau}
     </Box>
   )
@@ -147,7 +162,7 @@ function ListeChantiers({ reseau, ouvrir }: { reseau: Reseau; ouvrir: (t: Themat
             </Box>
             <BarreAvancement r={r} />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {[r.encours && `${r.encours} en cours`, r.afaire && `${r.afaire} à venir`, r.prochaine && `prochaine étape le ${dateCourte(r.prochaine)}`, t.etapes?.length && `${t.etapes.length} étapes`].filter(Boolean).join(' · ') || 'Aucune étape à venir'}
+              {[r.encours && `${r.encours} en cours`, r.afaire && `${r.afaire} à venir`, r.prochaine && `prochaine étape le ${dateCourte(r.prochaine)}`, voletsDe(t).length > 1 && `${voletsDe(t).length} volets`, t.etapes?.length && `${t.etapes.length} étapes`].filter(Boolean).join(' · ') || 'Aucune étape à venir'}
             </Typography>
           </ButtonBase>
         </Card>
@@ -175,8 +190,14 @@ const cibleMagasin = (s: SuiviMagasin) => (s.adhesion.cible ? dateCourte(s.adhes
 function FicheChantier({ reseau, t, droits, modifier, signaler, retour }: { reseau: Reseau; t: Thematique; droits: { avancement: boolean; chantiers: boolean }; modifier: () => void; signaler: (m: string) => void; retour: () => void }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const [vue, setVue] = useState<VueChantier>('magasins')
-  const suivis = useMemo(() => magasinsDuChantier(reseau, t).map((m) => suiviMagasin(reseau, m, t)), [reseau, t])
-  const r = resumeChantier(reseau, t, suivis)
+  // Volets (Joseph, 11/12/2026) : un seul chantier, filtré au besoin sur l'un de ses volets
+  const volets = voletsDe(t)
+  const [volet, setVolet] = useState('')
+  const voletVu = volets.includes(volet) ? volet : ''
+  const tv = useMemo(() => (voletVu ? chantierDuVolet(t, voletVu) : t), [t, voletVu])
+  const suivis = useMemo(() => magasinsDuChantier(reseau, tv).map((m) => suiviMagasin(reseau, m, tv)), [reseau, tv])
+  const r = resumeChantier(reseau, t, useMemo(() => magasinsDuChantier(reseau, t).map((m) => suiviMagasin(reseau, m, t)), [reseau, t]))
+  const parVolet = useMemo(() => volets.map((v) => ({ v, r: resumeChantier(reseau, chantierDuVolet(t, v)) })), [reseau, t, volets.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
   const chiffre = (libelle: string, n: number, couleur: string) => (
     <Box>
       <Typography sx={{ fontSize: '1.5rem', fontWeight: 700, color: couleur, lineHeight: 1.2 }}>{n}</Typography>
@@ -202,6 +223,20 @@ function FicheChantier({ reseau, t, droits, modifier, signaler, retour }: { rese
           {chiffre('À venir', r.afaire, 'text.primary')}
         </Box>
         <BarreAvancement r={r} hauteur={10} />
+        {parVolet.length > 1 && (
+          <Box role="list" aria-label="Avancement par volet" sx={{ display: 'grid', gap: 1, mt: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(auto-fill, minmax(240px, 1fr))' } }}>
+            {parVolet.map(({ v, r: rv }) => (
+              <ButtonBase key={v} role="listitem" onClick={() => setVolet(voletVu === v ? '' : v)} aria-label={`Volet ${v} : ${rv.pct} %`}
+                sx={{ display: 'block', textAlign: 'left', p: 1, borderRadius: 1, minHeight: 48, fontFamily: 'inherit', bgcolor: voletVu === v ? 'action.selected' : undefined, '&:hover': { bgcolor: 'action.hover' } }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'baseline', mb: 0.5 }}>
+                  <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>{v}</Typography>
+                  <Typography variant="body2" color="text.secondary">{rv.pct} % · {rv.termines} sur {rv.total}{rv.retard ? ` · ${rv.retard} en retard` : ''}</Typography>
+                </Box>
+                <BarreAvancement r={rv} hauteur={6} />
+              </ButtonBase>
+            ))}
+          </Box>
+        )}
         {t.franchise && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Partagé avec les franchisés concernés</Typography>}
       </Card>
       <Onglets valeur={vueVisible} onChange={setVue} libelle={`Parties de ${t.libelle}`} rubriques={[
@@ -209,16 +244,21 @@ function FicheChantier({ reseau, t, droits, modifier, signaler, retour }: { rese
         ...(surPC ? [{ vue: 'planning' as const, libelle: 'Planning', icone: <EventOutlined /> }] : []),
         { vue: 'impact' as const, libelle: 'Impact sur le chiffre', court: 'Impact', icone: <EventOutlined /> },
       ]} />
+      {volets.length > 1 && vueVisible !== 'impact' && (
+        <Box sx={{ mt: 2 }}>
+          <Puces label="Filtrer par volet" valeur={voletVu} onChange={setVolet} options={[{ v: '', libelle: 'Tous les volets' }, ...volets.map((v) => ({ v, libelle: v }))]} />
+        </Box>
+      )}
       <Box sx={{ mt: 2 }}>
-        {vueVisible === 'magasins' && <MagasinsChantier reseau={reseau} t={t} suivis={suivis} ecrire={droits.avancement} signaler={signaler} />}
-        {vueVisible === 'planning' && <Planning reseau={reseau} t={t} suivis={suivis} />}
+        {vueVisible === 'magasins' && <MagasinsChantier key={voletVu} reseau={reseau} t={tv} complet={t} suivis={suivis} ecrire={droits.avancement} signaler={signaler} />}
+        {vueVisible === 'planning' && <Planning reseau={reseau} t={tv} suivis={suivis} />}
         {vueVisible === 'impact' && <Impact reseau={reseau} t={t} />}
       </Box>
     </Box>
   )
 }
 
-function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Reseau; t: Thematique; suivis: SuiviMagasin[]; ecrire: boolean; signaler: (m: string) => void }) {
+function MagasinsChantier({ reseau, t, complet, suivis, ecrire, signaler }: { reseau: Reseau; t: Thematique; complet: Thematique; suivis: SuiviMagasin[]; ecrire: boolean; signaler: (m: string) => void }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const [filtre, setFiltre] = useState<'tous' | EtatMagasin>('tous')
   const [filtreAdh, setFiltreAdh] = useState<FiltreAdhesion>('toutes')
@@ -228,7 +268,7 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
   // Téléphone : puces d'état et d'adhésion ; PC : tri et filtre dans l'en-tête des colonnes, comme les autres tableaux (Joseph, 08/12/2026)
   const surTelephone = triees.filter((s) => (filtre === 'tous' || s.etat === filtre) && (filtreAdh === 'toutes' || filtreAdhesionDe(s) === filtreAdh))
   const avecEtapes = !!t.etapes?.length
-  const etape = (s: SuiviMagasin) => (s.etat === 'termine' ? `Fait${s.fin ? ` le ${dateCourte(s.fin)}` : ''}` : s.courante?.libelle ?? (reseau.deploiements.valeurs[s.m.nom]?.[t.id] || 'Non renseigné'))
+  const etape = (s: SuiviMagasin) => (s.etat === 'termine' ? `Fait${s.fin ? ` le ${dateCourte(s.fin)}` : ''}` : (s.courante ? libelleEtape(s.courante) : undefined) ?? (reseau.deploiements.valeurs[s.m.nom]?.[t.id] || 'Non renseigné'))
   const prevueLe = (s: SuiviMagasin) => (s.etat === 'termine' ? null : s.retards.length ? s.retards[0].prevu : s.prevue || null)
   const colonnes = useMemo<ColonneTri<SuiviMagasin>[]>(() => [
     { cle: 'magasin', libelle: 'Magasin', valeur: (s) => s.m.nom },
@@ -319,7 +359,7 @@ function MagasinsChantier({ reseau, t, suivis, ecrire, signaler }: { reseau: Res
           </CarteLignes>
         )}
       </Box>
-      {ouvert && <PanneauAvancement reseau={reseau} t={t} m={ouvert} onFermer={(msg) => { setOuvert(null); if (msg) signaler(msg) }} />}
+      {ouvert && <PanneauAvancement reseau={reseau} t={complet} m={ouvert} onFermer={(msg) => { setOuvert(null); if (msg) signaler(msg) }} />}
       {dater && <PanneauDater reseau={reseau} t={t} magasins={sel.liste} onFermer={(msg) => { setDater(false); if (msg) { sel.vider(); signaler(msg) } }} />}
     </>
   )
@@ -332,6 +372,8 @@ function PanneauAvancement({ reseau, t, m, onFermer }: { reseau: Reseau; t: Them
   const [porteur, setPorteur] = useState(enPlace)
   const porteurs = porteursDu(reseau, m.nom)
   const changer = (id: string, champ: keyof DatesEtape, v: string) => setDates((d) => ({ ...d, [id]: { ...d[id], [champ]: v || undefined } }))
+  // Volet sans objet dans ce magasin : ses étapes ne comptent plus (dates effacées) ; concerné à nouveau : étapes à dater
+  const voletConcerne = (etapes: EtapeChantier[], oui: boolean) => setDates((d) => ({ ...d, ...Object.fromEntries(etapes.map((e) => [e.id, oui ? {} : { na: true }])) }))
   const parDefaut = coachA(m, reseau.jour) || m.rr?.nom || ''
   const [adh, setAdh] = useState<AdhesionChantier>(() => ({ ...adhesionDe(reseau, m.nom, t) }))
   const autre = !!adh.raison && !raisonsAttente.includes(adh.raison)
@@ -369,15 +411,28 @@ function PanneauAvancement({ reseau, t, m, onFermer }: { reseau: Reseau; t: Them
       </Box>
       {!t.etapes?.length ? (
         <Typography color="text.secondary">Ce chantier n’a pas d’étapes : son état se change dans la vue « Par magasin ».</Typography>
-      ) : t.etapes.map((e, i) => (
-        <Box key={e.id} role="group" aria-label={e.libelle} sx={{ display: 'grid', gap: 1 }}>
-          <Typography sx={{ fontWeight: 600 }}>{i + 1}. {e.libelle}</Typography>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
-            <ChampDate label="Prévue le" value={dates[e.id]?.prevu ?? ''} onChange={(ev) => changer(e.id, 'prevu', ev.target.value)} />
-            <ChampDate label="Faite le" value={dates[e.id]?.fait ?? ''} onChange={(ev) => changer(e.id, 'fait', ev.target.value)} slotProps={{ htmlInput: { max: reseau.jour } }} />
+      ) : groupesVolets(t.etapes).map(({ volet, etapes }) => {
+        const nonConcerne = etapes.every((e) => dates[e.id]?.na)
+        return (
+          <Box key={volet || 'sans-volet'} role="group" aria-label={volet ? `Volet ${volet}` : 'Étapes'} sx={{ display: 'grid', gap: 1.5 }}>
+            {volet && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
+                <Typography sx={{ fontWeight: 700, flex: 1 }}>{volet}</Typography>
+                <FormControlLabel label="Concerné" sx={{ minHeight: 48, mr: 0 }} control={<Switch checked={!nonConcerne} onChange={(ev) => voletConcerne(etapes, ev.target.checked)} />} />
+              </Box>
+            )}
+            {nonConcerne ? <Typography color="text.secondary">Volet sans objet pour ce magasin.</Typography> : etapes.map((e) => (
+              <Box key={e.id} role="group" aria-label={e.libelle} sx={{ display: 'grid', gap: 1 }}>
+                <Typography sx={{ fontWeight: 600 }}>{t.etapes!.indexOf(e) + 1}. {e.libelle}</Typography>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
+                  <ChampDate label="Prévue le" value={dates[e.id]?.prevu ?? ''} onChange={(ev) => changer(e.id, 'prevu', ev.target.value)} />
+                  <ChampDate label="Faite le" value={dates[e.id]?.fait ?? ''} onChange={(ev) => changer(e.id, 'fait', ev.target.value)} slotProps={{ htmlInput: { max: reseau.jour } }} />
+                </Box>
+              </Box>
+            ))}
           </Box>
-        </Box>
-      ))}
+        )
+      })}
     </Fenetre>
   )
 }
@@ -399,7 +454,7 @@ function PanneauDater({ reseau, t, magasins, onFermer }: { reseau: Reseau; t: Th
         return `Étape datée sur ${magasins.length} magasin${magasins.length > 1 ? 's' : ''}.`
       }}>
       <TextField select label="Étape" value={etape} onChange={(e) => setEtape(e.target.value)} required>
-        {etapes.map((e) => <MenuItem key={e.id} value={e.id}>{e.libelle}</MenuItem>)}
+        {etapes.map((e) => <MenuItem key={e.id} value={e.id}>{libelleEtape(e)}</MenuItem>)}
       </TextField>
       <ToggleButtonGroup exclusive value={champ} onChange={(_, v: keyof DatesEtape | null) => v && setChamp(v)} aria-label="Date à poser">
         <ToggleButton value="prevu" sx={{ minHeight: 48, px: 2 }}>Prévue</ToggleButton>
@@ -429,14 +484,14 @@ function Planning({ reseau, t, suivis }: { reseau: Reseau; t: Thematique; suivis
     const fait = !!d?.fait
     const retard = !fait && !!d?.prevu && d.prevu < reseau.jour
     return (
-      <Box key={e.id} component="span" title={`${e.libelle} · ${fait ? `faite le ${dateCourte(d!.fait!)}` : `prévue le ${dateCourte(d!.prevu!)}`}`}
+      <Box key={e.id} component="span" title={`${libelleEtape(e)} · ${fait ? `faite le ${dateCourte(d!.fait!)}` : `prévue le ${dateCourte(d!.prevu!)}`}`}
         sx={{ display: 'inline-grid', placeItems: 'center', width: 22, height: 22, borderRadius: '50%', fontSize: 12, fontWeight: 700, color: fait || retard ? 'common.white' : 'text.primary',
           bgcolor: fait ? 'success.main' : retard ? 'error.main' : 'action.selected' }}>{i + 1}</Box>
     )
   }
   return (
     <>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{etapes.map((e, i) => `${i + 1}. ${e.libelle}`).join(' · ')}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{etapes.map((e, i) => `${i + 1}. ${libelleEtape(e)}`).join(' · ')}</Typography>
       <TableContainer component={Card}>
         <Table size="small" aria-label={`Planning de ${t.libelle}`} sx={{ '& td, & th': { px: 0.75 } }}>
           <TableHead>
@@ -452,7 +507,7 @@ function Planning({ reseau, t, suivis }: { reseau: Reseau; t: Thematique; suivis
                 {mois.map((m) => (
                   <TableCell key={m} align="center" sx={{ bgcolor: m === moisCourant ? 'action.hover' : undefined, ...(t.cible && t.cible.slice(0, 7) === m ? { borderRight: '2px solid', borderRightColor: 'primary.main' } : {}) }}>
                     <Box sx={{ display: 'flex', gap: 0.25, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      {etapes.map((e, i) => { const d = dates[e.id]; const quand = d?.fait ?? d?.prevu; return quand && quand.slice(0, 7) === m ? point(e, i, d) : null })}
+                      {etapes.map((e, i) => { const d = dates[e.id]; const quand = d?.na ? undefined : d?.fait ?? d?.prevu; return quand && quand.slice(0, 7) === m ? point(e, i, d) : null })}
                     </Box>
                   </TableCell>
                 ))}
@@ -526,14 +581,18 @@ function Impact({ reseau, t }: { reseau: Reseau; t: Thematique }) {
 // ── Créer ou modifier un chantier (Directeur) ──
 const optionsParDefaut: Thematique['options'] = [{ libelle: 'Fait', ton: 'positif' }, { libelle: 'En cours', ton: 'partiel' }, { libelle: 'Pas commencé', ton: 'negatif' }]
 
-function PanneauChantier({ chantier, onFermer }: { chantier: Thematique | null; onFermer: (msg?: string, supprime?: boolean) => void }) {
+function PanneauChantier({ chantier, ajoutVolet, versVolet, onFermer }: { chantier: Thematique | null; ajoutVolet?: string; versVolet: (t: Thematique, nom: string) => void; onFermer: (msg?: string, supprime?: boolean) => void }) {
   const { reseau: tout } = useReseau()
   const reseau = tout!
   const [libelle, setLibelle] = useState(chantier?.libelle ?? '')
   const [description, setDescription] = useState(chantier?.description ?? '')
   const [debut, setDebut] = useState(chantier?.debut ?? '')
   const [cible, setCible] = useState(chantier?.cible ?? '')
-  const [etapes, setEtapes] = useState<EtapeChantier[]>(() => chantier ? (chantier.etapes ?? []).map((e) => ({ ...e })) : etapesParDefaut())
+  const [etapes, setEtapes] = useState<EtapeChantier[]>(() => chantier
+    ? [...(chantier.etapes ?? []).map((e) => ({ ...e })), ...(ajoutVolet ? [{ id: nouvelId('e'), libelle: '', volet: ajoutVolet }] : [])]
+    : etapesParDefaut())
+  const volets = [...new Set(etapes.map((e) => e.volet?.trim() ?? '').filter(Boolean))]
+  const proche = !chantier && libelle.trim().length >= 5 ? chantierProche(libelle, reseau.deploiements.thematiques) : undefined
   const [tous, setTous] = useState(!Array.isArray(chantier?.magasins))
   const [choisis, setChoisis] = useState<string[]>(chantier?.magasins ?? [])
   const [franchise, setFranchise] = useState(!!chantier?.franchise)
@@ -548,7 +607,7 @@ function PanneauChantier({ chantier, onFermer }: { chantier: Thematique | null; 
         const id = chantier?.id ?? nouvelId('d')
         const t: Thematique = {
           ...(chantier ?? {}), id, libelle: libelle.trim(), options: chantier?.options?.length ? chantier.options : optionsParDefaut,
-          etapes: etapes.map((e) => ({ id: e.id, libelle: e.libelle.trim() })),
+          etapes: rangerParVolet(etapes).map((e) => ({ id: e.id, libelle: e.libelle.trim(), ...(e.volet?.trim() ? { volet: e.volet.trim() } : {}) })),
         }
         for (const [k, v] of [['description', description.trim()], ['debut', debut], ['cible', cible]] as const) { if (v) t[k] = v; else delete t[k] }
         if (tous) delete t.magasins; else t.magasins = choisis
@@ -559,6 +618,12 @@ function PanneauChantier({ chantier, onFermer }: { chantier: Thematique | null; 
       supprimer={chantier ? async () => { await enregistrerChantier(chantier.id, null); supprime.current = true; return `${chantier.libelle} est supprimé.` } : undefined}
       libelleSuppression="Le chantier, ses étapes et l’avancement de tous les magasins seront supprimés.">
       <TextField label="Nom du chantier" value={libelle} onChange={(e) => setLibelle(e.target.value)} required autoFocus placeholder="Concept 2.0" />
+      {proche && (
+        <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', p: 1.5, borderRadius: 1, bgcolor: 'action.hover' }}>
+          <Typography sx={{ flex: 1, minWidth: 200 }}>Le chantier « {proche.libelle} » existe déjà. Un volet de ce chantier évite de suivre deux fois les mêmes magasins.</Typography>
+          <Button variant="outlined" startIcon={<AddOutlined />} onClick={() => versVolet(proche, libelle)} sx={{ minHeight: 48 }}>Ajouter un volet à {proche.libelle}</Button>
+        </Box>
+      )}
       <TextField label="Description" value={description} onChange={(e) => setDescription(e.target.value)} multiline minRows={2} />
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
         <ChampDate label="Début" value={debut} onChange={(e) => setDebut(e.target.value)} />
@@ -569,13 +634,15 @@ function PanneauChantier({ chantier, onFermer }: { chantier: Thematique | null; 
         <Box sx={{ display: 'grid', gap: 1 }}>
           {etapes.map((e, i) => (
             <Box key={e.id} sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
-              <TextField size="small" label={`Étape ${i + 1}`} value={e.libelle} required onChange={(ev) => setEtapes((l) => l.map((x, j) => (j === i ? { ...x, libelle: ev.target.value } : x)))} sx={{ flex: 1, '& .MuiInputBase-root': { minHeight: 48 } }} />
+              <TextField size="small" label={`Étape ${i + 1}`} value={e.libelle} required onChange={(ev) => setEtapes((l) => l.map((x, j) => (j === i ? { ...x, libelle: ev.target.value } : x)))} sx={{ flex: 2, minWidth: 0, '& .MuiInputBase-root': { minHeight: 48 } }} />
+              <Autocomplete freeSolo options={volets} value={e.volet ?? ''} inputValue={e.volet ?? ''} onInputChange={(_, v) => setEtapes((l) => l.map((x, j) => (j === i ? { ...x, volet: v } : x)))}
+                sx={{ flex: 1, minWidth: 0 }} renderInput={(p) => <TextField {...p} size="small" label="Volet" sx={{ '& .MuiInputBase-root': { minHeight: 48 } }} />} />
               <IconButton aria-label={`Monter ${e.libelle || `l’étape ${i + 1}`}`} onClick={() => deplacer(i)} disabled={i === 0} sx={{ width: 48, height: 48 }}><ArrowUpwardOutlined /></IconButton>
               <IconButton aria-label={`Retirer ${e.libelle || `l’étape ${i + 1}`}`} onClick={() => setEtapes((l) => l.filter((_, j) => j !== i))} sx={{ width: 48, height: 48 }}><DeleteOutlined /></IconButton>
             </Box>
           ))}
         </Box>
-        <Button startIcon={<AddOutlined />} onClick={() => setEtapes((l) => [...l, { id: nouvelId('e'), libelle: '' }])} sx={{ minHeight: 48, mt: 0.5 }}>Ajouter une étape</Button>
+        <Button startIcon={<AddOutlined />} onClick={() => setEtapes((l) => [...l, { id: nouvelId('e'), libelle: '', ...(l.at(-1)?.volet ? { volet: l.at(-1)!.volet } : {}) }])} sx={{ minHeight: 48, mt: 0.5 }}>Ajouter une étape</Button>
       </Box>
       <Box role="group" aria-label="Magasins concernés">
         <Typography sx={{ fontWeight: 600, mb: 1 }}>Magasins concernés</Typography>
@@ -596,6 +663,39 @@ function PanneauChantier({ chantier, onFermer }: { chantier: Thematique | null; 
         )}
       </Box>
       <FormControlLabel control={<Switch checked={franchise} onChange={(e) => setFranchise(e.target.checked)} />} label="Partager avec les franchisés concernés" sx={{ minHeight: 48 }} />
+    </Fenetre>
+  )
+}
+
+// ── Regrouper des chantiers (Directeur, Joseph 11/12/2026) : chacun devient un volet d'un seul chantier ──
+function PanneauRegrouper({ reseau, onFermer }: { reseau: Reseau; onFermer: (msg?: string, avant?: Deploiements) => void }) {
+  const [choisis, setChoisis] = useState<Thematique[]>([])
+  const [nom, setNom] = useState('')
+  const [nomSaisi, setNomSaisi] = useState(false)
+  const avant = useRef<Deploiements | undefined>(undefined)
+  const commun = nomCommun(choisis.map((t) => t.libelle))
+  const libelle = nomSaisi ? nom : commun || choisis[0]?.libelle || ''
+  const nbMagasins = (t: Thematique) => magasinsDuChantier(reseau, t).length
+  return (
+    <Fenetre titre="Regrouper des chantiers" ouvert onFermer={(m) => onFermer(m, avant.current)} valide={choisis.length >= 2 && !!libelle.trim()}
+      enregistrer={async () => {
+        avant.current = await enregistrerRegroupement(choisis.map((t) => t.id), libelle, reseau.magasins.map((m) => m.nom))
+        return `${choisis.length} chantiers regroupés dans ${libelle.trim()}.`
+      }}>
+      <Autocomplete multiple options={reseau.deploiements.thematiques} value={choisis} onChange={(_, v) => setChoisis(v)} disableCloseOnSelect
+        getOptionLabel={(t) => t.libelle} isOptionEqualToValue={(a, b) => a.id === b.id}
+        renderInput={(p) => <TextField {...p} label="Chantiers à regrouper" />} />
+      <TextField label="Nom du chantier regroupé" value={libelle} onChange={(e) => { setNom(e.target.value); setNomSaisi(true) }} required />
+      {choisis.length >= 2 && (
+        <CarteLignes label="Volets du chantier regroupé">
+          {choisis.map((t) => (
+            <LigneCompacte key={t.id} titre={nomDuVolet(t.libelle, commun)} detail={[`${t.etapes?.length || 1} étape${(t.etapes?.length || 1) > 1 ? 's' : ''}`, `${nbMagasins(t)} magasin${nbMagasins(t) > 1 ? 's' : ''}`].join(' · ')} />
+          ))}
+        </CarteLignes>
+      )}
+      {choisis.length >= 2 && (
+        <Typography color="text.secondary">Dates des étapes, porteurs et adhésions sont repris. Pour un magasin suivi dans plusieurs chantiers, l’adhésion la plus récente est gardée et les commentaires sont mis bout à bout.</Typography>
+      )}
     </Fenetre>
   )
 }

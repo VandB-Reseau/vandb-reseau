@@ -1416,3 +1416,91 @@ RESET ROLE;
 RESET request.jwt.claim.sub;
 DELETE FROM public.app_config WHERE key = 'parcours_ouverture';
 DELETE FROM public.suivi_magasins WHERE cle = 'ouverture' AND store_name IN ('Lille', 'Nice');
+
+-- ── Utilisateurs et droits gérés dans l'app (0059) : rôles, coupure, réouverture, fin d'accès, journal, interrupteurs
+RESET ROLE;
+RESET request.jwt.claim.sub;
+INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
+  ('00000000-0000-0000-0000-0000000000d2', 'dga@exemple.fr', '{}'),
+  ('00000000-0000-0000-0000-0000000000a1', 'nouveau@exemple.fr', '{}')
+ON CONFLICT (id) DO UPDATE SET raw_app_meta_data = excluded.raw_app_meta_data;
+DELETE FROM public.acces_temporaires;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Utilisateurs : refusés au Coach', pg_temp.refuse('SELECT public.liste_utilisateurs()'), 1);
+SELECT pg_temp.attendre('Utilisateurs : le Coach ne change aucun rôle', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-0000000000a1'', ''directeur'', ''Moi'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : le Coach ne règle aucun droit', pg_temp.refuse('SELECT public.regler_droit(''coach_valide_budget'', true)'), 1);
+SELECT pg_temp.attendre('Utilisateurs : le Coach ne lit pas le journal', (SELECT count(*) FROM public.acces_journal), 0);
+SELECT pg_temp.attendre('Utilisateurs : pas d''écriture directe des fins d''accès', pg_temp.refuse('INSERT INTO public.acces_temporaires (user_id, fin) VALUES (''00000000-0000-0000-0000-00000000000c'', ''2099-01-01'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : pas d''écriture directe du journal', pg_temp.refuse('INSERT INTO public.acces_journal (action) VALUES (''x'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Utilisateurs : refusés au franchisé', pg_temp.refuse('SELECT public.liste_utilisateurs()'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT pg_temp.attendre('Utilisateurs : le Directeur voit tous les comptes', (SELECT (jsonb_array_length(public.liste_utilisateurs()) >= 6)::int), 1);
+SELECT pg_temp.attendre('Utilisateurs : jamais son propre rôle', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-00000000000d'', ''coach'', ''Moi'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : jamais couper son compte', pg_temp.refuse('SELECT public.couper_acces(''00000000-0000-0000-0000-00000000000d'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : un franchisé ne devient pas collaborateur', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-00000000000f'', ''coach'', ''Coach Sud'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : rôle inconnu refusé', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-0000000000a1'', ''franchise'', ''X'')'), 1);
+-- Un second Directeur (un DGA), puis le Coach qui devient RR et revient Coach, sans recréer son compte
+SELECT public.definir_role('00000000-0000-0000-0000-0000000000d2', 'directeur', 'Dan ADJOINT');
+SELECT public.definir_role('00000000-0000-0000-0000-00000000000c', 'rr', 'rr1');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Utilisateurs : le Coach devenu RR l''est en base', (public.mon_acces()->>'role' = 'rr' AND public.mon_acces()->>'rr' = 'rr1')::int, 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d2';
+SELECT pg_temp.attendre('Utilisateurs : le second Directeur voit tout', (SELECT count(DISTINCT store) FROM public.visits WHERE store IN ('Lille', 'Nice')), 2);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.definir_role('00000000-0000-0000-0000-00000000000c', 'coach', 'Coach Nord');
+-- Jamais zéro Directeur permanent
+SELECT public.definir_fin_acces('00000000-0000-0000-0000-0000000000d2', '2099-12-31');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d2';
+SELECT pg_temp.attendre('Utilisateurs : le dernier Directeur permanent n''est pas coupé', pg_temp.refuse('SELECT public.couper_acces(''00000000-0000-0000-0000-00000000000d'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : ni rétrogradé', pg_temp.refuse('SELECT public.definir_role(''00000000-0000-0000-0000-00000000000d'', ''direction'', ''Joseph'')'), 1);
+SELECT pg_temp.attendre('Utilisateurs : ni rendu temporaire', pg_temp.refuse('SELECT public.definir_fin_acces(''00000000-0000-0000-0000-00000000000d'', ''2099-01-01'')'), 1);
+-- Accès temporaire arrivé à sa fin : plus rien, sans attendre personne ; rouvrir retire la fin passée
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.definir_role('00000000-0000-0000-0000-0000000000a1', 'direction', 'Audit EXTERNE');
+SELECT public.definir_fin_acces('00000000-0000-0000-0000-0000000000a1', public.aujourdhui_paris());
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+SELECT pg_temp.attendre('Fin d''accès : le dernier jour compte', (SELECT count(DISTINCT store) FROM public.visits WHERE store IN ('Lille', 'Nice')), 2);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.definir_fin_acces('00000000-0000-0000-0000-0000000000a1', public.aujourdhui_paris() - 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+SELECT pg_temp.attendre('Fin d''accès : le lendemain, plus rien', (SELECT count(*) FROM public.visits), 0);
+SELECT pg_temp.attendre('Fin d''accès : son rôle est « expire »', (public.mon_acces()->>'role' = 'expire')::int, 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.rouvrir_acces('00000000-0000-0000-0000-0000000000a1');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+SELECT pg_temp.attendre('Fin d''accès : rouvert, il relit', (SELECT count(DISTINCT store) FROM public.visits WHERE store IN ('Lille', 'Nice')), 2);
+-- Couper puis rouvrir un franchisé : ses magasins reviennent
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.couper_acces('00000000-0000-0000-0000-00000000000f');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Couper : le franchisé ne voit plus ses magasins', coalesce(array_length(public.mes_magasins(), 1), 0), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT pg_temp.attendre('Couper : la personne reste dans la liste, rôle d''avant gardé',
+  (SELECT count(*) FROM jsonb_array_elements(public.liste_utilisateurs()) x WHERE x->>'email' = 'franchise@exemple.fr' AND x->>'role' = 'sans_acces' AND x->>'role_avant' = 'franchise'), 1);
+SELECT public.rouvrir_acces('00000000-0000-0000-0000-00000000000f');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Rouvrir : le franchisé retrouve ses magasins', (public.mes_magasins() = '{Lille}')::int, 1);
+-- Couper puis rouvrir un Coach
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.couper_acces('00000000-0000-0000-0000-00000000000c');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Couper : le Coach ne lit plus rien', (SELECT count(*) FROM public.visits), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.rouvrir_acces('00000000-0000-0000-0000-00000000000c');
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Rouvrir : le Coach relit ses magasins', (SELECT count(DISTINCT store) FROM public.visits), 1);
+-- Journal et interrupteurs
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT public.regler_droit('coach_valide_budget', true);
+SELECT pg_temp.attendre('Interrupteur : lu par tous', (public.droits_du_reseau()->>'coach_valide_budget')::boolean::int, 1);
+SELECT public.regler_droit('coach_valide_budget', false);
+SELECT pg_temp.attendre('Interrupteur : clé inconnue refusée', pg_temp.refuse('SELECT public.regler_droit(''tout_ouvrir'', true)'), 1);
+SELECT pg_temp.attendre('Journal : rôles, coupures, fins d''accès et droits notés par qui',
+  (SELECT count(DISTINCT action) FROM public.acces_journal WHERE par_email = 'directeur@exemple.fr'
+     AND action IN ('Rôle changé', 'Accès coupé', 'Fin d''accès', 'Accès franchisé ouvert', 'Droit du réseau')), 5);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+UPDATE auth.users SET raw_app_meta_data = '{}' WHERE id IN ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000a1');
+DELETE FROM public.acces_temporaires;

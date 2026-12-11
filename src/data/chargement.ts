@@ -11,6 +11,7 @@ import { renommerAccesCoach } from './accesEquipe'
 import { supabase } from '../lib/supabase'
 import { construireReseau, type DonneesBrutes, type Parametres } from './construction'
 import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type DatesEtape, type AdhesionChantier, type Ton, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
+import { regrouperChantiers } from './deploiements'
 import type { ActionLibre, ActionPlan, Coach, ResponsableRegional, StatutTache, Evenement, Situation, Figure, NoteMagasin, PreparationVisite, Reseau, SuiviOuverture, Topographie, Visite } from './modele'
 import { normaliserConcurrence, normaliserReperes, type AnalyseConcurrence, type Reperes as ReperesConcurrence } from './concurrence'
 import { normaliserObjectifs, type Objectif } from './objectifs'
@@ -1207,6 +1208,17 @@ export function enregistrerChantier(id: string, chantier: Thematique | null) {
   })
 }
 
+// Plusieurs chantiers regroupés en un seul, avec volets (Joseph, 11/12/2026). Renvoie l'état d'avant, pour « Annuler ».
+export async function enregistrerRegroupement(ids: string[], libelle: string, tousMagasins: string[]): Promise<Deploiements> {
+  let avant: Deploiements | null = null
+  await modifierDeploiements((d) => { avant = structuredClone(d); regrouperChantiers(d, ids, libelle, tousMagasins) })
+  return avant!
+}
+// Remet les déploiements tels qu'ils étaient avant un regroupement
+export function restaurerDeploiements(avant: Deploiements) {
+  return modifierDeploiements((d) => { Object.assign(d, structuredClone(avant)) })
+}
+
 // Étapes datées et porteur d'un chantier dans un magasin (équipe du magasin). Quand le chantier a des étapes, son état
 // suit : toutes faites = premier état « fait » ; au moins une faite = premier état « en partie », s'il y en a un.
 export function enregistrerAvancement(lot: { magasin: string; chantier: string; etapes?: Record<string, DatesEtape>; porteur?: string; adhesion?: AdhesionChantier }[], jour: string) {
@@ -1216,12 +1228,13 @@ export function enregistrerAvancement(lot: { magasin: string; chantier: string; 
       const t = d.thematiques.find((x) => x.id === l.chantier)
       if (!t) continue
       if (l.etapes) {
-        const propres = Object.fromEntries(Object.entries(l.etapes).map(([k, v]) => [k, { ...(v.prevu ? { prevu: v.prevu } : {}), ...(v.fait ? { fait: v.fait } : {}) }]).filter(([, v]) => Object.keys(v).length))
+        const propres = Object.fromEntries(Object.entries(l.etapes).map(([k, v]) => [k, v.na ? { na: true } : { ...(v.prevu ? { prevu: v.prevu } : {}), ...(v.fait ? { fait: v.fait } : {}) }]).filter(([, v]) => Object.keys(v).length))
         const parM = ((d.etapes ??= {})[l.magasin] ??= {})
         if (Object.keys(propres).length) parM[l.chantier] = propres
         else delete parM[l.chantier]
         if (!Object.keys(parM).length) delete d.etapes[l.magasin]
-        const liste = t.etapes ?? []
+        // Étapes sans objet dans ce magasin (volet non concerné) écartées
+        const liste = (t.etapes ?? []).filter((e) => !propres[e.id]?.na)
         if (liste.length) {
           const faites = liste.filter((e) => propres[e.id]?.fait).length
           const ton: Ton | null = faites === liste.length ? 'positif' : faites > 0 ? 'partiel' : null

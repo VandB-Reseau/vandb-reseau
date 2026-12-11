@@ -44,6 +44,19 @@ rangée sous son sprint quand le sprint se termine.
   ligne à ligne relevées à « Garder » (sécurité, location, heures de l'équipe, tireuse, livraisons…), réalisé saisi sur
   les mêmes lignes (heures de l'équipe en heures), ligne « Redevance et publicité », écart par charge, comparaison à
   l'an passé par charge, plus gros dépassement dans la ligne courte. Sans migration.
+- Sprint 22 : **déploiements en volets** (Ancrage local). Un chantier range ses étapes par volet : une seule ligne,
+  une adhésion, un porteur et une tâche par magasin ; avancement par volet (mini-barres cliquables) et filtre par volet
+  dans Magasins et Planning ; un volet peut être « non concerné » dans un magasin (ses étapes ne comptent plus). Bouton
+  « Regrouper » (Directeur) : plusieurs chantiers deviennent les volets d'un seul (dates, porteurs et adhésions repris,
+  adhésion la plus récente gardée, commentaires mis bout à bout), avec « Annuler ». Garde-fou : un nouveau chantier au
+  nom proche d'un chantier existant propose d'y ajouter un volet. Sans migration.
+- Sprint 22 : **utilisateurs et droits gérés dans l'app** (Directeur). Réglages › Utilisateurs : collaborateurs et
+  franchisés séparés ; création de tout compte depuis l'app (Coach, RR, Directeur, Direction, contrôle de gestion), rôle
+  changé sans recréer le compte, second Directeur (jamais zéro Directeur permanent), mot de passe provisoire pour tout
+  compte, couper et rouvrir avec le rôle d'avant, date de fin d'accès, actions en masse, tableau « qui voit, qui modifie
+  quoi » avec deux interrupteurs (le Coach valide les budgets de ses magasins ; le contrôle de gestion modifie les
+  paramètres), journal des accès. **Migration à passer : `0059_utilisateurs_droits.sql`**, puis **redéployer la fonction
+  Supabase `comptes`**.
 - Sprint 22 : **repères de la concurrence dans les Paramètres**. L'onglet « Repères » de la page Concurrence disparaît ;
   Paramètres › Réglages › Concurrence règle séparément le CA moyen par salarié, les enseignes (CA moyen « à renseigner »
   signalé) et le panier de référence, rangé par univers (Cave, Bar, Extérieur avec le fût de 30 l) avec un prix conseillé

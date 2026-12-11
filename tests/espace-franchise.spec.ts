@@ -180,7 +180,7 @@ test('le Directeur ouvre l’accès d’un franchisé et voit son espace', async
   const acces = page.getByRole('heading', { name: 'Accès à l’app' }).locator('xpath=ancestor::div[contains(@class,"MuiCard-root")]')
   await acces.getByLabel('Email du compte').fill('inconnu@exemple.test')
   await acces.getByRole('button', { name: 'Ouvrir l’accès' }).click()
-  await expect(acces.getByText('Aucun compte n’existe avec cet email. Crée-le d’abord dans Supabase.')).toBeVisible()
+  await expect(acces.getByText('Aucun compte n’existe avec cet email. Crée-le dans Réglages, Utilisateurs.')).toBeVisible()
   await acces.getByLabel('Email du compte').fill('paul@exemple.test')
   await acces.getByRole('button', { name: 'Ouvrir l’accès' }).click()
   await expect(page.getByText('Accès ouvert pour Paul MULTI.')).toBeVisible()

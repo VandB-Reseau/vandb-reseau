@@ -33,7 +33,7 @@ import { AlertesMagasins, typeAlerteLibelle } from '../components/AlertesMagasin
 import { ATraiter } from '../components/ATraiter'
 import { CampagneBudgets } from '../components/CampagneBudgets'
 import { PropositionsSerie } from '../components/PropositionsSerie'
-import { estDirecteur, estEquipe } from '../auth/roles'
+import { estDirecteur, estEquipe, peutValiderBudget } from '../auth/roles'
 import { EtatVide } from '../components/EtatVide'
 import { Indicateur } from '../components/Indicateur'
 import { Panne } from '../components/Panne'
@@ -245,7 +245,7 @@ export function Magasins() {
                   setParams((p) => { const n = new URLSearchParams(p); if (f === 'tous') n.delete('filtre'); else n.set('filtre', f); if (r) n.set('responsable', r); else n.delete('responsable'); return n }, { replace: true })
                   document.querySelector('[aria-label="Filtres"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                 }}
-                actions={((estDirecteur(profil) && campagne) || prets > 0) && (estDirecteur(profil) || profil.role === 'rr') ? (
+                actions={((estDirecteur(profil) && campagne) || prets > 0) && peutValiderBudget(profil) ? (
                   <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: 'wrap' }} className="pas-a-l-impression" aria-label="Actions en série">
                     {estDirecteur(profil) && campagne && (
                       <Button variant={panneau === 'proposer' ? 'contained' : 'text'} startIcon={<PlaylistAddCheckOutlined />} aria-expanded={panneau === 'proposer'}
@@ -268,7 +268,7 @@ export function Magasins() {
             </Box>
           )}
           {/* Lot 42 (proposition 6) : le RR ou le Directeur valide d'un coup les budgets envoyés sans changement */}
-          {panneau === 'valider' && (estDirecteur(profil) || profil?.role === 'rr') && (
+          {panneau === 'valider' && peutValiderBudget(profil) && (
             <ValidationSerie d={donnees.d} parametres={donnees.parametres} annee={annee} apres={recharger} />
           )}
           {/* Lot 41 (proposition 1) : le Directeur propose et met à jour les budgets de la liste affichée en une fois */}

@@ -2,6 +2,7 @@
 // dans le format des tables ; l'app le lit comme le réseau complet.
 import { normaliserPlans, type Priorite } from './planAction'
 import { supabase } from '../lib/supabase'
+import { couperSelonBase } from './accesEquipe'
 import { assemblerReseau, ErreurChargement, type Tables } from './chargement'
 import { franchises } from './personnes'
 import type { Reseau } from './modele'
@@ -112,7 +113,7 @@ export interface AccesFranchise { userId: string; email: string; franchise: stri
 
 export class ErreurAcces extends Error {}
 const messages: Record<string, string> = {
-  compte_introuvable: 'Aucun compte n’existe avec cet email. Crée-le d’abord dans Supabase.',
+  compte_introuvable: 'Aucun compte n’existe avec cet email. Crée-le dans Réglages, Utilisateurs.',
   format: 'Cet email n’est pas valide.',
   compte_equipe: 'Ce compte appartient à l’équipe V and B : il ne peut pas devenir un accès franchisé.',
   compte_deja_pris: 'Ce compte est déjà l’accès d’un autre franchisé.',
@@ -142,7 +143,7 @@ export async function ouvrirAcces(email: string, franchise: string, magasins: st
 }
 
 export async function couperAcces(userId: string) {
-  const { error } = await supabase.rpc('couper_acces_franchise', { p_user: userId })
+  const error = await couperSelonBase(userId, 'couper_acces_franchise')
   if (error) erreur(error)
 }
 
