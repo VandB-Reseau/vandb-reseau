@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { seConnecter, simulerSupabase, COMPTE, textesTropPetits, type Ecriture, type OptionsSimulation } from './supabase-simule'
+import { magasinsFictifs } from './donnees-fictives'
 import { zonesTropPetites } from './pilotage/supabase-simule'
 
 // Plan d'action « Marché extérieur » en 6 étapes (Joseph, 16/11/2026), pour l'équipe et le franchisé.
@@ -11,7 +12,7 @@ const fiche = (etape?: number) => `./#/magasins/${encodeURIComponent(NOM)}?vue=e
 // une entreprise de 50 à 99 salariés, l'agence d'un groupe trop petite sur place (écartée), un site à l'effectif non
 // publié, un V and B (jamais une cible), un site hors rayon ; un traiteur ; rien pour les autres types
 const demandes: string[] = []
-async function annuaire(page: Page) {
+async function annuaire(page: Page, { sport = false } = {}) {
   demandes.length = 0
   const points: { lat: number; lon: number }[] = []
   const centre = () => ({ lat: points.reduce((s, p) => s + p.lat, 0) / points.length, lon: points.reduce((s, p) => s + p.lon, 0) / points.length })
@@ -21,13 +22,17 @@ async function annuaire(page: Page) {
     if (!/^\/(communes|departements\/\w+\/communes)$/.test(u.pathname)) return r.fallback()
     if (u.pathname === '/communes') { points.push({ lat: Number(u.searchParams.get('lat')), lon: Number(u.searchParams.get('lon')) }); return r.fulfill({ json: [{ codeDepartement: '74' }] }) }
     const c = centre()
-    return r.fulfill({ json: [{ codesPostaux: ['74000'], centre: { type: 'Point', coordinates: [c.lon, c.lat] } }, { codesPostaux: ['74960'], centre: { type: 'Point', coordinates: [c.lon, c.lat + 0.05] } }, { codesPostaux: ['13001'], centre: { type: 'Point', coordinates: [5.37, 43.3] } }] })
+    return r.fulfill({ json: [
+      { code: '74010', nom: 'Annecy', population: 130000, codesPostaux: ['74000'], centre: { type: 'Point', coordinates: [c.lon, c.lat] } },
+      { code: '74011', nom: 'Cran-Gevrier', population: 17000, codesPostaux: ['74960'], centre: { type: 'Point', coordinates: [c.lon, c.lat + 0.05] } },
+      { code: '13201', nom: 'Marseille', codesPostaux: ['13001'], centre: { type: 'Point', coordinates: [5.37, 43.3] } },
+    ] })
   })
   await page.route(/^https:\/\/recherche-entreprises\.api\.gouv\.fr\//, (r: Route) => {
     const u = new URL(r.request().url())
     demandes.push(u.search)
     const { lat, lon } = centre()
-    const etab = (siret: string, naf: string, tranche: string | null, dlat: number, enseigne?: string) => ({ siret, activite_principale: naf, tranche_effectif_salarie: tranche, latitude: String(lat + dlat), longitude: String(lon), adresse: '1 RUE DES ESSAIS 74000 ANNECY', etat_administratif: 'A', liste_enseignes: enseigne ? [enseigne] : null })
+    const etab = (siret: string, naf: string, tranche: string | null, dlat: number, enseigne?: string) => ({ siret, commune: dlat > 0.03 ? '74011' : '74010', activite_principale: naf, tranche_effectif_salarie: tranche, latitude: String(lat + dlat), longitude: String(lon), adresse: '1 RUE DES ESSAIS 74000 ANNECY', etat_administratif: 'A', liste_enseignes: enseigne ? [enseigne] : null })
     const vide = { results: [], total_pages: 1 }
     if (u.searchParams.get('tranche_effectif_salarie')) {
       return r.fulfill({ json: { total_pages: 1, results: [
@@ -36,6 +41,13 @@ async function annuaire(page: Page) {
         { siren: '000000004', nom_complet: 'GROUPE AERONAUTIQUE FICTIF', tranche_effectif_salarie: '53', nombre_etablissements_ouverts: 40, finances: { '2023': { ca: 5200000000 } }, matching_etablissements: [etab('00000000400011', '26.51A', '41', 0.04), etab('00000000400029', '26.51A', '32', 0.5)] },
         { siren: '000000005', nom_complet: 'BANQUE FICTIVE', tranche_effectif_salarie: '53', matching_etablissements: [etab('00000000500011', '64.19Z', '02', 0.001)] },
         { siren: '000000006', nom_complet: 'LOGISTIQUE DISCRETE', tranche_effectif_salarie: '22', matching_etablissements: [etab('00000000600011', '52.29A', null, 0.02)] },
+      ] } })
+    }
+    // Clubs et salles de sport (Joseph, 16/12/2026) : une salle de remise en forme à Annecy, un padel à Cran-Gevrier
+    if (sport && (u.searchParams.get('activite_principale') ?? '').includes('93.13Z')) {
+      return r.fulfill({ json: { total_pages: 1, results: [
+        { siren: '000000007', nom_complet: 'SALLE FICTIVE', matching_etablissements: [etab('00000000700011', '93.13Z', '02', 0.01, 'BASIC FIT')] },
+        { siren: '000000008', nom_complet: 'PADEL DU TEST', matching_etablissements: [etab('00000000800011', '93.11Z', '01', 0.05)] },
       ] } })
     }
     if ((u.searchParams.get('activite_principale') ?? '').includes('56.21Z')) {
@@ -85,7 +97,7 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   await expect(page.getByText(/Banque Fictive/)).toHaveCount(0)
   await expect(page.getByLabel(/^Retenir Groupe Aeronautique Fictif/)).toHaveCount(1)
   await expect(page.getByLabel(/^Retenir /).first()).toHaveAttribute('aria-label', 'Retenir Groupe Aeronautique Fictif')
-  expect(demandes.some((d) => d.includes('code_postal=74000,74960') && !d.includes('13001') && d.includes('tranche_effectif_salarie=12,21'))).toBe(true)
+  expect(demandes.some((d) => d.includes('code_commune=74010,74011') && !d.includes('13201') && d.includes('tranche_effectif_salarie=12,21'))).toBe(true)
   // Cibles conseillées : cœur et raison ; chiffre d'affaires du traiteur (dernière année publiée) ; toutes restent listées
   await expect(page.getByRole('img', { name: /^Conseillée : / })).toHaveCount(3)
   await expect(page.getByRole('img', { name: 'Conseillée : Grand prescripteur : volume d’événements' })).toBeVisible()
@@ -322,4 +334,70 @@ test('Marché extérieur depuis le menu du franchisé : ouvre le plan de son mag
   await page.goto('./#/marche-exterieur')
   await expect(page).toHaveURL(/vue=exterieur/)
   await expect(page.getByRole('navigation', { name: 'Étapes du plan marché extérieur' }).getByRole('button')).toHaveCount(6)
+})
+
+// Joseph (16/12/2026) : ne prospecter que les communes qui ne sont pas le terrain d'un autre V and B ; clubs et salles de
+// sport avec des idées de partenariat ; export PDF de la matrice et du plan, ou fiche vierge
+test('Prospection : communes choisies, clubs sportifs et export PDF', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  const annecy = magasinsFictifs.find((x) => x.n === NOM)!
+  const voisin = { ...annecy, n: 'Voisin Test', code: '901', lat: annecy.lat + 0.08 }
+  await page.addInitScript(() => { (window as unknown as { impressions: number }).impressions = 0; window.print = () => { (window as unknown as { impressions: number }).impressions++ } })
+  await seConnecter(page, { ecritures, persister: true, magasinsEnPlus: [voisin] })
+  await annuaire(page, { sport: true })
+  await page.goto(fiche())
+  // Cran-Gevrier est plus proche de Voisin Test : décochée d'office
+  const zone = page.getByRole('region', { name: 'Communes prospectées' })
+  await expect(zone.getByText('1 sur 2 · 1 plus proche d’un autre V and B · proposition de l’app')).toBeVisible()
+  await zone.getByRole('button', { name: 'Choisir les communes' }).click()
+  await expect(zone.getByRole('checkbox', { name: /^Annecy \(74000\)/ })).toBeChecked()
+  await expect(zone.getByRole('checkbox', { name: /^Cran-Gevrier \(74960\)/ })).not.toBeChecked()
+  await expect(zone.getByText(/plus proche de Voisin Test/)).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+
+  // Repérage dans la seule commune d'Annecy : la salle de sport, pas le padel de Cran-Gevrier
+  await page.getByRole('button', { name: 'Repérage', exact: true }).click()
+  await expect(page.getByText('1 commune prospectée : Annecy')).toBeVisible()
+  await page.getByRole('button', { name: 'Chercher dans un rayon de 10 km' }).click()
+  await expect(page.getByLabel('Retenir Basic Fit (Salle Fictive)')).toBeVisible()
+  await expect(page.getByText(/Padel Du Test/)).toHaveCount(0)
+  expect(demandes.some((d) => d.includes('code_commune=74010&') && d.includes('93.13Z'))).toBe(true)
+  await page.getByRole('button', { name: 'Clubs et salles de sport · 1' }).click()
+  await page.getByLabel('Retenir Basic Fit (Salle Fictive)').check()
+
+  // Cran-Gevrier ajoutée à la main : le choix est enregistré et la recherche la couvre
+  await page.getByRole('button', { name: 'Magasin', exact: true }).click()
+  await zone.getByRole('button', { name: 'Choisir les communes' }).click()
+  await zone.getByRole('checkbox', { name: /^Cran-Gevrier/ }).check()
+  await expect.poll(() => derniere(ecritures, 'exterieur_magasins')?.[NOM]?.communes).toEqual(['74010', '74011'])
+  await expect(zone.getByText('2 sur 2 · 1 plus proche d’un autre V and B · choix enregistré')).toBeVisible()
+  await page.getByRole('button', { name: 'Repérage', exact: true }).click()
+  await page.getByRole('button', { name: 'Chercher dans un rayon de 10 km' }).click()
+  await expect(page.getByLabel('Retenir Padel Du Test')).toBeVisible()
+
+  // Plan d'action : idées de partenariat proposées pour la salle de sport
+  await page.getByRole('button', { name: /^Étape Plan d’action/ }).click()
+  await page.getByRole('button', { name: 'Ajouter une action pour Basic Fit (Salle Fictive)' }).click()
+  const t = page.getByRole('dialog', { name: 'Action pour Basic Fit (Salle Fictive)' })
+  await t.getByRole('group', { name: 'Idées de partenariat' }).getByRole('button', { name: 'Remise V and B aux adhérents sur présentation de leur carte' }).click()
+  await expect(t.getByLabel('Action')).toHaveValue('Remise V and B aux adhérents sur présentation de leur carte')
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+  await t.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('list', { name: 'Tâches pour Basic Fit (Salle Fictive)' }).getByText('Remise V and B aux adhérents sur présentation de leur carte')).toBeVisible()
+
+  // Export PDF : matrice, plan d'action et communes ; puis la fiche vierge
+  await page.getByRole('button', { name: 'Exporter en PDF' }).click()
+  const f = page.getByRole('dialog', { name: `Prospection · ${NOM}` })
+  await expect(f.getByRole('img', { name: /^Matrice des opportunités : 0 cible placée/ })).toBeVisible()
+  await expect(f.getByRole('table', { name: 'Plan d’action' }).getByText('Remise V and B aux adhérents sur présentation de leur carte')).toBeVisible()
+  await expect(f.getByText('Communes prospectées · 2')).toBeVisible()
+  await f.getByRole('button', { name: 'Télécharger en PDF' }).click()
+  expect(await page.evaluate(() => (window as unknown as { impressions: number }).impressions)).toBe(1)
+  expect(await textesTropPetits(page)).toEqual([])
+  await f.getByRole('button', { name: 'Fermer' }).click()
+  await page.getByRole('button', { name: 'Fiche vierge' }).click()
+  const v = page.getByRole('dialog', { name: `Fiche de prospection à remplir · ${NOM}` })
+  await expect(v.getByRole('img', { name: 'Matrice des opportunités vierge' })).toBeVisible()
+  await expect(v.getByRole('table', { name: 'Diagnostic à remplir' }).getByRole('row')).toHaveCount(13)
 })

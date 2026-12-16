@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Prospection par communes, clubs sportifs, export PDF**. Les communes du rayon se cochent ; celles plus
+  proches d'un autre V and B sont décochées d'office et signalées ; le repérage ne cherche que dans les communes cochées
+  (par code de commune). Nouveau type « Club sportif, salle de sport » (salles de remise en forme, padel, five, escalade)
+  avec idées de partenariat à la création d'une action et champ « Adhérents ou abonnés ». « Exporter en PDF » : matrice,
+  plan d'action et communes en A4 paysage ; « Fiche vierge » à remplir en visite. Sans migration.
 - Sprint 22 : **rouvrir et supprimer un événement**. Un clic sur un événement l'ouvre avec le détail de sa simulation
   (résumé, chiffres clés, « Voir dans le simulateur ») puis le réalisé ; « Supprimer » avec confirmation (auteur ou
   Directeur). Onglets renommés : « Événements » devient « Marché extérieur », « Marché extérieur » devient

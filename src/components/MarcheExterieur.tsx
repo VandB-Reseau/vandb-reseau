@@ -4,7 +4,7 @@
 // (ses magasins, par ecrire_exterieur). Calculs dans src/data/marcheExterieur.ts.
 import { styleChiffre } from '../theme/theme'
 import { FriseEtapes } from './Etapes'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
@@ -34,6 +34,8 @@ import Favorite from '@mui/icons-material/Favorite'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Switch from '@mui/material/Switch'
 import SearchOutlined from '@mui/icons-material/SearchOutlined'
+import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined'
+import { FeuilleProspection, MATRICE, MatriceDessin } from './FeuilleProspection'
 import { Fenetre } from './EditionEquipe'
 import { geolocaliser } from '../data/geolocalisation'
 import { EffacerTriFiltres, Entete, LigneSansResultat, useTableau, type ColonneTri } from './TableauTri'
@@ -48,9 +50,9 @@ import { useReseau } from '../data/ReseauContext'
 import { enregistrerExterieur, enregistrerExterieurFranchise } from '../data/chargement'
 import { chiffresDuMagasin, formatEuros } from '../data/chiffres'
 import {
-  CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, SEUIL, TAILLES, actionProposee, axes, chercher, cibleDepuis, codesPostauxAutour, trierParPotentiel, estNotee,
+  CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, TAILLES, actionProposee, axes, chercher, cibleDepuis, communesAutour, communesRetenues, trierParPotentiel, estNotee, ideesPartenariat, parMembres,
   caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, planVide, quadrant, synthese, tachesDuPlan,
-  type Categorie, type Cible, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
+  type Categorie, type Cible, type CommuneProche, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
 } from '../data/marcheExterieur'
 import type { ActionLibre, Magasin, Reseau } from '../data/modele'
 import Stack from '@mui/material/Stack'
@@ -116,9 +118,11 @@ export function MarcheExterieur({ reseau, m }: { reseau: Reseau; m: Magasin }) {
   const par = profil?.nom ?? ''
   const le = reseau.jour
   const s = synthese(plan, reseau.actionsLibres?.[m.nom])
+  const zone = useZone(reseau, m, plan)
+  const [feuille, setFeuille] = useState<'' | 'plein' | 'vierge'>('')
   const vues = [
-    <EtapeMagasin key="0" reseau={reseau} m={m} plan={plan} changer={changer} lecture={lecture} />,
-    <EtapeReperage key="1" m={m} plan={plan} changer={changer} lecture={lecture} par={par} le={le} />,
+    <EtapeMagasin key="0" reseau={reseau} m={m} plan={plan} changer={changer} lecture={lecture} zone={zone} />,
+    <EtapeReperage key="1" m={m} plan={plan} changer={changer} lecture={lecture} par={par} le={le} zone={zone} />,
     <EtapeCibles key="2" plan={plan} changer={changer} lecture={lecture} par={par} le={le} />,
     <EtapeDiagnostic key="3" plan={plan} changer={changer} lecture={lecture} />,
     <EtapeMatrice key="4" plan={plan} />,
@@ -135,7 +139,13 @@ export function MarcheExterieur({ reseau, m }: { reseau: Reseau; m: Magasin }) {
         <Typography role="status" variant="body2" sx={{ ml: 'auto', color: etat === 'erreur' ? 'error.main' : 'text.secondary', fontWeight: etat === 'erreur' ? 600 : 400 }}>
           {etat === 'envoi' ? 'Enregistrement…' : etat === 'ok' ? 'Enregistré' : etat === 'erreur' ? 'Pas enregistré : vérifie la connexion, la saisie sera renvoyée au prochain changement.' : ''}
         </Typography>
+        {/* Export de la prospection (Joseph, 16/12/2026) : matrice et plan, ou fiche vierge à remplir en visite */}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button startIcon={<PictureAsPdfOutlined />} onClick={() => setFeuille('plein')} sx={{ minHeight: 48 }}>Exporter en PDF</Button>
+          <Button onClick={() => setFeuille('vierge')} sx={{ minHeight: 48 }}>Fiche vierge</Button>
+        </Box>
       </Box>
+      {feuille && <FeuilleProspection reseau={reseau} m={m} plan={plan} vierge={feuille === 'vierge'} communes={zone.etat === 'pret' ? communesRetenues(plan, zone.liste) : null} onFermer={() => setFeuille('')} />}
       <Paper variant="outlined" component="section" aria-label={ETAPES[etape].libelle} sx={{ p: { xs: 2, md: 3 }, minWidth: 0 }}>
         {vues[etape]}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 3, flexWrap: 'wrap' }}>
@@ -143,6 +153,75 @@ export function MarcheExterieur({ reseau, m }: { reseau: Reseau; m: Magasin }) {
           {etape < 5 && <Button variant="contained" endIcon={<ArrowForward />} onClick={() => allerA(etape + 1)} sx={{ minHeight: 48 }}>{ETAPES[etape + 1].libelle}</Button>}
         </Box>
       </Paper>
+    </Box>
+  )
+}
+
+// ── Communes du rayon ──────────────────────────────────────────────
+// Joseph (16/12/2026) : à Bordeaux, plusieurs V and B ; on ne prospecte pas sur le terrain des autres. Les communes du
+// rayon sont chargées une fois (données Géo de l'État) ; celles plus proches d'un autre V and B sont décochées d'office.
+export type Zone = { etat: 'sans' | 'chargement' | 'erreur' | 'pret'; liste: CommuneProche[] }
+const zones = new Map<string, Promise<CommuneProche[]>>()
+function useZone(reseau: Reseau, m: Magasin, plan: PlanExterieur): Zone {
+  const magasin = m.lat !== null && m.lon !== null && !m.positionApprochee ? { lat: m.lat, lon: m.lon } : null
+  const ici = plan.centre ?? magasin
+  const cle = ici ? `${ici.lat.toFixed(4)},${ici.lon.toFixed(4)}|${plan.rayon}` : ''
+  const [zone, setZone] = useState<{ cle: string; z: Zone }>({ cle: '', z: { etat: 'sans', liste: [] } })
+  useEffect(() => {
+    if (!cle || !ici) return
+    let actif = true
+    const autres = reseau.magasins.filter((x) => x.nom !== m.nom && x.lat !== null && x.lon !== null && !x.positionApprochee).map((x) => ({ nom: x.nom, lat: x.lat!, lon: x.lon! }))
+    const k = `${m.nom}|${cle}`
+    let p = zones.get(k)
+    if (!p) { p = communesAutour(ici, plan.rayon, magasin, autres); zones.set(k, p); p.catch(() => zones.delete(k)) }
+    setZone({ cle, z: { etat: 'chargement', liste: [] } })
+    p.then((liste) => { if (actif) setZone({ cle, z: { etat: 'pret', liste } }) }, () => { if (actif) setZone({ cle, z: { etat: 'erreur', liste: [] } }) })
+    return () => { actif = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cle, m.nom])
+  if (!cle) return { etat: 'sans', liste: [] }
+  return zone.cle === cle ? zone.z : { etat: 'chargement', liste: [] }
+}
+
+const libelleCommune = (c: CommuneProche) => `${c.nom}${c.codesPostaux[0] ? ` (${c.codesPostaux[0]})` : ''}`
+function ZoneCommunes({ zone, plan, changer, lecture }: { zone: Zone; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean }) {
+  const [ouvert, setOuvert] = useState(false)
+  if (zone.etat === 'sans') return null
+  const titre = <Typography component="h3" sx={{ fontWeight: 700, fontSize: '1rem' }}>Communes prospectées</Typography>
+  if (zone.etat === 'chargement') return <Box sx={{ gridColumn: '1 / -1' }}>{titre}<Typography variant="body2" color="text.secondary" role="status">Chargement des communes du rayon…</Typography></Box>
+  if (zone.etat === 'erreur') return <Box sx={{ gridColumn: '1 / -1' }}>{titre}<Typography variant="body2" color="text.secondary">La liste des communes ne répond pas pour le moment. Réessaie dans quelques minutes.</Typography></Box>
+  const retenues = new Set(communesRetenues(plan, zone.liste).map((c) => c.code))
+  const autres = zone.liste.filter((c) => c.plusProche).length
+  const choisir = (codes: string[] | undefined) => { const { communes: _c, ...reste } = plan; changer(codes ? { ...reste, communes: codes } : reste, true) }
+  const basculer = (c: CommuneProche) => choisir(retenues.has(c.code) ? [...retenues].filter((x) => x !== c.code) : [...retenues, c.code])
+  return (
+    <Box component="section" aria-label="Communes prospectées" sx={{ gridColumn: '1 / -1' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+        {titre}
+        <Typography variant="body2" color="text.secondary">
+          {[`${retenues.size} sur ${zone.liste.length}`, autres > 0 && `${autres} plus proche${autres > 1 ? 's' : ''} d’un autre V and B`, plan.communes ? 'choix enregistré' : 'proposition de l’app'].filter(Boolean).join(' · ')}
+        </Typography>
+        <Button onClick={() => setOuvert((x) => !x)} sx={{ minHeight: 48 }} aria-expanded={ouvert}>{ouvert ? 'Replier' : lecture ? 'Voir les communes' : 'Choisir les communes'}</Button>
+      </Box>
+      {ouvert && <>
+        {!lecture && (
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', my: 1 }}>
+            <Button variant="outlined" onClick={() => choisir(zone.liste.map((c) => c.code))} sx={{ minHeight: 48 }}>Toutes</Button>
+            <Button variant="outlined" onClick={() => choisir([])} sx={{ minHeight: 48 }}>Aucune</Button>
+            <Button variant="outlined" onClick={() => choisir(undefined)} disabled={!plan.communes} sx={{ minHeight: 48 }}>Revenir à la proposition</Button>
+          </Box>
+        )}
+        <Box role="group" aria-label="Communes du rayon" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, columnGap: 2 }}>
+          {zone.liste.map((c) => (
+            <FormControlLabel key={c.code} sx={{ m: 0, minHeight: 48, alignItems: 'center' }} disabled={lecture}
+              control={<Checkbox checked={retenues.has(c.code)} onChange={() => basculer(c)} sx={{ width: 48, height: 48 }} />}
+              label={<Box sx={{ py: 0.5 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{libelleCommune(c)}</Typography>
+                <Typography variant="body2" color={c.plusProche ? 'warning.dark' : 'text.secondary'}>{[libelleDistance(c.distance), c.population !== null && `${formatNombre(c.population)} hab.`, c.plusProche && `plus proche de ${c.plusProche}`].filter(Boolean).join(' · ')}</Typography>
+              </Box>} />
+          ))}
+        </Box>
+      </>}
     </Box>
   )
 }
@@ -209,7 +288,7 @@ function AutreCentre({ plan, changer, lecture }: { plan: PlanExterieur; changer:
   )
 }
 
-function EtapeMagasin({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: Magasin; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean }) {
+function EtapeMagasin({ reseau, m, plan, changer, lecture, zone }: { reseau: Reseau; m: Magasin; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean; zone: Zone }) {
   const [objectif, setObjectif] = useState(plan.objectif !== null ? String(plan.objectif) : '')
   const mois = chiffresDuMagasin(reseau, m.nom).filter((c) => c.caExt !== null).slice(-12)
   const caExt = mois.reduce((t, c) => t + (c.caExt ?? 0), 0)
@@ -227,6 +306,7 @@ function EtapeMagasin({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m
           </ToggleButtonGroup>
         </Box>
         <AutreCentre plan={plan} changer={changer} lecture={lecture} />
+        <ZoneCommunes zone={zone} plan={plan} changer={changer} lecture={lecture} />
         <TextField label="Objectif de CA extérieur sur un an (€ HT)" value={objectif} disabled={lecture} slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           onChange={(e) => { setObjectif(e.target.value); const n = nombreOuNull(e.target.value); if (n === null || n >= 0) changer({ ...plan, objectif: n }) }} />
       </Box>
@@ -334,7 +414,7 @@ function TableauReperage({ vues, retenues, basculer, lecture, parId }: { vues: T
   )
 }
 
-function EtapeReperage({ m, plan, changer, lecture, par, le }: { m: Magasin; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean; par: string; le: string }) {
+function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasin; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean; par: string; le: string; zone: Zone }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const [taille, setTaille] = useState(20)
   const [filtre, setFiltre] = useState<Categorie | 'tous'>('tous')
@@ -346,14 +426,16 @@ function EtapeReperage({ m, plan, changer, lecture, par, le }: { m: Magasin; pla
   const [ordre, setOrdre] = useState<OrdreReperage>('pertinence')
   const ici = plan.centre ?? (m.lat !== null && m.lon !== null && !m.positionApprochee ? { lat: m.lat, lon: m.lon, adresse: '' } : null)
   const lieu = plan.centre ? `Repérage autour de ${plan.centre.adresse}` : 'Repérage autour du magasin'
-  const cle = ici ? `${ici.lat.toFixed(4)},${ici.lon.toFixed(4)}|${plan.rayon}|${taille}` : ''
+  const choisies = zone.etat === 'pret' ? communesRetenues(plan, zone.liste).map((c) => c.code).sort() : null
+  const cle = ici ? `${ici.lat.toFixed(4)},${ici.lon.toFixed(4)}|${plan.rayon}|${taille}|${choisies ? choisies.join(',') : 'tout'}` : ''
   const [recherche, setRecherche] = useState<EtatRecherche>(() => { const l = cle ? lireCache(cle) : null; return l ? { etat: 'pret', liste: l, echecs: 0 } : { etat: 'repos' } })
   useEffect(() => { const l = cle ? lireCache(cle) : null; setRecherche(l ? { etat: 'pret', liste: l, echecs: 0 } : { etat: 'repos' }) }, [cle])
   const lancer = async () => {
     if (!ici) return
     setRecherche({ etat: 'chargement', fait: 0 })
-    let codes: string[]
-    try { codes = await codesPostauxAutour(ici.lat, ici.lon, plan.rayon) } catch { setRecherche({ etat: 'pret', liste: [], echecs: CATEGORIES.length }); return }
+    const codes = choisies
+    if (!codes) { setRecherche({ etat: 'pret', liste: [], echecs: CATEGORIES.length }); return }
+    if (!codes.length) { setRecherche({ etat: 'repos' }); return }
     const liste: Trouvee[] = []
     let echecs = 0
     for (const [i, c] of CATEGORIES.entries()) {
@@ -389,13 +471,17 @@ function EtapeReperage({ m, plan, changer, lecture, par, le }: { m: Magasin; pla
           {recherche.etat === 'pret' ? 'Relancer la recherche' : `Chercher dans un rayon de ${plan.rayon} km`}
         </Button>
       )}>{lieu}</Titre>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: -1, mb: 2 }}>
+        {zone.etat === 'pret' ? (choisies?.length ? `${choisies.length} commune${choisies.length > 1 ? 's' : ''} prospectée${choisies.length > 1 ? 's' : ''} : ${communesRetenues(plan, zone.liste).slice(0, 8).map((c) => c.nom).join(', ')}${choisies.length > 8 ? '…' : ''}` : 'Aucune commune cochée : choisis-les à l’étape Magasin.')
+          : zone.etat === 'chargement' ? 'Chargement des communes du rayon…' : zone.etat === 'erreur' ? 'La liste des communes ne répond pas pour le moment : la recherche n’est pas possible. Réessaie dans quelques minutes.' : ''}
+      </Typography>
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', mb: 2 }}>
         <TextField select label="Entreprises : taille minimale" value={taille} onChange={(e) => setTaille(Number(e.target.value))} sx={{ minWidth: 240 }} slotProps={{ select: { native: true } }}>
           {TAILLES.map((t) => <option key={t} value={t}>{`${t} salariés et plus`}</option>)}
         </TextField>
         <Typography variant="body2" color="text.secondary">Source : Annuaire des entreprises de l’État</Typography>
       </Box>
-      {recherche.etat === 'repos' && <Typography color="text.secondary">Aucune recherche faite pour ce rayon. Lance la recherche : entreprises, traiteurs et salles, associations et clubs, organisations patronales, cafés, hôtels et restaurants.</Typography>}
+      {recherche.etat === 'repos' && <Typography color="text.secondary">Aucune recherche faite pour ce rayon. Lance la recherche : entreprises, traiteurs et salles, associations et clubs, clubs et salles de sport, organisations patronales, cafés, hôtels et restaurants.</Typography>}
       {recherche.etat === 'chargement' && <Typography role="status" color="text.secondary">{`Recherche en cours… ${recherche.fait} sur ${CATEGORIES.length}`}</Typography>}
       {recherche.etat === 'pret' && recherche.echecs === CATEGORIES.length && (
         <Alert severity="warning">L’Annuaire des entreprises ne répond pas pour le moment. Réessaie dans quelques minutes, ou ajoute tes cibles à la main à l’étape suivante.</Alert>
@@ -531,7 +617,7 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
     const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
     const ca = caContrat.trim() ? Number(caContrat.replace(',', '.')) : NaN
     const ligne: Cible = { ...base, contrat: enContrat ? { ca: Number.isFinite(ca) && ca >= 0 ? Math.round(ca) : null, ecrit } : null, nom: nom.trim().slice(0, 160), categorie, detail: detail.trim().slice(0, 200), contact: contact.trim().slice(0, 200), membres: entier(membres),
-      evenements: categorie === 'association' || categorie === 'club' ? entier(evenements) : null, caSite: categorie === 'association' || categorie === 'club' ? null : entier(caSite) }
+      evenements: parMembres(categorie) ? entier(evenements) : null, caSite: parMembres(categorie) ? null : entier(caSite) }
     changer({ ...plan, cibles: c ? plan.cibles.map((x) => (x.id === c.id ? ligne : x)) : [...plan.cibles, ligne] }, true)
     return c ? 'Cible enregistrée.' : 'Cible ajoutée.'
   }
@@ -545,9 +631,9 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
       </TextField>
       <TextField label="Activité, taille" value={detail} onChange={(e) => setDetail(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
       <TextField label={libelleMembres(categorie)} value={membres} onChange={(e) => setMembres(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 7 } }}
-        helperText={categorie === 'association' || categorie === 'club' ? undefined : 'Celui du site, pas de toute l’entreprise ni du groupe'} />
-      {categorie === 'association' || categorie === 'club'
-        ? <TextField label="Événements par an" value={evenements} onChange={(e) => setEvenements(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }} />
+        helperText={categorie === 'sport' ? 'Pas de source publique : à demander au club' : parMembres(categorie) ? undefined : 'Celui du site, pas de toute l’entreprise ni du groupe'} />
+      {parMembres(categorie)
+        ? <TextField label={categorie === 'sport' ? 'Tournois et événements par an' : 'Événements par an'} value={evenements} onChange={(e) => setEvenements(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }} />
         : <TextField label="CA du site (€ HT par an)" value={caSite} onChange={(e) => setCaSite(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 11 } }} />}
       <TextField label="Contact (nom, téléphone, email)" value={contact} onChange={(e) => setContact(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
       <FormControlLabel control={<Switch checked={enContrat} onChange={(e) => setEnContrat(e.target.checked)} />} label="Contrat en cours" sx={{ minHeight: 48, ml: 0 }} />
@@ -657,16 +743,6 @@ function EtapeMatrice({ plan }: { plan: PlanExterieur }) {
   const theme = useTheme()
   const notees = plan.cibles.filter(estNotee)
   const couleur: Record<Quadrant, string> = { priorite: '#c24119', client: theme.palette.warning.main, relais: theme.palette.success.main, plus_tard: theme.palette.text.disabled }
-  const W = 560, H = 420, G = 52, D = 16
-  const sx = (v: number) => G + ((v - 1) / 4) * (W - G - D)
-  const sy = (v: number) => H - G - ((v - 1) / 4) * (H - G - D)
-  // Deux cibles au même point : décalées en cercle pour rester lisibles
-  const points = useMemo(() => {
-    const groupes = new Map<string, Cible[]>()
-    for (const c of notees) { const a = axes(c)!; const k = `${a.relais}|${a.direct}`; groupes.set(k, [...(groupes.get(k) ?? []), c]) }
-    return [...groupes.values()].flatMap((g) => g.map((c, i) => { const a = axes(c)!; const ang = (2 * Math.PI * i) / g.length; const r = g.length > 1 ? 12 : 0; return { c, x: sx(a.relais) + r * Math.cos(ang), y: sy(a.direct) + r * Math.sin(ang) } }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan])
   if (!notees.length) return <><Titre>Matrice des opportunités</Titre><Typography color="text.secondary">Aucune cible notée sur les 5 critères. Le diagnostic place chaque cible dans la matrice.</Typography></>
   return (
     <>
@@ -674,25 +750,8 @@ function EtapeMatrice({ plan }: { plan: PlanExterieur }) {
       {notees.length < plan.cibles.length && <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{`${plan.cibles.length - notees.length} cible${plan.cibles.length - notees.length > 1 ? 's' : ''} pas encore notée${plan.cibles.length - notees.length > 1 ? 's' : ''}, hors matrice.`}</Typography>}
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.4fr) minmax(0, 1fr)' }, alignItems: 'start' }}>
         <Box sx={{ overflowX: 'auto' }}>
-          <Box component="svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Matrice des opportunités : valeur relais en abscisse, valeur directe en ordonnée" sx={{ width: '100%', minWidth: 340, maxWidth: W, display: 'block', '& text': { fill: theme.palette.text.secondary, fontFamily: 'inherit' } }}>
-            <rect x={sx(SEUIL)} y={sy(5)} width={sx(5) - sx(SEUIL)} height={sy(SEUIL) - sy(5)} fill={theme.palette.action.selected} />
-            <rect x={sx(1)} y={sy(5)} width={sx(5) - sx(1)} height={sy(1) - sy(5)} fill="none" stroke={theme.palette.divider} />
-            <line x1={sx(SEUIL)} x2={sx(SEUIL)} y1={sy(1)} y2={sy(5)} stroke={theme.palette.divider} strokeWidth={2} />
-            <line x1={sx(1)} x2={sx(5)} y1={sy(SEUIL)} y2={sy(SEUIL)} stroke={theme.palette.divider} strokeWidth={2} />
-            {[1, 2, 3, 4, 5].map((v) => <g key={v}><text x={sx(v)} y={H - G + 18} fontSize={12} textAnchor="middle">{v}</text><text x={G - 10} y={sy(v) + 4} fontSize={12} textAnchor="end">{v}</text></g>)}
-            <text x={(W + G) / 2} y={H - 8} fontSize={12} textAnchor="middle">Valeur relais : visibilité, prescription, cause</text>
-            <text transform={`translate(14 ${(H - G) / 2}) rotate(-90)`} fontSize={12} textAnchor="middle">Valeur directe : potentiel, récurrence</text>
-            <text x={sx(5) - 8} y={sy(5) + 18} fontSize={12} textAnchor="end" fontWeight={700} style={{ fill: theme.palette.text.primary }}>Priorité</text>
-            <text x={sx(1) + 8} y={sy(5) + 18} fontSize={12} fontWeight={700}>Client à signer</text>
-            <text x={sx(5) - 8} y={sy(1) - 8} fontSize={12} textAnchor="end" fontWeight={700}>Partenaire relais</text>
-            <text x={sx(1) + 8} y={sy(1) - 8} fontSize={12} fontWeight={700}>Plus tard</text>
-            {points.map(({ c, x, y }) => (
-              <g key={c.id}>
-                <title>{c.nom}</title>
-                <circle cx={x} cy={y} r={8} fill={couleur[quadrant(c)!]} stroke={theme.palette.background.paper} strokeWidth={2} />
-                <text x={x + 11} y={y + 4} fontSize={12} style={{ fill: theme.palette.text.primary }}>{c.nom.length > 22 ? `${c.nom.slice(0, 21)}…` : c.nom}</text>
-              </g>
-            ))}
+          <Box component="svg" viewBox={`0 0 ${MATRICE.W} ${MATRICE.H}`} role="img" aria-label="Matrice des opportunités : valeur relais en abscisse, valeur directe en ordonnée" sx={{ width: '100%', minWidth: 340, maxWidth: MATRICE.W, display: 'block', '& text': { fill: theme.palette.text.secondary, fontFamily: 'inherit' } }}>
+            <MatriceDessin cibles={notees} couleurs={couleur} texte={theme.palette.text.primary} fond={theme.palette.action.selected} filet={theme.palette.divider} papier={theme.palette.background.paper} />
           </Box>
         </Box>
         <Box sx={{ display: 'grid', gap: 1.5 }}>
@@ -807,6 +866,7 @@ function FenetreTache({ reseau, magasin, cible: c, a, premiere, onFermer }: { re
   const [porteur, setPorteur] = useState(a?.porteur ?? '')
   const [echeance, setEcheance] = useState(a?.echeance ?? '')
   const propre = texte.trim().replace(/\s+/g, ' ').slice(0, 1000)
+  const idees = ideesPartenariat(c)
   const exterieur = { cible: c.id, nom: c.nom }
   const enregistrer = async () => {
     if (franchise) {
@@ -830,6 +890,13 @@ function FenetreTache({ reseau, magasin, cible: c, a, premiere, onFermer }: { re
     <Fenetre titre={a ? `Modifier l’action pour ${c.nom}` : `Action pour ${c.nom}`} ouvert onFermer={onFermer} valide={!!propre && (!echeance || /^\d{4}-\d{2}-\d{2}$/.test(echeance))}
       enregistrer={enregistrer} supprimer={supprimer} libelleSuppression={a ? `Supprimer la tâche « ${a.action} » ?` : undefined}>
       <TextField label="Action" value={texte} onChange={(e) => setTexte(e.target.value)} multiline minRows={2} autoFocus={!a} slotProps={{ htmlInput: { maxLength: 1000 } }} />
+      {idees.length > 0 && (
+        <Box role="group" aria-label="Idées de partenariat" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ width: '100%' }}>Idées de partenariat</Typography>
+          {idees.map((i) => <Chip key={i} label={i} onClick={() => setTexte(i)} color={texte === i ? 'secondary' : 'default'} variant={texte === i ? 'filled' : 'outlined'} aria-pressed={texte === i}
+            sx={{ minHeight: 48, height: 'auto', borderRadius: 999, '& .MuiChip-label': { whiteSpace: 'normal', py: 1 } }} />)}
+        </Box>
+      )}
       <ChampPorteur reseau={reseau} magasin={magasin} valeur={porteur} changer={setPorteur} />
       <ChampDate label="Échéance" value={echeance} onChange={(e) => setEcheance(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
     </Fenetre>
