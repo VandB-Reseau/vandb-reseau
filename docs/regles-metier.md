@@ -171,6 +171,15 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Noms des onglets (Joseph, 11/12/2026) : l'onglet « Événements » de la fiche s'appelle « Marché extérieur » (les deals
   annuels et événements), et l'ancien « Marché extérieur » (repérage des entreprises, plan d'action) s'appelle
   « Prospection », dans la fiche comme dans le menu. Adresses (`vue=evenements`, `vue=exterieur`) inchangées.
+- Prix des fûts en TTC (Joseph, 16/12/2026) : Contrat extérieur et Prix du fût d'un gros marché se saisissent en TTC
+  par défaut (bascule HT), calculs en HT ; la marge du fût s'affiche sous le prix. Remise par fût en euros TTC ou HT.
+  Bouteille de CO2 : on saisit son prix d'achat HT (repère du siège à défaut) au lieu de la marge.
+- Remise en don (Joseph, 16/12/2026, « juste une méthode de calcul ») : geste « Remise en don » du Contrat extérieur,
+  fût facturé au plein prix, remise reversée en don à l'association au montant TTC, reçu Cerfa, 60 % de réduction
+  d'impôt dans la limite de 20 000 € ou 0,5 % du CA HT ; comparée au coût de la même remise commerciale. Pas d'alerte ni
+  de renvoi à l'expert-comptable à l'écran (choix de Joseph).
+- Tableaux selon le volume (Joseph, 16/12/2026) : gain du contrat, masse de marge d'un gros marché et offre en lot vont
+  par paliers réguliers jusqu'à 1,5 fois le plus grand du volume prévu et de l'équilibre (au plus 8 paliers ronds).
 
 ## Marché extérieur et concurrence
 

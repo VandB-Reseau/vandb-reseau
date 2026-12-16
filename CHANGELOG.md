@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Fûts en TTC, remise en don, tableaux au-delà de l'équilibre**. Contrat extérieur et Prix du fût d'un
+  gros marché : prix saisis en TTC par défaut (bascule HT), marge du fût affichée ; remise par fût en euros TTC ou HT ;
+  nouveau geste « Remise en don » (plein prix facturé, remise reversée en don TTC, 60 % de réduction d'impôt dans le
+  plafond, comparée à la remise commerciale) ; prix d'achat HT de la bouteille de CO2 au lieu de la marge. Les tableaux
+  selon le volume (gain du contrat, masse de marge, offre en lot) vont au-delà de l'équilibre et du prévu. Sans migration.
 - Sprint 22 : **Prospection par communes, clubs sportifs, export PDF**. Les communes du rayon se cochent ; celles plus
   proches d'un autre V and B sont décochées d'office et signalées ; le repérage ne cherche que dans les communes cochées
   (par code de commune). Nouveau type « Club sportif, salle de sport » (salles de remise en forme, padel, five, escalade)

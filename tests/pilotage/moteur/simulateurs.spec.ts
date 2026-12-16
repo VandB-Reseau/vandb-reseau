@@ -56,10 +56,10 @@ test('offre 5 + 1 en lot : l’effort pour rembourser l’offre, en masse de mar
   proche(r.bouteillesTicketAvant, 3)
   proche(r.bouteillesTicketApres, 3.1)
   proche(r.margeMini, 1 / 4)
-  // Paliers : le seuil arrondi (24) puis 5, 10, 20, 30, 50 clients ; 24 → 96 − 95 = + 1 €, 5 → 20 − 95 = − 75 €
-  expect(r.paliers.map((x) => x.monte)).toEqual([5, 10, 20, 24, 30, 50])
-  proche(r.paliers[3].gain, 1)
-  proche(r.paliers[0].gain, -75)
+  // Paliers jusqu'à 1,5 × 30 (16/12/2026) et le seuil arrondi (24) ; 24 → 96 − 95 = + 1 €, 10 → 40 − 95 = − 55 €
+  expect(r.paliers.map((x) => x.monte)).toEqual([10, 20, 24, 30, 40])
+  proche(r.paliers[2].gain, 1)
+  proche(r.paliers[0].gain, -55)
   // Personne n'en profite déjà : l'offre ne coûte rien, seuil 0
   expect(simulerLot({ ...o, deja: 0, bascule: 0 })!.seuil).toBe(0)
   // De 4 à 5 + 1 seulement (milieu 4) à 35 % : 10 − 2 × 6,50 = − 3 € par client, jamais rattrapé ; rentable au-dessus de 50 %

@@ -141,7 +141,7 @@ test('236, 238 et 239 : la fiche « Rentabilité Extérieur » dans les simulate
   await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=simulateurs&partie=simulateurs&sim=exterieur`)
   const tableau = page.getByRole('table', { name: 'Gain selon le nombre de fûts' })
   await expect(tableau.getByRole('row', { name: /^20/ })).toBeVisible()
-  await expect(tableau.getByRole('row', { name: /^70/ })).toBeVisible()
+  await expect(tableau.getByRole('row', { name: /^60/ })).toBeVisible()
   await expect(tableau).toContainText('40, prévus')
   await expect(tableau).toContainText('équilibre')
   // 238 : démarcher d'autres entreprises, avec la marge de la commande

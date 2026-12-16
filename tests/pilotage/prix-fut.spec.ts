@@ -50,6 +50,7 @@ test('Prix du fût d’un gros marché : coûts annexes, billet d’entrée, mar
   await page.getByLabel('Coût 5', { exact: true }).fill('Sécurité')
   await page.getByLabel('Montant HT du coût 5').fill('150')
   await page.getByRole('group', { name: 'Marge souhaitée' }).getByRole('button', { name: 'En € par fût' }).click()
+  await page.getByRole('group', { name: 'Prix saisis en' }).getByRole('button', { name: 'HT' }).click()
   await page.getByLabel('Marge par fût HT').fill('20')
   await expect(phrase(page)).toContainText(/fût à 117,94\s€ HT .* dégager 1\s200\s€ de masse de marge par an/)
   // Sponsoring : charge pleine, sans reçu Cerfa

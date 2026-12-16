@@ -28,13 +28,14 @@ test('239 · cible associative : gain selon le nombre de fûts, la tireuse payé
   proche(r.netParFut, 25.59)
   expect(r.equilibre).toBe(59)
   const l = gainsSelonFuts(r, 40)
-  expect(l.map((x) => x.futs)).toEqual([20, 30, 40, 50, 59, 60, 70])
-  proche(l[1].gain, 30 * 25.59 - 1500) // 30 fûts : perte de 732,30 €
-  expect(l[2].prevu).toBe(true)
-  expect(l[4].seuil).toBe(true)
-  proche(l[4].gain, 59 * 25.59 - 1500)
-  expect(l[4].gain).toBeGreaterThan(0)
-  proche(l[6].ca, 70 * 69)
+  // Paliers jusqu'à 1,5 × 59 = 88 fûts, de 20 en 20 (16/12/2026 : au-delà de l'équilibre)
+  expect(l.map((x) => x.futs)).toEqual([20, 40, 59, 60, 80])
+  proche(l[0].gain, 20 * 25.59 - 1500)
+  expect(l[1].prevu).toBe(true)
+  expect(l[2].seuil).toBe(true)
+  proche(l[2].gain, 59 * 25.59 - 1500)
+  expect(l[2].gain).toBeGreaterThan(0)
+  proche(l[4].ca, 80 * 69)
 })
 
 test('238 · cible entreprise : démarcher pendant un test de six mois', () => {

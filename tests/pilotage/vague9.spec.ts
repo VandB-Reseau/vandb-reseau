@@ -45,6 +45,7 @@ test('138 et 141 : contrat extérieur rentable, don avec reçu Cerfa, gardé', a
   await expect(page.getByRole('navigation', { name: 'Choisir un simulateur' }).getByRole('button')).toHaveCount(20)
   await expect(page.getByRole('heading', { name: 'Contrat extérieur' })).toBeVisible()
   // Exemple de la fiche : 69 € HT (facturé à l'organisateur, tout en HT), achat 41,34 € HT ; CO2 0,76 €, 0,60 €/km et 20 €/h viennent des repères du siège
+  await page.getByRole('group', { name: 'Prix saisis en' }).getByRole('button', { name: 'HT' }).click()
   await page.getByLabel('Prix de vente du fût HT').fill('69')
   await page.getByLabel('Prix d’achat du fût HT').fill('41,34')
   // Livraison : 30 km × 0,60 = 18 € + 1,5 h × 20 € = 30 €, 48 € ; × 10 = 480 € par an
@@ -105,9 +106,10 @@ test('Contrat extérieur : la remise se saisit en prix facturé, le CA suit', as
   await simulateur(page, 'exterieur')
   // Joseph, 17/11/2026 : 70 € et 68 € saisis donnaient 80 × 2 € = 160 € de CA (68 € lus comme remise)
   await page.getByLabel('Fûts vendus par an').fill('80')
+  await page.getByRole('group', { name: 'Prix saisis en' }).getByRole('button', { name: 'HT' }).click()
   await page.getByLabel('Prix de vente du fût HT').fill('70')
   // La remise est dans son bloc « Remise ou fûts offerts » (Joseph, 19/11/2026)
-  await page.getByRole('group', { name: 'Geste commercial' }).getByRole('button', { name: 'Remise' }).click()
+  await page.getByRole('group', { name: 'Geste commercial' }).getByRole('button', { name: 'Remise', exact: true }).click()
   await expect(page.getByLabel('Prix facturé après remise HT')).toHaveValue('70')
   await page.getByLabel('Prix facturé après remise HT').fill('68')
   const recettes = page.getByRole('region', { name: '1. Recettes' })
@@ -122,6 +124,7 @@ test('Contrat extérieur : la remise se saisit en prix facturé, le CA suit', as
 test('Contrat extérieur : fûts offerts, bouteilles de CO2, consignes et trésorerie', async ({ page, isMobile }) => {
   await connecter(page, franchise, { role: 'franchise' })
   await simulateur(page, 'exterieur')
+  await page.getByRole('group', { name: 'Prix saisis en' }).getByRole('button', { name: 'HT' }).click()
   await page.getByLabel('Prix de vente du fût HT').fill('69')
   await page.getByLabel('Prix d’achat du fût HT').fill('41,34')
   // Bouteilles de CO2 : une de plus que de tireuses par défaut, puis saisies à part
@@ -313,4 +316,29 @@ test('140 et 147 : Extérieur du magasin et plan de redressement de celui qui d�
   await page.goto('./#/magasins/Annecy%20Test?vue=chiffres&partie=sante')
   await expect(page.getByRole('heading', { name: 'Chiffres', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Plan de redressement' })).toHaveCount(0)
+})
+
+test('Contrat extérieur : prix et remise en TTC, marge affichée, remise en don, achat du CO2', async ({ page, isMobile }) => {
+  await connecter(page, franchise, { role: 'franchise' })
+  await simulateur(page, 'exterieur')
+  // Joseph, 16/12/2026 : prix saisis en TTC par défaut ; 83 € TTC = 69,17 € HT, achat 42 € : 27,17 € de marge (39,3 %)
+  await expect(page.getByLabel('Prix de vente du fût TTC')).toHaveValue('83')
+  const recettes = page.getByRole('region', { name: '1. Recettes' })
+  await expect(recettes).toContainText(/Fût à 83,00\s€ TTC, soit 69,17\s€ HT : marge de 27,17\s€ par fût \(39,3\s%.*du prix HT\) sur un achat de 42,00\s€ HT\./)
+  // Remise de 10 € TTC par fût, reversée en don : 40 × 10 = 400 €, 240 € de réduction, 160 € de coût réel ; en remise : 323 €
+  const geste = page.getByRole('region', { name: '3. Remise ou fûts offerts' })
+  await geste.getByRole('group', { name: 'Geste commercial' }).getByRole('button', { name: 'Remise en don' }).click()
+  await geste.getByLabel('Remise par fût TTC').fill('10')
+  await expect(geste.locator('.sous-total')).toHaveText(/Coût du geste\s*− 160\s€/)
+  await expect(geste).toContainText(/10,00\s€ par fût reversés en don à l’association \(reçu Cerfa\) : 400\s€ sur l’année, 240\s€ de réduction d’impôt l’année suivante, soit 160\s€ de coût réel\. En remise commerciale, la même remise coûterait 323\s€ : 163\s€ d’économie avec le don\./)
+  // Le CA reste au plein prix : 40 × 69,17 + 66,67 de CO2
+  await expect(recettes.locator('.sous-total')).toHaveText(/CA HT de l’année\s*2\s833\s€/)
+  await expect(page.getByRole('table', { name: 'Compte de l’année' })).toContainText(/Remise en don.*− 160\s€/)
+  // Bouteille de CO2 : prix d'achat saisi (22 € HT) au lieu de la marge ; 2 × 33,33 = 66,67 € HT, achat 44 €
+  const gaz = page.getByRole('region', { name: '4. Tireuses et gaz' })
+  await expect(gaz.getByLabel('Prix d’achat d’une bouteille de CO2 HT')).toHaveValue('20')
+  await gaz.getByLabel('Prix d’achat d’une bouteille de CO2 HT').fill('22')
+  await expect(gaz).toContainText(/67\s€ de CA HT, 44\s€ d’achat, 23\s€ de marge \(34\s%.*du prix HT\)/)
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 })

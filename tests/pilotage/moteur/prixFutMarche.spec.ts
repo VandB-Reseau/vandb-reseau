@@ -33,10 +33,10 @@ test('Marge souhaitée en part du CA : prix du fût, masse de marge, équilibre'
   // achat + annexes + billet + redevance + marge = prix
   proche(r.parFut!.achat + r.parFut!.annexes + r.parFut!.billet + r.parFut!.redevance + r.parFut!.marge, r.prixHT!, 6)
   const l = masseSelonFuts(r, 60)
-  expect(l.map((x) => x.futs)).toEqual([30, 45, 60, 72])
-  proche(l[0].masse, -933.8, 0)            // 30 × 63,87 − 2 850
-  proche(l[2].masse, 982.32)
-  expect(l[1].seuil && l[2].prevu).toBe(true)
+  expect(l.map((x) => x.futs)).toEqual([20, 40, 45, 60, 80])
+  proche(l[0].masse, 20 * 63.872 - 2_850, 0)
+  proche(l[3].masse, 982.32)
+  expect(l[2].seuil && l[3].prevu).toBe(true)
 })
 
 test('Marge souhaitée en euros par fût ou au total, sponsoring sans réduction', () => {
