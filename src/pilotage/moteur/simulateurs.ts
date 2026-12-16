@@ -6,6 +6,7 @@ import { joursHorsDimanche } from './objectifs'
 import { tresorerieBudget } from './tresorerie'
 import { REGLES_REMUNERATION, type ReglesRemuneration } from './remunerationDirigeant'
 import { REGLES_FORMATION, type ReglesFormation } from './formation'
+import { paliersVolume } from './volumes'
 import { UNIVERS, type Budget, type Hypotheses, type ParametresReseau, type TempsFort, type Univers } from './types'
 
 // Simulateurs du franchisé (choix 125 à 135, Joseph 13/11/2026) : les décisions du quotidien, hors du budget. Rien n'est
@@ -276,8 +277,7 @@ export function simulerLot(o: { payes: number; offerts: number; milieu: number; 
   const caEnPlus = monte * (n - k) * p + bascule * p
   const sorties = monte * (l - k) + bascule * (1 + g) + deja * g
   const gain = effet(monte), caApres = caAvant + caEnPlus
-  const base = [5, 10, 20, 30, 50]
-  const paliers = [...new Set([...(seuil !== null && seuil > 0 ? [Math.ceil(seuil - 1e-9)] : []), ...base])].sort((a, b) => a - b).map((x) => ({ monte: x, gain: effet(x), unSur: unSur(x) }))
+  const paliers = paliersVolume(monte, seuil).map((x) => ({ monte: x, gain: effet(x), unSur: unSur(x) }))
   return {
     remise: g / l, gainParClient, coutAubaine, coutBascule, coutOffre, seuil, unSur: seuil === null ? null : seuil > 0 ? c / seuil : null,
     bouteillesEquivalentes, unSurBouteille: bouteillesEquivalentes > 0 ? c / bouteillesEquivalentes : null,

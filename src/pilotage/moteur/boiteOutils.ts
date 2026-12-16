@@ -1,4 +1,5 @@
 import type { ParametresReseau } from './types'
+import { paliersVolume } from './volumes'
 
 // Boîte à outils du coach (vague 9, choix 138 à 147, Joseph 14/11/2026) : les calculs des Excel d'aide à la décision
 // repris dans l'app. Fonctions pures, montants HT (sauf les prix au verre saisis TTC), testées dans
@@ -54,9 +55,13 @@ export interface ContratExterieur {
   tireuses?: number                                   // 1 si absent
   futsOfferts?: number                                // fûts offerts au client sur l'année : achat sans CA
   // Bouteilles de CO2 : « en place » chez le client (consignées), « vendues » sur l'année au prix TTC, marge sur le HT
-  co2Bouteilles?: { enPlace: number; vendues: number; prixTTC: number; marge: number; tva: number }
+  co2Bouteilles?: { enPlace: number; vendues: number; prixTTC: number; marge: number; tva: number; achat?: number }
   // Consignes payées au fournisseur, rendues au retour : ni recette ni charge, seulement de la trésorerie
   consignes?: { fut: number; bouteille: number; facturees: boolean }
+  // Remise en don (Joseph, 16/12/2026, « juste une méthode de calcul ») : le fût est facturé au plein prix, puis la remise
+  // (HT par fût) est reversée en don à l'association, au montant TTC pour qu'elle ne perde rien ; reçu Cerfa, 60 % en
+  // réduction d'impôt, dans la limite du plafond (20 000 € ou 0,5 % du CA HT du magasin, le plus élevé, art. 238 bis CGI)
+  remiseEnDon?: { parFut: number; tva: number; plafond: number }
 }
 export interface EffetExterieur {
   caParFut: number; redevanceParFut: number; netParFut: number; ca: number
@@ -80,6 +85,9 @@ export interface EffetExterieur {
   geste: { margeSans: number; margeAvec: number; tauxSans: number | null; tauxAvec: number | null; coutGain: number }
   // Consignes : fûts d'une livraison, avancées sur l'année (fûts et bouteilles), rendues au retour, bloquées au plus fort
   consignes: { futsParLivraison: number; futs: number; bouteilles: number; sorties: number; rentrees: number; bloque: number; avanceClient: number }
+  // Remise en don : don par fût (TTC) et sur l'année, réduction d'impôt (perçue l'année suivante), coût réel ; même remise
+  // en remise commerciale pour comparer (CA HT en moins, redevance et publicité économisées), économie du don
+  remiseEnDon: { parFut: number; valeur: number; reduction: number; cout: number; coutParFut: number; horsPlafond: number; coutRemise: number; economie: number }
 }
 // Marge d'un fût (Joseph, 14/11/2026) : prix de vente HT − prix d'achat HT, en euros et en part du prix de vente.
 // Avant redevance, publicité, CO2 et gobelets, que le net par fût retire ensuite.
@@ -92,7 +100,10 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
   const rp = p.tauxRedevance + p.tauxPublicite
   const caParFut = Math.max(0, pos(x.prixVente) - pos(x.remise))
   const redevanceParFut = caParFut * rp
-  const netParFut = caParFut - redevanceParFut - pos(x.prixAchat) - pos(x.co2) - pos(x.gobelets) - pos(x.sponsoring?.parFut)
+  // Remise en don : coût par fût après réduction d'impôt ; ce qui dépasse le plafond perd sa réduction (coût fixe en plus)
+  const rd = x.remiseEnDon, remiseDonHT = Math.min(pos(rd?.parFut), Math.max(0, pos(x.prixVente) - pos(x.remise)))
+  const donParFut = remiseDonHT * (1 + pos(rd?.tva)), donCoutParFut = donParFut * (1 - TAUX_MECENAT)
+  const netParFut = caParFut - redevanceParFut - pos(x.prixAchat) - pos(x.co2) - pos(x.gobelets) - pos(x.sponsoring?.parFut) - donCoutParFut
   const nbTireuses = x.tireuses === undefined ? 1 : pos(x.tireuses)
   const vie = pos(x.dureeTireuse), contrat = pos(x.dureeContrat), neuve = x.tireuse === 'neuve'
   const anneesTireuse = contrat > 0 && (vie <= 0 || contrat < vie) ? contrat : vie
@@ -101,7 +112,9 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
   const resteNonAmorti = neuve && vie > 0 && anneesTireuse < vie ? nbTireuses * pos(x.prixTireuse) * (vie - anneesTireuse) / vie : 0
   const b = x.co2Bouteilles
   const caCo2 = b ? pos(b.vendues) * pos(b.prixTTC) / (1 + pos(b.tva)) : 0
-  const co2 = { ca: caCo2, achat: caCo2 * (1 - part(b?.marge)), marge: caCo2 * part(b?.marge) }
+  // Prix d'achat HT d'une bouteille saisi (Joseph, 16/12/2026) : il remplace la marge
+  const achatCo2 = b?.achat !== undefined ? pos(b.vendues) * pos(b.achat) : caCo2 * (1 - part(b?.marge))
+  const co2 = { ca: caCo2, achat: achatCo2, marge: caCo2 - achatCo2 }
   const futsOfferts = pos(x.futsOfferts), coutOfferts = futsOfferts * (pos(x.prixAchat) + pos(x.co2) + pos(x.gobelets))
   const kmLivraison = pos(x.km) * pos(x.prixKm), tempsLivraison = pos(x.heures) * pos(x.coutHoraire)
   const coutLivraison = kmLivraison + tempsLivraison
@@ -109,6 +122,15 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
   const valeur = x.don.type === 'argent' ? pos(x.don.montant) : x.don.type === 'nature' ? pos(x.don.futs) * pos(x.prixAchat) : 0
   const reduction = donMecenat && x.don.cerfa ? valeur * TAUX_MECENAT : 0
   const don = { valeur, reduction, cout: valeur - reduction }
+  const futsVendus = pos(x.futs), valeurDon = futsVendus * donParFut
+  const dejaDonne = reduction > 0 ? valeur : 0
+  const horsPlafond = rd && pos(rd.plafond) > 0 ? Math.min(valeurDon, Math.max(0, dejaDonne + valeurDon - pos(rd.plafond))) : 0
+  const reductionDon = (valeurDon - horsPlafond) * TAUX_MECENAT
+  const coutRemise = futsVendus * remiseDonHT * (1 - rp)
+  const remiseEnDon = {
+    parFut: donParFut, valeur: valeurDon, reduction: reductionDon, cout: valeurDon - reductionDon, coutParFut: donCoutParFut,
+    horsPlafond, coutRemise, economie: coutRemise - (valeurDon - reductionDon),
+  }
   const sponsoring = pos(x.sponsoring?.montant), materiel = pos(x.materiel), astreinte = pos(x.astreinte) * pos(x.coutHoraire)
   const gobeletsAn = pos(x.gobeletsContrat?.nombre) * pos(x.gobeletsContrat?.prix)
   const livraisonsFacturees = pos(x.livraisons) * pos(x.prixLivraison)
@@ -116,7 +138,7 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
   const recettesBrutes = livraisonsFacturees + pos(x.locations?.nombre) * pos(x.locations?.prix)
   const recettes = recettesBrutes + co2.ca
   const recettesNettes = recettes * (1 - rp) - co2.achat
-  const coutFixe = tireuseAn + livraisonsAn + don.cout + sponsoring + materiel + astreinte + gobeletsAn + coutOfferts
+  const coutFixe = tireuseAn + livraisonsAn + don.cout + sponsoring + materiel + astreinte + gobeletsAn + coutOfferts + horsPlafond * TAUX_MECENAT
   const futs = pos(x.futs)
   const gain = futs * netParFut + recettesNettes - coutFixe
   const reste = coutFixe - recettesNettes
@@ -124,7 +146,7 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
   const margeSans = futs * (prix - achat), margeAvec = futs * (caParFut - achat) - futsOfferts * achat
   const geste = {
     margeSans, margeAvec, tauxSans: futs * prix > 0 ? margeSans / (futs * prix) : null, tauxAvec: futs * caParFut > 0 ? margeAvec / (futs * caParFut) : null,
-    coutGain: futs * Math.min(pos(x.remise), prix) * (1 - rp) + coutOfferts,
+    coutGain: futs * Math.min(pos(x.remise), prix) * (1 - rp) + coutOfferts + remiseEnDon.cout,
   }
   const c = x.consignes, livres = futs + futsOfferts, bouteilles = pos(b?.enPlace)
   const futsParLivraison = pos(x.livraisons) > 0 ? Math.ceil(livres / pos(x.livraisons) - 1e-9) : livres
@@ -144,13 +166,13 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
     anneesTireuse, tireuseAnDureeVie, resteNonAmorti,
     equilibreDureeVie: equilibre(reste - (tireuseAn - tireuseAnDureeVie), netParFut),
     gainContrat: contrat > 0 ? gain * contrat : null,
-    co2, locationsFacturees: recettesBrutes - livraisonsFacturees, futsOfferts, coutOfferts, geste, consignes,
+    co2, locationsFacturees: recettesBrutes - livraisonsFacturees, futsOfferts, coutOfferts, geste, consignes, remiseEnDon,
   }
 }
-// 239 (Joseph, 16/11/2026, fiche « Rentabilité Extérieur ») : le gain du contrat selon le nombre de fûts vendus, de 20 à
-// 70 comme dans la fiche, plus le nombre prévu et le seuil. Gain = fûts × net par fût + recettes nettes − coûts fixes.
+// 239 (Joseph, 16/11/2026, fiche « Rentabilité Extérieur ») : le gain du contrat selon le nombre de fûts vendus, en
+// paliers réguliers jusqu'au-delà de l'équilibre et du prévu (paliersVolume, 16/12/2026), plus le nombre prévu et le seuil. Gain = fûts × net par fût + recettes nettes − coûts fixes.
 export function gainsSelonFuts(r: EffetExterieur, futsPrevus: number): { futs: number; ca: number; gain: number; prevu: boolean; seuil: boolean }[] {
-  const liste = [...new Set([20, 30, 40, 50, 60, 70, Math.round(pos(futsPrevus)), ...(r.equilibre ? [r.equilibre] : [])])].filter((f) => f > 0).sort((a, b) => a - b)
+  const liste = paliersVolume(futsPrevus, r.equilibre)
   return liste.map((f) => ({
     futs: f, ca: f * r.caParFut + r.recettes, gain: f * r.netParFut + r.recettesNettes - r.coutFixe,
     prevu: f === Math.round(pos(futsPrevus)), seuil: f === r.equilibre,
@@ -835,6 +857,6 @@ export function prixFutMarche(x: MarcheGros, p: Redevances): EffetMarcheGros {
 export function masseSelonFuts(r: EffetMarcheGros, futsPrevus: number): { futs: number; ca: number; masse: number; prevu: boolean; seuil: boolean }[] {
   if (r.prixHT === null || r.netParFut === null) return []
   const n = Math.round(pos(futsPrevus))
-  const liste = [...new Set([Math.round(n * 0.5), Math.round(n * 0.75), n, Math.round(n * 1.2), ...(r.equilibre ? [r.equilibre] : [])])].filter((f) => f > 0).sort((a, b) => a - b)
+  const liste = paliersVolume(n, r.equilibre)
   return liste.map((f) => ({ futs: f, ca: f * r.prixHT!, masse: f * r.netParFut! - r.coutsFixes, prevu: f === n, seuil: f === r.equilibre }))
 }

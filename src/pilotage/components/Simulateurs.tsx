@@ -375,8 +375,11 @@ type Etats = {
     don: 'aucun' | 'argent' | 'nature'; montantDon: number; futsDon: number; cerfa: boolean
     sponsoring: boolean; sponsoMontant: number; sponsoParFut: number; materiel: number; astreinte: number; locations: number; prixLocation: number // 154, 162
     // Gaz, consignes et gratuité (Joseph, 19/11/2026) : bouteilles en place null = tireuses + 1, vendues null = en place
-    geste: 'aucun' | 'remise' | 'gratuite'; futsOfferts: number; nbTireuses: number
+    // Remise en don (Joseph, 16/12/2026) : plein prix facturé, la remise reversée en don à l'association (reçu Cerfa)
+    geste: 'aucun' | 'remise' | 'gratuite' | 'don'; futsOfferts: number; nbTireuses: number
     bouteilles: number | null; bouteillesVendues: number | null; prixBouteille: number; margeBouteille: number
+    // Prix saisis en TTC (par défaut) ou en HT, calculs en HT ; achat HT d'une bouteille de CO2 (null : repère du siège)
+    saisie: 'ttc' | 'ht'; achatBouteille: number | null
     consigneFut: number; consigneBouteille: number; consignesClient: boolean
   }
   tireuses: {
@@ -413,6 +416,7 @@ type Etats = {
     dureeContrat: number; reversement: number; nbTireuses: number; prixTireuse: number; dureeTireuse: number
     livraisons: number; km: number; prixKm: number; heuresLivraison: number; heuresSurPlace: number; coutHoraire: number; modeHeure: ModeHeure; partSmic: number
     consigneFut: number; consigneBouteille: number; bouteilles: number | null; consignesClient: boolean
+    saisie: 'ttc' | 'ht' // prix saisis et montrés en TTC (par défaut) ou en HT, calculs en HT (Joseph, 16/12/2026)
   }
   mix: { mode: 'familles' | 'univers'; univers: 'cave' | 'bar'; gamme: Record<'cave' | 'bar', LigneGamme[]>; caCave: number | null; caBar: number | null; margeCave: number | null; margeBar: number | null; part: number; sens: 'vers_bar' | 'vers_cave'; heures: 'grille' | 'saisie'; heuresSemaine: number; coutHoraire: number; modeHeure: ModeHeure; partSmic: number }
   investissement: { modele: ModeleInvestir; objectifExterieur: number; camion: boolean; libelle: string; cout: number; duree: number; mois: number; ca: number; metres: number; marge: number; demarque: number; charges: number; financement: 'tresorerie' | 'pret'; tauxPret: number; dureePret: number; univers: Univers; fermeture: number; caJour: number | null; margeMagasin: number | null }
@@ -540,7 +544,7 @@ function etatsInitiaux(b: Budget | null, h: Hypotheses | null, p: ParametresRese
       livraisons: 10, km: 30, prixKm: s.exterieur.prixKm, heures: 1.5, coutHoraire: s.coutHoraire, ...HEURE, don: 'aucun', montantDon: 500, futsDon: 5, cerfa: true,
       sponsoring: false, sponsoMontant: 0, sponsoParFut: 0, materiel: 0, astreinte: 0, locations: 0, prixLocation: 0,
       geste: 'aucun', futsOfferts: 0, nbTireuses: 1, bouteilles: null, bouteillesVendues: null,
-      prixBouteille: s.exterieur.bouteilleTTC, margeBouteille: s.exterieur.margeBouteille,
+      prixBouteille: s.exterieur.bouteilleTTC, margeBouteille: s.exterieur.margeBouteille, saisie: 'ttc', achatBouteille: null,
       consigneFut: s.exterieur.consigneFut, consigneBouteille: s.exterieur.consigneBouteille, consignesClient: false,
     },
     tireuses: {
@@ -607,7 +611,7 @@ function etatsInitiaux(b: Budget | null, h: Hypotheses | null, p: ParametresRese
       billet: 'don', montantBillet: 1_000, cerfa: true, mode: 'taux', taux: 0.15, parFut: 20, total: 1_000,
       dureeContrat: 3, reversement: 5, nbTireuses: 2, prixTireuse: 750, dureeTireuse: s.exterieur.dureeTireuse || 5,
       livraisons: 6, km: 40, prixKm: s.exterieur.prixKm || 0.6, heuresLivraison: 1.5, heuresSurPlace: 16, coutHoraire: s.coutHoraire, ...HEURE,
-      consigneFut: s.exterieur.consigneFut, consigneBouteille: s.exterieur.consigneBouteille, bouteilles: null, consignesClient: false,
+      consigneFut: s.exterieur.consigneFut, consigneBouteille: s.exterieur.consigneBouteille, bouteilles: null, consignesClient: false, saisie: 'ttc',
     },
     // 292 : 5 % du CA de la cave passe au bar
     mix: { mode: 'familles', univers: 'cave', gamme: { cave: gammeInitiale(b, 'cave'), bar: gammeInitiale(b, 'bar') }, caCave: null, caBar: null, margeCave: null, margeBar: null, part: 0.05, sens: 'vers_bar', heures: s.productivite.length ? 'grille' : 'saisie', heuresSemaine: 2, coutHoraire: s.coutHoraire, ...HEURE },
@@ -1455,11 +1459,19 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const geste = e.geste !== 'aucun' ? e.geste : e.remise > 0 ? 'remise' : e.futsOfferts > 0 ? 'gratuite' : 'aucun'
     const bouteilles = e.bouteilles ?? e.nbTireuses + 1
     const bouteillesVendues = e.bouteillesVendues ?? bouteilles
+    // Prix en TTC ou en HT (Joseph, 16/12/2026 : « le prix TTC, c'est plus simple ») : rangés en HT, montrés dans la saisie choisie
+    const tvaFut = s.tva.normale, ttc = e.saisie !== 'ht', suffixe = ttc ? 'TTC' : 'HT'
+    const versSaisie = (ht: number) => (ttc ? Math.round(ht * (1 + tvaFut) * 100) / 100 : ht)
+    const versHT = (v: number) => (ttc ? v / (1 + tvaFut) : v)
+    const achatBouteille = e.achatBouteille ?? Math.round(e.prixBouteille / (1 + s.tva.normale) * (1 - e.margeBouteille) * 100) / 100
+    // Plafond du mécénat (article 238 bis du CGI) : 20 000 € ou 0,5 % du CA HT du magasin, le plus élevé
+    const plafondMecenat = Math.max(20_000, (b?.ca ?? 0) * 0.005)
     // Le CO2 est vendu au client à la bouteille : plus de coût de CO2 par fût dans le contrat (il reste au Parc de tireuses)
     const r = simulerExterieur({
       futs: e.futs, prixVente: e.prixVente, remise: geste === 'remise' ? e.remise : 0, prixAchat: e.prixAchat, co2: 0, gobelets: 0, gobeletsContrat: { nombre: e.nbGobelets, prix: e.prixGobelet },
       tireuses: e.nbTireuses, futsOfferts: geste === 'gratuite' ? e.futsOfferts : 0,
-      co2Bouteilles: { enPlace: bouteilles, vendues: bouteillesVendues, prixTTC: e.prixBouteille, marge: e.margeBouteille, tva: s.tva.normale },
+      remiseEnDon: geste === 'don' ? { parFut: e.remise, tva: tvaFut, plafond: plafondMecenat } : undefined,
+      co2Bouteilles: { enPlace: bouteilles, vendues: bouteillesVendues, prixTTC: e.prixBouteille, marge: e.margeBouteille, tva: s.tva.normale, achat: achatBouteille },
       consignes: { fut: e.consigneFut, bouteille: e.consigneBouteille, facturees: e.consignesClient },
       tireuse: e.tireuse, prixTireuse: e.prixTireuse, dureeTireuse: e.duree, entretien: e.entretien,
       livraisons: e.livraisons, km: e.km, prixKm: e.prixKm, heures: e.heures, coutHoraire: heure(e),
@@ -1470,8 +1482,12 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const ans = (v: number) => `${unChiffre(v)} an${v >= 2 ? 's' : ''}`
     const contratCourt = r.resteNonAmorti > 0
     const remise = geste === 'remise' ? Math.min(e.remise, e.prixVente) : 0
+    const remiseSaisie = geste === 'remise' || geste === 'don' ? Math.min(e.remise, e.prixVente) : 0
     const margeExt = margeFut(Math.max(0, e.prixVente - remise), e.prixAchat)
-    const choisirGeste = (g: Etats['exterieur']['geste']) => maj('exterieur', { geste: g, ...(g !== 'remise' ? { remise: 0 } : {}), ...(g !== 'gratuite' ? { futsOfferts: 0 } : {}) })
+    const margePlein = margeFut(e.prixVente, e.prixAchat)
+    const avecRemise = (g: Etats['exterieur']['geste']) => g === 'remise' || g === 'don'
+    const choisirGeste = (g: Etats['exterieur']['geste']) => maj('exterieur', { geste: g, ...(!avecRemise(g) ? { remise: 0 } : {}), ...(g !== 'gratuite' ? { futsOfferts: 0 } : {}) })
+    const donR = r.remiseEnDon
     const auto = (v: number | null) => v === null && 'automatique'
     const m = (k: keyof Etats['exterieur']) => (v: number) => maj('exterieur', { [k]: v })
     // Facturé à un organisateur (B2B) : tout en HT (Joseph, 14/11/2026). Le TTC ne sert qu'à la vente au client final.
@@ -1487,11 +1503,13 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
         </Bloc>
         <Bloc titre="1. Recettes" total={{ libelle: 'CA HT de l’année', valeur: montant(r.ca) }}>
           <Saisies>
-            <Montant libelle="Prix de vente du fût HT" valeur={e.prixVente} onChange={m('prixVente')} unite="€/fût" />
+            <Choix libelle="Prix saisis en" valeur={ttc ? 'ttc' : 'ht'} onChange={(v) => maj('exterieur', { saisie: v })} options={[['ttc', 'TTC'], ['ht', 'HT']]} />
+            <Montant libelle={`Prix de vente du fût ${suffixe}`} valeur={versSaisie(e.prixVente)} onChange={(v) => maj('exterieur', { prixVente: versHT(v) })} unite="€/fût" />
             <Montant libelle="Locations de tireuse facturées" valeur={e.locations} onChange={(v) => maj('exterieur', { locations: Math.round(v) })} unite="" />
             {e.locations > 0 && <Montant libelle="Prix d’une location HT" valeur={e.prixLocation} onChange={m('prixLocation')} />}
           </Saisies>
           <Typography color="text.secondary">
+            {ttc && e.prixVente > 0 && <>Fût à {centimes(versSaisie(e.prixVente))} TTC, soit {centimes(e.prixVente)} HT : marge de {centimes(margePlein.valeur)} par fût{margePlein.taux !== null ? ` (${taux(margePlein.taux)} du prix HT)` : ''} sur un achat de {centimes(e.prixAchat)} HT. </>}
             {entier(e.futs)} fûts à {centimes(r.caParFut)}{remise > 0 && e.prixVente > 0 ? ` (remise de ${centimes(remise)} par fût, soit ${taux(Math.min(1, remise / e.prixVente))})` : ''} : {montant(e.futs * r.caParFut)}{r.co2.ca > 0 ? `, CO2 : ${montant(r.co2.ca)}` : ''}{r.locationsFacturees > 0 ? `, locations : ${montant(r.locationsFacturees)}` : ''}.
           </Typography>
         </Bloc>
@@ -1504,15 +1522,20 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
         {/* Mis en avant (Joseph, 19/11/2026) : la remise ou les fûts offerts, et ce qu'ils coûtent en marge */}
         <Bloc titre="3. Remise ou fûts offerts" total={{ libelle: 'Coût du geste', ...moins(r.geste.coutGain) }}>
           <Saisies>
-            <Choix libelle="Geste commercial" valeur={geste} onChange={choisirGeste} options={[['aucun', 'Aucun'], ['remise', 'Remise'], ['gratuite', 'Fûts offerts']]} />
-            {geste === 'remise' && <>
-              <Taux libelle="Remise" valeur={e.prixVente > 0 ? remise / e.prixVente : 0} onChange={(v) => maj('exterieur', { geste: 'remise', remise: Math.round(Math.min(1, v) * e.prixVente * 100) / 100 })} />
+            <Choix libelle="Geste commercial" valeur={geste} onChange={choisirGeste} options={[['aucun', 'Aucun'], ['remise', 'Remise'], ['don', 'Remise en don'], ['gratuite', 'Fûts offerts']]} />
+            {avecRemise(geste) && <>
+              <Taux libelle="Remise" valeur={e.prixVente > 0 ? remiseSaisie / e.prixVente : 0} onChange={(v) => maj('exterieur', { geste, remise: Math.round(Math.min(1, v) * e.prixVente * 100) / 100 })} />
+              {/* Remise par fût en TTC ou en HT (Joseph, 16/12/2026), selon la saisie des prix */}
+              <Montant libelle={`Remise par fût ${suffixe}`} valeur={versSaisie(remiseSaisie)} onChange={(v) => maj('exterieur', { geste, remise: Math.min(e.prixVente, Math.max(0, versHT(v))) })} unite="€/fût" />
               {/* Prix remisé saisi en direct (Joseph, 17/11/2026 : 68 € saisis comme prix remisé lus comme 68 € de remise) */}
-              <Montant libelle="Prix facturé après remise HT" valeur={Math.max(0, e.prixVente - remise)} onChange={(v) => maj('exterieur', { geste: 'remise', remise: Math.max(0, e.prixVente - v) })} unite="€/fût" />
+              {geste === 'remise' && <Montant libelle={`Prix facturé après remise ${suffixe}`} valeur={versSaisie(Math.max(0, e.prixVente - remise))} onChange={(v) => maj('exterieur', { geste: 'remise', remise: Math.max(0, e.prixVente - versHT(v)) })} unite="€/fût" />}
             </>}
             {geste === 'gratuite' && <Montant libelle="Fûts offerts par an" valeur={e.futsOfferts} onChange={(v) => maj('exterieur', { geste: 'gratuite', futsOfferts: Math.round(v) })} unite="" />}
           </Saisies>
-          {geste !== 'aucun' && <Typography color="text.secondary">
+          {geste === 'don' && <Typography color="text.secondary">
+            Fût facturé au plein prix, puis {centimes(donR.parFut)} par fût reversés en don à l’association (reçu Cerfa) : {montant(donR.valeur)} sur l’année, {montant(donR.reduction)} de réduction d’impôt l’année suivante{donR.horsPlafond > 0 ? ` (${montant(donR.horsPlafond)} au-delà du plafond de ${montant(plafondMecenat)}, sans réduction)` : ''}, soit {montant(donR.cout)} de coût réel. En remise commerciale, la même remise coûterait {montant(donR.coutRemise)} : {donR.economie >= 0 ? `${montant(donR.economie)} d’économie avec le don` : `${montant(-donR.economie)} de plus avec le don`}.
+          </Typography>}
+          {geste !== 'aucun' && geste !== 'don' && <Typography color="text.secondary">
             Marge des fûts : {montant(r.geste.margeAvec)}{r.geste.tauxAvec !== null ? ` (${taux(r.geste.tauxAvec)})` : ''} au lieu de {montant(r.geste.margeSans)}{r.geste.tauxSans !== null ? ` (${taux(r.geste.tauxSans)})` : ''} sans geste{geste === 'gratuite' && r.futsOfferts > 0 ? `, ${entier(r.futsOfferts)} fûts offerts à ${centimes(e.prixAchat)} d’achat` : ''}. Le gain de l’année baisse de {montant(r.geste.coutGain)}{geste === 'remise' ? ', redevance et publicité en moins comprises' : ''}.
           </Typography>}
         </Bloc>
@@ -1529,9 +1552,10 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             <Montant libelle="Bouteilles de CO2 en place" valeur={bouteilles} onChange={(v) => maj('exterieur', { bouteilles: Math.max(0, Math.round(v)) })} unite="" source={auto(e.bouteilles) && 'tireuses + 1'} />
             <Montant libelle="Bouteilles de CO2 vendues par an" valeur={bouteillesVendues} onChange={(v) => maj('exterieur', { bouteillesVendues: Math.max(0, Math.round(v)) })} unite="" />
             <Montant libelle="Prix d’une bouteille de CO2 TTC" valeur={e.prixBouteille} onChange={m('prixBouteille')} source={e.prixBouteille > 0 && e.prixBouteille === initiaux.exterieur.prixBouteille && 'siège'} />
-            <Taux libelle="Marge sur une bouteille" valeur={e.margeBouteille} onChange={(v) => maj('exterieur', { margeBouteille: Math.min(1, v) })} source={e.margeBouteille === initiaux.exterieur.margeBouteille && 'siège'} />
+            {/* Prix d'achat saisi plutôt que la marge (Joseph, 16/12/2026) ; à défaut, repère du siège (prix et marge) */}
+            <Montant libelle="Prix d’achat d’une bouteille de CO2 HT" valeur={achatBouteille} onChange={(v) => maj('exterieur', { achatBouteille: Math.max(0, v) })} source={e.achatBouteille === null && 'siège'} />
           </Saisies>
-          {r.co2.ca > 0 && <Typography color="text.secondary">{entier(bouteillesVendues)} bouteille{bouteillesVendues >= 2 ? 's' : ''} de CO2 à {centimes(e.prixBouteille)} TTC, soit {centimes(e.prixBouteille / (1 + s.tva.normale))} HT : {montant(r.co2.ca)} de CA HT, {montant(r.co2.achat)} d’achat, {montant(r.co2.marge)} de marge (marge prise sur le prix HT).</Typography>}
+          {r.co2.ca > 0 && <Typography color="text.secondary">{entier(bouteillesVendues)} bouteille{bouteillesVendues >= 2 ? 's' : ''} de CO2 à {centimes(e.prixBouteille)} TTC, soit {centimes(e.prixBouteille / (1 + s.tva.normale))} HT : {montant(r.co2.ca)} de CA HT, {montant(r.co2.achat)} d’achat, {montant(r.co2.marge)} de marge{r.co2.ca > 0 ? ` (${taux(r.co2.marge / r.co2.ca)} du prix HT)` : ''}.</Typography>}
         </Bloc>
         <Bloc titre="5. Livraisons" total={{ libelle: 'Par an', ...moins(r.livraisonsAn) }}>
           <Saisies>
@@ -1595,7 +1619,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
       { cle: 'tireuse', libelle: 'Tireuse', montant: r.tireuseAn },
       { cle: 'livraisons', libelle: 'Livraisons', montant: r.livraisonsAn },
       { cle: 'materiel', libelle: 'Matériel, gobelets et astreinte', montant: r.materiel + r.gobeletsAn + r.astreinte },
-      { cle: 'don', libelle: 'Don ou sponsoring', montant: donSponso },
+      { cle: 'don', libelle: 'Don ou sponsoring', montant: donSponso + donR.cout },
     ])
     phrase = r.netParFut <= 0
       ? `${nomParDefaut} : chaque fût fait perdre ${centimes(-r.netParFut)}, le prix ne couvre pas l’achat et la redevance.`
@@ -1612,12 +1636,13 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
           { libelle: 'Livraisons', valeur: -r.livraisonsAn },
           { libelle: 'Matériel, gobelets et astreinte', valeur: -(r.materiel + r.gobeletsAn + r.astreinte) },
           { libelle: 'Don ou sponsoring', valeur: -donSponso, detail: r.don.reduction ? 'réduction d’impôt déduite' : undefined },
+          { libelle: 'Remise en don', valeur: -donR.cout, detail: 'réduction d’impôt déduite' },
         ]} total={{ libelle: r.gain >= 0 ? 'Gain de l’année' : 'Perte de l’année', valeur: r.gain }}
           pointMort={r.equilibre === 0 ? 'dès le premier fût' : r.equilibre !== null ? `${entier(r.equilibre)} fût${r.equilibre >= 2 ? 's' : ''} par an, ${entier(e.futs)} prévus` : 'jamais, chaque fût fait perdre'} />
       <Resultats>
         <Indicateur libelle="Marge par fût" valeur={centimes(margeExt.valeur)} detail={margeExt.taux !== null ? `HT, ${taux(margeExt.taux)} du prix de vente HT après remise` : 'pas de prix de vente'} />
         <Indicateur libelle="Net par fût" valeur={centimes(r.netParFut)} detail={`HT, après achat et ${centimes(r.redevanceParFut)} de redevance et publicité`} />
-        {geste !== 'aucun' && <Indicateur libelle="Coût du geste" valeur={moins(r.geste.coutGain).valeur} negatif={r.geste.coutGain > 0} detail={`marge des fûts ${r.geste.tauxAvec !== null ? taux(r.geste.tauxAvec) : '–'} au lieu de ${r.geste.tauxSans !== null ? taux(r.geste.tauxSans) : '–'}`} />}
+        {geste !== 'aucun' && <Indicateur libelle="Coût du geste" valeur={moins(r.geste.coutGain).valeur} negatif={r.geste.coutGain > 0} detail={geste === 'don' ? `don de ${montant(donR.valeur)} moins ${montant(donR.reduction)} de réduction d’impôt ; ${montant(donR.coutRemise)} en remise commerciale` : `marge des fûts ${r.geste.tauxAvec !== null ? taux(r.geste.tauxAvec) : '–'} au lieu de ${r.geste.tauxSans !== null ? taux(r.geste.tauxSans) : '–'}`} />}
         <Indicateur libelle="Coûts fixes de l’année" valeur={moins(r.coutFixe).valeur} negatif={r.coutFixe > 0} detail={`tireuse ${montant(r.tireuseAn)}, livraisons ${montant(r.livraisonsAn)}${r.don.valeur ? `, don ${montant(r.don.cout)}` : ''}${r.sponsoring ? `, sponsoring ${montant(r.sponsoring)}` : ''}${r.materiel ? `, matériel ${montant(r.materiel)}` : ''}${r.gobeletsAn ? `, gobelets ${montant(r.gobeletsAn)}` : ''}${r.astreinte ? `, astreinte ${montant(r.astreinte)}` : ''}${r.coutOfferts ? `, fûts offerts ${montant(r.coutOfferts)}` : ''}`} />
         {r.co2.marge > 0 && <Indicateur libelle="Marge sur le CO2" valeur={montant(r.co2.marge)} detail={`${entier(bouteillesVendues)} bouteilles vendues, ${montant(r.co2.ca)} de CA HT`} />}
         {r.locationsFacturees > 0 && <Indicateur libelle="Locations facturées" valeur={montant(r.locationsFacturees)} detail={`HT, ${montant(r.locationsFacturees * (1 - p.tauxRedevance - p.tauxPublicite))} après redevance et publicité`} />}
@@ -1669,6 +1694,9 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const ans = (v: number) => `${unChiffre(v)} an${v >= 2 ? 's' : ''}`
     const siege = (v: number, k: 'prixKm' | 'consigneFut' | 'consigneBouteille' | 'dureeTireuse') => v > 0 && v === initiaux.prix_fut[k] && 'siège'
     const livraisonsEquipe = r.kilometres + r.personnel
+    const ttcF = e.saisie !== 'ht', sufF = ttcF ? 'TTC' : 'HT', tvaF = s.tva.normale
+    const enSaisie = (ht: number) => (ttcF ? Math.round(ht * (1 + tvaF) * 100) / 100 : ht)
+    const enHT = (v: number) => (ttcF ? v / (1 + tvaF) : v)
     saisies = (
       <Stack spacing={2}>
         <Bloc titre="1. Le contrat" total={{ libelle: 'Fûts et reversement par an', ...moins(r.achats + r.reversement) }}>
@@ -1677,7 +1705,8 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             <Montant libelle="Durée du contrat" valeur={e.dureeContrat} onChange={(v) => maj('prix_fut', { dureeContrat: Math.max(0, Math.round(v)) })} unite="ans" />
             <Montant libelle="Fûts prévus par an" valeur={e.futs} onChange={(v) => maj('prix_fut', { futs: Math.max(0, Math.round(v)) })} unite="" pas={5} />
             <Montant libelle="Prix d’achat du fût HT" valeur={e.prixAchat} onChange={m('prixAchat')} unite="€/fût" />
-            <Montant libelle="Reversement au client HT" valeur={e.reversement} onChange={m('reversement')} unite="€/fût" />
+            <Choix libelle="Prix saisis en" valeur={ttcF ? 'ttc' : 'ht'} onChange={(v) => maj('prix_fut', { saisie: v })} options={[['ttc', 'TTC'], ['ht', 'HT']]} />
+            <Montant libelle={`Reversement au client ${sufF}`} valeur={enSaisie(e.reversement)} onChange={(v) => maj('prix_fut', { reversement: enHT(v) })} unite="€/fût" />
           </Saisies>
         </Bloc>
         <Bloc titre="2. Tireuses achetées pour le marché" total={{ libelle: 'Par an', ...moins(r.tireusesAn) }}>
@@ -1731,7 +1760,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
           <Saisies>
             <Choix libelle="Marge souhaitée" valeur={e.mode} onChange={(v) => maj('prix_fut', { mode: v })} options={[['taux', 'En % du CA'], ['parFut', 'En € par fût'], ['total', 'En € au total']]} />
             {e.mode === 'taux' && <Taux libelle="Part du CA HT qui reste" valeur={e.taux} onChange={(v) => maj('prix_fut', { taux: Math.min(1, v) })} />}
-            {e.mode === 'parFut' && <Montant libelle="Marge par fût HT" valeur={e.parFut} onChange={m('parFut')} unite="€/fût" />}
+            {e.mode === 'parFut' && <Montant libelle={`Marge par fût ${sufF}`} valeur={enSaisie(e.parFut)} onChange={(v) => maj('prix_fut', { parFut: enHT(v) })} unite="€/fût" />}
             {e.mode === 'total' && <Montant libelle="Masse de marge visée par an HT" valeur={e.total} onChange={m('total')} />}
           </Saisies>
         </Bloc>
@@ -1768,7 +1797,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
       resultats = (
         <Stack spacing={2}>
           <Resultats>
-            <Indicateur libelle="Prix du fût HT" valeur={centimes(r.prixHT)} detail={`${centimes(r.prixTTC!)} TTC ; marge sur achat ${centimes(r.margeFut!)}${r.tauxMargeFut !== null ? `, ${taux(r.tauxMargeFut)}` : ''}`} />
+            <Indicateur libelle={`Prix du fût ${sufF}`} valeur={centimes(ttcF ? r.prixTTC! : r.prixHT)} detail={`${ttcF ? `${centimes(r.prixHT)} HT` : `${centimes(r.prixTTC!)} TTC`} ; marge sur achat ${centimes(r.margeFut!)}${r.tauxMargeFut !== null ? `, ${taux(r.tauxMargeFut)}` : ''}`} />
             <Indicateur libelle="Masse de marge par an" valeur={montant(r.masseMarge)} detail={`sur ${montant(r.ca)} de CA HT, une fois tout payé`} />
             {r.masseContrat !== null && <Indicateur libelle="Masse de marge sur le contrat" valeur={montant(r.masseContrat)} detail={`${ans(e.dureeContrat)} au volume prévu`} />}
             <Indicateur libelle="Prix plancher" valeur={centimes(r.prixPlancher!)} detail="HT par fût, sans aucune marge" />
@@ -1824,7 +1853,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     // Prix de vente TTC (PVC) et prix d'achat HT du fût (Joseph, 14/11/2026) : repris du Contrat extérieur (prix après remise), modifiables ;
     // le net par fût en découle (moins redevance et publicité et CO2 du contrat).
     const tvaFut = s.tva.normale
-    const prixVenteTTC = e.prixVente ?? Math.round(Math.max(0, x.prixVente - x.remise) * (1 + tvaFut) * 100) / 100
+    const prixVenteTTC = e.prixVente ?? Math.round(Math.max(0, x.prixVente - (x.geste === 'don' ? 0 : x.remise)) * (1 + tvaFut) * 100) / 100
     const prixVente = prixVenteTTC / (1 + tvaFut)
     const prixAchat = e.prixAchat ?? x.prixAchat
     const fut = simulerExterieur({ futs: x.futs, prixVente, remise: 0, prixAchat, co2: x.co2, gobelets: 0, tireuse: 'parc', prixTireuse: 0, dureeTireuse: 1, entretien: 0, livraisons: 0, km: 0, prixKm: 0, heures: 0, coutHoraire: 0, don: { type: 'aucun', montant: 0, futs: 0, cerfa: false } }, p, false)

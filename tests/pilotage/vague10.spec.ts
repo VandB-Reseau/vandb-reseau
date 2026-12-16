@@ -200,8 +200,8 @@ test('165, 163 et 164 : offre 5 + 1, remises face aux repères, primes par palie
   await expect(page.getByLabel('Bouteilles payées')).toHaveCount(0)
   await expect(page.getByLabel('Panier moyen cave HT')).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Remise', exact: true })).toHaveCount(0)
-  // Seuil arrondi (17) + 5, 10, 20, 30, 50
-  await expect(page.getByRole('table', { name: 'Offre en lot, selon les clients qui montent' }).getByRole('row')).toHaveCount(7)
+  // Seuil arrondi (17) + 10, 20, 30 (saisis), 40 : jusqu'à 1,5 fois le plus grand (16/12/2026)
+  await expect(page.getByRole('table', { name: 'Offre en lot, selon les clients qui montent' }).getByRole('row')).toHaveCount(6)
   // 4 + 2 à 35 % : 20 − 4 × 6,50 = − 6 € par client, il faut plus de 50 %
   await page.getByRole('group', { name: 'Offre' }).getByRole('button', { name: '4 + 2' }).click()
   await expect(statut(page)).toHaveText(/^À 35\s% de marge, un client qui passe de 2 bouteilles au 4 \+ 2 fait perdre 6,00\s€ de marge : il faut plus de 50\s% de marge\.$/)
