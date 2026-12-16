@@ -174,6 +174,16 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 
 ## Marché extérieur et concurrence
 
+- **Prospection par communes** (Joseph, 16/12/2026) : on ne prospecte pas sur le terrain des autres V and B (Bordeaux,
+  par exemple). Les communes du rayon se cochent une à une ; l'app propose d'office celles dont le centre est plus proche
+  de ce magasin que de tout autre V and B, et signale les autres (« plus proche de… »). Le repérage ne cherche que dans
+  les communes cochées. Pas de zone imposée par le Directeur ou le RR : chacun peut corriger.
+- **Clubs sportifs et salles de sport** (Joseph, 16/12/2026) : salles de remise en forme (Basic Fit…), padel, five,
+  tennis, escalade, à part des associations. Partenariats proposés : remise aux adhérents sur présentation de leur carte,
+  affichage croisé, lots pour les tournois, nos fûts et une tireuse au bar du club, soirée de fin de tournoi. Adhérents et
+  tournois par an se saisissent (aucune source publique).
+- **Export de la prospection** (Joseph, 16/12/2026) : PDF en A4 paysage, la matrice qui situe chaque cible, puis le plan
+  d'action et les communes prospectées ; fiche vierge pour noter les cibles à la main en visite.
 - **Chiffres du site, pas du groupe** (Joseph, 08/12/2026) : le CA publié dans l'Annuaire des entreprises couvre toute
   l'entreprise. Il ne vaut pour le site que si l'entreprise n'a qu'un établissement ouvert ; sinon il est affiché
   « toute l'entreprise, N sites » et ne sert ni au tri ni au conseil. L'équipe saisit les salariés et le CA du site ; pour

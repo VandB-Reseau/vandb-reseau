@@ -13,18 +13,22 @@
 
 import type { ActionLibre } from './modele'
 
-export type Categorie = 'entreprise' | 'prescripteur' | 'association' | 'club' | 'chr'
+export type Categorie = 'entreprise' | 'prescripteur' | 'association' | 'sport' | 'club' | 'chr'
 export const CATEGORIES: { cle: Categorie; libelle: string; pluriel: string }[] = [
   { cle: 'entreprise', libelle: 'Entreprise', pluriel: 'Entreprises' },
   { cle: 'prescripteur', libelle: 'Prescripteur', pluriel: 'Prescripteurs' },
   { cle: 'association', libelle: 'Association ou club', pluriel: 'Associations et clubs' },
+  // Joseph (16/12/2026) : salles de sport (Basic Fit…), padel, five : une offre à leurs adhérents, nos fûts à leur bar
+  { cle: 'sport', libelle: 'Club sportif, salle de sport', pluriel: 'Clubs et salles de sport' },
   { cle: 'club', libelle: 'Business club', pluriel: 'Business clubs' },
   { cle: 'chr', libelle: 'Café, hôtel, restaurant', pluriel: 'Cafés, hôtels, restaurants' },
 ]
 export const libelleCategorie = (c: Categorie) => CATEGORIES.find((x) => x.cle === c)?.libelle ?? 'Entreprise'
 // Ce que compte le champ « membres » selon le type de cible : les salariés du site, pas ceux de toute l'entreprise
-export const libelleMembres = (c: Categorie) => (c === 'association' ? 'Licenciés ou adhérents' : c === 'club' ? 'Membres du club' : 'Salariés du site')
-export const uniteMembres = (c: Categorie, n: number) => (c === 'association' ? (n > 1 ? 'licenciés ou adhérents' : 'licencié ou adhérent') : c === 'club' ? (n > 1 ? 'membres' : 'membre') : (n > 1 ? 'salariés sur le site' : 'salarié sur le site'))
+export const libelleMembres = (c: Categorie) => (c === 'association' ? 'Licenciés ou adhérents' : c === 'sport' ? 'Adhérents ou abonnés' : c === 'club' ? 'Membres du club' : 'Salariés du site')
+export const uniteMembres = (c: Categorie, n: number) => (c === 'association' ? (n > 1 ? 'licenciés ou adhérents' : 'licencié ou adhérent') : c === 'sport' ? (n > 1 ? 'adhérents' : 'adhérent') : c === 'club' ? (n > 1 ? 'membres' : 'membre') : (n > 1 ? 'salariés sur le site' : 'salarié sur le site'))
+// Cibles comptées en membres et en événements par an, plutôt qu'en salariés et en chiffre d'affaires
+export const parMembres = (c: Categorie) => c === 'association' || c === 'sport' || c === 'club'
 
 export type Critere = 'potentiel' | 'visibilite' | 'prescription' | 'recurrence' | 'cause'
 export const CRITERES: { cle: Critere; libelle: string; question: string }[] = [
@@ -76,7 +80,9 @@ export interface Cible {
 }
 // centre : autre point de départ du repérage, par exemple pour « prendre » les extérieurs d'un concurrent (Joseph, 17/11/2026)
 export interface Centre { adresse: string; lat: number; lon: number }
-export interface PlanExterieur { rayon: number; objectif: number | null; cibles: Cible[]; centre?: Centre | null }
+// communes : codes INSEE des communes prospectées, choisies à la main (Joseph, 16/12/2026 : ne pas aller sur le terrain des
+// autres V and B) ; absent, l'app propose les communes plus proches de ce magasin que de tout autre V and B
+export interface PlanExterieur { rayon: number; objectif: number | null; cibles: Cible[]; centre?: Centre | null; communes?: string[] }
 
 export const RAYONS = [5, 10, 20]
 export const planVide = (): PlanExterieur => ({ rayon: 10, objectif: null, cibles: [] })
@@ -112,7 +118,8 @@ export function normaliserPlan(v: unknown): PlanExterieur | null {
   const c = o.centre && typeof o.centre === 'object' && !Array.isArray(o.centre) ? o.centre as Record<string, unknown> : null
   const lat = nombre(c?.lat), lon = nombre(c?.lon), adresse = texte(c?.adresse, 200)
   const centre = lat !== null && lon !== null && adresse && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { adresse, lat, lon } : null
-  return { rayon: rayon !== null && RAYONS.includes(rayon) ? rayon : 10, objectif: objectif !== null && objectif >= 0 ? objectif : null, cibles, ...(centre ? { centre } : {}) }
+  const communes = Array.isArray(o.communes) ? [...new Set(o.communes.filter((x): x is string => typeof x === 'string' && /^[0-9AB]{5}$/.test(x)))].slice(0, 600) : null
+  return { rayon: rayon !== null && RAYONS.includes(rayon) ? rayon : 10, objectif: objectif !== null && objectif >= 0 ? objectif : null, cibles, ...(centre ? { centre } : {}), ...(communes ? { communes } : {}) }
 }
 export function normaliserExterieur(v: unknown): Record<string, PlanExterieur> {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {}
@@ -150,6 +157,9 @@ export function actionProposee(c: Cible): { action: string; offre: Offre } {
     case 'entreprise': return { action: q === 'relais' ? 'Proposer une dégustation au comité social et économique' : 'Rendez-vous avec la direction : cadeaux d’affaires et pots', offre: 'remises_b2b' }
     case 'prescripteur': return { action: 'Dégustation et grille tarifaire réservée aux prescripteurs', offre: 'exterieur' }
     case 'association': return { action: 'Proposer la buvette avec tireuses prêtées', offre: 'exterieur' }
+    case 'sport': return estSalle(c.detail)
+      ? { action: 'Offre réservée aux abonnés sur présentation de leur carte, affichage croisé', offre: 'remises_b2b' }
+      : { action: 'Proposer nos fûts et une tireuse au bar du club, soirée de fin de tournoi', offre: 'exterieur' }
     case 'club': return { action: 'Soirée dégustation pour les membres', offre: 'soiree' }
     case 'chr': return { action: 'Proposer fûts et tireuse pour la saison', offre: 'exterieur' }
   }
@@ -193,10 +203,22 @@ export const tranchesDepuis = (min: number) => Object.entries(TRANCHES).filter((
 // Codes d'activité (NAF) cherchés pour chaque type de cible ; les entreprises sont cherchées par effectif seul
 export const NAF: Record<Exclude<Categorie, 'entreprise'>, Record<string, string>> = {
   prescripteur: { '56.21Z': 'Traiteur', '82.30Z': 'Organisation d’événements, salons', '90.01Z': 'Spectacle, DJ, animation', '90.02Z': 'Technique du spectacle, sonorisation', '93.29Z': 'Loisirs, salle de réception', '68.20B': 'Location de salles' },
-  association: { '93.12Z': 'Club de sport', '94.99Z': 'Association (comité des fêtes, amicale…)', '93.11Z': 'Équipement sportif' },
+  association: { '93.12Z': 'Club de sport', '94.99Z': 'Association (comité des fêtes, amicale…)' },
+  // 93.13Z : Basic Fit, Fitness Park, L'Orange Bleue… ; 93.11Z : padel, five, tennis (complexes privés) ; 93.19Z : escalade, golf…
+  sport: { '93.13Z': 'Salle de remise en forme', '93.11Z': 'Complexe sportif (padel, five, tennis)', '93.19Z': 'Autre activité sportive (escalade, golf…)' },
   club: { '94.11Z': 'Organisation patronale ou consulaire', '94.12Z': 'Organisation professionnelle' },
   chr: { '56.10A': 'Restaurant', '56.30Z': 'Bar, débit de boissons', '55.10Z': 'Hôtel', '55.30Z': 'Camping', '55.20Z': 'Gîte, hébergement touristique' },
 }
+// Idées de partenariat avec un club sportif ou une salle de sport (Joseph, 16/12/2026) : proposées à la création d'une action
+const estSalle = (texte: string) => /remise en forme|fitness|basic.?fit|musculation/i.test(texte)
+export function ideesPartenariat(c: Pick<Cible, 'categorie' | 'detail' | 'nom'>): string[] {
+  if (c.categorie !== 'sport') return []
+  const toutes = ['Remise V and B aux adhérents sur présentation de leur carte', 'Affichage croisé : notre offre au club, le club au magasin', 'Lots V and B pour leurs tournois et challenges']
+  return estSalle(`${c.detail} ${c.nom}`)
+    ? [...toutes, 'Dégustation sans alcool ou bières légères à l’accueil de la salle', 'Cadeau de parrainage pour les nouveaux abonnés']
+    : [...toutes, 'Nos fûts et une tireuse au bar du club', 'Soirée de fin de tournoi au club ou au magasin', 'Carte cadeau V and B pour les gagnants']
+}
+
 const libelleNaf = (code: string) => {
   for (const [cat, liste] of Object.entries(NAF)) if (liste[code]) return { categorie: cat as Categorie, libelle: liste[code] }
   return null
@@ -208,7 +230,7 @@ const libelleNaf = (code: string) => {
 // l'effectif repris étaient souvent ceux de tout le groupe ; ils sont maintenant signalés comme tels et ne servent ni au
 // conseil ni au tri. sites : établissements ouverts de l'entreprise. conseil : pourquoi l'app la met en avant.
 export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; caDuSite: boolean; sites: number | null; conseil: string }
-type Etablissement = { siret?: string; adresse?: string; latitude?: string | number | null; longitude?: string | number | null; activite_principale?: string; tranche_effectif_salarie?: string | null; liste_enseignes?: string[] | null; etat_administratif?: string }
+type Etablissement = { siret?: string; commune?: string; adresse?: string; latitude?: string | number | null; longitude?: string | number | null; activite_principale?: string; tranche_effectif_salarie?: string | null; liste_enseignes?: string[] | null; etat_administratif?: string }
 type Resultat = { siren?: string; nombre_etablissements_ouverts?: number | null; nom_complet?: string; nom_raison_sociale?: string; activite_principale?: string; tranche_effectif_salarie?: string | null; matching_etablissements?: Etablissement[]; siege?: Etablissement; finances?: Record<string, { ca?: number | null } | null> | null }
 
 // Dernier chiffre d'affaires publié
@@ -237,6 +259,9 @@ export function conseil(t: Pick<Trouvee, 'categorie' | 'effectif' | 'ca' | 'caDu
       return ''
     case 'association':
       return e >= 1 ? 'Association employeuse : structure active, événements réguliers' : ''
+    case 'sport':
+      if (estSalle(t.activite)) return e >= 3 ? 'Salle de sport : une offre pour ses abonnés' : ''
+      return e >= 1 ? 'Club avec salariés : nos fûts à son bar, soirées de tournoi' : ''
     case 'club':
       return 'Réseau de dirigeants : relais vers leurs entreprises'
     case 'chr':
@@ -258,13 +283,13 @@ const estVandB = (nom: string) => /\bv\s*(and|&|et)\s*b\b/i.test(nom)
 const nombreOuNul = (v: unknown) => (v === null || v === undefined || v === '' ? NaN : Number(v))
 
 // Lecture d'une page de réponse : chaque site de l'entreprise dans le rayon (une usine et une agence sont deux cibles)
-export function lireResultats(j: { results?: Resultat[] }, depuis: { lat: number; lon: number }, rayonM: number, categorie: Categorie): Trouvee[] {
+export function lireResultats(j: { results?: Resultat[] }, depuis: { lat: number; lon: number }, rayonM: number, categorie: Categorie, communes?: Set<string>): Trouvee[] {
   return (j.results ?? []).flatMap((r) => {
     const nomBase = r.nom_complet || r.nom_raison_sociale || ''
     if (!nomBase) return []
     const taille = TRANCHES[r.tranche_effectif_salarie ?? '']?.libelle ?? ''
     return (r.matching_etablissements?.length ? r.matching_etablissements : r.siege ? [r.siege] : [])
-      .filter((e) => e.etat_administratif !== 'F')
+      .filter((e) => e.etat_administratif !== 'F' && (!communes || !e.commune || communes.has(e.commune)))
       .map((e) => ({ e, lat: nombreOuNul(e.latitude), lon: nombreOuNul(e.longitude) }))
       .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon))
       .map((x) => ({ ...x, d: distance(depuis, x) }))
@@ -300,7 +325,7 @@ export function pointsDuCercle(lat: number, lon: number, rayonKm: number): { lat
   for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; pts.push({ lat: lat + dLat * Math.cos(a), lon: lon + dLon * Math.sin(a) }) }
   return pts
 }
-type CommuneGeo = { codesPostaux?: string[]; centre?: { coordinates?: [number, number] } }
+type CommuneGeo = { code?: string; nom?: string; population?: number; codesPostaux?: string[]; centre?: { coordinates?: [number, number] } }
 // Codes postaux des communes dont le centre est dans le rayon (avec 3 km de marge pour les communes étendues)
 export function codesDansLeRayon(communes: CommuneGeo[], lat: number, lon: number, rayonKm: number): string[] {
   const codes = new Set<string>()
@@ -323,34 +348,70 @@ export async function lire<T>(url: string): Promise<T> {
   } finally { clearTimeout(minuterie) }
 }
 
-export async function codesPostauxAutour(lat: number, lon: number, rayonKm: number): Promise<string[]> {
+async function communesDesDepartements(lat: number, lon: number, rayonKm: number): Promise<CommuneGeo[]> {
   const deps = new Set<string>()
   const lus = await Promise.allSettled(pointsDuCercle(lat, lon, rayonKm).map((p) => lire<{ codeDepartement?: string }[]>(`${GEO}/communes?lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}&fields=codeDepartement&format=json`)))
   for (const l of lus) if (l.status === 'fulfilled') for (const c of l.value ?? []) if (c.codeDepartement) deps.add(c.codeDepartement)
   if (!deps.size) throw new Error('geo')
-  const communes = (await Promise.all([...deps].map((d) => lire<CommuneGeo[]>(`${GEO}/departements/${d}/communes?fields=codesPostaux,centre&format=json`)))).flat()
+  return (await Promise.all([...deps].map((d) => lire<CommuneGeo[]>(`${GEO}/departements/${d}/communes?fields=code,nom,population,codesPostaux,centre&format=json`)))).flat()
+}
+
+// Communes du rayon (Joseph, 16/12/2026) : on choisit celles où l'on prospecte. plusProche : l'autre V and B plus proche
+// du centre de la commune que ce magasin, dont c'est plutôt le terrain
+export interface CommuneProche { code: string; nom: string; codesPostaux: string[]; distance: number; population: number | null; plusProche: string | null }
+type Point = { lat: number; lon: number }
+export function communesProches(communes: CommuneGeo[], ici: Point, rayonKm: number, magasin: Point | null, autres: (Point & { nom: string })[]): CommuneProche[] {
+  const vues = new Set<string>()
+  return communes.flatMap((c) => {
+    const [clon, clat] = c.centre?.coordinates ?? []
+    if (typeof clat !== 'number' || typeof clon !== 'number' || !c.code || vues.has(c.code)) return []
+    const d = distance(ici, { lat: clat, lon: clon })
+    if (d > (rayonKm + 3) * 1000) return []
+    vues.add(c.code)
+    const nous = magasin ? distance(magasin, { lat: clat, lon: clon }) : Infinity
+    let plusProche: string | null = null, mieux = nous
+    for (const a of autres) { const x = distance(a, { lat: clat, lon: clon }); if (x < mieux) { mieux = x; plusProche = a.nom } }
+    return [{ code: c.code, nom: c.nom ?? c.code, codesPostaux: c.codesPostaux ?? [], distance: Math.round(d), population: typeof c.population === 'number' ? c.population : null, plusProche }]
+  }).sort((a, b) => a.distance - b.distance)
+}
+export async function communesAutour(ici: Point, rayonKm: number, magasin: Point | null, autres: (Point & { nom: string })[]): Promise<CommuneProche[]> {
+  const l = communesProches(await communesDesDepartements(ici.lat, ici.lon, rayonKm), ici, rayonKm, magasin, autres)
+  if (!l.length) throw new Error('geo')
+  return l
+}
+// Communes prospectées : le choix enregistré, sinon celles qui ne sont pas plus proches d'un autre V and B
+export const communesRetenues = (plan: PlanExterieur, liste: CommuneProche[]): CommuneProche[] => {
+  if (!plan.communes) return liste.filter((c) => !c.plusProche)
+  const choisies = new Set(plan.communes)
+  return liste.filter((c) => choisies.has(c.code))
+}
+
+export async function codesPostauxAutour(lat: number, lon: number, rayonKm: number): Promise<string[]> {
+  const communes = await communesDesDepartements(lat, lon, rayonKm)
   const codes = codesDansLeRayon(communes, lat, lon, rayonKm)
   if (!codes.length) throw new Error('geo')
   return codes
 }
 
 export const PAGES_MAX = 8
-export function requete(categorie: Categorie, codesPostaux: string[], tailleMin: number, page: number): string {
+// Par code de commune (INSEE) : deux communes peuvent partager un code postal, seule la commune choisie est cherchée
+export function requete(categorie: Categorie, communes: string[], tailleMin: number, page: number): string {
   const filtre = categorie === 'entreprise' ? `tranche_effectif_salarie=${tranchesDepuis(tailleMin).join(',')}` : `activite_principale=${Object.keys(NAF[categorie]).join(',')}`
-  return `${API}?code_postal=${codesPostaux.join(',')}&${filtre}&etat_administratif=A&limite_matching_etablissements=20&per_page=25&page=${page}`
+  return `${API}?code_commune=${communes.join(',')}&${filtre}&etat_administratif=A&limite_matching_etablissements=20&per_page=25&page=${page}`
 }
 
-// Recherche d'un type de cible dans les codes postaux du rayon ; jusqu'à 8 pages de 25 entreprises
-export async function chercher(categorie: Categorie, codesPostaux: string[], lat: number, lon: number, rayonKm: number, tailleMin: number): Promise<Trouvee[]> {
-  const j1 = await lire<{ results?: Resultat[]; total_pages?: number }>(requete(categorie, codesPostaux, tailleMin, 1))
+// Recherche d'un type de cible dans les communes prospectées ; jusqu'à 8 pages de 25 entreprises
+export async function chercher(categorie: Categorie, communes: string[], lat: number, lon: number, rayonKm: number, tailleMin: number): Promise<Trouvee[]> {
+  const j1 = await lire<{ results?: Resultat[]; total_pages?: number }>(requete(categorie, communes, tailleMin, 1))
   const pages = [j1]
   const n = Math.min(PAGES_MAX, j1.total_pages ?? 1)
   for (let p = 2; p <= n; p += 3) {
-    const lot = await Promise.allSettled([p, p + 1, p + 2].filter((x) => x <= n).map((x) => lire<{ results?: Resultat[] }>(requete(categorie, codesPostaux, tailleMin, x))))
+    const lot = await Promise.allSettled([p, p + 1, p + 2].filter((x) => x <= n).map((x) => lire<{ results?: Resultat[] }>(requete(categorie, communes, tailleMin, x))))
     for (const l of lot) if (l.status === 'fulfilled') pages.push(l.value)
   }
   const vus = new Set<string>()
-  return pages.flatMap((j) => lireResultats(j, { lat, lon }, rayonKm * 1000, categorie))
+  const zone = new Set(communes)
+  return pages.flatMap((j) => lireResultats(j, { lat, lon }, rayonKm * 1000, categorie, zone))
     // Entreprises : un site dont l'effectif publié est sous la taille demandée sort (une agence d'un grand groupe)
     .filter((t) => (categorie !== 'entreprise' || t.effectif === null || t.effectif >= tailleMin) && !vus.has(t.id) && (vus.add(t.id), true))
 }
