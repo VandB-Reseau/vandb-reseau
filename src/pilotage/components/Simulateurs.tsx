@@ -7,6 +7,7 @@ import { chiffresDuMagasin } from '../../data/chiffres'
 import IconButton from '@mui/material/IconButton'
 import RemoveOutlined from '@mui/icons-material/RemoveOutlined'
 import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined'
+import SaveOutlined from '@mui/icons-material/SaveOutlined'
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined'
 import Chip from '@mui/material/Chip'
 import Autocomplete from '@mui/material/Autocomplete'
@@ -74,7 +75,7 @@ import { ChampTaux } from './ChampTaux'
 import { EtatVide } from './EtatVide'
 import { Indicateur } from './Indicateur'
 import { useAuth } from '../auth/AuthContext'
-import { chargerSimulations, garderSimulation, retirerSimulation, SimulationPasEncoreGardable, type SimulationGardee, type TypeSimulation } from '../data/pilotage'
+import { chargerSimulations, garderSimulation, reenregistrerSimulation, retirerSimulation, SimulationPasEncoreGardable, type SimulationGardee, type TypeSimulation } from '../data/pilotage'
 import { categorieLibelle, coutHoraireEquipe, coutHoraireSmic, coutPersonne, type Categorie } from '../moteur/equipe'
 import { recommanderRemuneration, rendements, simulerRemuneration, type ScenarioRemuneration, type StatutDirigeant } from '../moteur/remunerationDirigeant'
 import { simulerFormation, type Effectif, type NiveauApprenti, type Puissance } from '../moteur/formation'
@@ -686,6 +687,8 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   const [compares, setCompares] = useState<number[]>([]) // 192 : 2 ou 3 simulations gardées côte à côte
   const comparees = compares.map((id) => gardees?.find((g) => g.id === id)).filter((g): g is SimulationGardee => !!g)
   const [nom, setNom] = useState('')
+  // Simulation gardée rouverte (Joseph, 17/12/2026) : « Enregistrer » la met à jour, « Garder une copie » en crée une autre
+  const [ouverte, setOuverte] = useState<SimulationGardee | null>(null)
   // Le bandeau collant du téléphone s'efface dès que le bloc Résultat est à l'écran : il ne le recouvre plus (Joseph, 17/11/2026)
   const [blocResultat, setBlocResultat] = useState<HTMLElement | null>(null)
   const [resultatEnVue, setResultatEnVue] = useState(false)
@@ -718,6 +721,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const donnees = 'coutHoraire' in d && !('modeHeure' in d) ? { ...d, modeHeure: 'libre' } : d
     setEtats((e) => ({ ...e, [g.type]: fusionner(e[g.type], donnees) }))
     toucher(g.type)
+    setOuverte(g); setNom(g.nom); setMessage(null)
   }
   // Joseph (11/12/2026) : un événement rouvert depuis l'onglet Événements arrive chargé dans son simulateur (« rouvrir »)
   const aRouvrir = Number(params.get('rouvrir')) || null
@@ -727,7 +731,8 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     if (g) reprendre(g)
     setParams((x) => { const n = new URLSearchParams(x); n.delete('rouvrir'); if (g) n.set('sim', g.type); return n }, { replace: true })
   }, [aRouvrir, gardees]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setNom(''); setMessage(null) }, [choisi])
+  // Changer de simulateur referme la simulation rouverte (sauf si on vient de la rouvrir dans celui-ci)
+  useEffect(() => { setMessage(null); if (ouverte?.type !== choisi) { setOuverte(null); setNom('') } }, [choisi]) // eslint-disable-line react-hooks/exhaustive-deps
   const s = parametresSimulateurs(p)
   const simulateur = SIMULATEURS.find((x) => x.cle === choisi)!
   const annee = h?.annee ?? aujourdhui.getFullYear()
@@ -2934,11 +2939,25 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     )
   }
 
+  const aGarder = () => ({ ...etats[choisi], _indicateurs: indicateursDe(resultats).slice(0, 12), ...(prevu ? { _prevu: prevu } : {}) } as Record<string, unknown>)
+  const peutReenregistrer = !!ouverte && ouverte.type === choisi && ouverte.reenregistrable && !profil?.apercu && (ouverte.auteur === profil?.id || profil?.role === 'directeur')
+  const reenregistrer = async () => {
+    if (!ouverte) return
+    const nouveauNom = nom.trim() || ouverte.nom
+    setOccupe(true); setMessage(null)
+    try {
+      await reenregistrerSimulation(ouverte.id, nouveauNom, aGarder(), phrase)
+      setOuverte({ ...ouverte, nom: nouveauNom }); setNom(nouveauNom); setMessage({ texte: `« ${nouveauNom} » est enregistrée.`, bon: true })
+      await recharger()
+    } catch {
+      setMessage({ texte: 'La simulation n’a pas été enregistrée. Vérifie ta connexion, puis réessaie.', bon: false })
+    } finally { setOccupe(false) }
+  }
   const garder = async () => {
     setOccupe(true); setMessage(null)
     try {
-      await garderSimulation(magasin, choisi, nom.trim() || nomParDefaut, { ...etats[choisi], _indicateurs: indicateursDe(resultats).slice(0, 12), ...(prevu ? { _prevu: prevu } : {}) } as Record<string, unknown>, phrase)
-      setNom(''); setMessage({ texte: 'Simulation gardée.', bon: true })
+      await garderSimulation(magasin, choisi, nom.trim() || nomParDefaut, aGarder(), phrase)
+      setNom(''); setOuverte(null); setMessage({ texte: peutReenregistrer ? 'Copie gardée.' : 'Simulation gardée.', bon: true })
       await recharger()
     } catch (e) {
       setMessage({ texte: e instanceof SimulationPasEncoreGardable ? 'Ce simulateur se gardera après la prochaine mise à jour de la base par le siège. Le calcul reste juste.' : 'La simulation n’a pas été gardée. Vérifie ta connexion, puis réessaie.', bon: false })
@@ -2978,7 +2997,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   }
   // Bilan d'un événement gardé : réalisé, prévu et édition précédente (Joseph, 29/11/2026)
   const retirer = async (g: SimulationGardee) => {
-    try { await retirerSimulation(g.id); await recharger() } catch { setMessage({ texte: 'La simulation n’a pas été retirée. Vérifie ta connexion, puis réessaie.', bon: false }) }
+    try { await retirerSimulation(g.id); if (ouverte?.id === g.id) { setOuverte(null); setNom('') } await recharger() } catch { setMessage({ texte: 'La simulation n’a pas été retirée. Vérifie ta connexion, puis réessaie.', bon: false }) }
   }
 
   const tuile = (x: (typeof SIMULATEURS)[number]) => {
@@ -3062,7 +3081,8 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                     <Champ libelle="Nom de la simulation">
                       <TextField size="small" value={nom} placeholder={nomParDefaut} onChange={(x) => setNom(x.target.value)} slotProps={{ htmlInput: { 'aria-label': 'Nom de la simulation', maxLength: 80 } }} sx={{ ...champ, width: { xs: '100%', sm: 320 } }} />
                     </Champ>
-                    <Button variant="outlined" startIcon={<BookmarkAddOutlined />} onClick={() => void garder()} aria-disabled={occupe} sx={{ minHeight: 48 }}>Garder</Button>
+                    {peutReenregistrer && <Button variant="contained" startIcon={<SaveOutlined />} onClick={() => void reenregistrer()} aria-disabled={occupe} sx={{ minHeight: 48 }}>Enregistrer</Button>}
+                    <Button variant="outlined" startIcon={<BookmarkAddOutlined />} onClick={() => void garder()} aria-disabled={occupe} sx={{ minHeight: 48 }}>{peutReenregistrer ? 'Garder une copie' : 'Garder'}</Button>
                   </>
                 )}
                 <Button variant="outlined" startIcon={<PictureAsPdfOutlined />} onClick={enPDF} sx={{ minHeight: 48 }}>PDF</Button>
@@ -3107,7 +3127,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                   <Box component="li" key={g.id} sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap', px: 2, py: 1.5, borderTop: i ? 1 : 0, borderColor: 'divider' }}>
                     <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
                       <Typography sx={{ fontWeight: 700 }}>{g.nom}</Typography>
-                      <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>{libelleSimulation(g.type)} · {g.auteurNom ?? 'Siège'} · {dateHeure(g.creeLe)}</Typography>
+                      <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>{libelleSimulation(g.type)} · {g.auteurNom ?? 'Siège'} · {dateHeure(g.creeLe)}{g.modifieLe ? ` · modifiée le ${dateHeure(g.modifieLe)}` : ''}</Typography>
                       {g.resume && <Typography sx={{ fontSize: '0.875rem', mt: 0.5 }}>{g.resume}</Typography>}
                       {TYPES_EVENEMENT.has(g.type) && g.bilanPossible && (() => { const r = resumeBilan(g, gardees, p); return r && <Typography sx={{ fontSize: '0.875rem', mt: 0.5, fontWeight: 600 }}>{r}</Typography> })()}
                     </Box>

@@ -84,7 +84,7 @@ export type StockSimule = { store_name: string; annee: number; mois: number; cav
 export type JournalSimule = { id: number; annee: number; rubrique: string; avant: unknown; apres: unknown; par_email: string | null; le: string }
 
 export type SimulationSimulee = { id: number; store_name: string; type: string; nom: string; donnees: Record<string, unknown>; resume: string; auteur: string; auteur_role: string | null; auteur_nom: string | null; cree_le: string
-  evenement?: string | null; edition?: number | null; realise?: Record<string, unknown> | null; realise_nom?: string | null; realise_le?: string | null }
+  evenement?: string | null; edition?: number | null; realise?: Record<string, unknown> | null; realise_nom?: string | null; realise_le?: string | null; modifie_le?: string | null }
 export type VersionNommeeSimulee = { id: number; store_name: string; annee: number; nom: string; base: unknown; ajustements: Record<string, unknown>; auteur: string | null; auteur_role: string | null; auteur_nom: string | null; cree_le: string }
 
 // Écritures reçues par la base simulée, pour les vérifier dans les tests
@@ -334,12 +334,14 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
         if (!simulations) return route.fulfill({ status: 404, json: { code: '42P01', message: 'relation does not exist' } })
         if (req.method() === 'DELETE') { const retirer = new Set(filtrer(simulations, url.searchParams)); simulations = simulations.filter((l) => !retirer.has(l)) }
         else if (req.method() === 'PATCH') {
-          // Comme 0056 : seuls le réalisé, l'événement et l'édition changent ; qui a saisi le réalisé, posé par la base
+          // Comme 0056 : le réalisé, l'événement et l'édition ; qui a saisi le réalisé, posé par la base.
+          // Comme 0062 : nom, saisies et résultat d'une simulation rouverte ; date de mise à jour posée par la base
           if (options.sansBilan) return route.fulfill({ status: 400, json: { code: '42703', message: 'column does not exist' } })
-          const c = corps as Pick<SimulationSimulee, 'evenement' | 'edition' | 'realise'>
+          const c = corps as Partial<Pick<SimulationSimulee, 'evenement' | 'edition' | 'realise' | 'nom' | 'donnees' | 'resume'>>
           const viser = new Set(filtrer(simulations, url.searchParams))
-          simulations = simulations.map((l) => (!viser.has(l) ? l : { ...l, evenement: c.evenement ?? null, edition: c.edition ?? null, realise: c.realise ?? null,
-            ...(JSON.stringify(c.realise ?? null) !== JSON.stringify(l.realise ?? null) ? { realise_nom: c.realise ? nomDuRole[options.role ?? 'directeur'] ?? null : null, realise_le: c.realise ? new Date().toISOString() : null } : {}) }))
+          simulations = simulations.map((l) => (!viser.has(l) ? l : { ...l, ...c,
+            ...('realise' in c && JSON.stringify(c.realise ?? null) !== JSON.stringify(l.realise ?? null) ? { realise_nom: c.realise ? nomDuRole[options.role ?? 'directeur'] ?? null : null, realise_le: c.realise ? new Date().toISOString() : null } : {}),
+            ...('nom' in c || 'donnees' in c || 'resume' in c ? { modifie_le: new Date().toISOString() } : {}) }))
         } else {
           // Comme le déclencheur de 0031 : auteur, rôle, nom et date posés par la base
           const v = corps as Pick<SimulationSimulee, 'store_name' | 'type' | 'nom' | 'donnees' | 'resume'>

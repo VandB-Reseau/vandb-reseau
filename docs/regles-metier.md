@@ -168,6 +168,10 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Rouvrir et supprimer un événement (Joseph, 11/12/2026) : un clic sur l'événement l'ouvre : détail de la simulation
   (résumé, chiffres clés, « Voir dans le simulateur » qui la recharge telle que gardée), puis le réalisé. Il se supprime
   après confirmation, par son auteur ou le Directeur (même règle que les simulations gardées).
+- Réenregistrer une simulation rouverte (Joseph, 17/12/2026) : une simulation gardée, rouverte, se met à jour par
+  « Enregistrer » (nom, saisies et résultat), sans en recréer une ni supprimer l'ancienne. « Garder une copie » en crée
+  une autre. Seuls son auteur et le Directeur l'enregistrent (même règle que pour la retirer) ; les autres la gardent à
+  leur nom. La liste affiche « modifiée le ». Vaut pour tous les simulateurs qui se gardent.
 - Noms des onglets (Joseph, 11/12/2026) : l'onglet « Événements » de la fiche s'appelle « Marché extérieur » (les deals
   annuels et événements), et l'ancien « Marché extérieur » (repérage des entreprises, plan d'action) s'appelle
   « Prospection », dans la fiche comme dans le menu. Adresses (`vue=evenements`, `vue=exterieur`) inchangées.

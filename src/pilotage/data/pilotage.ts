@@ -850,19 +850,25 @@ export type TypeSimulation = 'embauche' | 'prix' | 'tresorerie' | 'vente_additio
 export interface SimulationGardee {
   id: number; type: TypeSimulation; nom: string; donnees: Record<string, unknown>; resume: string; auteur: string | null; auteurRole: Role | null; auteurNom: string | null; creeLe: string
   evenement: string | null; edition: number | null; realise: Record<string, unknown> | null; realiseNom: string | null; realiseLe: string | null; bilanPossible: boolean
+  // Réenregistrer une simulation rouverte (Joseph, 17/12/2026, migration 0062) : date de la dernière mise à jour
+  modifieLe: string | null; reenregistrable: boolean
 }
 type LigneSimulation = { id: number; type: TypeSimulation; nom: string; donnees: Record<string, unknown> | null; resume: string | null; auteur: string | null; auteur_role: Role | null; auteur_nom: string | null; cree_le: string
-  evenement?: string | null; edition?: number | null; realise?: Record<string, unknown> | null; realise_nom?: string | null; realise_le?: string | null }
+  evenement?: string | null; edition?: number | null; realise?: Record<string, unknown> | null; realise_nom?: string | null; realise_le?: string | null; modifie_le?: string | null }
 const COLONNES_SIMULATION = 'id, type, nom, donnees, resume, auteur, auteur_role, auteur_nom, cree_le'
 export async function chargerSimulations(magasin: string): Promise<SimulationGardee[] | null> {
   const lire = (colonnes: string) => pilotage().from('simulations').select(colonnes).eq('store_name', magasin).order('cree_le', { ascending: false })
-  let bilanPossible = true
-  let { data, error } = await lire(`${COLONNES_SIMULATION}, evenement, edition, realise, realise_nom, realise_le`)
+  // Base pas encore à jour : sans 0062, pas de réenregistrement ; sans 0056, pas de bilan non plus
+  const BILAN = 'evenement, edition, realise, realise_nom, realise_le'
+  let bilanPossible = true, reenregistrable = true
+  let { data, error } = await lire(`${COLONNES_SIMULATION}, ${BILAN}, modifie_le`)
+  if (error && (error as { code?: string }).code !== '42P01') { reenregistrable = false; ({ data, error } = await lire(`${COLONNES_SIMULATION}, ${BILAN}`)) }
   if (error && (error as { code?: string }).code !== '42P01') { bilanPossible = false; ({ data, error } = await lire(COLONNES_SIMULATION)) }
   if (error) return null
   return (data as unknown as LigneSimulation[])
     .map((x) => ({ id: x.id, type: x.type, nom: x.nom, donnees: x.donnees ?? {}, resume: x.resume ?? '', auteur: x.auteur, auteurRole: x.auteur_role, auteurNom: x.auteur_nom, creeLe: x.cree_le,
-      evenement: x.evenement ?? null, edition: x.edition ?? null, realise: x.realise ?? null, realiseNom: x.realise_nom ?? null, realiseLe: x.realise_le ?? null, bilanPossible }))
+      evenement: x.evenement ?? null, edition: x.edition ?? null, realise: x.realise ?? null, realiseNom: x.realise_nom ?? null, realiseLe: x.realise_le ?? null, bilanPossible,
+      modifieLe: x.modifie_le ?? null, reenregistrable }))
 }
 export async function enregistrerBilan(id: number, v: { evenement: string | null; edition: number | null; realise: Record<string, unknown> | null }) {
   verifier(await pilotage().from('simulations').update({ evenement: v.evenement?.trim().slice(0, 80) || null, edition: v.edition, realise: v.realise }).eq('id', id))
@@ -873,6 +879,10 @@ export async function garderSimulation(magasin: string, type: TypeSimulation, no
   const r = await pilotage().from('simulations').insert({ store_name: magasin, type, nom: nom.trim().slice(0, 80), donnees, resume: resume.slice(0, 300) })
   if ((r.error as { code?: string } | null)?.code === '23514') { oublier(); throw new SimulationPasEncoreGardable() }
   verifier(r)
+}
+// Réenregistrer une simulation rouverte (0062) : par son auteur ou le Directeur, la base pose la date
+export async function reenregistrerSimulation(id: number, nom: string, donnees: Record<string, unknown>, resume: string) {
+  verifier(await pilotage().from('simulations').update({ nom: nom.trim().slice(0, 80), donnees, resume: resume.slice(0, 300) }).eq('id', id))
 }
 export async function retirerSimulation(id: number) {
   verifier(await pilotage().from('simulations').delete().eq('id', id))
