@@ -101,7 +101,7 @@ INSERT INTO pilotage.simulations (store_name, type, nom, resume) VALUES ('Nice',
 SELECT pg_temp.attendre('Simulations : rôle de l''auteur posé par la base', (SELECT count(*) FROM pilotage.simulations WHERE auteur_role = 'directeur'), 1);
 SELECT pg_temp.attendre('Simulations : au nom d''un autre compte, refusé', pg_temp.refuse('INSERT INTO pilotage.simulations (store_name, type, nom, auteur) VALUES (''Lille'', ''prix'', ''X'', ''00000000-0000-0000-0000-00000000000f'')'), 1);
 SELECT pg_temp.attendre('Simulations : type inconnu refusé', pg_temp.refuse('INSERT INTO pilotage.simulations (store_name, type, nom) VALUES (''Lille'', ''loto'', ''X'')'), 1);
-SELECT pg_temp.attendre('Simulations : jamais modifiées', pg_temp.refuse('UPDATE pilotage.simulations SET nom = ''Y'''), 1);
+SELECT pg_temp.attendre('Simulations : magasin et auteur jamais modifiés', pg_temp.refuse('UPDATE pilotage.simulations SET store_name = ''Lille''') + pg_temp.refuse('UPDATE pilotage.simulations SET auteur = ''00000000-0000-0000-0000-00000000000f'''), 2);
 -- Simulateurs de la boîte à outils (0032) : les cinq nouveaux types se gardent
 INSERT INTO pilotage.simulations (store_name, type, nom) VALUES ('Nice', 'exterieur', 'Fête du village'), ('Nice', 'tireuses', 'Parc'), ('Nice', 'pression', 'Carte'), ('Nice', 'calculette', 'Planche'), ('Nice', 'ouverture', 'Dimanche');
 SELECT pg_temp.attendre('Simulations : types de la boîte à outils acceptés', (SELECT count(*) FROM pilotage.simulations WHERE type IN ('exterieur', 'tireuses', 'pression', 'calculette', 'ouverture')), 5);
@@ -602,7 +602,7 @@ SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
 WITH m AS (UPDATE pilotage.simulations SET realise = '{"ca":1800,"tauxMarge":0.55,"couts":620}', evenement = 'Fête de Noël', edition = 2026 WHERE nom = 'Précommande de Noël' RETURNING realise_nom, realise_role, realise_le)
 SELECT pg_temp.attendre('Bilan : le Directeur saisit le réalisé, auteur posé par la base', (SELECT count(*) FROM m WHERE realise_role = 'directeur' AND realise_le IS NOT NULL), 1);
 SELECT pg_temp.attendre('Bilan : qui a saisi ne s''écrit pas à la main', pg_temp.refuse('UPDATE pilotage.simulations SET realise_nom = ''X'''), 1);
-SELECT pg_temp.attendre('Bilan : le reste de la simulation ne change pas', pg_temp.refuse('UPDATE pilotage.simulations SET donnees = ''{}''') + pg_temp.refuse('UPDATE pilotage.simulations SET store_name = ''Lille'''), 2);
+SELECT pg_temp.attendre('Bilan : le reste de la simulation ne change pas', pg_temp.refuse('UPDATE pilotage.simulations SET cree_le = now()') + pg_temp.refuse('UPDATE pilotage.simulations SET store_name = ''Lille'''), 2);
 SELECT pg_temp.attendre('Bilan : édition hors des années permises refusée', pg_temp.refuse('UPDATE pilotage.simulations SET edition = 1990'), 1);
 WITH m AS (UPDATE pilotage.simulations SET evenement = 'Fête de Noël' WHERE nom = 'Précommande de Noël' RETURNING realise_role)
 SELECT pg_temp.attendre('Bilan : renommer l''événement garde l''auteur du réalisé', (SELECT count(*) FROM m WHERE realise_role = 'directeur'), 1);
@@ -622,6 +622,24 @@ SELECT pg_temp.attendre('Bilan : la Direction lit sans saisir', (SELECT count(*)
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 WITH m AS (UPDATE pilotage.simulations SET realise = NULL RETURNING 1)
 SELECT pg_temp.attendre('Bilan : le contrôle de gestion ne saisit pas', (SELECT count(*) FROM m), 0);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+
+-- ── Réenregistrer une simulation rouverte (0062) : nom, saisies et résultat, par son auteur ou le Directeur
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+WITH m AS (UPDATE pilotage.simulations SET nom = 'Vendeur en août', donnees = '{"mois":8}', resume = 'Coûte 2 000 €' WHERE store_name = 'Lille' AND auteur_role = 'coach' RETURNING modifie_le)
+SELECT pg_temp.attendre('Réenregistrer : le Coach met à jour sa simulation, date posée par la base', (SELECT count(*) FROM m WHERE modifie_le IS NOT NULL), 1);
+WITH m AS (UPDATE pilotage.simulations SET nom = 'X' WHERE store_name = 'Nice' RETURNING 1)
+SELECT pg_temp.attendre('Réenregistrer : pas hors de ses magasins', (SELECT count(*) FROM m), 0);
+SELECT pg_temp.attendre('Réenregistrer : la date ne s''écrit pas à la main', pg_temp.refuse('UPDATE pilotage.simulations SET modifie_le = now()'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Réenregistrer : le franchisé ne réécrit pas la simulation du Coach', pg_temp.refuse('UPDATE pilotage.simulations SET donnees = ''{}'' WHERE store_name = ''Lille''') + pg_temp.refuse('UPDATE pilotage.simulations SET nom = ''X'' WHERE store_name = ''Lille'''), 2);
+WITH m AS (UPDATE pilotage.simulations SET realise = NULL WHERE store_name = 'Lille' RETURNING modifie_le)
+SELECT pg_temp.attendre('Réenregistrer : le bilan reste ouvert au franchisé, sans changer la date', (SELECT count(*) FROM m WHERE modifie_le IS NOT NULL), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+WITH m AS (UPDATE pilotage.simulations SET resume = 'Coûte 2 100 €' WHERE store_name = 'Lille' RETURNING 1)
+SELECT pg_temp.attendre('Réenregistrer : le Directeur met à jour toute simulation', (SELECT count(*) FROM m), 1);
 RESET ROLE;
 RESET request.jwt.claim.sub;
 

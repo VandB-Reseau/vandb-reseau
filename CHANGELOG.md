@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Réenregistrer une simulation rouverte**. Dans tous les simulateurs, une simulation gardée puis rouverte
+  s'enregistre par-dessus elle-même (« Enregistrer » : nom, saisies et résultat), ou se garde en copie (« Garder une
+  copie »). Son auteur ou le Directeur seulement ; « modifiée le » dans la liste. Migration à passer :
+  **0062_simulations_reenregistrer.sql** (sans elle, seul « Garder » reste, comme avant).
 - Sprint 22 : **Fûts en TTC, remise en don, tableaux au-delà de l'équilibre**. Contrat extérieur et Prix du fût d'un
   gros marché : prix saisis en TTC par défaut (bascule HT), marge du fût affichée ; remise par fût en euros TTC ou HT ;
   nouveau geste « Remise en don » (plein prix facturé, remise reversée en don TTC, 60 % de réduction d'impôt dans le
