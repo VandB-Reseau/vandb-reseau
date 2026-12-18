@@ -1507,6 +1507,7 @@ DELETE FROM public.acces_temporaires;
 -- ── Administrateur et process (0060) ; 0054, rejouée plus haut, a remis son mon_acces : on repasse 0060
 \ir ../migrations/0060_administrateur_process.sql
 \ir ../migrations/0061_process_notifications.sql
+\ir ../migrations/0063_notifications_administrateur.sql
 INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000ad', 'assistante@exemple.fr', '{}'),
   ('00000000-0000-0000-0000-0000000000a2', 'admin2@exemple.fr', '{}')
@@ -1550,6 +1551,9 @@ SELECT public.regler_process('notifications', '{"alerteBudget":["rr","franchise"
 SELECT pg_temp.attendre('Notifications : réglage rangé et nettoyé',
   (SELECT (public.json_sur(value)->'notifications' = '{"alerteBudget":["franchise","rr"],"tacheRetard":["porteur"]}'::jsonb)::int FROM public.app_config WHERE key = 'process'), 1);
 SELECT pg_temp.attendre('Notifications : carnet jamais au franchisé', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"alerteCarnet":["franchise"]}'')'), 1);
+-- 0063 : l'Administrateur se coche pour les événements de l'équipe, pas pour la clôture du mois
+SELECT pg_temp.attendre('Notifications : Administrateur accepté', (SELECT count(*) FROM (SELECT public.regler_process('notifications', '{"alerteBudget":["rr","franchise"],"tacheRetard":["porteur"],"nineBox":["administrateur"]}')) x), 1);
+SELECT pg_temp.attendre('Notifications : Administrateur jamais à la clôture', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"clotureMois":["administrateur"]}'')'), 1);
 SELECT pg_temp.attendre('Notifications : événement inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"medianes":["rr"]}'')'), 1);
 SELECT pg_temp.attendre('Notifications : les autres process restent', (SELECT (public.json_sur(value) ? 'deploiements')::int FROM public.app_config WHERE key = 'process'), 1);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';

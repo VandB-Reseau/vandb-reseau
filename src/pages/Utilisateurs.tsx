@@ -18,6 +18,7 @@ import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
+import Tooltip from '@mui/material/Tooltip'
 import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
@@ -56,7 +57,7 @@ import {
 } from '../data/utilisateurs'
 import { dateCourte, dateHeure } from '../lib/format'
 import { useReseau } from '../data/ReseauContext'
-import { EVENEMENTS_NOTIFICATION, PROCESS_DEFAUT, reglerProcess, type ReglagesProcess, type RoleDeploiement, type RoleNotification, type RoleOuverture } from '../data/process'
+import { EVENEMENTS_NOTIFICATION, PROCESS_DEFAUT, raisonNonPropose, reglerProcess, ROLES_NOTIFICATION, type ReglagesProcess, type RoleDeploiement, type RoleNotification, type RoleOuverture } from '../data/process'
 
 // Utilisateurs (Joseph, 11/12/2026) : tous les comptes et leurs droits se gèrent dans l'app, plus jamais dans Supabase.
 // Collaborateurs et franchisés séparés (choix de Joseph), droits du réseau en tableau lisible avec deux interrupteurs
@@ -460,7 +461,7 @@ function Droits({ signaler }: { signaler: (m: string) => void }) {
 
 // ── Process : qui fait, qui valide, qui est prévenu (0060). Le budget garde sa validation ; seul le Coach se règle.
 const LIBELLE_ROLE_PROCESS: Record<RoleOuverture, string> = { directeur: 'Directeur de réseau', rr: 'Responsable Régional', coach: 'Coach' }
-const LIBELLE_ROLE_NOTIFICATION: Record<RoleNotification, string> = { porteur: 'Son porteur', directeur: 'Directeur de réseau', direction: 'Direction', rr: 'Responsable Régional', coach: 'Coach', franchise: 'Franchisé' }
+const LIBELLE_ROLE_NOTIFICATION: Record<RoleNotification, string> = { porteur: 'Son porteur', directeur: 'Directeur de réseau', direction: 'Direction', rr: 'Responsable Régional', coach: 'Coach', administrateur: 'Administrateur', franchise: 'Franchisé' }
 function LigneProcess({ quoi, children, large }: { quoi: string; children: ReactNode; large?: boolean }) {
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: `${large ? 300 : 200}px 1fr` }, gap: { xs: 0.5, md: 2 }, alignItems: 'center', py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
@@ -558,8 +559,11 @@ function Process({ reseau, signaler }: { reseau: Reseau; signaler: (m: string) =
         {EVENEMENTS_NOTIFICATION.map((e) => (
           <LigneProcess large key={e.cle} quoi={e.libelle}>
             <Box role="group" aria-label={e.libelle} sx={{ display: 'contents' }}>
-              {e.permis.map((r) => caseRole(LIBELLE_ROLE_NOTIFICATION[r], p.notifications[e.cle].includes(r),
-                (oui) => void enregistrer('notifications', { ...p.notifications, [e.cle]: basculer(p.notifications[e.cle], r, oui) })))}
+              {(e.permis.includes('porteur') ? ['porteur' as const, ...ROLES_NOTIFICATION] : ROLES_NOTIFICATION).map((r) => e.permis.includes(r)
+                ? caseRole(LIBELLE_ROLE_NOTIFICATION[r], p.notifications[e.cle].includes(r),
+                  (oui) => void enregistrer('notifications', { ...p.notifications, [e.cle]: basculer(p.notifications[e.cle], r, oui) }))
+                // Rôle sans accès à l'information : case grisée, la raison au survol (ou au toucher sur téléphone)
+                : <Tooltip key={r} title={raisonNonPropose(e, r)} describeChild enterTouchDelay={0}><span>{caseRole(LIBELLE_ROLE_NOTIFICATION[r], false)}</span></Tooltip>)}
             </Box>
           </LigneProcess>
         ))}

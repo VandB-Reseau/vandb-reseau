@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Notifications des process, tous les rôles**. Chaque ligne de la carte Notifications (Réglages ›
+  Utilisateurs › Process) montre tous les rôles, Administrateur compris ; un rôle qui n'a pas accès à l'information
+  (le franchisé pour la visite, la nine box, le carnet, le rapport du mois) est grisé, la raison en info-bulle. Libellés
+  des deux comptes rendus précisés (visite en magasin / appel ou point, lu aussi par le franchisé). Migration à passer :
+  **0063_notifications_administrateur.sql** (sans elle, cocher l'Administrateur est refusé avec un message).
 - Sprint 22 : **Réenregistrer une simulation rouverte**. Dans tous les simulateurs, une simulation gardée puis rouverte
   s'enregistre par-dessus elle-même (« Enregistrer » : nom, saisies et résultat), ou se garde en copie (« Garder une
   copie »). Son auteur ou le Directeur seulement ; « modifiée le » dans la liste. Migration à passer :
