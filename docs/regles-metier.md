@@ -40,10 +40,13 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   (RR et Coach), nine box mise à jour quand le magasin change de case (Directeur et RR), alerte du budget (personne, le
   budget reste du pilotage ; franchisé proposé), alerte notée dans le carnet (Directeur, Direction, RR), commentaire sur
   un budget (tous, franchisé compris), rapport du mois (l'équipe), clôture du mois (le franchisé ; Coach et RR proposés).
+- **Compte rendu de visite et franchisé** (Joseph, 18/12/2026, migration 0064) : le compte rendu de visite officiel et
+  son PDF sont accessibles au franchisé ; seuls les annotations et commentaires internes de l'équipe (carnet, notes)
+  restent réservés à l'équipe. Le franchisé peut donc être prévenu d'un compte rendu de visite publié (coché par défaut).
 - **Notifications : tous les rôles sur chaque ligne** (Joseph, 18/12/2026, migration 0063) : l'Administrateur s'ajoute
   (coché, il est prévenu en plus de son rôle, sur ce que son rôle lui laisse lire ; rien par défaut). Un rôle qui n'a pas
-  accès à l'information reste visible, en case grisée, la raison en info-bulle : le franchisé pour le compte rendu de
-  visite, le rythme des visites, la nine box, le carnet et le rapport du mois (réservés à l'équipe) ; pour la tâche en
+  accès à l'information reste visible, en case grisée, la raison en info-bulle : le franchisé pour le
+  rythme des visites, la nine box, le carnet et le rapport du mois (réservés à l'équipe) ; pour la tâche en
   retard, il est prévenu comme porteur ; la clôture du mois reste au franchisé, au Coach et au RR.
   Le franchisé n'est proposé que pour ce qu'il voit déjà : jamais le carnet, la nine box, le rythme de visite ni le
   rapport du mois. Chaque rôle n'est prévenu que pour les magasins de son périmètre.

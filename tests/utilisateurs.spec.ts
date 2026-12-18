@@ -226,8 +226,10 @@ test('le Directeur règle qui est prévenu de chaque notification', async ({ pag
   await expect(notifications.getByText('La personne à qui elle est confiée')).toBeVisible()
   const comptesRendus = notifications.getByRole('group', { name: /^Compte rendu de visite publié/ })
   await expect(comptesRendus.getByRole('checkbox', { name: 'Coach' })).toBeChecked()
+  // Le compte rendu de visite officiel est lu par le franchisé (18/12/2026, 0064) : sa case se coche, cochée par défaut
+  await expect(comptesRendus.getByRole('checkbox', { name: 'Franchisé' })).toBeEnabled()
+  await expect(comptesRendus.getByRole('checkbox', { name: 'Franchisé' })).toBeChecked()
   // Tous les rôles sur chaque ligne (18/12/2026, 0063) : le franchisé grisé, avec la raison, là où il n'a pas accès
-  await expect(comptesRendus.getByRole('checkbox', { name: 'Franchisé' })).toBeDisabled()
   await expect(comptesRendus.getByRole('checkbox', { name: 'Administrateur' })).toBeEnabled()
   const carnet = notifications.getByRole('group', { name: 'Alerte notée dans le carnet' })
   await expect(carnet.getByRole('checkbox', { name: 'Franchisé' })).toBeDisabled()
@@ -244,7 +246,7 @@ test('le Directeur règle qui est prévenu de chaque notification', async ({ pag
   await expect(budget.getByRole('checkbox', { name: 'Franchisé' })).not.toBeChecked()
   await budget.getByRole('checkbox', { name: 'Responsable Régional' }).check()
   await expect.poll(() => (ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps as { p_process: string; p_reglage: Record<string, string[]> } | undefined))
-    .toMatchObject({ p_process: 'notifications', p_reglage: { alerteBudget: ['rr'], nineBox: ['directeur', 'rr', 'administrateur'], compteRenduVisite: ['directeur', 'direction', 'rr', 'coach'], tacheRetard: [] } })
+    .toMatchObject({ p_process: 'notifications', p_reglage: { alerteBudget: ['rr'], nineBox: ['directeur', 'rr', 'administrateur'], compteRenduVisite: ['directeur', 'direction', 'rr', 'coach', 'franchise'], tacheRetard: [] } })
   expect(await textesTropPetits(page)).toEqual([])
 })
 
@@ -264,4 +266,23 @@ test('la cloche prévient l’Administrateur coché, en plus de son rôle', asyn
   if (isMobile) await page.goto('./#/magasins?vue=liste')
   await page.getByRole('button', { name: /^Notifications/ }).click()
   await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Rapport de septembre 2026')).toBeVisible()
+})
+
+// Joseph, 18/12/2026 (0064) : le compte rendu de visite officiel est lu par le franchisé, il en est prévenu dans la cloche
+// (coché par défaut) et l'ouvre avec son PDF ; le carnet de l'équipe ne lui arrive pas
+test('le franchisé est prévenu d’un compte rendu de visite publié et l’ouvre', async ({ page, isMobile }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('vandb-notifications-lues', '[]') } catch { /* rien */ } })
+  await seConnecter(page, {
+    acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: ['Annecy Test'] },
+    espace: { visites: [{ id: 77, store: 'Annecy Test', visit_date: '2026-10-20', type: 'terrain', visitor: 'Hugo FICTIF', signed_required: false, docs: [], notes: 'Vitrine refaite, bon accueil.', sections: [], action_plan: [] }] },
+  })
+  if (isMobile) await page.goto('./#/magasins')
+  await page.getByRole('button', { name: /^Notifications/ }).click()
+  const volet = page.getByRole('dialog', { name: 'Notifications' })
+  await expect(volet.getByText('Compte rendu de visite publié')).toBeVisible()
+  await volet.getByText('Hugo FICTIF · Annecy Test').click()
+  await expect(page).toHaveURL(/visites\/compte-rendu\/77/)
+  await expect(page.getByText('Vitrine refaite, bon accueil.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Télécharger en PDF' })).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
 })

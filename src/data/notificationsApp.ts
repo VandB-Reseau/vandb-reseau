@@ -127,9 +127,9 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
     const mois = Object.values(reseau.chiffres).map((l) => l.filter((c) => caDe(c) !== null).at(-1)?.mois ?? '').sort().at(-1)
     if (mois) r.push({ id: `rapport:${mois}`, genre: 'rapport', titre: `Rapport de ${libelleMois(mois)}`, detail: 'Chiffres, visites, tâches et objectifs du mois sur ton périmètre', quand: `${decalerMois(mois, 1)}-01`, lien: '/performance?vue=rapports' })
   }
-  // Comptes rendus de visite et d'échange (appel, point), réglés séparément (0061) ; le franchisé ne reçoit que
-  // ceux d'échange, que la base lui renvoie déjà (0055)
-  const visite = voit('compteRenduVisite') && profil?.role !== 'franchise', echange = voit('compteRenduEchange')
+  // Comptes rendus de visite et d'échange (appel, point), réglés séparément (0061). Le franchisé lit les deux (visites
+  // depuis toujours, échanges depuis 0055) : il est prévenu de ceux de ses magasins si son rôle est coché (0064)
+  const visite = voit('compteRenduVisite'), echange = voit('compteRenduEchange')
   if (visite || echange) {
     for (const m of reseau.magasins) {
       for (const v of visitesDuMagasin(reseau, m.nom)) {

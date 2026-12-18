@@ -9,7 +9,7 @@ changement, numérotée dans l'ordre où elle s'applique. Carte du schéma : [do
 
 | Dossier | Contenu | Journal en base |
 | --- | --- | --- |
-| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0058, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0060** | `public.journal_migrations` |
+| `migrations/NNNN_*.sql` | Série de l'app, 0001 à 0064, puis **toute** nouvelle migration, quel que soit le schéma touché (`public` ou `pilotage`) : prochaine libre **0065** | `public.journal_migrations` |
 | `migrations/pilotage/NNNN_*.sql` | Historique du schéma `pilotage` (0001 à 0038), venu du dépôt `vandb-pilotage` à l'identique ; déjà passé en ligne, **figé** : on n'y ajoute plus rien | `pilotage.journal_migrations` |
 
 Les deux séries ont des numéros communs (0001 à 0038) : on désigne une migration historique du pilotage par
