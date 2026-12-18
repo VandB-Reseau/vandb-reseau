@@ -13,6 +13,8 @@ export type RoleDeploiement = 'rr' | 'directeur'
 // (jamais le carnet, la nine box, le rythme de visite ni le rapport du mois de l'équipe).
 // 18/12/2026 (Joseph, migration 0063) : l'Administrateur s'ajoute ; chaque ligne montre tous les rôles, ceux qui n'ont
 // pas accès à l'information en case grisée, avec la raison (raisonNonPropose).
+// 18/12/2026 (Joseph, migration 0064) : le compte rendu de visite officiel (et son PDF) est lu par le franchisé, qui
+// peut donc en être prévenu (coché par défaut) ; seuls le carnet et les notes de l'équipe lui restent cachés.
 export type RoleNotification = 'directeur' | 'direction' | 'rr' | 'coach' | 'administrateur' | 'franchise' | 'porteur'
 export type EvenementNotification = 'tacheRetard' | 'compteRenduVisite' | 'compteRenduEchange' | 'visiteRetard' | 'nineBox'
   | 'alerteBudget' | 'alerteCarnet' | 'commentaireBudget' | 'rapportMois' | 'clotureMois'
@@ -24,7 +26,7 @@ export const ROLES_NOTIFICATION: RoleNotification[] = ['directeur', 'direction',
 // Mêmes listes que regler_process (0063) ; défauts = comportement d'avant pour les événements qui existaient déjà
 export const EVENEMENTS_NOTIFICATION: EvenementProcess[] = [
   { cle: 'tacheRetard', libelle: 'Tâche en retard', permis: ['porteur', ...EQUIPE], defaut: [] },
-  { cle: 'compteRenduVisite', libelle: 'Compte rendu de visite publié (rapport après une visite en magasin)', permis: EQUIPE, defaut: EQUIPE_DEFAUT, reserveEquipe: 'Le compte rendu de visite' },
+  { cle: 'compteRenduVisite', libelle: 'Compte rendu de visite publié (rapport après une visite en magasin, lu aussi par le franchisé avec son PDF)', permis: [...EQUIPE, 'franchise'], defaut: [...EQUIPE_DEFAUT, 'franchise'] },
   { cle: 'compteRenduEchange', libelle: 'Compte rendu d’échange publié (note après un appel ou un point, lue aussi par le franchisé)', permis: [...EQUIPE, 'franchise'], defaut: EQUIPE_DEFAUT },
   { cle: 'visiteRetard', libelle: 'Visite en retard (délai de la nine box dépassé)', permis: EQUIPE, defaut: ['rr', 'coach'], reserveEquipe: 'Le rythme des visites' },
   { cle: 'nineBox', libelle: 'Nine box mise à jour (le magasin change de case)', permis: EQUIPE, defaut: ['directeur', 'rr'], reserveEquipe: 'La nine box' },
