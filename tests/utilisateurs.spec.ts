@@ -218,22 +218,33 @@ test('l’équipe sans accès s’affiche et son accès s’ouvre depuis sa lign
 })
 
 // Toutes les notifications dans les process (Joseph, 11/12/2026, migration 0061) : une ligne par événement
-test('le Directeur règle qui est prévenu de chaque notification', async ({ page }) => {
+test('le Directeur règle qui est prévenu de chaque notification', async ({ page, isMobile }) => {
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures, utilisateurs: comptes() })
   await page.goto('./#/parametres/utilisateurs?vue=process')
   const notifications = page.getByRole('region', { name: 'Notifications' })
   await expect(notifications.getByText('La personne à qui elle est confiée')).toBeVisible()
-  const comptesRendus = notifications.getByRole('group', { name: 'Compte rendu de visite publié' })
+  const comptesRendus = notifications.getByRole('group', { name: /^Compte rendu de visite publié/ })
   await expect(comptesRendus.getByRole('checkbox', { name: 'Coach' })).toBeChecked()
-  await expect(comptesRendus.getByRole('checkbox', { name: 'Franchisé' })).toHaveCount(0)
-  // Le carnet n'est jamais proposé au franchisé ; le budget, si
-  await expect(notifications.getByRole('group', { name: 'Alerte notée dans le carnet' }).getByRole('checkbox', { name: 'Franchisé' })).toHaveCount(0)
+  // Tous les rôles sur chaque ligne (18/12/2026, 0063) : le franchisé grisé, avec la raison, là où il n'a pas accès
+  await expect(comptesRendus.getByRole('checkbox', { name: 'Franchisé' })).toBeDisabled()
+  await expect(comptesRendus.getByRole('checkbox', { name: 'Administrateur' })).toBeEnabled()
+  const carnet = notifications.getByRole('group', { name: 'Alerte notée dans le carnet' })
+  await expect(carnet.getByRole('checkbox', { name: 'Franchisé' })).toBeDisabled()
+  if (!isMobile) {
+    await carnet.getByText('Franchisé').hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Le carnet reste réservé à l’équipe : le franchisé n’y a pas accès.')
+  }
+  const cloture = notifications.getByRole('group', { name: /^Clôture du mois/ })
+  await expect(cloture.getByRole('checkbox')).toHaveCount(6)
+  await expect(cloture.getByRole('checkbox', { name: 'Directeur de réseau' })).toBeDisabled()
+  await expect(notifications.getByRole('group', { name: /^Compte rendu d’échange publié/ }).getByRole('checkbox', { name: 'Franchisé' })).toBeEnabled()
+  await notifications.getByRole('group', { name: /^Nine box/ }).getByRole('checkbox', { name: 'Administrateur' }).check()
   const budget = notifications.getByRole('group', { name: /^Alerte du budget/ })
   await expect(budget.getByRole('checkbox', { name: 'Franchisé' })).not.toBeChecked()
   await budget.getByRole('checkbox', { name: 'Responsable Régional' }).check()
   await expect.poll(() => (ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps as { p_process: string; p_reglage: Record<string, string[]> } | undefined))
-    .toMatchObject({ p_process: 'notifications', p_reglage: { alerteBudget: ['rr'], compteRenduVisite: ['directeur', 'direction', 'rr', 'coach'], tacheRetard: [] } })
+    .toMatchObject({ p_process: 'notifications', p_reglage: { alerteBudget: ['rr'], nineBox: ['directeur', 'rr', 'administrateur'], compteRenduVisite: ['directeur', 'direction', 'rr', 'coach'], tacheRetard: [] } })
   expect(await textesTropPetits(page)).toEqual([])
 })
 
@@ -245,4 +256,12 @@ test('la cloche suit les process : tâche en retard ajoutée, rapport du mois re
   const volet = page.getByRole('dialog', { name: 'Notifications' })
   await expect(volet.getByText('Recrutement de l’équipe · Dax Test · Franchisé 27')).toBeVisible()
   await expect(volet.getByText('Rapport de septembre 2026')).toHaveCount(0)
+})
+
+test('la cloche prévient l’Administrateur coché, en plus de son rôle', async ({ page, isMobile }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('vandb-notifications-lues', '[]') } catch { /* rien */ } })
+  await seConnecter(page, { acces: { role: 'coach', coach: 'Hugo FICTIF', administrateur: true }, config: { process: { notifications: { rapportMois: ['administrateur'] } } } })
+  if (isMobile) await page.goto('./#/magasins?vue=liste')
+  await page.getByRole('button', { name: /^Notifications/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Rapport de septembre 2026')).toBeVisible()
 })

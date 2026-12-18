@@ -62,7 +62,7 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
   const r: NotificationApp[] = []
   const process = reseau.process ?? PROCESS_DEFAUT
   const role = profil?.role
-  const voit = (e: Parameters<typeof prevenu>[1]) => prevenu(process, e, role)
+  const voit = (e: Parameters<typeof prevenu>[1]) => prevenu(process, e, role, profil?.administrateur)
   // Tâche en retard (process, 0061) : son porteur et/ou les rôles cochés, sur leur périmètre ; personne par défaut
   if (voit('tacheRetard') || (moi && prevenu(process, 'tacheRetard', 'porteur'))) {
     for (const x of actionsDes(reseau, null)) {
@@ -136,7 +136,7 @@ export function notificationsDuReseau(reseau: Reseau, profil: Profil | null): No
         if (!v.id || v.prevue || v.date < depuis || v.date > reseau.jour || (moi && v.visiteurs.includes(moi))) continue
         const estEchange = typesContact.includes(v.type)
         if (estEchange ? !echange : !visite) continue
-        r.push({ id: `v:${v.id}`, genre: 'compteRendu', titre: estEchange ? 'Compte rendu d’échange publié' : 'Compte rendu publié', detail: `${v.visiteurs.join(', ') || 'Visite'} · ${m.nom}`, quand: v.date, lien: lienCompteRendu(v) })
+        r.push({ id: `v:${v.id}`, genre: 'compteRendu', titre: estEchange ? 'Compte rendu d’échange publié' : 'Compte rendu de visite publié', detail: `${v.visiteurs.join(', ') || 'Visite'} · ${m.nom}`, quand: v.date, lien: lienCompteRendu(v) })
       }
     }
   }
@@ -209,7 +209,8 @@ export function useNotificationsApp(reseau: Reseau | null, profil: Profil | null
   const monNom = reseau ? monNomPorteur(reseau, profil) : ''
   const process: ReglagesProcess = reseau?.process ?? PROCESS_DEFAUT
   const role = profil?.role
-  const avecCommentaires = prevenu(process, 'commentaireBudget', role), avecAlertes = prevenu(process, 'alerteBudget', role)
+  const admin = profil?.administrateur
+  const avecCommentaires = prevenu(process, 'commentaireBudget', role, admin), avecAlertes = prevenu(process, 'alerteBudget', role, admin)
   // Clôture du mois : les magasins ouverts du compte, pour les rôles prévenus (le franchisé par défaut)
   const sesMagasins = prevenu(process, 'clotureMois', role) && reseau ? reseau.magasins.filter((m) => !m.fermeture || m.fermeture.date > reseau.jour).map((m) => m.nom).join('|') : ''
   useEffect(() => {

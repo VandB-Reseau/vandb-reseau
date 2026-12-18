@@ -11,24 +11,37 @@ export type RoleDeploiement = 'rr' | 'directeur'
 // Notifications de la cloche (Joseph, 11/12/2026, migration 0061) : une ligne par événement, cochée par rôle.
 // « porteur » : la personne qui porte la tâche. Le franchisé n'est proposé que pour ce qui lui est déjà montré
 // (jamais le carnet, la nine box, le rythme de visite ni le rapport du mois de l'équipe).
-export type RoleNotification = 'directeur' | 'direction' | 'rr' | 'coach' | 'franchise' | 'porteur'
+// 18/12/2026 (Joseph, migration 0063) : l'Administrateur s'ajoute ; chaque ligne montre tous les rôles, ceux qui n'ont
+// pas accès à l'information en case grisée, avec la raison (raisonNonPropose).
+export type RoleNotification = 'directeur' | 'direction' | 'rr' | 'coach' | 'administrateur' | 'franchise' | 'porteur'
 export type EvenementNotification = 'tacheRetard' | 'compteRenduVisite' | 'compteRenduEchange' | 'visiteRetard' | 'nineBox'
   | 'alerteBudget' | 'alerteCarnet' | 'commentaireBudget' | 'rapportMois' | 'clotureMois'
-export interface EvenementProcess { cle: EvenementNotification; libelle: string; permis: RoleNotification[]; defaut: RoleNotification[] }
-const EQUIPE: RoleNotification[] = ['directeur', 'direction', 'rr', 'coach']
-// Mêmes listes que regler_process (0061) ; défauts = comportement d'avant pour les événements qui existaient déjà
+export interface EvenementProcess { cle: EvenementNotification; libelle: string; permis: RoleNotification[]; defaut: RoleNotification[]; reserveEquipe?: string }
+const EQUIPE: RoleNotification[] = ['directeur', 'direction', 'rr', 'coach', 'administrateur']
+const EQUIPE_DEFAUT: RoleNotification[] = ['directeur', 'direction', 'rr', 'coach']
+// Ordre des cases sur chaque ligne ; « Son porteur » s'ajoute en tête pour la tâche en retard
+export const ROLES_NOTIFICATION: RoleNotification[] = ['directeur', 'direction', 'rr', 'coach', 'administrateur', 'franchise']
+// Mêmes listes que regler_process (0063) ; défauts = comportement d'avant pour les événements qui existaient déjà
 export const EVENEMENTS_NOTIFICATION: EvenementProcess[] = [
-  { cle: 'tacheRetard', libelle: 'Tâche en retard', permis: ['porteur', 'directeur', 'direction', 'rr', 'coach'], defaut: [] },
-  { cle: 'compteRenduVisite', libelle: 'Compte rendu de visite publié', permis: EQUIPE, defaut: EQUIPE },
-  { cle: 'compteRenduEchange', libelle: 'Compte rendu d’échange publié (appel, point)', permis: [...EQUIPE, 'franchise'], defaut: EQUIPE },
-  { cle: 'visiteRetard', libelle: 'Visite en retard (délai de la nine box dépassé)', permis: EQUIPE, defaut: ['rr', 'coach'] },
-  { cle: 'nineBox', libelle: 'Nine box mise à jour (le magasin change de case)', permis: EQUIPE, defaut: ['directeur', 'rr'] },
+  { cle: 'tacheRetard', libelle: 'Tâche en retard', permis: ['porteur', ...EQUIPE], defaut: [] },
+  { cle: 'compteRenduVisite', libelle: 'Compte rendu de visite publié (rapport après une visite en magasin)', permis: EQUIPE, defaut: EQUIPE_DEFAUT, reserveEquipe: 'Le compte rendu de visite' },
+  { cle: 'compteRenduEchange', libelle: 'Compte rendu d’échange publié (note après un appel ou un point, lue aussi par le franchisé)', permis: [...EQUIPE, 'franchise'], defaut: EQUIPE_DEFAUT },
+  { cle: 'visiteRetard', libelle: 'Visite en retard (délai de la nine box dépassé)', permis: EQUIPE, defaut: ['rr', 'coach'], reserveEquipe: 'Le rythme des visites' },
+  { cle: 'nineBox', libelle: 'Nine box mise à jour (le magasin change de case)', permis: EQUIPE, defaut: ['directeur', 'rr'], reserveEquipe: 'La nine box' },
   { cle: 'alerteBudget', libelle: 'Alerte du budget (ventes, marge, chiffres en retard, trésorerie)', permis: [...EQUIPE, 'franchise'], defaut: [] },
-  { cle: 'alerteCarnet', libelle: 'Alerte notée dans le carnet', permis: EQUIPE, defaut: ['directeur', 'direction', 'rr'] },
-  { cle: 'commentaireBudget', libelle: 'Commentaire sur un budget', permis: [...EQUIPE, 'franchise'], defaut: [...EQUIPE, 'franchise'] },
-  { cle: 'rapportMois', libelle: 'Rapport du mois disponible', permis: EQUIPE, defaut: EQUIPE },
+  { cle: 'alerteCarnet', libelle: 'Alerte notée dans le carnet', permis: EQUIPE, defaut: ['directeur', 'direction', 'rr'], reserveEquipe: 'Le carnet' },
+  { cle: 'commentaireBudget', libelle: 'Commentaire sur un budget', permis: [...EQUIPE, 'franchise'], defaut: [...EQUIPE_DEFAUT, 'franchise'] },
+  { cle: 'rapportMois', libelle: 'Rapport du mois disponible', permis: EQUIPE, defaut: EQUIPE_DEFAUT, reserveEquipe: 'Le rapport du mois' },
   { cle: 'clotureMois', libelle: 'Clôture du mois à faire (stock de fin de mois)', permis: ['franchise', 'coach', 'rr'], defaut: ['franchise'] },
 ]
+
+// Pourquoi un rôle n'est pas proposé pour un événement (case grisée, info-bulle)
+export function raisonNonPropose(e: EvenementProcess, role: RoleNotification): string {
+  if (role === 'franchise' && e.cle === 'tacheRetard') return 'Le franchisé est prévenu par « Son porteur » quand la tâche lui revient.'
+  if (role === 'franchise' && e.reserveEquipe) return `${e.reserveEquipe} reste réservé${/^La /.test(e.reserveEquipe) ? 'e' : ''} à l’équipe : le franchisé n’y a pas accès.`
+  if (e.cle === 'clotureMois') return 'Rappel envoyé magasin par magasin : seulement au franchisé et à ceux qui le suivent au quotidien (Coach, Responsable Régional).'
+  return 'Ce rôle n’a pas accès à cette information.'
+}
 export type ReglagesNotifications = Record<EvenementNotification, RoleNotification[]>
 
 export interface ReglagesProcess {
@@ -39,9 +52,11 @@ export interface ReglagesProcess {
 const NOTIFICATIONS_DEFAUT = Object.fromEntries(EVENEMENTS_NOTIFICATION.map((e) => [e.cle, e.defaut])) as ReglagesNotifications
 export const PROCESS_DEFAUT: ReglagesProcess = { ouvertures: { prevenus: ['rr', 'directeur'] }, deploiements: { porteur: 'coach', prevenus: [] }, notifications: NOTIFICATIONS_DEFAUT }
 
-// Le rôle du compte est-il prévenu de cet événement ?
-export const prevenu = (process: ReglagesProcess | undefined, evenement: EvenementNotification, role: string | undefined) =>
-  !!role && ((process ?? PROCESS_DEFAUT).notifications[evenement] as string[]).includes(role)
+// Le compte est-il prévenu de cet événement ? Par son rôle, ou parce qu'il est Administrateur (0063)
+export const prevenu = (process: ReglagesProcess | undefined, evenement: EvenementNotification, role: string | undefined, administrateur?: boolean) => {
+  const roles = (process ?? PROCESS_DEFAUT).notifications[evenement] as string[]
+  return (!!role && roles.includes(role)) || (!!administrateur && roles.includes('administrateur'))
+}
 
 const parmi = <T extends string>(v: unknown, permis: readonly T[]): T[] | null =>
   Array.isArray(v) ? permis.filter((p) => v.includes(p)) : null
@@ -71,7 +86,8 @@ export async function reglerProcess<P extends keyof ReglagesProcess>(process: P,
   const { error } = await supabase.rpc('regler_process', { p_process: process, p_reglage: reglage })
   if (!error) return
   if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) throw new ErreurUtilisateurs('Les process se règlent dès que la mise à jour 0060 de la base est passée.')
-  // Avant 0061, la base ne connaît pas encore les notifications
+  // Avant 0063, la base refuse l'Administrateur ; avant 0061, elle ne connaît pas encore les notifications
+  if (process === 'notifications' && error.message?.includes('format') && JSON.stringify(reglage).includes('administrateur')) throw new ErreurUtilisateurs('L’Administrateur se coche dès que la mise à jour 0063 de la base est passée.')
   if (process === 'notifications' && error.message?.includes('format')) throw new ErreurUtilisateurs('Les notifications se règlent dès que la mise à jour 0061 de la base est passée.')
   if (error.message?.includes('acces_refuse')) throw new ErreurUtilisateurs('Seul le Directeur de réseau ou un Administrateur règle les process.')
   throw new ErreurUtilisateurs('Enregistrement impossible pour le moment. Réessaie dans un instant.')
