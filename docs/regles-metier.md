@@ -205,6 +205,11 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   tournois par an se saisissent (aucune source publique).
 - **Export de la prospection** (Joseph, 16/12/2026) : PDF en A4 paysage, la matrice qui situe chaque cible, puis le plan
   d'action et les communes prospectées ; fiche vierge pour noter les cibles à la main en visite.
+- **Gros sites jamais oubliés, enseigne de la société** (Joseph, 28/12/2026, Leclerc d'Avranches absent) : l'Annuaire
+  ne classe pas par effectif et la lecture s'arrête à 200 entreprises par recherche. Les entreprises se cherchent donc par
+  paquets, les plus grosses d'abord (100 salariés et plus, 50 à 99, puis le reste). L'enseigne déclarée sur un site
+  (« E.Leclerc ») vaut pour tous les sites de la société, et le nom cherché porte aussi sur la raison sociale et les
+  enseignes, points et accents ignorés.
 - **Chiffres du site, pas du groupe** (Joseph, 08/12/2026) : le CA publié dans l'Annuaire des entreprises couvre toute
   l'entreprise. Il ne vaut pour le site que si l'entreprise n'a qu'un établissement ouvert ; sinon il est affiché
   « toute l'entreprise, N sites » et ne sert ni au tri ni au conseil. L'équipe saisit les salariés et le CA du site ; pour
