@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Prospection : le Leclerc d'Avranches retrouvé**. Entreprises cherchées par paquets de taille, les plus
+  grosses d'abord, pour qu'un gros site local ne passe plus derrière les agences des grands groupes ; l'enseigne d'un site
+  vaut pour toute la société (« E.Leclerc (Soc de Distribution de l'Avranchin) ») ; la recherche par nom porte aussi sur
+  la raison sociale et les enseignes. Sans migration.
 - Sprint 22 : **Compte rendu de visite : le franchisé prévenu**. Dans la carte Notifications (Réglages › Utilisateurs ›
   Process), la case Franchisé de « Compte rendu de visite publié » se coche (cochée par défaut) : le franchisé est prévenu
   dans la cloche des comptes rendus publiés pour ses magasins, qu'il ouvre et télécharge en PDF. Le carnet et les notes

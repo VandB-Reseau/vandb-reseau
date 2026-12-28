@@ -12,7 +12,7 @@ const fiche = (etape?: number) => `./#/magasins/${encodeURIComponent(NOM)}?vue=e
 // une entreprise de 50 à 99 salariés, l'agence d'un groupe trop petite sur place (écartée), un site à l'effectif non
 // publié, un V and B (jamais une cible), un site hors rayon ; un traiteur ; rien pour les autres types
 const demandes: string[] = []
-async function annuaire(page: Page, { sport = false } = {}) {
+async function annuaire(page: Page, { sport = false, leclerc = false } = {}) {
   demandes.length = 0
   const points: { lat: number; lon: number }[] = []
   const centre = () => ({ lat: points.reduce((s, p) => s + p.lat, 0) / points.length, lon: points.reduce((s, p) => s + p.lon, 0) / points.length })
@@ -34,14 +34,20 @@ async function annuaire(page: Page, { sport = false } = {}) {
     const { lat, lon } = centre()
     const etab = (siret: string, naf: string, tranche: string | null, dlat: number, enseigne?: string) => ({ siret, commune: dlat > 0.03 ? '74011' : '74010', activite_principale: naf, tranche_effectif_salarie: tranche, latitude: String(lat + dlat), longitude: String(lon), adresse: '1 RUE DES ESSAIS 74000 ANNECY', etat_administratif: 'A', liste_enseignes: enseigne ? [enseigne] : null })
     const vide = { results: [], total_pages: 1 }
-    if (u.searchParams.get('tranche_effectif_salarie')) {
+    const tranches = u.searchParams.get('tranche_effectif_salarie')
+    if (tranches) {
+      // Comme l'Annuaire : seules les entreprises des tranches demandées (paquets de taille, les plus grosses d'abord)
       return r.fulfill({ json: { total_pages: 1, results: [
         { siren: '000000001', nom_complet: 'ATELIERS FICTIFS DU LAC', tranche_effectif_salarie: '21', matching_etablissements: [etab('00000000100011', '28.29B', '21', 0.01)] },
         { siren: '000000002', nom_complet: 'V AND B EXEMPLE', tranche_effectif_salarie: '12', matching_etablissements: [etab('00000000200011', '47.25Z', '12', 0.005)] },
         { siren: '000000004', nom_complet: 'GROUPE AERONAUTIQUE FICTIF', tranche_effectif_salarie: '53', nombre_etablissements_ouverts: 40, finances: { '2023': { ca: 5200000000 } }, matching_etablissements: [etab('00000000400011', '26.51A', '41', 0.04), etab('00000000400029', '26.51A', '32', 0.5)] },
         { siren: '000000005', nom_complet: 'BANQUE FICTIVE', tranche_effectif_salarie: '53', matching_etablissements: [etab('00000000500011', '64.19Z', '02', 0.001)] },
         { siren: '000000006', nom_complet: 'LOGISTIQUE DISCRETE', tranche_effectif_salarie: '22', matching_etablissements: [etab('00000000600011', '52.29A', null, 0.02)] },
-      ] } })
+        ...(leclerc ? [
+        // Le Leclerc d'Avranches (Joseph, 28/12/2026) : l'hypermarché sans enseigne, un petit site de la société porte « E.Leclerc »
+        { siren: '000000009', nom_complet: 'SOC DE DISTRIBUTION FICTIVE (SDF)', tranche_effectif_salarie: '31', matching_etablissements: [etab('00000000900011', '47.11F', '22', 0.015), etab('00000000900029', '47.11F', null, 0.018, 'CENTRE DISTRIBUTEUR E.LECLERC')] },
+        ] : []),
+      ].filter((x) => tranches.split(',').includes(x.tranche_effectif_salarie)) } })
     }
     // Clubs et salles de sport (Joseph, 16/12/2026) : une salle de remise en forme à Annecy, un padel à Cran-Gevrier
     if (sport && (u.searchParams.get('activite_principale') ?? '').includes('93.13Z')) {
@@ -97,7 +103,10 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   await expect(page.getByText(/Banque Fictive/)).toHaveCount(0)
   await expect(page.getByLabel(/^Retenir Groupe Aeronautique Fictif/)).toHaveCount(1)
   await expect(page.getByLabel(/^Retenir /).first()).toHaveAttribute('aria-label', 'Retenir Groupe Aeronautique Fictif')
-  expect(demandes.some((d) => d.includes('code_commune=74010,74011') && !d.includes('13201') && d.includes('tranche_effectif_salarie=12,21'))).toBe(true)
+  expect(demandes.some((d) => d.includes('code_commune=74010,74011') && !d.includes('13201') && d.includes('tranche_effectif_salarie=22,31,32'))).toBe(true)
+  // Paquets de taille séparés : les gros sites ne sont jamais coupés par la limite de pages
+  expect(demandes.some((d) => /tranche_effectif_salarie=21&/.test(d))).toBe(true)
+  expect(demandes.some((d) => /tranche_effectif_salarie=12&/.test(d))).toBe(true)
   // Cibles conseillées : cœur et raison ; chiffre d'affaires du traiteur (dernière année publiée) ; toutes restent listées
   await expect(page.getByRole('img', { name: /^Conseillée : / })).toHaveCount(3)
   await expect(page.getByRole('img', { name: 'Conseillée : Grand prescripteur : volume d’événements' })).toBeVisible()
@@ -400,4 +409,22 @@ test('Prospection : communes choisies, clubs sportifs et export PDF', async ({ p
   const v = page.getByRole('dialog', { name: `Fiche de prospection à remplir · ${NOM}` })
   await expect(v.getByRole('img', { name: 'Matrice des opportunités vierge' })).toBeVisible()
   await expect(v.getByRole('table', { name: 'Diagnostic à remplir' }).getByRole('row')).toHaveCount(13)
+})
+
+// Joseph (28/12/2026) : le Leclerc d'Avranches manquait. Société sans enseigne déclarée sur l'hypermarché, une enseigne
+// « E.Leclerc » sur un petit site : elle vaut pour toute la société, et « leclerc » la retrouve, points et accents ignorés
+test('Prospection : enseigne de la société reprise sur tous ses sites, retrouvée par son nom', async ({ page }) => {
+  await seConnecter(page, { persister: true })
+  await annuaire(page, { leclerc: true })
+  await page.goto(fiche())
+  await page.getByRole('button', { name: 'Repérage', exact: true }).click()
+  await page.getByRole('button', { name: 'Chercher dans un rayon de 10 km' }).click()
+  await expect(page.getByLabel('Retenir Groupe Aeronautique Fictif')).toBeVisible()
+  await expect(page.getByLabel('Retenir Centre Distributeur E.leclerc (Soc De Distribution Fictive (Sdf))')).toHaveCount(2)
+  await page.getByLabel('Chercher un nom ou une activité').fill('leclerc')
+  await expect(page.getByRole('button', { name: 'Tous · 2' })).toBeVisible()
+  await page.getByLabel('Chercher un nom ou une activité').fill('distribution fictive')
+  await expect(page.getByRole('button', { name: 'Tous · 2' })).toBeVisible()
+  await page.getByLabel('Chercher un nom ou une activité').fill('E Leclerc')
+  await expect(page.getByRole('button', { name: 'Tous · 2' })).toBeVisible()
 })

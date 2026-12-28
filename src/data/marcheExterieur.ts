@@ -229,7 +229,7 @@ const libelleNaf = (code: string) => {
 // pour le site que si l'entreprise n'a qu'un établissement ouvert (caDuSite). Correctif Joseph (08/12/2026) : le CA et
 // l'effectif repris étaient souvent ceux de tout le groupe ; ils sont maintenant signalés comme tels et ne servent ni au
 // conseil ni au tri. sites : établissements ouverts de l'entreprise. conseil : pourquoi l'app la met en avant.
-export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; caDuSite: boolean; sites: number | null; conseil: string }
+export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; caDuSite: boolean; sites: number | null; conseil: string; mots?: string }
 type Etablissement = { siret?: string; commune?: string; adresse?: string; latitude?: string | number | null; longitude?: string | number | null; activite_principale?: string; tranche_effectif_salarie?: string | null; liste_enseignes?: string[] | null; etat_administratif?: string }
 type Resultat = { siren?: string; nombre_etablissements_ouverts?: number | null; nom_complet?: string; nom_raison_sociale?: string; activite_principale?: string; tranche_effectif_salarie?: string | null; matching_etablissements?: Etablissement[]; siege?: Etablissement; finances?: Record<string, { ca?: number | null } | null> | null }
 
@@ -288,14 +288,19 @@ export function lireResultats(j: { results?: Resultat[] }, depuis: { lat: number
     const nomBase = r.nom_complet || r.nom_raison_sociale || ''
     if (!nomBase) return []
     const taille = TRANCHES[r.tranche_effectif_salarie ?? '']?.libelle ?? ''
-    return (r.matching_etablissements?.length ? r.matching_etablissements : r.siege ? [r.siege] : [])
+    const sites = r.matching_etablissements?.length ? r.matching_etablissements : r.siege ? [r.siege] : []
+    // Enseigne de la société (Joseph, 28/12/2026, Leclerc d'Avranches) : l'hypermarché n'a pas d'enseigne déclarée, un
+    // petit site de la même société porte « E.Leclerc » ; elle vaut pour tous ses sites
+    const enseignes = [...new Set([...sites, ...(r.siege ? [r.siege] : [])].flatMap((e) => e.liste_enseignes ?? []).filter(Boolean))]
+    const motsSociete = [r.nom_complet, r.nom_raison_sociale, ...enseignes].filter(Boolean).join(' ')
+    return sites
       .filter((e) => e.etat_administratif !== 'F' && (!communes || !e.commune || communes.has(e.commune)))
       .map((e) => ({ e, lat: nombreOuNul(e.latitude), lon: nombreOuNul(e.longitude) }))
       .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon))
       .map((x) => ({ ...x, d: distance(depuis, x) }))
       .filter((x) => x.d <= rayonM)
       .flatMap(({ e, d }) => {
-        const enseigne = e.liste_enseignes?.find(Boolean)
+        const enseigne = e.liste_enseignes?.find(Boolean) ?? enseignes[0]
         const nom = majuscules(enseigne && !nomBase.toLowerCase().includes(enseigne.toLowerCase()) ? `${enseigne} (${nomBase})` : nomBase)
         if (estVandB(nom)) return []
         const naf = e.activite_principale || r.activite_principale || ''
@@ -310,9 +315,17 @@ export function lireResultats(j: { results?: Resultat[] }, depuis: { lat: number
         const ca = dernierCA(r.finances)
         const effectif = t ? t.min : null
         const detailCA = ca ? `${detail} · CA ${unSite ? 'du site' : 'de toute l’entreprise'} ${libelleCA(ca)}` : detail
-        return [{ id: `siret/${e.siret ?? r.siren}`, nom: nom.slice(0, 160), categorie: cat, activite, effectif, libelleEffectif, taille, detail: detailCA.slice(0, 200), adresse: majuscules(e.adresse ?? '').slice(0, 200), distance: Math.round(d), siren: r.siren ?? '', ca, caDuSite: unSite, sites, conseil: conseil({ categorie: cat, effectif, ca, caDuSite: unSite, activite }) }]
+        return [{ id: `siret/${e.siret ?? r.siren}`, nom: nom.slice(0, 160), categorie: cat, activite, effectif, libelleEffectif, taille, detail: detailCA.slice(0, 200), adresse: majuscules(e.adresse ?? '').slice(0, 200), distance: Math.round(d), siren: r.siren ?? '', ca, caDuSite: unSite, sites, conseil: conseil({ categorie: cat, effectif, ca, caDuSite: unSite, activite }), mots: motsSociete.slice(0, 400) }]
       })
   })
+}
+
+// Nom cherché dans la liste : nom affiché, activité, raison sociale et enseignes de toute la société, sans accents
+const sansAccents = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const correspondAuNom = (t: Pick<Trouvee, 'nom' | 'activite' | 'mots'>, mot: string) => {
+  const m = sansAccents(mot.trim()).replace(/[.\s-]+/g, ' ').trim()
+  if (!m) return true
+  return sansAccents(`${t.nom} ${t.activite} ${t.mots ?? ''}`).replace(/[.\s-]+/g, ' ').includes(m)
 }
 
 // Les plus gros sites d'abord, effectif inconnu ensuite, puis du plus proche au plus loin
@@ -395,20 +408,40 @@ export async function codesPostauxAutour(lat: number, lon: number, rayonKm: numb
 
 export const PAGES_MAX = 8
 // Par code de commune (INSEE) : deux communes peuvent partager un code postal, seule la commune choisie est cherchée
-export function requete(categorie: Categorie, communes: string[], tailleMin: number, page: number): string {
-  const filtre = categorie === 'entreprise' ? `tranche_effectif_salarie=${tranchesDepuis(tailleMin).join(',')}` : `activite_principale=${Object.keys(NAF[categorie]).join(',')}`
+export function requete(categorie: Categorie, communes: string[], tailleMin: number, page: number, tranches = tranchesDepuis(tailleMin)): string {
+  const filtre = categorie === 'entreprise' ? `tranche_effectif_salarie=${tranches.join(',')}` : `activite_principale=${Object.keys(NAF[categorie]).join(',')}`
   return `${API}?code_commune=${communes.join(',')}&${filtre}&etat_administratif=A&limite_matching_etablissements=20&per_page=25&page=${page}`
 }
 
-// Recherche d'un type de cible dans les communes prospectées ; jusqu'à 8 pages de 25 entreprises
-export async function chercher(categorie: Categorie, communes: string[], lat: number, lon: number, rayonKm: number, tailleMin: number): Promise<Trouvee[]> {
-  const j1 = await lire<{ results?: Resultat[]; total_pages?: number }>(requete(categorie, communes, tailleMin, 1))
+// Entreprises cherchées par paquets de taille, les plus grosses d'abord (Joseph, 28/12/2026) : l'Annuaire ne classe pas par
+// effectif (La Poste, les banques passent devant) ; en une seule recherche, l'hypermarché d'Avranches (161e sur 249)
+// tombait au-delà des 8 pages lues. Chaque paquet a ses 8 pages : 100 salariés et plus, 50 à 99, puis le reste.
+export function paquetsDeTaille(tailleMin: number): string[][] {
+  const codes = tranchesDepuis(tailleMin)
+  const de = (min: number, max: number) => codes.filter((c) => TRANCHES[c].min >= min && TRANCHES[c].min < max)
+  return [de(100, Infinity), de(50, 100), de(0, 50)].filter((x) => x.length)
+}
+
+async function pagesDe(url: (page: number) => string): Promise<{ results?: Resultat[] }[]> {
+  const j1 = await lire<{ results?: Resultat[]; total_pages?: number }>(url(1))
   const pages = [j1]
   const n = Math.min(PAGES_MAX, j1.total_pages ?? 1)
   for (let p = 2; p <= n; p += 3) {
-    const lot = await Promise.allSettled([p, p + 1, p + 2].filter((x) => x <= n).map((x) => lire<{ results?: Resultat[] }>(requete(categorie, communes, tailleMin, x))))
+    const lot = await Promise.allSettled([p, p + 1, p + 2].filter((x) => x <= n).map((x) => lire<{ results?: Resultat[] }>(url(x))))
     for (const l of lot) if (l.status === 'fulfilled') pages.push(l.value)
   }
+  return pages
+}
+
+// Recherche d'un type de cible dans les communes prospectées ; jusqu'à 8 pages de 25 entreprises (par paquet de taille)
+export async function chercher(categorie: Categorie, communes: string[], lat: number, lon: number, rayonKm: number, tailleMin: number): Promise<Trouvee[]> {
+  const pages: { results?: Resultat[] }[] = []
+  if (categorie === 'entreprise') {
+    // Le plus gros paquet doit répondre ; un paquet suivant en échec n'efface pas les autres
+    const [premier, ...suite] = paquetsDeTaille(tailleMin)
+    pages.push(...await pagesDe((p) => requete(categorie, communes, tailleMin, p, premier)))
+    for (const t of suite) { try { pages.push(...await pagesDe((p) => requete(categorie, communes, tailleMin, p, t))) } catch { /* paquet suivant */ } }
+  } else pages.push(...await pagesDe((p) => requete(categorie, communes, tailleMin, p)))
   const vus = new Set<string>()
   const zone = new Set(communes)
   return pages.flatMap((j) => lireResultats(j, { lat, lon }, rayonKm * 1000, categorie, zone))

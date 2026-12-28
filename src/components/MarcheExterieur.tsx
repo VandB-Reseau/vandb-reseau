@@ -50,7 +50,7 @@ import { useReseau } from '../data/ReseauContext'
 import { enregistrerExterieur, enregistrerExterieurFranchise } from '../data/chargement'
 import { chiffresDuMagasin, formatEuros } from '../data/chiffres'
 import {
-  CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, TAILLES, actionProposee, axes, chercher, cibleDepuis, communesAutour, communesRetenues, trierParPotentiel, estNotee, ideesPartenariat, parMembres,
+  CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, TAILLES, actionProposee, axes, chercher, cibleDepuis, communesAutour, communesRetenues, correspondAuNom, trierParPotentiel, estNotee, ideesPartenariat, parMembres,
   caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, planVide, quadrant, synthese, tachesDuPlan,
   type Categorie, type Cible, type CommuneProche, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
 } from '../data/marcheExterieur'
@@ -327,7 +327,7 @@ function EtapeMagasin({ reseau, m, plan, changer, lecture, zone }: { reseau: Res
 // ── 2 · Repérage ────────────────────────────────────────────────────
 const TRANCHE_COURTE = (t: Trouvee) => t.libelleEffectif.replace(' sur le site', '')
 type EtatRecherche = { etat: 'repos' } | { etat: 'chargement'; fait: number } | { etat: 'pret'; liste: Trouvee[]; echecs: number }
-const CLE_CACHE = 'vandb-reperage-exterieur-4'
+const CLE_CACHE = 'vandb-reperage-exterieur-5'
 const JOURS_CACHE = 30
 function lireCache(cle: string): Trouvee[] | null {
   try {
@@ -462,7 +462,7 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
   }
   const liste = recherche.etat === 'pret' ? recherche.liste : []
   const mot = nomCherche.trim().toLowerCase()
-  const filtrees = liste.filter((t) => (!effectifMin || (t.effectif ?? -1) >= effectifMin) && (!distanceMax || t.distance <= distanceMax * 1000) && (!mot || t.nom.toLowerCase().includes(mot) || t.activite.toLowerCase().includes(mot)) && (!conseillees || !!t.conseil))
+  const filtrees = liste.filter((t) => (!effectifMin || (t.effectif ?? -1) >= effectifMin) && (!distanceMax || t.distance <= distanceMax * 1000) && correspondAuNom(t, mot) && (!conseillees || !!t.conseil))
   const vues = filtre === 'tous' ? filtrees : filtrees.filter((t) => t.categorie === filtre)
   return (
     <>
