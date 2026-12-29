@@ -652,7 +652,7 @@ RESET request.jwt.claim.sub;
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
 INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES ('coeur', '{"l":[]}');
-INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES ('reglages', '{"franco":3000}'); -- 0067
+INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES ('reglages', '{"franco":3000}'); -- 0068
 INSERT INTO pilotage.gammes (store_name, suivi) VALUES ('Nice', '{"n":21}');
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 INSERT INTO pilotage.gammes (store_name, suivi) VALUES ('Lille', '{"n":21}');
@@ -680,6 +680,47 @@ SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 SELECT pg_temp.attendre('Gamme : rien pour le contrôle de gestion', (SELECT count(*) FROM pilotage.gammes) + (SELECT count(*) FROM pilotage.gamme_referentiel), 0);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000000';
 SELECT pg_temp.attendre('Gamme : rien pour un compte sans rôle', (SELECT count(*) FROM pilotage.gammes) + (SELECT count(*) FROM pilotage.gamme_referentiel), 0);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+
+-- ── Frais de personnel du mois et postes communs (0067)
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+INSERT INTO pilotage.personnel_mois (store_name, annee, mois, frais, heures) VALUES ('Lille', 2026, 1, 14000, 700), ('Nice', 2026, 1, 9000, 450);
+INSERT INTO pilotage.postes_communs (magasins, poste, categorie, heures_hebdo, brut_mensuel) VALUES ('{Lille,Arras}', 'Responsable multisite', 'cadre', 35, 3200), ('{Lille,Nice}', 'Assistante', 'employe', 20, 1100);
+SELECT pg_temp.attendre('Personnel du mois : le Directeur lit tout', (SELECT count(*) FROM pilotage.personnel_mois) + (SELECT count(*) FROM pilotage.postes_communs), 4);
+SELECT pg_temp.attendre('Personnel du mois : un 13e mois est refusé', pg_temp.refuse('INSERT INTO pilotage.personnel_mois (store_name, annee, mois, frais) VALUES (''Lille'', 2026, 13, 1)'), 1);
+SELECT pg_temp.attendre('Personnel du mois : des frais négatifs sont refusés', pg_temp.refuse('INSERT INTO pilotage.personnel_mois (store_name, annee, mois, frais) VALUES (''Lille'', 2026, 2, -1)'), 1);
+SELECT pg_temp.attendre('Postes communs : au moins deux magasins', pg_temp.refuse('INSERT INTO pilotage.postes_communs (magasins, poste, categorie, heures_hebdo, brut_mensuel) VALUES (''{Lille}'', ''X'', ''employe'', 35, 1)'), 1);
+SELECT pg_temp.attendre('Postes communs : une répartition inconnue est refusée', pg_temp.refuse('INSERT INTO pilotage.postes_communs (magasins, poste, categorie, heures_hebdo, brut_mensuel, repartition) VALUES (''{Lille,Arras}'', ''X'', ''employe'', 35, 1, ''moitie'')'), 1);
+INSERT INTO pilotage.equipe (store_name, poste, categorie, heures_hebdo, brut_mensuel, entree, sortie, dates_exactes) VALUES ('Lille', 'Vendeur saison', 'employe', 35, 1823.03, '2026-06-15', '2026-09-10', true);
+SELECT pg_temp.attendre('Équipe : arrivée et départ au jour près', (SELECT count(*) FROM pilotage.equipe WHERE dates_exactes AND entree = '2026-06-15'), 1);
+SELECT pg_temp.attendre('Personnel du mois : l''auteur ne s''écrit pas à la main', pg_temp.refuse('UPDATE pilotage.personnel_mois SET maj_par = NULL'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Personnel du mois : le Coach lit ses magasins seulement', (SELECT count(*) FROM pilotage.personnel_mois WHERE store_name <> 'Lille'), 0);
+INSERT INTO pilotage.personnel_mois (store_name, annee, mois, frais, heures) VALUES ('Lille', 2026, 2, 13500, 690);
+SELECT pg_temp.attendre('Personnel du mois : le Coach ne saisit pas hors de ses magasins', pg_temp.refuse('INSERT INTO pilotage.personnel_mois (store_name, annee, mois, frais) VALUES (''Nice'', 2026, 2, 1)'), 1);
+SELECT pg_temp.attendre('Postes communs : le Coach ne voit pas un poste dont il n''a qu''un magasin', (SELECT count(*) FROM pilotage.postes_communs), 0);
+SELECT pg_temp.attendre('Postes communs : le Coach n''en crée pas hors de ses magasins', pg_temp.refuse('INSERT INTO pilotage.postes_communs (magasins, poste, categorie, heures_hebdo, brut_mensuel) VALUES (''{Lille,Arras}'', ''X'', ''employe'', 35, 1)'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+SELECT pg_temp.attendre('Postes communs : le RR lit ceux de ses magasins', (SELECT count(*) FROM pilotage.postes_communs), 1);
+WITH m AS (UPDATE pilotage.postes_communs SET repartition = 'cles', cles = '{"Lille":0.6,"Arras":0.4}' WHERE poste = 'Responsable multisite' RETURNING 1)
+SELECT pg_temp.attendre('Postes communs : le RR règle la répartition', (SELECT count(*) FROM m), 1);
+SELECT pg_temp.attendre('Postes communs : le RR n''y ajoute pas un magasin hors de son périmètre', pg_temp.refuse('UPDATE pilotage.postes_communs SET magasins = ''{Lille,Arras,Nice}'''), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+WITH m AS (UPDATE pilotage.personnel_mois SET heures = 710 WHERE store_name = 'Lille' AND mois = 1 RETURNING 1)
+SELECT pg_temp.attendre('Personnel du mois : le franchisé corrige son magasin', (SELECT count(*) FROM m), 1);
+WITH m AS (UPDATE pilotage.personnel_mois SET heures = 1 WHERE store_name = 'Nice' RETURNING 1)
+SELECT pg_temp.attendre('Personnel du mois : le franchisé ne touche pas un autre magasin', (SELECT count(*) FROM m), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+SELECT pg_temp.attendre('Personnel du mois : la Direction lit tout', (SELECT count(*) FROM pilotage.personnel_mois), 3);
+WITH m AS (UPDATE pilotage.personnel_mois SET frais = 1 RETURNING 1)
+SELECT pg_temp.attendre('Personnel du mois : la Direction ne modifie rien', (SELECT count(*) FROM m), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000000';
+SELECT pg_temp.attendre('Personnel du mois : rien pour un compte sans rôle', (SELECT count(*) FROM pilotage.personnel_mois) + (SELECT count(*) FROM pilotage.postes_communs), 0);
+RESET ROLE;
+SET ROLE anon;
+SELECT pg_temp.attendre('Visiteur : ni personnel du mois ni postes communs', pg_temp.refuse('SELECT count(*) FROM pilotage.personnel_mois') + pg_temp.refuse('SELECT count(*) FROM pilotage.postes_communs'), 2);
 RESET ROLE;
 RESET request.jwt.claim.sub;
 

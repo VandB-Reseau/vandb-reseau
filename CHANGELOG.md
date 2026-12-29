@@ -51,8 +51,13 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Gamme et commande : réglages centralisés**. L'onglet Réglages de chaque magasin disparaît ; les règles de
   commande et la liste du cœur de gamme sont dans les Réglages de l'app (groupe « Gamme et commande »), tenues par le
   Directeur et communes à tous les magasins. Le bouton « Reprendre une sauvegarde de l'outil HTML » est retiré (Joseph,
-  29/12/2026). Migration à passer : **0067_gamme_reglages_reseau.sql** (sans elle, les valeurs de départ s'appliquent et
+  29/12/2026). Migration à passer : **0068_gamme_reglages_reseau.sql** (sans elle, les valeurs de départ s'appliquent et
   ne se changent pas).
+- Sprint 22 : **frais de personnel mois par mois**. Nouvelle puce « Frais de personnel » dans les chiffres du magasin :
+  CA, frais et heures prévus par le budget face au réel, % FP, frais ÷ marge et CA par heure du mois et cumulés, avec le
+  budget pour cible. Le réel (frais chargés et heures) se saisit chaque mois, aussi depuis la clôture du mois. Vue « tous
+  les magasins » d'un franchisé qui en a plusieurs, avec les postes communs répartis au prorata du CA ou par clés.
+  Arrivée et départ d'un poste de l'équipe au jour près. Migration **0067_frais_personnel_mois à passer**.
 - Sprint 22 : **prospection, cibles à lancer plus tard et notes**. Chaque cible peut recevoir un mois de lancement
   (« Commencer à travailler la cible », dans la cible ou son objectif) : une cible à fort potentiel qu'on ne contacte pas
   tout de suite passe sous « Lancement programmé » dans le plan d'action, rangée par mois, et revient dans le plan le

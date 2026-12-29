@@ -31,7 +31,7 @@ export async function enregistrerReferentiel(lignes: { cle: 'classement' | 'coeu
   verifier(error)
 }
 
-// Avant la migration 0067, la base refuse la clé « reglages » (23514)
+// Avant la migration 0068, la base refuse la clé « reglages » (23514)
 export async function enregistrerReglages(valeur: ReglagesReseau) {
   const { error } = await pilotage().from('gamme_referentiel').upsert([{ cle: 'reglages', valeur }], { onConflict: 'cle' })
   if (error?.code === '23514') throw new PasActivee()

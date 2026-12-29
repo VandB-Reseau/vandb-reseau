@@ -14,5 +14,5 @@ BEGIN
   ALTER TABLE pilotage.gamme_referentiel ADD CONSTRAINT gamme_referentiel_cle_check CHECK (cle IN ('classement', 'coeur', 'exemple', 'reglages'));
 END $migration$;
 
-INSERT INTO public.journal_migrations (numero, nom) VALUES ('0067', 'gamme_reglages_reseau')
+INSERT INTO public.journal_migrations (numero, nom) VALUES ('0068', 'gamme_reglages_reseau')
 ON CONFLICT (numero) DO UPDATE SET nom = EXCLUDED.nom, passee_le = now();

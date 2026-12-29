@@ -32,7 +32,7 @@ import { Suivi } from './vues/Suivi'
 
 // Gamme (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
 // tout se calcule sur l'appareil ; le suivi s'enregistre seul en base (migration 0065). Les réglages et la liste du cœur de
-// gamme sont communs au réseau, dans les Réglages de l'app (0067).
+// gamme sont communs au réseau, dans les Réglages de l'app (0068).
 // Joseph (29/12/2026) : le travail de la gamme d'abord, la commande à la fin
 const RUBRIQUES: Rubrique<Vue>[] = [
   { vue: 'gamme', libelle: 'Ma gamme', court: 'Gamme', icone: <LiquorOutlined /> },

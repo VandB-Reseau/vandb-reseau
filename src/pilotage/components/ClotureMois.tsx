@@ -11,7 +11,7 @@ import RadioButtonUncheckedOutlined from '@mui/icons-material/RadioButtonUncheck
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import TextField from '@mui/material/TextField'
-import { chargerStocks, enregistrerStock } from '../data/pilotage'
+import { chargerPersonnelMois, chargerStocks, enregistrerStock } from '../data/pilotage'
 import { nombre } from '../import/caisse'
 import { enChiffres } from '../lib/format'
 import type { StockSaisi } from '../moteur/stock'
@@ -32,13 +32,15 @@ export function dernierMoisClos(annee: number, aujourdhui = new Date()) {
 
 export interface EtapeCloture { cle: string; libelle: string; detail: string; fait: boolean }
 
-export function etapesCloture({ mois, annee, reelMois, stockSaisi, fraisRenseignes, quadrimestres }: {
-  mois: number; annee: number; reelMois: number[]; stockSaisi: boolean; fraisRenseignes: boolean; quadrimestres: number[]
+export function etapesCloture({ mois, annee, reelMois, stockSaisi, fraisRenseignes, quadrimestres, personnelSaisi = false }: {
+  mois: number; annee: number; reelMois: number[]; stockSaisi: boolean; fraisRenseignes: boolean; quadrimestres: number[]; personnelSaisi?: boolean
 }): EtapeCloture[] {
   const q = mois % 4 === 0 ? mois / 4 : null
   return [
     { cle: 'reel', libelle: 'Réel du mois', detail: reelMois.includes(mois) ? 'CA et tickets de la caisse reçus' : 'CA et tickets de la caisse, importés chaque mois ou saisis à la main', fait: reelMois.includes(mois) },
     { cle: 'saisieStock', libelle: 'Stock de fin de mois', detail: stockSaisi ? 'Cave, Bar et Extérieur saisis' : 'Cave, Bar et Extérieur au prix d’achat HT', fait: stockSaisi },
+    // Joseph (29/12/2026) : les frais de personnel et les heures du mois, comme dans l'Excel de suivi
+    { cle: 'personnel', libelle: 'Frais de personnel du mois', detail: personnelSaisi ? 'Frais chargés et heures saisis' : 'Frais de personnel chargés et heures payées du mois', fait: personnelSaisi },
     { cle: 'frais', libelle: `Frais ${annee}`, detail: fraisRenseignes ? 'Renseignés pour l’année' : 'Charges de l’année, à renseigner une fois', fait: fraisRenseignes },
     ...(q ? [{ cle: 'quadrimestres', libelle: 'Comptes du quadrimestre', detail: quadrimestres.includes(q) ? 'Achats, variation de stock, charges et trésorerie saisis' : 'Achats, variation de stock, charges et trésorerie, à la fin du quadrimestre', fait: quadrimestres.includes(q) }] : []),
   ]
@@ -50,6 +52,12 @@ export function ClotureMois({ magasin, annee, reelMois, fraisRenseignes, quadrim
   const dernier = Math.max(1, dernierMoisClos(annee))
   const [mois, setMois] = useState(dernier)
   const [valeurs, setValeurs] = useState<{ n: (StockSaisi | null)[]; decembre: StockSaisi | null } | null>(null)
+  const [personnel, setPersonnel] = useState<number[]>([])
+  useEffect(() => {
+    let actif = true
+    chargerPersonnelMois(annee).then((r) => actif && setPersonnel((r[magasin] ?? []).filter((x) => x.frais !== null).map((x) => x.mois))).catch(() => undefined)
+    return () => { actif = false }
+  }, [magasin, annee])
   const [version, setVersion] = useState(0)
   useEffect(() => {
     let actif = true
@@ -59,7 +67,7 @@ export function ClotureMois({ magasin, annee, reelMois, fraisRenseignes, quadrim
     return () => { actif = false }
   }, [magasin, annee, version])
   const stocks = valeurs?.n.map(Boolean) ?? null
-  const etapes = etapesCloture({ mois, annee, reelMois, stockSaisi: !!stocks?.[mois - 1], fraisRenseignes, quadrimestres })
+  const etapes = etapesCloture({ mois, annee, reelMois, stockSaisi: !!stocks?.[mois - 1], fraisRenseignes, quadrimestres, personnelSaisi: personnel.includes(mois) })
   const faits = etapes.filter((e) => e.fait).length
   const complet = faits === etapes.length
   return (
