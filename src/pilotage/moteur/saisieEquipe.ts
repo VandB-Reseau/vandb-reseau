@@ -11,7 +11,7 @@ export interface ChampsPersonne {
   brutMensuel: string
   primes: { mois: number; montant: string }[]
   hausses: { mois: string; taux: string }[]   // lot 35 : mois « AAAA-MM », hausse en %
-  entree: string   // « AAAA-MM » ou vide
+  entree: string   // « AAAA-MM », « AAAA-MM-JJ » (au jour près, 29/12/2026) ou vide
   sortie: string
   enveloppe: boolean
   tauxHoraire: string              // extras seulement ; vide pour un poste classique
@@ -46,6 +46,33 @@ export function nouveauxExtras(): ChampsPersonne {
   return { poste: 'Extras', categorie: 'employe', heures: '', heuresSaisie: 'mois', brutMensuel: '', primes: [], hausses: [], entree: '', sortie: '', enveloppe: false, extra: true, tauxHoraire: '' }
 }
 
+// Date au jour près ou au mois : premier et dernier jour couverts (« AAAA-MM-JJ »)
+const premierJour = (d: string) => (d.length >= 10 ? d.slice(0, 10) : `${d.slice(0, 7)}-01`)
+const dernierJour = (d: string) => {
+  if (d.length >= 10) return d.slice(0, 10)
+  const [a, m] = d.split('-').map(Number)
+  return `${d.slice(0, 7)}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`
+}
+export { premierJour, dernierJour }
+
+// Dates en base (0067) : une arrivée le 1er et un départ le dernier jour du mois se lisent au mois, comme avant
+export const dateEntreeLue = (d: string | null, exacte: boolean) => (!d ? null : exacte && d.slice(8, 10) !== '01' ? d.slice(0, 10) : d.slice(0, 7))
+export const dateSortieLue = (d: string | null, exacte: boolean) => (!d ? null : exacte && d.slice(0, 10) !== dernierJour(d.slice(0, 7)) ? d.slice(0, 10) : d.slice(0, 7))
+// Dates écrites : au mois, le 1er (comme avant 0067) ; dès qu'une date est au jour près, les deux sont exactes (départ au
+// mois = dernier jour du mois). colonne : la colonne dates_exactes existe (migration passée)
+export function datesEcrites(p: { entree: string | null; sortie: string | null }, colonne = true): { entree: string | null; sortie: string | null; dates_exactes?: boolean } {
+  const exactes = (p.entree?.length ?? 0) >= 10 || (p.sortie?.length ?? 0) >= 10
+  if (!exactes) return { entree: p.entree ? `${p.entree.slice(0, 7)}-01` : null, sortie: p.sortie ? `${p.sortie.slice(0, 7)}-01` : null, ...(colonne ? { dates_exactes: false } : {}) }
+  return { entree: p.entree ? premierJour(p.entree) : null, sortie: p.sortie ? dernierJour(p.sortie) : null, dates_exactes: true }
+}
+// Mois et jour choisis séparément à l'écran : jour vide = mois entier
+export function avecJour(mois: string, jour: string): string {
+  if (!mois) return ''
+  if (!jour) return mois.slice(0, 7)
+  const max = Number(dernierJour(mois.slice(0, 7)).slice(8, 10))
+  return `${mois.slice(0, 7)}-${String(Math.min(max, Math.max(1, Number(jour)))).padStart(2, '0')}`
+}
+
 export function lirePersonne(c: ChampsPersonne): { personne: Personne | null; erreurs: string[] } {
   const erreurs: string[] = []
   const lues = c.enveloppe ? 0 : nombre(c.heures)
@@ -69,7 +96,7 @@ export function lirePersonne(c: ChampsPersonne): { personne: Personne | null; er
   // Hausse laissée vide : ignorée ; une baisse reste possible, jusqu'à −50 %
   const hausses = c.enveloppe ? [] : (c.hausses ?? []).map((h) => ({ mois: h.mois, taux: nombre(h.taux) }))
   if (hausses.some((h) => h.taux !== null && (Number.isNaN(h.taux) || h.taux < -50 || h.taux > 100))) erreurs.push('Une hausse de salaire est illisible (entre −50 % et 100 %).')
-  if (c.entree && c.sortie && c.sortie < c.entree) erreurs.push('Le départ est avant l’arrivée.')
+  if (c.entree && c.sortie && dernierJour(c.sortie) < premierJour(c.entree)) erreurs.push('Le départ est avant l’arrivée.')
   if (erreurs.length) return { personne: null, erreurs }
   return {
     personne: {

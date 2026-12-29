@@ -268,6 +268,23 @@ export const AIDE = {
     quoi: 'La part du chiffre d’affaires consacrée à l’équipe. Plus il est bas, plus l’équipe est productive.',
     calcul: 'Frais de personnel (gérant compris) ÷ CA HT. Sur le réel : masse salariale de l’équipe des mois réalisés ÷ CA HT des mêmes mois.',
   },
+  personnelMois: {
+    titre: 'Frais de personnel mois par mois',
+    quoi: 'Chaque mois, ce que coûte l’équipe et les heures faites, face au budget : on voit tout de suite le mois qui dérape.',
+    remplir: 'Saisir le réel : frais de personnel chargés du mois (salaires bruts, charges, primes, extras, comme sur le journal de paie ou la déclaration sociale) et heures payées. Le CA vient de la caisse.',
+    calcul: 'Prévu : budget de l’année (équipe, hausses, congés payés, réduction générale ; heures = CA ÷ CA par heure du budget). % FP = frais ÷ CA HT. Le cumul ne prend que les mois où le réel est saisi, et le budget des mêmes mois pour cible.',
+  },
+  fpMarge: {
+    titre: 'Frais de personnel ÷ marge',
+    quoi: 'La part de la marge qui paie l’équipe : ce qui reste sert à payer le loyer, les frais et à dégager l’EBE.',
+    calcul: 'Frais de personnel ÷ marge HT de la caisse, sur les mois où la marge est connue pour toutes les familles. Cible : le même ratio au budget.',
+  },
+  postesCommuns: {
+    titre: 'Postes communs',
+    quoi: 'Une personne qui travaille pour plusieurs magasins du même franchisé (gérant multisite, responsable administratif). Son coût se répartit entre eux.',
+    remplir: 'Poste, catégorie, heures, brut, dates, puis les magasins et la répartition : au prorata du CA prévu de chaque mois, ou par clés en %.',
+    calcul: 'Coût chargé calculé comme un poste de l’équipe (charges, réduction générale, congés payés), le même au prévu et au réel : les frais saisis par magasin ne le comprennent pas. Clés ramenées à 100 %.',
+  },
   masseChargee: {
     titre: 'Masse salariale chargée',
     quoi: 'Le coût complet de l’équipe sur l’année.',

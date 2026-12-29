@@ -25,7 +25,7 @@ import RadioButtonUncheckedOutlined from '@mui/icons-material/RadioButtonUncheck
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined'
 import { BarreSelection, CaseEntete, CaseLigne, useSelection } from '../../components/Selection'
 import { anneeSuivi } from '../data/annees'
-import { chargerBudgets, chargerQuadrimestres, chargerReelDuCompte } from '../data/pilotage'
+import { chargerBudgets, chargerPersonnelMois, chargerQuadrimestres, chargerReelDuCompte } from '../data/pilotage'
 import { pilotage } from '../lib/supabase'
 import { useChargement } from '../data/useChargement'
 import { Panne } from '../components/Panne'
@@ -56,8 +56,8 @@ export function Clotures() {
   const [message, setMessage] = useState('')
   const [occupe, setOccupe] = useState(false)
   const { donnees, erreur, chargement, recharger } = useChargement(async () => {
-    const [d, reel, quadris, stocks] = await Promise.all([chargerBudgets(annee), chargerReelDuCompte(annee), chargerQuadrimestres(annee).catch(() => ({})), stocksDuReseau(annee)])
-    return { d, reel, quadris: quadris as Record<string, Record<number, unknown>>, stocks }
+    const [d, reel, quadris, stocks, personnel] = await Promise.all([chargerBudgets(annee), chargerReelDuCompte(annee), chargerQuadrimestres(annee).catch(() => ({})), stocksDuReseau(annee), chargerPersonnelMois(annee)])
+    return { d, reel, quadris: quadris as Record<string, Record<number, unknown>>, stocks, personnel }
   }, [annee])
   // Vague 3 (21A) : le périmètre choisi dans le menu
   const noms = useNomsPerimetre()
@@ -66,7 +66,7 @@ export function Clotures() {
     return donnees.d.magasins.filter((l) => !noms || noms.has(l.magasin)).map((l) => {
       const reelMois = (donnees.reel.magasins[l.magasin]?.n ?? []).map((x, i) => (x.caHT > 0 ? i + 1 : 0)).filter(Boolean)
       const etapes = etapesCloture({ mois, annee, reelMois, stockSaisi: (donnees.stocks[l.magasin] ?? []).includes(mois), fraisRenseignes: !!donnees.d.frais[l.magasin]?.length,
-        quadrimestres: Object.keys(donnees.quadris[l.magasin] ?? {}).map(Number) })
+        quadrimestres: Object.keys(donnees.quadris[l.magasin] ?? {}).map(Number), personnelSaisi: (donnees.personnel[l.magasin] ?? []).some((x) => x.mois === mois && x.frais !== null) })
       return { magasin: l.magasin, coach: donnees.reel.coachs[l.magasin] ?? '', etapes, faits: etapes.filter((e) => e.fait).length }
     }).sort((a, b) => a.faits - b.faits || a.magasin.localeCompare(b.magasin, 'fr'))
   }, [donnees, noms, mois, annee])

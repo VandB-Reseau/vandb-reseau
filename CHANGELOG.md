@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **frais de personnel mois par mois**. Nouvelle puce « Frais de personnel » dans les chiffres du magasin :
+  CA, frais et heures prévus par le budget face au réel, % FP, frais ÷ marge et CA par heure du mois et cumulés, avec le
+  budget pour cible. Le réel (frais chargés et heures) se saisit chaque mois, aussi depuis la clôture du mois. Vue « tous
+  les magasins » d'un franchisé qui en a plusieurs, avec les postes communs répartis au prorata du CA ou par clés.
+  Arrivée et départ d'un poste de l'équipe au jour près. Migration **0067_frais_personnel_mois à passer**.
 - Sprint 22 : **prospection, cibles à lancer plus tard et notes**. Chaque cible peut recevoir un mois de lancement
   (« Commencer à travailler la cible », dans la cible ou son objectif) : une cible à fort potentiel qu'on ne contacte pas
   tout de suite passe sous « Lancement programmé » dans le plan d'action, rangée par mois, et revient dans le plan le

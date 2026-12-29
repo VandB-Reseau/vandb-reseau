@@ -47,6 +47,8 @@ export function partiesDe(espace: Espace, annee: number = anneeSuivi()): Partie[
 export const PARTIES_SUIVI = (annee: number = anneeSuivi()): Partie[] => [
   { cle: 'synthese', libelle: 'Vue d’ensemble' },
   { cle: 'mois', libelle: 'Mois par mois' },
+  // Joseph (29/12/2026) : les frais de personnel suivis chaque mois, repris de l'Excel multisite
+  { cle: 'personnel', libelle: 'Frais de personnel' },
   { cle: 'comptes', libelle: 'Comptes et trésorerie' },
   { cle: 'atterrissage', libelle: `Atterrissage ${annee}` },
   { cle: 'stock', libelle: 'Stock' },
@@ -56,7 +58,7 @@ export const PARTIES_SUIVI = (annee: number = anneeSuivi()): Partie[] => [
   { cle: 'simulateurs', libelle: 'Simulateurs' },
 ]
 // « sante » : santé, leviers et chiffres du réseau, rangés avec le suivi dans l'onglet Chiffres de la fiche (refonte, 3A)
-const CLES_SUIVI = ['synthese', 'mois', 'comptes', 'atterrissage', 'stock', 'analyse', 'simulateurs', 'passees', 'sante']
+const CLES_SUIVI = ['synthese', 'mois', 'personnel', 'comptes', 'atterrissage', 'stock', 'analyse', 'simulateurs', 'passees', 'sante']
 
 
 // Lot 37 (Joseph, 02/11/2026) : les hypothèses du budget se lisent en cartes par thème ; chaque carte ouvre un tableau

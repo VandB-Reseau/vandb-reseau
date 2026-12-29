@@ -36,6 +36,8 @@ export interface VenteSimulee { store_name: string; mois: string; univers: strin
 export interface TicketsSimules { store_name: string; mois: string; univers: string; tickets: number }
 export interface PretSimule { id: number; store_name: string; libelle: string; mode: 'initial' | 'restant'; montant: number; taux: number; duree: number | null; debut: string; differe: number; mensualite: number | null }
 export interface PersonneSimulee { id: number; store_name: string; poste: string; categorie: string; heures_hebdo: number; brut_mensuel: number; primes: { mois: number; montant: number }[]; entree: string | null; sortie: string | null }
+export interface PersonnelMoisSimule { store_name: string; annee: number; mois: number; frais: number | null; heures: number | null }
+export interface PosteCommunSimule { id: number; magasins: string[]; poste: string; categorie: string; heures_hebdo: number; brut_mensuel: number; entree: string | null; sortie: string | null; repartition: string; cles: Record<string, number> }
 export interface FraisSimule { store_name: string; code: string; libelle: string; rubrique: string; annuel: number | null; taux_ca: number | null }
 export interface GroupeSimule { id: number; nom: string; cibles: Record<string, unknown> | null }
 export interface OptionsSimulation {
@@ -55,6 +57,8 @@ export interface OptionsSimulation {
   coachs?: Record<string, string>
   rrs?: Record<string, string[]>
   quadrimestres?: QuadrimestreSimule[]
+  personnelMois?: PersonnelMoisSimule[]     // 0067 : frais de personnel et heures du mois
+  postesCommuns?: PosteCommunSimule[]       // 0067 : postes partagés entre magasins
   stocks?: StockSimule[]
   parts?: PartSimulee[]
   correspondances?: CorrespondanceSimulee[]
@@ -141,6 +145,8 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
   let prets = structuredClone(options.prets ?? [])
   let frais = structuredClone(options.frais ?? [])
   let quadrimestres = structuredClone(options.quadrimestres ?? [])
+  let personnelMois = structuredClone(options.personnelMois ?? [])
+  let postesCommuns = structuredClone(options.postesCommuns ?? [])
   let stocks = structuredClone(options.stocks ?? [])
   let parts = structuredClone(options.parts ?? [])
   let correspondances = structuredClone(options.correspondances ?? [])
@@ -325,6 +331,16 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
           quadrimestres = [...quadrimestres.filter((x) => !(x.store_name === l.store_name && x.annee === l.annee && x.quadrimestre === l.quadrimestre)), l]
         }
       }
+      if (table === 'personnel_mois') {
+        if (req.method() === 'DELETE') { const retirer = new Set(filtrer(personnelMois, url.searchParams)); personnelMois = personnelMois.filter((l) => !retirer.has(l)) }
+        else for (const l of ([] as PersonnelMoisSimule[]).concat(corps as PersonnelMoisSimule)) personnelMois = [...personnelMois.filter((x) => !(x.store_name === l.store_name && x.annee === l.annee && x.mois === l.mois)), l]
+      }
+      if (table === 'postes_communs') {
+        const id = Number(url.searchParams.get('id')?.replace(/^eq\./, ''))
+        if (req.method() === 'DELETE') postesCommuns = postesCommuns.filter((p) => p.id !== id)
+        else if (req.method() === 'PATCH') postesCommuns = postesCommuns.map((p) => (p.id === id ? { ...p, ...(corps as object) } : p))
+        else postesCommuns.push({ ...(corps as PosteCommunSimule), id: Math.max(0, ...postesCommuns.map((p) => p.id)) + 1 })
+      }
       if (table === 'stocks') {
         if (req.method() === 'DELETE') { const retirer = new Set(filtrer(stocks, url.searchParams)); stocks = stocks.filter((l) => !retirer.has(l)) }
         else for (const l of ([] as StockSimule[]).concat(corps as StockSimule)) stocks = [...stocks.filter((x) => !(x.store_name === l.store_name && x.annee === l.annee && x.mois === l.mois)), l]
@@ -429,6 +445,8 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
     if (table === 'emprunts') return paginer(prets)
     if (table === 'frais') return paginer(frais)
     if (table === 'quadrimestres') return paginer(filtrer(quadrimestres, url.searchParams))
+    if (table === 'personnel_mois') return paginer(filtrer(personnelMois, url.searchParams))
+    if (table === 'postes_communs') return paginer(postesCommuns)
     if (table === 'parts_realisees') return paginer(filtrer(parts, url.searchParams))
     if (table === 'stocks') return route.fulfill({ json: filtrer(stocks, url.searchParams) })
     if (table === 'correspondances_fec') return route.fulfill({ json: filtrer(correspondances, url.searchParams) })

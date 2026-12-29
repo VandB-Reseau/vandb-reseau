@@ -41,7 +41,7 @@ import { milliers, montant, MOIS, MOIS_LONGS, panier, taux } from '../lib/format
 import { changementsEquipe, type ChangementEquipe } from '../moteur/changementsEquipe'
 import { ebeApres } from '../moteur/effets'
 import { CATEGORIES, categorieLibelle, masseSalariale, SEMAINES_PAR_MOIS, type ParametresCharges, type Personne } from '../moteur/equipe'
-import { champsDepuisPersonne, lirePersonne, nouveauxExtras, nouvellePersonne, nouvellesPrimesEquipe, type ChampsPersonne } from '../moteur/saisieEquipe'
+import { avecJour, champsDepuisPersonne, dernierJour, lirePersonne, nouveauxExtras, nouvellePersonne, nouvellesPrimesEquipe, type ChampsPersonne } from '../moteur/saisieEquipe'
 import { nombre } from '../import/caisse'
 import { styleTableau } from '../theme/tableau'
 
@@ -58,13 +58,18 @@ function convertir(texte: string, vers: 'semaine' | 'mois'): string {
 }
 
 const nomMois = (m: string) => `${MOIS_LONGS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
+// Date au jour près (29/12/2026) : « 15 juin 2027 » ; au mois : « juin 2027 »
+const nomDate = (d: string) => (d.length >= 10 ? `${Number(d.slice(8, 10)) === 1 ? '1er' : Number(d.slice(8, 10))} ${nomMois(d)}` : nomMois(d))
 function presence(p: Personne): string {
   if (p.enveloppe) return 'Sans salarié'
-  if (p.entree && p.sortie) return `De ${nomMois(p.entree)} à ${nomMois(p.sortie)}`
-  if (p.entree) return `Depuis ${nomMois(p.entree)}`
-  if (p.sortie) return `Jusqu’à ${nomMois(p.sortie)}`
+  const de = (d: string) => (d.length >= 10 ? `du ${nomDate(d)}` : `de ${nomDate(d)}`)
+  const a = (d: string) => (d.length >= 10 ? `au ${nomDate(d)}` : `à ${nomDate(d)}`)
+  if (p.entree && p.sortie) { const t = `${de(p.entree)} ${a(p.sortie)}`; return t.charAt(0).toUpperCase() + t.slice(1) }
+  if (p.entree) return `Depuis ${p.entree.length >= 10 ? 'le ' : ''}${nomDate(p.entree)}`
+  if (p.sortie) return `Jusqu’${p.sortie.length >= 10 ? 'au' : 'à'} ${nomDate(p.sortie)}`
   return ''
 }
+const JOURS = Array.from({ length: 31 }, (_, i) => String(i + 1))
 
 // Équipe d'un magasin : une ligne par poste, coût chargé de l'année en cours et de l'année budgétée
 const parHeure = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
@@ -173,14 +178,27 @@ export function EquipeMagasin({ magasin, equipe, annee, anneeBudget, hausse, cha
           )}
         </Stack>
         {!fiche.enveloppe && <Stack direction="row" useFlexGap spacing={2} sx={{ flexWrap: 'wrap' }}>
-          <TextField select label="Arrivée" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={fiche.entree} onChange={(e) => changer({ entree: e.target.value })} sx={{ ...select, bgcolor: 'background.paper' }}>
+          {/* Joseph (29/12/2026) : arrivée et départ au jour près ; sans jour, le mois compte en entier */}
+          <TextField select label="Arrivée" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={fiche.entree.slice(0, 7)} onChange={(e) => changer({ entree: avecJour(e.target.value, fiche.entree.slice(8, 10)) })} sx={{ ...select, bgcolor: 'background.paper' }}>
             <MenuItem value="" sx={{ minHeight: 48 }}>Déjà dans l’équipe</MenuItem>
             {moisPossibles.map((m) => <MenuItem key={m} value={m} sx={{ minHeight: 48 }}>{nomMois(m)}</MenuItem>)}
           </TextField>
-          <TextField select label="Départ" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={fiche.sortie} onChange={(e) => changer({ sortie: e.target.value })} sx={{ ...select, bgcolor: 'background.paper' }}>
+          {fiche.entree && (
+            <TextField select label="Jour d’arrivée" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={fiche.entree.length >= 10 ? String(Number(fiche.entree.slice(8, 10))) : ''} onChange={(e) => changer({ entree: avecJour(fiche.entree, e.target.value) })} sx={{ ...select, minWidth: 150, bgcolor: 'background.paper' }}>
+              <MenuItem value="" sx={{ minHeight: 48 }}>Mois entier</MenuItem>
+              {JOURS.slice(0, Number(dernierJour(fiche.entree.slice(0, 7)).slice(8, 10))).map((j) => <MenuItem key={j} value={j} sx={{ minHeight: 48 }}>{j === '1' ? '1er' : j}</MenuItem>)}
+            </TextField>
+          )}
+          <TextField select label="Départ" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={fiche.sortie.slice(0, 7)} onChange={(e) => changer({ sortie: avecJour(e.target.value, fiche.sortie.slice(8, 10)) })} sx={{ ...select, bgcolor: 'background.paper' }}>
             <MenuItem value="" sx={{ minHeight: 48 }}>Pas de départ prévu</MenuItem>
             {moisPossibles.map((m) => <MenuItem key={m} value={m} sx={{ minHeight: 48 }}>{nomMois(m)}</MenuItem>)}
           </TextField>
+          {fiche.sortie && (
+            <TextField select label="Dernier jour" slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }} value={fiche.sortie.length >= 10 ? String(Number(fiche.sortie.slice(8, 10))) : ''} onChange={(e) => changer({ sortie: avecJour(fiche.sortie, e.target.value) })} sx={{ ...select, minWidth: 150, bgcolor: 'background.paper' }}>
+              <MenuItem value="" sx={{ minHeight: 48 }}>Mois entier</MenuItem>
+              {JOURS.slice(0, Number(dernierJour(fiche.sortie.slice(0, 7)).slice(8, 10))).map((j) => <MenuItem key={j} value={j} sx={{ minHeight: 48 }}>{j === '1' ? '1er' : j}</MenuItem>)}
+            </TextField>
+          )}
         </Stack>}
         <Box>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>{fiche.enveloppe ? 'Primes versées à l’équipe' : 'Primes annuelles'}</Typography>

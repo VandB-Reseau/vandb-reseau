@@ -13,6 +13,7 @@ import { reglesDe, reglesParDefaut } from '../moteur/regles'
 import type { TicketsMois, VenteMois } from '../import/caisse'
 import { autresInterets, baseDepuisReel, fraisDepuisLignes, saisonnaliteMediane, type LigneFraisMagasin, type ReelAnnees, type SecoursAtterrissage } from '../moteur/atterrissage'
 import type { Categorie, ParametresCharges, Personne } from '../moteur/equipe'
+import { dateEntreeLue, dateSortieLue, datesEcrites, dernierJour, premierJour } from '../moteur/saisieEquipe'
 import type { LigneReel, TicketsReel } from '../moteur/reel'
 import { NON_DETAILLE, repartirNonDetaille } from '../moteur/repartition'
 import type { MoisReel } from '../moteur/suivi'
@@ -27,6 +28,7 @@ import { syntheseReel } from '../moteur/reel'
 import { reelEnRetard } from '../lib/aFaire'
 import type { Famille, Hypotheses, ParametresReseau, Pret, Univers } from '../moteur/types'
 import { avecPrets } from '../moteur/financement'
+import type { PosteCommun, SaisiePersonnel } from '../moteur/personnelMois'
 import { avecReprise, comptesAnnee, tresorerieDepartEstimee, type ComptesAnnee, type DepartEstime } from '../moteur/reprise'
 
 export type Statut = 'propose' | 'en_discussion' | 'valide'
@@ -455,11 +457,13 @@ export async function copierParametres(de: number, vers: number) {
 }
 
 // ── Équipe (lot 3)
-interface LigneEquipe { id: number; store_name: string; poste: string; categorie: Categorie; heures_hebdo: number; brut_mensuel: number; primes: unknown; entree: string | null; sortie: string | null; heures_saisie?: string | null; enveloppe?: boolean | null; taux_horaire?: number | null; hausses?: unknown }
+interface LigneEquipe { id: number; store_name: string; poste: string; categorie: Categorie; heures_hebdo: number; brut_mensuel: number; primes: unknown; entree: string | null; sortie: string | null; heures_saisie?: string | null; enveloppe?: boolean | null; taux_horaire?: number | null; hausses?: unknown; dates_exactes?: boolean | null }
+// Colonne dates_exactes connue après une lecture de l'équipe : sans la migration 0067, elle n'est jamais écrite
+let colonneDatesExactes = false
 const versPersonne = (l: LigneEquipe): Personne => ({
   id: l.id, poste: l.poste, categorie: l.categorie, heuresHebdo: Number(l.heures_hebdo), brutMensuel: Number(l.brut_mensuel),
   primes: Array.isArray(l.primes) ? (l.primes as { mois: number; montant: number }[]).map((x) => ({ mois: Number(x.mois), montant: Number(x.montant) })) : [],
-  entree: l.entree?.slice(0, 7) ?? null, sortie: l.sortie?.slice(0, 7) ?? null,
+  entree: dateEntreeLue(l.entree, !!l.dates_exactes), sortie: dateSortieLue(l.sortie, !!l.dates_exactes),
   ...(l.heures_saisie === 'mois' ? { heuresSaisie: 'mois' as const } : {}),
   ...(l.enveloppe ? { enveloppe: true } : {}),
   ...(l.taux_horaire ? { tauxHoraire: Number(l.taux_horaire) } : {}),
@@ -501,14 +505,16 @@ async function lireEquipes(): Promise<Record<string, Personne[]>> {
   const lignes = await toutesLesLignes<LigneEquipe>((de, a, compte) =>
     pilotage().from('equipe').select('*', compte).order('id').range(de, a))
   const r: Record<string, Personne[]> = {}
+  if (lignes.some((l) => 'dates_exactes' in l)) colonneDatesExactes = true
   for (const l of lignes) (r[l.store_name] ??= []).push(versPersonne(l))
   return r
 }
 
+
 export async function enregistrerPersonne(magasin: string, p: Personne) {
   const ligne = {
     store_name: magasin, poste: p.poste.trim(), categorie: p.categorie, heures_hebdo: p.heuresHebdo, brut_mensuel: p.brutMensuel, primes: p.primes,
-    entree: p.entree ? `${p.entree}-01` : null, sortie: p.sortie ? `${p.sortie}-01` : null,
+    ...datesEcrites(p, colonneDatesExactes),
     heures_saisie: p.heuresSaisie ?? 'semaine', enveloppe: !!p.enveloppe,   // lot 26, migration 0015
     ...(p.tauxHoraire ? { taux_horaire: p.tauxHoraire } : {}),             // extras, migration 0017
     hausses: p.hausses ?? [],                                              // lot 35, migration 0019
@@ -990,4 +996,53 @@ export async function chargerExplicationsEcarts(annee: number): Promise<{ magasi
   const { data, error } = await pilotage().from('echanges_budget').select('store_name, ancre, texte, parent').eq('annee', annee).like('ancre', 'ecart/%').order('cree_le')
   if (error) return []
   return (data as { store_name: string; ancre: string; texte: string; parent: number | null }[]).map((x) => ({ magasin: x.store_name, ancre: x.ancre, texte: x.texte, parent: x.parent }))
+}
+
+// ── Frais de personnel du mois et postes communs (Joseph, 29/12/2026, migration 0067) ; sans la migration, rien de saisi
+interface LignePersonnelMois { store_name: string; mois: number; frais: unknown; heures: unknown }
+const nombreOuVide = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x))
+export const chargerPersonnelMois = (annee: number): Promise<Record<string, SaisiePersonnel[]>> => memo(`personnel|${annee}`, async () => {
+  try {
+    const lignes = await toutesLesLignes<LignePersonnelMois>((de, a, compte) =>
+      pilotage().from('personnel_mois').select('store_name, mois, frais, heures', compte).eq('annee', annee).order('store_name').order('mois').range(de, a))
+    const r: Record<string, SaisiePersonnel[]> = {}
+    for (const l of lignes) (r[l.store_name] ??= []).push({ mois: Number(l.mois), frais: nombreOuVide(l.frais), heures: nombreOuVide(l.heures) })
+    return r
+  } catch {
+    return {}
+  }
+})
+// Une ligne par mois saisi ; un mois vidé (ni frais ni heures) est retiré
+export async function enregistrerPersonnelMois(magasin: string, annee: number, saisies: SaisiePersonnel[]) {
+  const pleines = saisies.filter((s) => s.frais !== null || s.heures !== null)
+  const videes = saisies.filter((s) => s.frais === null && s.heures === null).map((s) => s.mois)
+  if (pleines.length) verifier(await pilotage().from('personnel_mois').upsert(pleines.map((s) => ({ store_name: magasin, annee, mois: s.mois, frais: s.frais, heures: s.heures }))))
+  if (videes.length) verifier(await pilotage().from('personnel_mois').delete().eq('store_name', magasin).eq('annee', annee).in('mois', videes))
+}
+
+interface LignePosteCommun { id: number; magasins: string[]; poste: string; categorie: Categorie; heures_hebdo: unknown; brut_mensuel: unknown; entree: string | null; sortie: string | null; repartition: string; cles: unknown }
+export const chargerPostesCommuns = (): Promise<PosteCommun[]> => memo('postes-communs', async () => {
+  try {
+    const lignes = await toutesLesLignes<LignePosteCommun>((de, a, compte) => pilotage().from('postes_communs').select('*', compte).order('id').range(de, a))
+    return lignes.filter((l) => Array.isArray(l.magasins) && l.magasins.length >= 2).map((l) => ({
+      id: l.id, magasins: l.magasins, repartition: l.repartition === 'cles' ? 'cles' : 'ca',
+      cles: objet(l.cles) ? Object.fromEntries(Object.entries(l.cles as Record<string, unknown>).map(([k, v]) => [k, Number(v) || 0])) : {},
+      personne: { id: l.id, poste: l.poste, categorie: l.categorie, heuresHebdo: Number(l.heures_hebdo), brutMensuel: Number(l.brut_mensuel), primes: [], entree: dateEntreeLue(l.entree, true), sortie: dateSortieLue(l.sortie, true) },
+    }))
+  } catch {
+    return []
+  }
+})
+export async function enregistrerPosteCommun(p: PosteCommun) {
+  const ligne = {
+    magasins: p.magasins, poste: p.personne.poste.trim(), categorie: p.personne.categorie, heures_hebdo: p.personne.heuresHebdo, brut_mensuel: p.personne.brutMensuel,
+    // Toujours au jour près dans cette table : un départ au mois s'écrit au dernier jour
+    entree: p.personne.entree ? premierJour(p.personne.entree) : null, sortie: p.personne.sortie ? dernierJour(p.personne.sortie) : null,
+    repartition: p.repartition, cles: p.repartition === 'cles' ? p.cles : {},
+  }
+  if (p.id) verifier(await pilotage().from('postes_communs').update(ligne).eq('id', p.id))
+  else verifier(await pilotage().from('postes_communs').insert(ligne))
+}
+export async function supprimerPosteCommun(id: number) {
+  verifier(await pilotage().from('postes_communs').delete().eq('id', id))
 }
