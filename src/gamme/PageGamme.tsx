@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
@@ -9,14 +9,12 @@ import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import ChecklistOutlined from '@mui/icons-material/ChecklistOutlined'
 import CloudDoneOutlined from '@mui/icons-material/CloudDoneOutlined'
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined'
 import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined'
-import TuneOutlined from '@mui/icons-material/TuneOutlined'
 import { useAuth } from '../auth/AuthContext'
 import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
@@ -24,25 +22,23 @@ import { ContenuOnglet, Onglets, type Rubrique } from '../components/Onglets'
 import { PageHeader } from '../components/PageHeader'
 import { ZonePilotage } from '../pilotage/ZonePilotage'
 import { PasActivee, chargerExemple, chargerMagasin, chargerReferentiel, type Exemple } from './donnees'
-import { deIso, etatNeuf, manque, moteur as E, type Exports, type Referentiel } from './etat'
+import { categoriesManquantes, deIso, etatNeuf, manque, moteur as E, type Exports, type Referentiel } from './etat'
 import { useGamme, type Depart, type Gamme } from './useGamme'
-import { AFaire, type Vue } from './vues/AFaire'
+import type { Vue } from './vues/AFaire'
 import { Commande } from './vues/Commande'
 import { Fichiers } from './vues/Fichiers'
 import { MaGamme } from './vues/MaGamme'
-import { Reglages } from './vues/Reglages'
-import { Reseau, type MessageReseau } from './vues/Reseau'
 import { Suivi } from './vues/Suivi'
 
-// Gamme et commande (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
-// tout se calcule sur l'appareil ; le suivi s'enregistre seul en base (migration 0065).
+// Gamme (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
+// tout se calcule sur l'appareil ; le suivi s'enregistre seul en base (migration 0065). Les réglages et la liste du cœur de
+// gamme sont communs au réseau, dans les Réglages de l'app (0068).
+// Joseph (29/12/2026) : le travail de la gamme d'abord, la commande à la fin
 const RUBRIQUES: Rubrique<Vue>[] = [
-  { vue: 'faire', libelle: 'À faire', icone: <ChecklistOutlined /> },
-  { vue: 'commande', libelle: 'Ma commande', court: 'Commande', icone: <ShoppingCartOutlined /> },
   { vue: 'gamme', libelle: 'Ma gamme', court: 'Gamme', icone: <LiquorOutlined /> },
   { vue: 'suivi', libelle: 'Mon suivi', court: 'Suivi', icone: <TrendingUpOutlined /> },
   { vue: 'fichiers', libelle: 'Mes fichiers', court: 'Fichiers', icone: <FolderOpenOutlined /> },
-  { vue: 'reglages', libelle: 'Réglages', icone: <TuneOutlined /> },
+  { vue: 'commande', libelle: 'Ma commande', court: 'Commande', icone: <ShoppingCartOutlined /> },
 ]
 const CLE = 'vandb-gamme-magasin'
 const dernier = () => { try { return localStorage.getItem(CLE) } catch { return null } }
@@ -56,7 +52,7 @@ export function PageGamme() {
   return (
     <Box>
       <GlobalStyles styles={impression} />
-      <Box className="pas-a-l-impression"><PageHeader titre="Gamme et commande" /></Box>
+      <Box className="pas-a-l-impression"><PageHeader titre="Gamme" /></Box>
       <AvecReseau>{(reseau) => <ZonePilotage>{(p) => <Contenu noms={reseau.magasins.filter((m) => m.statut !== 'avenir').map((m) => m.nom)} apercu={!!p.apercu} />}</ZonePilotage>}</AvecReseau>
     </Box>
   )
@@ -73,7 +69,7 @@ function useLecture<T>(lire: () => Promise<T>) {
   return r
 }
 function Panne({ erreur, reessayer }: { erreur: unknown; reessayer: () => void }) {
-  if (erreur instanceof PasActivee) return <EmptyState titre="Bientôt disponible" texte="Gamme et commande n’est pas encore ouvert sur ton réseau." />
+  if (erreur instanceof PasActivee) return <EmptyState titre="Bientôt disponible" texte="La gamme n’est pas encore ouverte sur ton réseau." />
   return <EmptyState titre="Chargement impossible" texte="Vérifie ta connexion, puis réessaie. Rien n’est perdu." action={<Button variant="contained" onClick={reessayer} sx={{ minHeight: 48 }}>Réessayer</Button>} />
 }
 
@@ -84,23 +80,18 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lire = useCallback(() => chargerReferentiel(), [tour])
   const ref = useLecture(lire), recharger = () => setTour((t) => t + 1)
-  // Une nouvelle liste rouvre le magasin (n change) ; le message du dépôt reste affiché
-  const [garde, setGarde] = useState<{ v: Referentiel | null; n: number }>({ v: null, n: 0 })
-  useEffect(() => { if (ref.v) setGarde((x) => ({ v: ref.v!, n: x.n + 1 })) }, [ref.v])
-  const [message, setMessage] = useState<MessageReseau>(null)
   const noms = useMemo(() => [...tous].sort((a, b) => a.localeCompare(b, 'fr')), [tous])
   const directeur = profil?.role === 'directeur' && !apercu, ecriture = !apercu && profil?.role !== 'direction'
 
-  const referentiel = garde.v
+  const referentiel = ref.v
   if (ref.erreur) return <Panne erreur={ref.erreur} reessayer={recharger} />
   if (!referentiel) {
-    if (ref.v !== null) return <Silhouette />
-    return directeur ? <Reseau referentiel={null} recharger={recharger} message={message} setMessage={setMessage} /> : <EmptyState titre="Bientôt disponible" texte="Le Directeur de réseau doit d’abord charger la liste du cœur de gamme." />
+    if (referentiel !== null) return <Silhouette />
+    return directeur ? <EmptyState titre="Pas encore de cœur de gamme" texte="La liste du cœur de gamme n’est pas encore chargée." action={<Button component={Link} to="/parametres/reglages?rubrique=coeur" variant="contained" sx={{ minHeight: 48 }}>Déposer la liste</Button>} /> : <EmptyState titre="Bientôt disponible" texte="Le Directeur de réseau doit d’abord charger la liste du cœur de gamme." />
   }
   const exemple = params.get('exemple') === '1'
   const changer = (m: Record<string, string | null>) => setParams((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(m)) { if (v === null) n.delete(k); else n.set(k, v) } return n }, { replace: true })
-  const reseau = directeur ? <Reseau referentiel={referentiel} recharger={recharger} message={message} setMessage={setMessage} /> : null
-  if (exemple) return <Magasin key={`exemple-${garde.n}`} nom={null} referentiel={referentiel} ecriture changer={changer} sortie={!noms.length ? undefined : noms.length > 1 ? 'Choisir un magasin' : ecriture ? 'Déposer mes fichiers' : 'Mon magasin'} />
+  if (exemple) return <Magasin key="exemple" nom={null} referentiel={referentiel} ecriture changer={changer} sortie={!noms.length ? undefined : noms.length > 1 ? 'Choisir un magasin' : ecriture ? 'Déposer mes fichiers' : 'Mon magasin'} />
   if (!noms.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="La direction du réseau peut rattacher des magasins à ton accès." action={<Button variant="outlined" onClick={() => changer({ exemple: '1', vue: null })} sx={{ minHeight: 48 }}>Voir l’exemple d’un magasin</Button>} />
   const nom = [params.get('magasin'), dernier()].find((n) => n && noms.includes(n)) ?? noms[0]
   const choisir = (n: string) => { retenir(n); changer({ magasin: n, vue: null }) }
@@ -111,12 +102,12 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
           slotProps={{ popupIndicator: { sx: { width: 48, height: 48 } } }} sx={{ maxWidth: 400, mb: 2 }}
           renderInput={(x) => <TextField {...x} label="Magasin" sx={{ '& .MuiInputBase-root': { py: 0 }, '& input': { height: 48, boxSizing: 'border-box' } }} />} />
       )}
-      <Magasin key={`${nom}-${garde.n}`} nom={nom} referentiel={referentiel} ecriture={ecriture} changer={changer} reseau={reseau} />
+      <Magasin key={nom} nom={nom} referentiel={referentiel} ecriture={ecriture} changer={changer} />
     </>
   )
 }
 
-interface PropsMagasin { nom: string | null; referentiel: Referentiel; ecriture: boolean; changer: (m: Record<string, string | null>) => void; reseau?: ReactNode; sortie?: string }
+interface PropsMagasin { nom: string | null; referentiel: Referentiel; ecriture: boolean; changer: (m: Record<string, string | null>) => void; sortie?: string }
 
 function depuisExemple(x: Exemple): Depart {
   const ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map((k, i) => [k, l[i]]))
@@ -148,36 +139,47 @@ function Magasin(p: PropsMagasin) {
   return <Outil {...p} depart={r.v} recharger={recharger} />
 }
 
-function Outil({ nom, referentiel, ecriture, changer, reseau, sortie, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
+function Outil({ nom, referentiel, ecriture, changer, sortie, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
   const [params] = useSearchParams()
   const { g, bandeau } = useGamme(nom, depart, referentiel, ecriture, recharger)
   const { A, etat } = g.calcul
   const pret = !!A && (!nom || !manque(etat, g.exports))
   // Arrivée sans tous les fichiers : on reste sur « Mes fichiers » quand le dernier manque arrive, jusqu'au choix d'un onglet
   const [depot, setDepot] = useState(!pret)
-  const demandee = RUBRIQUES.find((r) => r.vue === params.get('vue'))?.vue ?? (depot ? 'fichiers' : 'faire')
-  const vue: Vue = pret || demandee === 'reglages' ? demandee : 'fichiers'
-  const aller = (v: Vue) => { setDepot(false); changer({ vue: v === 'faire' ? null : v }); window.scrollTo({ top: 0 }) }
-  const verdict = useMemo(() => (A && ['faire', 'commande'].includes(vue) ? E.verdict(A, etat.n) : null), [A, etat.n, vue])
+  const demandee = RUBRIQUES.find((r) => r.vue === params.get('vue'))?.vue ?? (depot ? 'fichiers' : 'gamme')
+  const vue: Vue = pret ? demandee : 'fichiers'
+  const aller = (v: Vue) => { setDepot(false); changer({ vue: v === 'gamme' ? null : v, univers: null }); window.scrollTo({ top: 0 }) }
+  const verdict = useMemo(() => (A && vue === 'commande' ? E.verdict(A, etat.n) : null), [A, etat.n, vue])
   const magasin = nom ?? 'Magasin d’exemple'
-  // Tant qu'il manque un fichier, seuls les fichiers et les réglages ont quelque chose à montrer
-  const rubriques = RUBRIQUES.filter((r) => (nom || r.vue !== 'fichiers') && (pret || ['fichiers', 'reglages'].includes(r.vue)))
+  // Tant qu'il manque un fichier, seuls les fichiers ont quelque chose à montrer
+  const rubriques = RUBRIQUES.filter((r) => (nom || r.vue !== 'fichiers') && (pret || r.vue === 'fichiers'))
   return (
     <>
       {!nom && <Alert severity="info" className="pas-a-l-impression" sx={{ mb: 2, alignItems: 'center' }} action={sortie && <Button color="inherit" onClick={() => changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>{sortie}</Button>}>Exemple. Rien n’est enregistré.</Alert>}
       <Etat g={g} nom={nom} />
       <Typography component="p" className="impression-seule" sx={{ fontWeight: 700 }}>{magasin}</Typography>
-      <Onglets libelle="Gamme et commande" rubriques={rubriques} valeur={vue} onChange={aller} />
+      <Onglets libelle="Gamme" rubriques={rubriques} valeur={vue} onChange={aller} />
       <ContenuOnglet>
-        {vue === 'faire' && A && verdict && <AFaire g={g} A={A} verdict={verdict} aller={aller} />}
-        {vue === 'commande' && A && verdict && <Commande g={g} A={A} verdict={verdict} aller={aller} magasin={magasin} />}
-        {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} />}
+        {nom && <Incomplet g={g} ouvrir={vue === 'fichiers' ? undefined : () => aller('fichiers')} />}
+        {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
         {vue === 'suivi' && A && <Suivi g={g} A={A} magasin={magasin} />}
         {vue === 'fichiers' && <Fichiers g={g} aller={aller} exemple={() => changer({ exemple: '1', vue: null })} />}
-        {vue === 'reglages' && <Stack spacing={2}><Reglages g={g} />{reseau}</Stack>}
+        {vue === 'commande' && A && verdict && <Commande g={g} A={A} verdict={verdict} aller={aller} magasin={magasin} />}
       </ContenuOnglet>
       {bandeau}
     </>
+  )
+}
+
+function Incomplet({ g, ouvrir }: { g: Gamme; ouvrir?: () => void }) {
+  const m = categoriesManquantes(g.exports)
+  if (!m.stock.length && !m.ventes.length) return null
+  const l = (x: string[]) => x.join(', ').toLowerCase()
+  return (
+    <Alert severity="warning" sx={{ mb: 2, alignItems: 'center' }} action={ouvrir && <Button color="inherit" onClick={ouvrir} sx={{ minHeight: 48 }}>Mes fichiers</Button>}>
+      {m.stock.length > 0 && <>Il manque le stock : {l(m.stock)}. Ces produits passent pour épuisés. </>}
+      {m.ventes.length > 0 && <>Il manque les ventes : {l(m.ventes)}. Ces produits passent pour invendus.</>}
+    </Alert>
   )
 }
 

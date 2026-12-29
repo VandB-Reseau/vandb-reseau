@@ -1,10 +1,9 @@
 import E from './moteur/moteur'
 import type { Analyse, Coeur, Destock, Entree, LigneBesoin, Lecture, LigneStock, LigneVente, Mesure, NiveauVolume, Photo, Produit, Rayons, RefCoeur, Suivi, Bascule, Verdict, Besoin } from './moteur/moteur'
 
-// État de l'outil pour un magasin et calcul de l'analyse. Repris de l'outil HTML : mêmes noms, pour qu'une de ses sauvegardes
-// se relise ici telle quelle. Les exports de la caisse sont rangés à part (lourds, changés seulement au dépôt d'un fichier).
+// État de l'outil pour un magasin et calcul de l'analyse. Repris de l'outil HTML, mêmes noms. Les exports de la caisse sont rangés à part (lourds, changés seulement au dépôt d'un fichier).
 
-export interface Fichier<L> { nom: string; fam: string; sig: string; n: number; rows: L[] }
+export interface Fichier<L> { nom: string; fam: string; sig: string; n: number; le?: string; rows: L[] }
 export interface Exports { stock: Fichier<LigneStock>[]; cave: Fichier<LigneVente>[]; bar: Fichier<LigneVente>[] }
 export type ZoneExport = keyof Exports
 
@@ -17,6 +16,7 @@ export interface Etat {
   n: number; franco: number; delai: number; seuil: number; perte: number; tamponFut: number; sec: { A: number; B: number }; promoTx: number
   dry: boolean; lentSansTampon: boolean; toutTampon: boolean; bascule: boolean
   maxBasc: number; report: number; tolPrix: number; cible: number; maxEntre: number; elast: number; objMx: number; destN: number; solTot: number
+  volMagasin?: NiveauVolume // volume en rayon choisi par le magasin ; sinon, celui du réseau
   vol: string; rayons: Rayons; saisons: Record<string, number[]> | null; vie: Record<string, number>
   promo: Record<string, number>; sans: Record<string, boolean>; stop: Record<string, number>; over: Record<string, string>; lots: Record<string, number>
   fait: Record<string, string>; cdg: Record<string, number>; garde: Record<string, string>; empl: Record<string, number>
@@ -28,7 +28,7 @@ export interface Etat {
   plan: { d: number; n0: number | null } | null
   traj: { k: string; d: number; mix: number; refs: number; x: number }[]
 }
-export interface Referentiel { classement: Record<string, string>; coeur: Coeur }
+export interface Referentiel { classement: Record<string, string>; coeur: Coeur; reglages?: Partial<ReglagesReseau> | null }
 export type Calcul = { A: Analyse | null; etat: Etat }
 
 const JOUR = 864e5
@@ -47,68 +47,81 @@ export function etatNeuf(): Etat {
   return e
 }
 export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'cible', 'maxEntre', 'destN', 'objMx', 'elast', 'vie', 'vol'] as const
-export function reglagesDeDepart(e: Etat) {
-  const n = etatNeuf()
-  for (const k of REGLAGES) (e as unknown as Record<string, unknown>)[k] = n[k]
+// Réglages communs à tous les magasins (Joseph, 29/12/2026) : tenus par le Directeur dans les Réglages de l'app
+export type ReglagesReseau = Pick<Etat, (typeof REGLAGES)[number]>
+export function reglagesDuReseau(poses?: Partial<ReglagesReseau> | null): ReglagesReseau {
+  const n = etatNeuf(), r = Object.fromEntries(REGLAGES.map((k) => [k, structuredClone(poses?.[k] ?? n[k])])) as unknown as ReglagesReseau
+  return { ...r, rayons: { ...n.rayons, ...r.rayons }, vie: { ...n.vie, ...r.vie } }
 }
 
-export function appliquerVolume(e: Etat, niveau: NiveauVolume) {
+export function appliquerVolume(e: Pick<Etat, 'vol' | 'rayons'>, niveau: NiveauVolume) {
   e.vol = niveau
   for (const [z, t] of Object.entries(E.VOL[niveau])) e.rayons[z as keyof Rayons].t = [...t]
 }
 export const volumeActuel = (e: Etat) => (Object.keys(E.VOL) as NiveauVolume[])
   .find((k) => Object.entries(E.VOL[k]).every(([z, t]) => e.rayons[z as keyof Rayons].t.join() === t.join())) ?? null
 
-// Sauvegarde téléchargée depuis l'outil HTML : reprise une fois, pour ne pas perdre le suivi commencé là-bas
-export function lireSauvegarde(texte: string): { etat: Etat; exports: Exports } {
-  const x = JSON.parse(texte) as Partial<Etat> & { F?: Exports; r101?: number; [k: string]: unknown }
-  if (!x?.F || !Array.isArray(x.F.stock) || !Array.isArray(x.F.cave) || !Array.isArray(x.F.bar) || !x.photos || !x.suivi) throw new Error('format')
-  const neuf = etatNeuf(), etat = { ...neuf }
-  // Seuls les champs connus passent : ni le nom du magasin, ni les marqueurs propres à l'outil HTML
-  for (const k of [...Object.keys(neuf), 'finVu']) if (x[k] !== undefined) (etat as unknown as Record<string, unknown>)[k] = x[k]
-  // Sauvegarde d'avant le 29/12/2026 : bière à 3 mois au plus et minimums du niveau « Plein », comme dans l'outil HTML
-  if (!x.r101) {
-    for (const z of ['sol', 'crem', 'b75', 'mini'] as const) if (etat.rayons[z]?.max === 60) etat.rayons[z].max = 90
-    if (etat.vol !== 'perso') appliquerVolume(etat, etat.vol in E.VOL ? etat.vol as NiveauVolume : 'fort')
-    if (etat.report === 70) etat.report = 100
-  }
-  return { etat, exports: x.F }
-}
-
 // ── Dépôt d'un export
 const FAMILLES: Record<string, string> = {
   BFU: 'Fûts', BBO: 'Bières', BCA: 'Bières', BMI: 'Bières', VBO: 'Vins', SWH: 'Spiritueux', SRH: 'Spiritueux', SPA: 'Spiritueux', ZBI: 'Sans alcool', ZSO: 'Softs', ZPE: 'Softs', ZJU: 'Softs',
   ASE: 'Épicerie', ALI: 'Snacking et épicerie', ACC: 'Accessoires', ECA: 'Accessoires', AVI: 'Accessoires', VSP: 'Accessoires',
 }
-function famille(rows: { code: string }[]) {
+const familleDe = (code: string) => FAMILLES[code.slice(0, 3)] ?? (/^FUT/.test(code) ? 'Fûts' : /^B/.test(code) ? 'Bières' : /^V/.test(code) ? 'Vins' : /^SOF/.test(code) ? 'Softs' : /^S/.test(code) ? 'Spiritueux' : /^Z(VI|SP)/.test(code) ? 'Sans alcool' : /^Z/.test(code) ? 'Softs' : null)
+function compter(rows: { code: string }[]) {
   const c: Record<string, number> = {}
-  for (const r of rows) { const f = FAMILLES[r.code.slice(0, 3)]; if (f) c[f] = (c[f] ?? 0) + 1 }
-  return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Ventes'
+  for (const r of rows) { const f = familleDe(r.code); if (f) c[f] = (c[f] ?? 0) + 1 }
+  return Object.entries(c).sort((a, b) => b[1] - a[1])
 }
+const famille = (rows: { code: string }[], defaut: string) => compter(rows)[0]?.[0] ?? defaut
+
+// La caisse n'extrait que par catégorie (Joseph, 29/12/2026) : chaque zone reçoit plusieurs fichiers, qui s'ajoutent.
+// Un fichier plus récent remplace l'ancien de la même catégorie ; une catégorie seule ne remplace, dans un fichier complet,
+// que ses propres lignes. Renvoie les fichiers gardés, et si des lignes ont été remplacées.
+function remplacer<L extends { code: string }>(anciens: Fichier<L>[], rows: L[], groupe: (l: L) => string): { gardes: Fichier<L>[]; remplace: boolean } {
+  const codes = new Set(rows.map((x) => x.code)), groupes = new Set(rows.map(groupe))
+  let remplace = false
+  const gardes = anciens.flatMap((f) => {
+    const communs = f.rows.filter((y) => codes.has(y.code)).length
+    if (communs < 0.6 * Math.min(f.rows.length, rows.length)) return [f]
+    remplace = true
+    if (f.rows.length <= 1.7 * rows.length) return []
+    const reste = f.rows.filter((y) => !codes.has(y.code) && !groupes.has(groupe(y)))
+    return reste.length ? [{ ...f, rows: reste, n: reste.length }] : []
+  })
+  return { gardes, remplace }
+}
+
 // Range le fichier dans la bonne case ; renvoie ce qu'il faut dire à la personne, ou rien
-export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: string, lu: Lecture): string | null {
+export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: string, lu: Lecture, le = iso(new Date())): string | null {
   if (!lu.type || !lu.rows.length) return `« ${nom} » n’est pas un export reconnu. Il faut l’export du stock ou celui du chiffre d’affaires des produits.`
   const signature = (rows: { code: string }[], total: number) => `${rows.length}|${total.toFixed(2)}|${rows[0].code}`
   if (lu.type === 'stock') {
-    exports.stock = [{ nom, fam: 'Stock', sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, rows: lu.rows }]
+    const c = compter(lu.rows), fam = c.length && c[0][1] >= 0.8 * lu.rows.length ? c[0][0] : 'Tout le stock'
+    exports.stock = [...remplacer(exports.stock, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, rows: lu.rows }]
     return zone === 'stock' ? null : 'Le fichier du stock a été rangé dans le stock.'
   }
-  const fam = famille(lu.rows)
+  const fam = famille(lu.rows, 'Ventes')
   let z: 'cave' | 'bar' = zone === 'stock' ? 'cave' : zone, message: string | null = null
   if (fam === 'Fûts' && z === 'cave') { z = 'bar'; message = 'Le fichier des fûts a été rangé dans les ventes du bar.' }
   const sig = signature(lu.rows, lu.rows.reduce((s, x) => s + x.ca, 0))
   if ([...exports.cave, ...exports.bar].some((x) => x.sig === sig)) return `« ${nom} » est identique à un fichier déjà déposé (${fam}). Il n’est pas compté deux fois.`
-  const fichier = { nom, fam, sig, n: lu.rows.length, rows: lu.rows }
-  // Au moins 60 % des mêmes produits : ce sont les mêmes ventes, plus récentes
-  const codes = new Set(lu.rows.map((x) => x.code))
-  const i = exports[z].findIndex((x) => x.rows.filter((y) => codes.has(y.code)).length >= 0.6 * Math.min(x.rows.length, lu.rows.length))
-  if (i < 0) { exports[z].push(fichier); return message }
-  exports[z][i] = fichier
-  if (etat.fin && etat.fin === etat.finVu) {
+  const { gardes, remplace } = remplacer(exports[z], lu.rows, (l) => familleDe(l.code) ?? l.code)
+  exports[z] = [...gardes, { nom, fam, sig, n: lu.rows.length, le, rows: lu.rows }]
+  if (remplace && etat.fin && etat.fin === etat.finVu) {
     etat.fin = ''
     return 'Nouvelles ventes reçues, les anciennes sont remplacées. Indique la nouvelle date de fin, et garde la même date de début.'
   }
   return message
+}
+
+// Fichiers par catégorie : une famille vendue sans son stock passerait pour épuisée, une famille en stock sans ses ventes
+// pour invendue. On le dit au lieu de donner de faux conseils.
+export function categoriesManquantes(x: Exports): { stock: string[]; ventes: string[] } {
+  const n = (rows: { code: string }[]) => Object.fromEntries(compter(rows)) as Record<string, number | undefined>
+  const stock = n(x.stock.flatMap((f) => f.rows)), enStock = n(x.stock.flatMap((f) => f.rows).filter((l) => l.stk > 0)), ventes = n([...x.cave, ...x.bar].flatMap((f) => f.rows))
+  const l = ['Fûts', 'Bières', 'Vins', 'Spiritueux', 'Sans alcool', 'Softs']
+  if (!x.stock.length || !(x.cave.length + x.bar.length)) return { stock: [], ventes: [] }
+  return { stock: l.filter((f) => (ventes[f] ?? 0) >= 5 && !stock[f]), ventes: l.filter((f) => (enStock[f] ?? 0) >= 5 && !ventes[f]) }
 }
 
 export function manque(e: Etat, x: Exports): string | null {
@@ -121,7 +134,8 @@ export const referencesEnStock = (x: Exports) => x.stock.flatMap((f) => f.rows).
 const cible = (e: Etat, refs: number) => (e.cible > 0 ? e.cible : Math.min(1300, Math.max(1000, refs)))
 
 export function calculer(depart: Etat, exports: Exports, ref: Referentiel, jour: Date, nouvelleListe = false): Calcul {
-  const e = structuredClone(depart)
+  const e = { ...structuredClone(depart), ...reglagesDuReseau(ref.reglages) }
+  if (e.volMagasin) appliquerVolume(e, e.volMagasin)
   if (manque({ ...e, region: e.region || '-' }, exports)) return { A: null, etat: e }
   const auj = new Date(jour)
   auj.setHours(0, 0, 0, 0)
@@ -195,6 +209,21 @@ const produitDestock = (x: Destock): ProduitDestock => ({
 export const parSemaine = (e: Etat) => Math.max(1, Math.ceil((e.dest?.l.length ?? 0) / 4))
 export const semaine = (A: Analyse, e: Etat) => Math.min(3, Math.floor((A.auj - e.dest!.d) / (7 * JOUR)))
 export const libere = (A: Analyse, e: Etat) => { const P = parCle(A); return e.destH.reduce((s, x) => s + x.lib, 0) + (e.dest?.l ?? []).reduce((s, x) => s + vendu(x, P) * x.c, 0) }
+
+// ── Bilan d'un univers (null : tout le magasin). Un produit n'est que dans une liste : remplacer, puis sortir, puis décider
+export interface Bilan { refs: number; coeur: number; coeurTotal: number; partCoeur: number; entrer: Entree[]; remplacer: Bascule[]; sortir: Produit[]; decider: Bascule[]; valeurSortir: number }
+export function bilan(A: Analyse, un: string | null): Bilan {
+  const ici = (u: string) => un === null || u === un, P = A.P.filter((p) => ici(p.univ) && p.r !== 'cof'), L = A.C.L.filter((b) => ici(b.p.univ))
+  const remplacer = L.filter((b) => b.st === 'now' || b.st === 'tour').sort((a, b) => Number(a.st === 'tour') - Number(b.st === 'tour'))
+  const pris = new Set(remplacer.map((b) => b.p.key)), arrivent = new Set(remplacer.map((b) => b.e.code)), aSortir = new Set(A.plan.X.map((p) => p.key))
+  const sortir = P.filter((p) => p.stk > 0 && !pris.has(p.key) && (aSortir.has(p.key) || p.bas?.st === 'ecoule')).sort((a, b) => Number(!!A.dst?.has(b.key)) - Number(!!A.dst?.has(a.key)) || b.val - a.val)
+  const sort = new Set(sortir.map((p) => p.key)), manquants = A.plan.aj.filter((x) => ici(x.univ))
+  const coeur = A.C.liste.filter((c) => !c.hors && c.p && c.p.stk > 0 && ici(c.p.univ)).length, ca = P.reduce((t, p) => t + p.ca, 0)
+  return {
+    refs: P.filter((p) => p.stk > 0).length, coeur, coeurTotal: coeur + manquants.length, partCoeur: ca ? P.filter((p) => p.cdg).reduce((t, p) => t + p.ca, 0) / ca : 0,
+    entrer: manquants.filter((x) => !arrivent.has(x.c.code)), remplacer, sortir, decider: L.filter((b) => b.st === 'avis' && !sort.has(b.p.key)), valeurSortir: sortir.reduce((t, p) => t + p.val, 0),
+  }
+}
 
 // ── Gestes
 export const nomRef = (c: RefCoeur) => c.p?.nom ?? c.nom

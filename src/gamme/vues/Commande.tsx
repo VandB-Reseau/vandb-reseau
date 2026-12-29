@@ -27,7 +27,7 @@ import { RAYONS_COMMANDE, dejaPassee, lignesCommande, moteur as E, passerCommand
 import { telechargerCommande } from '../exportsExcel'
 import type { Gamme } from '../useGamme'
 import { Carte, Jauge, Liste, Petit, Quantite, Repli, eur, jourEntier, n0, n1, plusJours, s } from '../ui'
-import { CarteVerdict, type Vue } from './AFaire'
+import { Actions, CarteVerdict, type Vue } from './AFaire'
 import { Remplacement } from './Remplacement'
 
 const PERIODES = [21, 28, 35, 42]
@@ -115,6 +115,7 @@ export function Commande({ g, A, verdict, aller, magasin }: { g: Gamme; A: Analy
   return (
     <Stack spacing={2}>
       <CarteVerdict v={verdict} A={A} franco={e.franco} />
+      <Box className="pas-a-l-impression"><Actions g={g} A={A} pour="commande" aller={aller} /></Box>
       <Card component="section" aria-label="Période à couvrir" className="pas-a-l-impression" sx={styleBloc}>
         <Typography component="h2" sx={{ fontWeight: 700, mb: 1 }}>Livraison prévue {jourEntier(plusJours(A.auj, e.delai))}</Typography>
         <ToggleButtonGroup exclusive size="small" value={e.n} disabled={!g.ecriture} onChange={(_, n: number | null) => n && g.agir((x) => { x.n = n })} aria-label="Jours à couvrir" sx={{ flexWrap: 'wrap' }}>

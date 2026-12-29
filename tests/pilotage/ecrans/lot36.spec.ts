@@ -29,7 +29,7 @@ test('Chiffres et Budget : le magasin ouvert reste le même, chaque espace a ses
 
   await ouvrir(page, 'Réel')
   await expect(page.getByRole('heading', { level: 1, name: MAGASINS[0] })).toBeVisible()
-  await expect(await saisiesAffichees(page)).toHaveText([/^Réel du mois/, /^Stock de fin de mois/, /^Frais/])
+  await expect(await saisiesAffichees(page)).toHaveText([/^Réel du mois/, /^Stock de fin de mois/, /^Frais de personnel du mois/, /^Frais \d{4}/])
   await page.screenshot({ path: `captures/${info.project.name}-espace-donnees.png`, fullPage: true })
 
   await page.getByRole('tablist', { name: 'Parties des chiffres' }).getByRole('tab', { name: 'Vue d’ensemble' }).click()

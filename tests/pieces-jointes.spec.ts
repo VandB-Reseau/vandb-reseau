@@ -20,6 +20,8 @@ test('le Directeur joint une photo et un document à une tâche', async ({ page 
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures, persister: true })
   await page.goto('./#/taches')
+  // Sans tâche à lui, la page s'ouvre d'elle-même sur les franchisés : attendre cette bascule avant de changer d'onglet
+  await expect(page.getByRole('tablist', { name: 'Liste de tâches' }).getByRole('tab', { name: /^Franchisés/, selected: true })).toBeVisible()
   await page.getByRole('tablist', { name: 'Liste de tâches' }).getByRole('tab', { name: /^Mes tâches/ }).click()
   await page.getByRole('button', { name: 'Ajouter une tâche' }).click()
   const d = page.getByRole('dialog', { name: 'Ajouter une tâche' })

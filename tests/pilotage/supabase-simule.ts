@@ -86,7 +86,7 @@ export interface OptionsSimulation {
   gammeReferentiel?: Record<string, unknown> | null
   annees?: { annee: number; etat: 'campagne' | 'suivi' | 'close'; campagne_le?: string | null; suivi_le?: string | null; close_le?: string | null }[]
 }
-// Gamme et commande (0065) ; gammeReferentiel null : migration pas encore passée
+// Gamme (0065) ; gammeReferentiel null : migration pas encore passée
 export type GammeSimulee = { store_name: string; exports: Record<string, unknown>; suivi: Record<string, unknown>; version: number; maj_le: string; maj_nom: string | null }
 export type StockSimule = { store_name: string; annee: number; mois: number; cave: number | null; bar: number | null; exterieur?: number | null }
 export type JournalSimule = { id: number; annee: number; rubrique: string; avant: unknown; apres: unknown; par_email: string | null; le: string }
@@ -104,7 +104,7 @@ export const magasinsParDefaut: MagasinSimule[] = [
   { magasin: MAGASINS[2], statut: null, hypotheses: null, maj_le: null },
 ]
 
-// Gamme et commande : version posée par la base, écriture refusée si la version lue n'est plus la bonne (aucune ligne touchée)
+// Gamme : version posée par la base, écriture refusée si la version lue n'est plus la bonne (aucune ligne touchée)
 function repondreGamme(route: Route, table: string, url: URL, options: OptionsSimulation, ecritures: Ecriture[]) {
   const req = route.request(), un = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object')
   if (!options.gammeReferentiel) return route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Could not find the table in the schema cache' } })

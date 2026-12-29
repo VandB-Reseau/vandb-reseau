@@ -44,7 +44,7 @@ sur l’appareil), dictée du navigateur.
 | `src/data/` | Accès aux données et règles métier (voir ci-dessous) |
 | `src/lib/` | Outils techniques : client Supabase, photos, pièces jointes, dictée, cache, formats |
 | `src/pilotage/` | Pilotage financier des magasins (budget, suivi, saisies, imports de caisse, paramètres), venu de l'app de pilotage à la fusion (03/11/2026) : entrée « Budgets » (`/budgets/*`), onglet « Budget » de la fiche magasin (`?vue=budget&partie=…`), espace du contrôle de gestion. Moteur de calcul pur dans `src/pilotage/moteur/`, testé dans `tests/pilotage/moteur/` |
-| `src/gamme/` | Gamme et commande (`/gamme`, 29/12/2026) : moteur pur `moteur/moteur.js`, repris de l'outil HTML (garder les deux alignés), `etat.ts` (état d'un magasin, gestes), `useGamme.ts` (enregistrement automatique avec numéro de version), `lecture.ts` (exports .xls, .xlsx, .csv), écrans dans `vues/` |
+| `src/gamme/` | Gamme (`/gamme`, 29/12/2026) : moteur pur `moteur/moteur.js`, repris de l'outil HTML (garder les deux alignés), `etat.ts` (état d'un magasin, bilan par univers, gestes), `useGamme.ts` (enregistrement automatique avec numéro de version), `lecture.ts` (exports .xls, .xlsx, .csv), écrans dans `vues/` |
 | `supabase/migrations/` | Schéma de la base, une migration numérotée par changement (série unique, schémas `public` et `pilotage`) |
 | `supabase/migrations/pilotage/` | Historique figé du schéma `pilotage` (0001 à 0038), venu du dépôt `vandb-pilotage` le 25/11/2026 |
 | `supabase/functions/notifier/` | Fonction Supabase d'envoi des notifications, à coller dans Edge Functions |

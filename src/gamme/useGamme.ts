@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMessageAnnulable } from '../components/Annulable'
 import { chargerMagasin, enregistrerMagasin } from './donnees'
-import { calculer, etatNeuf, type Calcul, type Etat, type Exports, type Quantites, type Referentiel } from './etat'
+import { calculer, type Calcul, type Etat, type Exports, type Quantites, type Referentiel } from './etat'
 
 // L'outil ouvert sur un magasin : chaque geste recalcule tout, puis s'enregistre seul (une écriture à la fois, la dernière
 // version gagne). Si un autre écran a enregistré entre-temps, rien n'est écrasé : on recharge et on le dit.
@@ -17,8 +17,6 @@ export interface Gamme {
   agir: (geste: (e: Etat, x: Exports) => void, options?: { message?: string; fichiers?: boolean; nouvelleListe?: boolean }) => void
   saisir: (cle: string, q: number) => void
   reessayer: () => void
-  remplacer: (etat: Etat, exports: Exports) => void
-  signaler: (texte: string) => void
 }
 
 const ATTENTE = 700
@@ -91,12 +89,11 @@ export function useGamme(nom: string | null, depart: Depart, ref: Referentiel, e
   }, [calcul, exports, quantites, poser, signaler])
 
   const saisir = useCallback((cle: string, q: number) => setQuantites((x) => ({ ...x, [cle]: Math.max(0, Math.round(q) || 0) })), [])
-  const remplacer = useCallback((etat: Etat, x: Exports) => { setQuantites({}); poser({ ...etatNeuf(), ...etat }, x, true) }, [poser])
   const reessayer = useCallback(() => { if (enregistrement === 'conflit') recharger(); else { setEnregistrement('en_cours'); void envoyer() } }, [enregistrement, envoyer, recharger])
 
   const g = useMemo<Gamme>(() => ({
-    calcul, exports, quantites, ecriture, enregistrement, majLe: depart.majLe, majNom: depart.majNom, agir, saisir, reessayer, remplacer, signaler,
-  }), [calcul, exports, quantites, ecriture, enregistrement, depart, agir, saisir, reessayer, remplacer, signaler])
+    calcul, exports, quantites, ecriture, enregistrement, majLe: depart.majLe, majNom: depart.majNom, agir, saisir, reessayer,
+  }), [calcul, exports, quantites, ecriture, enregistrement, depart, agir, saisir, reessayer])
   return { g, bandeau }
 }
 

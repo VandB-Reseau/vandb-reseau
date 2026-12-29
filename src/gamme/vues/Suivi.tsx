@@ -15,16 +15,22 @@ import TableRow from '@mui/material/TableRow'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import useMediaQuery from '@mui/material/useMediaQuery'
-import { useTheme } from '@mui/material/styles'
+import AddCircleOutlineOutlined from '@mui/icons-material/AddCircleOutlineOutlined'
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined'
+import EuroOutlined from '@mui/icons-material/EuroOutlined'
+import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
+import LogoutOutlined from '@mui/icons-material/LogoutOutlined'
+import SavingsOutlined from '@mui/icons-material/SavingsOutlined'
+import SellOutlined from '@mui/icons-material/SellOutlined'
+import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined'
+import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import { LigneVide } from '../../components/Section'
 import { Pastille } from '../../components/Social'
-import { appliquerVolume, deIso, libere, moisRestants, moteur as E, nomRef, parCle, parSemaine, referencesEnStock, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
+import { deIso, libere, moisRestants, moteur as E, parCle, parSemaine, referencesEnStock, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
 import { telechargerSuivi } from '../exportsExcel'
 import type { FamilleVolume, Mesure, NiveauVolume, Simulation, Tresorerie } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
-import { Carte, Element, Jauge, Liste, Motif, Petit, Repli, eur, eur2, jourMois, n0, pc, plusJours, s, signe } from '../ui'
+import { Anneau, Carte, Compare, Element, Jauge, Legende, Liste, Motif, Petit, Repli, Tableau, Tuile, grilleTuiles, eur, eur2, jourMois, n0, plusJours, s, signe } from '../ui'
 
 const MOTIFS_RETRAIT = ['Vient d’arriver', 'Je veux le garder', 'Déjà en promo', 'Erreur de stock']
 const NIVEAUX: [NiveauVolume, string, string][] = [['normal', 'Minimum', '24 par bière au sol'], ['fort', 'Plein', '48 par bonne bière'], ['plein', 'Très plein', '72 par bonne bière'], ['maxi', 'Maxi bière', '96 par bonne bière']]
@@ -53,15 +59,20 @@ function Plan({ g, A, mi, fin }: { g: Gamme; A: Analyse; mi: { mix: number }; fi
   const libre = PL.V.filter((p) => !p.cdg && p.note?.[0] === 'garder').length
   return (
     <Carte titre="Mon plan sur un an" aide="gammePlan">
-      <Typography>Équilibre du mix : <b>{Math.round(PL.mix)} sur 100</b>, objectif {e.objMx} le {jourMois(plusJours(e.plan!.d, 182))}</Typography>
-      <Jauge part={PL.mix / 100} libelle="Équilibre du mix" />
-      <Typography sx={{ mt: 1.5 }}>Cœur de gamme en rayon : <b>{en} sur {coeur.length}</b>, objectif : tout le {jourMois(plusJours(e.plan!.d, 365))}</Typography>
-      <Jauge part={en / Math.max(1, coeur.length)} libelle="Cœur de gamme en rayon" />
-      <Typography sx={{ mt: 1.5 }}>Taille du magasin : <b>{n0(refs)} références en stock</b>, environ {n0(refs - PL.X.length + PL.aj.length)} au bout du plan</Typography>
-      <Typography sx={{ mt: 1.5 }}><b>{PL.aj.length} références cœur de gamme à faire entrer, {PL.X.length} autres à sortir.</b> Le reste est ton choix : {n0(libre)} références hors cœur de gamme restent. Faire entrer ce qui manque coûte environ {eur(PL.aj.reduce((x, a) => x + a.cout, 0))} au total{e.maxEntre ? `, à raison de ${e.maxEntre} par commande au plus` : ''}.</Typography>
-      <Typography sx={{ mt: 1.5 }}><b>Le rythme de sortie : {nb} produit{s(nb)} par mois, soit {parSemaine(e)} par semaine.</b> En le tenant, tu serais à {Math.round(mi.mix)} sur 100 à mi-parcours, et il resterait {fin.reste} produit{s(fin.reste)} à sortir au bout d’un an. {retard > 5 ? <Pastille ton="orange">En retard de {retard} références</Pastille> : retard < -5 ? <Pastille ton="vert">En avance de {-retard} références</Pastille> : null}</Typography>
-      <Petit>Si tout partait avec 25 % de remise, cela coûterait environ {eur(fin.rem)} de ventes, pour {eur(PL.X.reduce((x, p) => x + p.val, 0))} de stock sorti.</Petit>
-      {PL.aj.length > 0 && <Repli titre={`À faire entrer (${PL.aj.length})`}><Liste label="Cœur de gamme à faire entrer">{PL.aj.map((x) => <Element key={x.c.code} titre={nomRef(x.c)} detail={x.ub} fin={`${x.q} à prendre, ${eur(x.cout)}`} />)}</Liste></Repli>}
+      <Box sx={{ display: 'grid', gap: 2, mb: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        <Anneau part={PL.mix / 100} titre="Équilibre du mix" detail={<>Objectif {e.objMx} %<br />le {jourMois(plusJours(e.plan!.d, 182))}</>} />
+        <Anneau part={en / Math.max(1, coeur.length)} titre="Cœur de gamme en rayon" detail={<>{en} sur {coeur.length}, objectif : tout<br />le {jourMois(plusJours(e.plan!.d, 365))}</>} />
+      </Box>
+      <Box sx={grilleTuiles}>
+        <Tuile icone={<AddCircleOutlineOutlined />} ton="vert" valeur={n0(PL.aj.length)} libelle="à faire entrer" />
+        <Tuile icone={<LogoutOutlined />} ton="orange" valeur={n0(PL.X.length)} libelle="à sortir" />
+        <Tuile icone={<SellOutlined />} valeur={`${nb} par mois`} libelle="rythme de sortie" />
+        <Tuile icone={<LiquorOutlined />} valeur={`${n0(refs)} → ${n0(refs - PL.X.length + PL.aj.length)}`} libelle="références en stock" />
+      </Box>
+      {Math.abs(retard) > 5 && <Box sx={{ mt: 1.5 }}>{retard > 0 ? <Pastille ton="orange">En retard de {retard} références</Pastille> : <Pastille ton="vert">En avance de {-retard} références</Pastille>}</Box>}
+      <Repli titre="Le détail du plan">
+        <Typography variant="body2">{n0(libre)} références hors cœur de gamme restent, à ton choix. Faire entrer ce qui manque coûte environ {eur(PL.aj.reduce((x, a) => x + a.cout, 0))}{e.maxEntre ? `, à raison de ${e.maxEntre} par commande au plus` : ''}. À ce rythme, {parSemaine(e)} sortie{s(parSemaine(e))} par semaine : {Math.round(mi.mix)} sur 100 à mi-parcours, et {fin.reste} produit{s(fin.reste)} encore à sortir au bout d’un an. Si tout partait avec 25 % de remise, cela coûterait environ {eur(fin.rem)} de ventes, pour {eur(PL.X.reduce((x, p) => x + p.val, 0))} de stock sorti.</Typography>
+      </Repli>
     </Carte>
   )
 }
@@ -85,6 +96,12 @@ function Gains({ g, t, r, remise }: { g: Gamme; t: Tresorerie; r: Simulation; re
   const e = g.calcul.etat, stock = t.st - t.ut
   return (
     <Carte titre="Ce que ça change dans tes comptes" aide="gammeGains">
+      <Box sx={{ ...grilleTuiles, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' } }}>
+        <Tuile icone={<TrendingUpOutlined />} ton={r.tot.ca >= 0 ? 'vert' : 'orange'} valeur={signe(r.tot.ca)} libelle="de CA par an" />
+        <Tuile icone={<EuroOutlined />} ton={r.tot.m >= 0 ? 'vert' : 'orange'} valeur={signe(r.tot.m)} libelle="de marge par an" />
+        <Tuile icone={<SavingsOutlined />} ton={stock >= 0 ? 'vert' : 'orange'} valeur={signe(stock)} libelle="de trésorerie, une fois" />
+      </Box>
+      <Repli titre="D’où ça vient">
       <Montants titres={['Sur un an, hors taxes', 'CA', 'Marge', 'Trésorerie']} lignes={[
         [<>Mieux partager la place<Petit>Plus de place aux unités de besoin qui vendent</Petit></>, signe(r.place.ca), signe(r.place.m), ''],
         [<>Faire entrer le cœur de gamme<Petit>{r.swap.n} remplacement{s(r.swap.n)}, dont {r.swap.ok ?? 0} qui rapportent</Petit></>, signe(r.swap.ca), signe(r.swap.m), ''],
@@ -92,27 +109,30 @@ function Gains({ g, t, r, remise }: { g: Gamme; t: Tresorerie; r: Simulation; re
         [<>Ramener le stock au niveau utile<Petit>Une seule fois, avant remises (jusqu’à {eur(remise)} si tout part à −25 %)</Petit></>, '', '', signe(stock)],
       ]} total={['Total', signe(r.tot.ca), signe(r.tot.m), signe(stock)]} />
       <Typography sx={{ mt: 1 }}>Soit {r.tot.m >= 0 ? '+' : '−'}{(Math.abs(r.tot.m / Math.max(1, r.an.m)) * 100).toFixed(1).replace('.', ',')} % de ta marge annuelle, {e.report >= 100 ? 'si tous les clients passent au nouveau produit' : `si ${e.report} % des clients passent au nouveau produit`}. C’est une estimation.</Typography>
+      </Repli>
     </Carte>
   )
 }
 
 function TresorerieStock({ g, t }: { g: Gamme; t: Tresorerie }) {
-  const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   type Famille = Tresorerie['l'][number]
   const conseil = (x: Famille) => (x.ps > x.pc * 1.25 && x.d > 0 ? <Pastille ton="orange">Achète moins</Pastille> : x.ps < x.pc * 0.8 && x.j <= x.ju * 1.5 ? <Pastille ton="vert">Priorité d’achat</Pastille> : null)
   const jours = (x: Famille) => (x.j > 720 ? 'plus de 720' : n0(x.j)), argent = (x: Famille) => (x.d >= 0 ? eur(x.d) : `Manque ${eur(-x.d)}`)
   return (
     <Carte titre="Où dort ta trésorerie" aide="gammeTresorerie">
-      <Typography sx={{ mb: 1.5 }}><b>{eur(t.st)}</b> de stock aujourd’hui, <b>{eur(t.ut)}</b> utiles : {eur(t.mi)} de stock minimum en rayon et {eur(t.ut - t.mi)} de ventes entre deux livraisons.</Typography>
+      <Box role="img" aria-label={`${eur(t.st)} de stock, dont ${eur(t.ut)} utiles`} sx={{ display: 'flex', gap: '2px', height: 28, mb: 0.75 }}>
+        <Box sx={{ width: `${Math.min(100, (t.ut / Math.max(1, t.st)) * 100)}%`, bgcolor: 'success.main', borderRadius: '4px 0 0 4px' }} />
+        <Box sx={{ flex: 1, bgcolor: 'text.disabled', borderRadius: '0 4px 4px 0' }} />
+      </Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3, mb: 1.5 }}>{([['success.main', 'Stock utile', t.ut], ['text.disabled', 'En trop', Math.max(0, t.st - t.ut)]] as const).map(([c, nom, v]) => <Box key={nom} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Box aria-hidden sx={{ width: 12, height: 12, borderRadius: 0.5, bgcolor: c }} /><Typography variant="body2">{nom} : <b>{eur(v)}</b></Typography></Box>)}</Box>
       <ToggleButtonGroup className="pas-a-l-impression" exclusive size="small" value={volumeActuel(g.calcul.etat)} disabled={!g.ecriture} aria-label="Volume en rayon" sx={{ flexWrap: 'wrap', mb: 1.5 }}
-        onChange={(_, k: NiveauVolume | null) => k && g.agir((e) => appliquerVolume(e, k), { message: 'Stock minimum changé.' })}>
+        onChange={(_, k: NiveauVolume | null) => k && g.agir((e) => { e.volMagasin = k }, { message: 'Stock minimum changé.' })}>
         {NIVEAUX.map(([k, nom, detail]) => <ToggleButton key={k} value={k} sx={{ minHeight: 56, px: 2, flexDirection: 'column', textTransform: 'none' }}><Box component="span" sx={{ fontWeight: 700 }}>{nom}</Box><Box component="span" sx={{ fontSize: '0.75rem' }}>{detail}</Box></ToggleButton>)}
       </ToggleButtonGroup>
-      {surPC ? (
-        <Montants titres={['Famille', 'Part du stock', 'Part du CA', 'Jours de stock', 'À libérer']} lignes={t.l.map((x) => [<>{x.u} {conseil(x)}</>, pc(x.ps), pc(x.pc), <>{jours(x)}<Petit>utile : {n0(x.ju)}</Petit></>, argent(x)])} />
-      ) : (
-        <Liste label="Stock par famille">{t.l.map((x) => <Element key={x.u} titre={<>{x.u} {conseil(x)}</>} detail={<>{pc(x.ps)} du stock, {pc(x.pc)} du CA. {jours(x)} jours de stock, {n0(x.ju)} utiles</>} fin={x.d >= 0 ? `${argent(x)} à libérer` : argent(x)} />)}</Liste>
-      )}
+      <Legende pris="Part du stock" />
+      <Tableau label="Stock par famille" colonnes={['Famille', 'Place et ventes', 'Jours de stock', 'À libérer']} titres={{ 1: 'Stock et ventes' }} lignes={t.l.map((x) => ({ cle: x.u, cases: [
+        <><b>{x.u}</b> {conseil(x)}</>, <Compare key="c" pris={x.ps} vendu={x.pc} max={Math.max(...t.l.map((y) => Math.max(y.ps, y.pc)))} />, `${jours(x)} (utile ${n0(x.ju)})`, argent(x),
+      ] }))} />
     </Carte>
   )
 }
@@ -123,9 +143,15 @@ function Volume({ t }: { t: Tresorerie }) {
   const ligne = (u: string, a: number, b: number, c: number, d: number): ReactNode[] => [u, <>{dizaine(a)} → {dizaine(b)}<Petit>{b >= a ? '+' : '−'}{dizaine(Math.abs(b - a))}</Petit></>, <>{eur(c)} → {eur(d)}<Petit>{signe(d - c)}</Petit></>]
   return (
     <Carte titre="Moins d’argent en stock, est-ce que ça fait vide ?" aide="gammeTresorerie">
-      {sol && <Typography><b>Bière au sol : {sol.q1 >= sol.q0 ? '+' : '−'}{dizaine(Math.abs(sol.q1 - sol.q0))} bouteilles</b>, soit {n0(sol.q1 / Math.max(1, sol.n1))} par référence au lieu de {n0(sol.q0 / Math.max(1, sol.n0))}. Cela fait {n0(jours)} jours de ventes, contre {n0(sol.q0 / Math.max(0.01, sol.vj))} aujourd’hui{jours > 90 ? ' : surveille les dates, surtout sur les IPA' : ''}.</Typography>}
-      <Typography sx={{ my: 1 }}>Tout le magasin : <b>{n0(q1 / Math.max(1, T('n1')))} bouteilles par référence au lieu de {n0(q0 / Math.max(1, T('n0')))}</b>, avec {e1 <= e0 ? `${eur(e0 - e1)} de stock en moins` : `${eur(e1 - e0)} de stock en plus`}. {q1 > q0 * 1.02 ? 'Au total, tu as aussi plus de bouteilles qu’aujourd’hui.' : q1 >= q0 * 0.98 ? 'Au total, tu as à peu près autant de bouteilles qu’aujourd’hui.' : `Au total, il y a ${dizaine(q0 - q1)} bouteilles de moins. Agrandis les piles de tes meilleures bières pour garder l’effet de volume.`}</Typography>
+      <Box sx={{ ...grilleTuiles, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' } }}>
+        <Tuile icone={<LiquorOutlined />} ton={q1 >= q0 * 0.98 ? 'vert' : 'orange'} valeur={`${dizaine(q0)} → ${dizaine(q1)}`} libelle="bouteilles en magasin" />
+        {sol && <Tuile icone={<ViewModuleOutlined />} ton={sol.q1 >= sol.q0 ? 'vert' : 'orange'} valeur={`${dizaine(sol.q0)} → ${dizaine(sol.q1)}`} libelle={`bières au sol, ${n0(jours)} jours de ventes`} />}
+        <Tuile icone={<SavingsOutlined />} ton={e1 <= e0 ? 'vert' : 'orange'} valeur={signe(e1 - e0)} libelle="d’argent en stock" />
+      </Box>
+      {jours > 90 && <Box sx={{ mt: 1.5 }}><Pastille ton="orange">Surveille les dates, surtout sur les IPA</Pastille></Box>}
+      <Repli titre="Famille par famille">
       <Montants titres={['Famille', 'Bouteilles', 'Argent en stock']} lignes={t.vol.map((x) => ligne(x.u, x.q0, x.q1, x.e0, x.e1))} total={ligne('Total', q0, q1, e0, e1)} />
+      </Repli>
     </Carte>
   )
 }
@@ -188,7 +214,6 @@ function Suivent({ g, A, M }: { g: Gamme; A: Analyse; M: Mesure }) {
               <>
                 <Typography>{M.sur ? <><b>{part(taux)}</b> des ventes des anciens produits sont reprises par leur remplaçant.</> : <><b>Trop tôt pour conclure.</b> Premier relevé : {taux - M.se >= 1 ? '100 % ou plus' : `entre ${part(taux - M.se)} et ${part(Math.min(1, taux + M.se))}`} des ventes reprises, sur {M.j} jours.</>}</Typography>
                 <Petit>{eur(M.pe)} de ventes en moins sur les anciens, {eur(Math.max(0, M.re))} en plus sur les remplaçants.</Petit>
-                {M.sur && g.ecriture && Math.round(taux * 100) !== e.report && <Button variant="outlined" onClick={() => g.agir((n) => { n.report = Math.min(100, Math.max(0, Math.round(taux * 100))) }, { message: 'Prévisions mises à jour.' })} sx={{ minHeight: 48, mt: 1 }}>Utiliser {part(Math.min(1, taux))} dans mes prévisions, au lieu de {e.report} %</Button>}
               </>
             )}
       {baisses.length > 0 && <Typography sx={{ mt: 1 }}><b>À regarder :</b> {baisses.map((x) => `${x.ub} (${part(1 - x.ubR / x.ubA)} de moins que prévu)`).join(', ')}. Si des clients demandent l’ancien produit, remets-le.</Typography>}

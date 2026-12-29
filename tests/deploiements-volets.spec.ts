@@ -82,8 +82,9 @@ test('le Directeur regroupe trois chantiers en un seul, avec un volet chacun, et
   expect(v.valeurs['Lyon Test']).toEqual({ apero: 'En cours' })
   // Annuler remet les trois chantiers
   await page.getByRole('button', { name: 'Annuler' }).click()
-  await expect.poll(() => derniere(ecritures)?.thematiques?.length).toBe(3)
-  expect(derniere(ecritures).adhesions['Lyon Test'].asso.commentaire).toBe('Après les fêtes')
+  // Les chantiers s'écrivent d'abord, puis le suivi de chaque magasin
+  await expect.poll(() => derniere(ecritures)?.adhesions?.['Lyon Test']?.asso?.commentaire).toBe('Après les fêtes')
+  expect(derniere(ecritures).thematiques).toHaveLength(3)
 })
 
 test('un chantier à volets : une ligne par magasin, avancement par volet, filtre et volet sans objet', async ({ page, isMobile }) => {

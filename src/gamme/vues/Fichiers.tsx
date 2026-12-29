@@ -10,13 +10,14 @@ import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined'
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined'
 import { ChampDate } from '../../components/ChampDate'
 import { lireTableau } from '../lecture'
-import { lireSauvegarde, manque, moteur as E, ranger, type ZoneExport } from '../etat'
+import { deIso, manque, moteur as E, ranger, type ZoneExport } from '../etat'
 import type { Lecture } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
-import { Carte, Petit, n0, s } from '../ui'
+import { Pastille } from '../../components/Social'
+import { Carte, Petit, jourMois, n0, s } from '../ui'
 import type { Vue } from './AFaire'
 
-const ZONES: [ZoneExport, string, string][] = [['stock', 'Stock du jour', '1 fichier'], ['cave', 'Ventes de la cave', 'Bières, vins, spiritueux, sans alcool, softs, épicerie'], ['bar', 'Ventes du bar', 'Fûts, bières, vins, spiritueux, softs, snacking']]
+const ZONES: [ZoneExport, string, string][] = [['stock', 'Stock du jour', 'Un fichier par catégorie, ou un seul'], ['cave', 'Ventes de la cave', 'Un fichier par catégorie, ou un seul'], ['bar', 'Ventes du bar', 'Un fichier par catégorie, ou un seul']]
 const cache = { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' } as const
 
 // Une date au clavier passe par des années comme 0002 : elle n'est prise en compte qu'une fois entière
@@ -31,6 +32,8 @@ export function Fichiers({ g, aller, exemple }: { g: Gamme; aller: (v: Vue) => v
   const [lecture, setLecture] = useState(false)
   const [survol, setSurvol] = useState<ZoneExport | null>(null)
   const e = g.calcul.etat, x = g.exports, il = manque(e, x)
+  // Une catégorie déposée avant les autres : ses chiffres sont d'une autre semaine
+  const dernier = [...x.stock, ...x.cave, ...x.bar].reduce((m, f) => (f.le && f.le > m ? f.le : m), '')
 
   const deposer = async (zone: ZoneExport, fichiers: File[]) => {
     if (!fichiers.length || !g.ecriture) return
@@ -45,10 +48,6 @@ export function Fichiers({ g, aller, exemple }: { g: Gamme; aller: (v: Vue) => v
     const dits: string[] = []
     g.agir((n, exports) => { for (const l of lus) { const m = ranger(n, exports, zone, l.nom, l.lu); if (m) dits.push(m) } }, { fichiers: true })
     setMessages(dits)
-  }
-  const restaurer = async (f: File | undefined) => {
-    if (!f) return
-    try { const r = lireSauvegarde(await f.text()); g.remplacer(r.etat, r.exports); setMessages([]); g.signaler('Sauvegarde reprise.') } catch { setMessages(['Ce fichier n’est pas une sauvegarde de l’outil.']) }
   }
   return (
     <Stack spacing={2}>
@@ -68,7 +67,7 @@ export function Fichiers({ g, aller, exemple }: { g: Gamme; aller: (v: Vue) => v
               {x[k].map((f, i) => (
                 <Box key={f.sig} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48 }}>
                   <CheckCircleOutlined color="success" fontSize="small" />
-                  <Typography variant="body2" sx={{ flex: 1 }}><b>{f.fam}</b>, {n0(f.n)} produit{s(f.n)}</Typography>
+                  <Typography variant="body2" sx={{ flex: 1 }}><b>{f.fam}</b>, {n0(f.n)} produit{s(f.n)}{f.le ? `, le ${jourMois(deIso(f.le))}` : ''} {f.le && f.le < dernier ? <Pastille ton="orange">Plus ancien</Pastille> : null}</Typography>
                   {g.ecriture && <Button size="small" aria-label={`Retirer ${f.fam}, ${titre}`} onClick={() => g.agir((_n, exports) => { exports[k].splice(i, 1) }, { fichiers: true, message: `${f.fam} retiré.` })} sx={{ minHeight: 48 }}>Retirer</Button>}
                 </Box>
               ))}
@@ -83,13 +82,8 @@ export function Fichiers({ g, aller, exemple }: { g: Gamme; aller: (v: Vue) => v
           <Jour label="au" valeur={e.fin} desactive={!g.ecriture} onChange={(v) => g.agir((n) => { n.fin = v })} />
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mt: 3 }}>
-          {il ? <Typography color="text.secondary">Il manque {il}.</Typography> : <Button variant="contained" onClick={() => aller('faire')} sx={{ minHeight: 48 }}>Voir ce que je dois faire</Button>}
+          {il ? <Typography color="text.secondary">Il manque {il}.</Typography> : <Button variant="contained" onClick={() => aller('gamme')} sx={{ minHeight: 48 }}>Voir ma gamme</Button>}
           {exemple && <Button onClick={exemple} sx={{ minHeight: 48 }}>Voir l’exemple d’un magasin</Button>}
-          {g.ecriture && (
-            <Button component="label" sx={{ minHeight: 48 }}>Reprendre une sauvegarde de l’outil HTML
-              <Box component="input" type="file" accept=".json" aria-label="Reprendre une sauvegarde" onChange={(ev: React.ChangeEvent<HTMLInputElement>) => { const f = ev.target.files?.[0]; ev.target.value = ''; void restaurer(f) }} sx={cache} />
-            </Button>
-          )}
         </Box>
       </Carte>
     </Stack>

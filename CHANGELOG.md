@@ -38,6 +38,23 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **budget construit par le franchisé : la confirmation reste affichée**. Elle disparaissait aussitôt, au moment
+  d'ouvrir le budget. Sans migration.
+- Sprint 22 : **« Gamme et commande » devient « Gamme », en plus visuel**. Anneaux, chiffres clés à icône et barres (place
+  et ventes) remplacent les phrases dans Ma gamme, Mon suivi et Ma commande ; les explications passent sous l'icône (i)
+  ou dans des parties à ouvrir (Joseph, 29/12/2026). Sans migration.
+- Sprint 22 : **Gamme et commande : un fichier par catégorie**. Le stock accepte plusieurs fichiers, comme les ventes : un
+  deuxième fichier s'ajoute au lieu d'effacer le premier, un export plus récent ne remplace que sa catégorie. Date de dépôt
+  affichée, et alerte quand il manque le stock ou les ventes d'une catégorie (Joseph, 29/12/2026). Sans migration.
+- Sprint 22 : **Gamme et commande : la gamme d'abord, la commande à la fin**. L'outil s'ouvre sur Ma gamme : bilan du
+  magasin, tableau des univers, puis les actions les plus rentables. Chaque univers a la même page (place par unité de besoin, à
+  faire entrer, à remplacer, à sortir, à décider, à garder), un produit dans une seule recommandation. Ma commande passe
+  en dernier onglet et reprend les ruptures et les fûts ; l'onglet À faire disparaît (Joseph, 29/12/2026). Sans migration.
+- Sprint 22 : **Gamme et commande : réglages centralisés**. L'onglet Réglages de chaque magasin disparaît ; les règles de
+  commande et la liste du cœur de gamme sont dans les Réglages de l'app (groupe « Gamme et commande »), tenues par le
+  Directeur et communes à tous les magasins. Le bouton « Reprendre une sauvegarde de l'outil HTML » est retiré (Joseph,
+  29/12/2026). Migration à passer : **0068_gamme_reglages_reseau.sql** (sans elle, les valeurs de départ s'appliquent et
+  ne se changent pas).
 - Sprint 22 : **recherche du franchisé**. La barre de recherche arrive dans l'espace franchisé (Ctrl K sur PC, en tête
   sur téléphone) : ses magasins, pages, simulateurs, tâches, comptes rendus de visite et d'échange, simulations
   enregistrées et cibles de prospection, rien d'autre que ce que la base lui renvoie déjà. Sans migration.

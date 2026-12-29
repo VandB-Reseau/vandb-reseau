@@ -1,4 +1,4 @@
-// Moteur de l'outil « Gamme et commande », repris tel quel de l'outil HTML autonome (Joseph, 29/12/2026) : mêmes règles, mêmes
+// Moteur de l'outil « Gamme », repris tel quel de l'outil HTML autonome (Joseph, 29/12/2026) : mêmes règles, mêmes
 // résultats (les phrases des actions « marge » et « déstockage » changent). Calcul pur, sans écran ni base ; types publics dans moteur.d.ts, règles dans docs/regles-metier.md.
 const E = (() => {
   const nz = (s) =>

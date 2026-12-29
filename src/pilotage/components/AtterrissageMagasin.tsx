@@ -45,7 +45,7 @@ export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, 
   construire?: boolean
   peutSaisir: boolean
   allerA: (onglet: string) => void
-  apresProposition: () => void
+  apresProposition: (texte?: string) => void   // confirmation à afficher sur la page suivante, qui remplace celle-ci
   tresorerieDepart?: ReactNode   // lot 43 : budget proposé, la trésorerie au 1er janvier se règle ici
   // Joseph (03/11/2026) : la saisonnalité sort du Calendrier et remplace la Projection des mois restants ; elle finit
   // l'année en cours et répartit le budget. La base du CA vient avec, au point de départ.
@@ -109,8 +109,9 @@ export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, 
       const base = { ...avecEquipeEtFrais(r.base, undefined, frais), annee: anneeBudget }
       const { hypotheses } = appliquerCibles(avecEquipeEtFrais(base, equipe, frais, comptes, prets), niveauxDe(ligne, d))
       await proposerBudget(magasin, anneeBudget, base, hypotheses)
-      setMessage({ gravite: 'success', texte: directeur ? `Budget ${anneeBudget} proposé à partir de l’atterrissage ${annee}.` : `Budget ${anneeBudget} construit à partir de l’atterrissage ${annee}. Ajuste-le, puis envoie-le au siège.` })
-      apresProposition()
+      const texte = directeur ? `Budget ${anneeBudget} proposé à partir de l’atterrissage ${annee}.` : `Budget ${anneeBudget} construit à partir de l’atterrissage ${annee}. Ajuste-le, puis envoie-le au siège.`
+      if (!construire) setMessage({ gravite: 'success', texte })
+      apresProposition(texte)
     } catch {
       setMessage({ gravite: 'error', texte: 'L’enregistrement n’a pas abouti. Vérifie ta connexion, puis réessaie.' })
     } finally {

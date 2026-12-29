@@ -156,7 +156,11 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
     () => Promise.all([chargerBudgets(annee), chargerParametres(annee), chargerParametres(anneeSuivi())])
       .then(([d, p, pN]) => ({ d, parametres: p.parametres, parametresN: pN.parametres })), [nom, annee])
   const [brouillon, setBrouillon] = useState<Cibles>({})
-  const [message, setMessage] = useState<Message | null>(null)
+  // Une confirmation peut suivre le changement d'onglet (Chiffres vers Budget), qui recrée cette page
+  const [message, setMessage] = useState<Message | null>(() => {
+    const texte = (location.state as { confirmation?: string } | null)?.confirmation
+    return texte ? { gravite: 'success', texte } : null
+  })
   const [occupe, setOccupe] = useState(false)
   const [copie, setCopie] = useState(false)
   const [cibleActions, setCibleActions] = useState<HTMLElement | null>(null) // Fiche de visite à côté de « Clôturer » (23/11/2026)
@@ -347,9 +351,9 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
 
   // Lot 36 : l'espace de la partie affichée ; aller à une partie = changer d'adresse, en gardant la liste d'où l'on vient
   const espace = espaceDe(onglet)
-  const aller = (o: string) => {
-    const { onglet: _o, section: _s, ...reste } = (location.state ?? {}) as Record<string, unknown>
-    navigate(lienMagasin(ligne.magasin, partieDe(o)), { state: reste })
+  const aller = (o: string, confirmation?: string) => {
+    const { onglet: _o, section: _s, confirmation: _c, ...reste } = (location.state ?? {}) as Record<string, unknown>
+    navigate(lienMagasin(ligne.magasin, partieDe(o)), { state: confirmation ? { ...reste, confirmation } : reste })
     setSection(sectionDe(o))
   }
   const reelRetard = !!reel.donnees && reelEnRetard(syntheseReel(reel.donnees.lignes, reel.donnees.tickets).moisRenseignes)
@@ -663,7 +667,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
         {onglet === 'atterrissage' && (
           <AtterrissageMagasin
             key={ligne.magasin} ligne={ligne} d={d} annee={anneeEnCours} anneeBudget={annee} parametres={donnees.parametresN}
-            directeur={directeur && annees().campagne} construire={peutConstruire} peutSaisir={peutSaisir} allerA={aller} apresProposition={peutConstruire ? () => { recharger(); aller('budget') } : recharger} repartition={ligne.ajustements.poidsMois}
+            directeur={directeur && annees().campagne} construire={peutConstruire} peutSaisir={peutSaisir} allerA={aller} apresProposition={peutConstruire ? (texte) => { recharger(); aller('budget', texte) } : recharger} repartition={ligne.ajustements.poidsMois}
           />
         )}
         {onglet === 'stock' && mode !== 'chiffres' && (

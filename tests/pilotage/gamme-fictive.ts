@@ -1,6 +1,6 @@
 import type { Coeur } from '../../src/gamme/moteur/moteur'
 
-// Magasin inventé pour « Gamme et commande » : produits, prix et ventes fabriqués ici par une règle, aucune donnée réelle
+// Magasin inventé pour « Gamme » : produits, prix et ventes fabriqués ici par une règle, aucune donnée réelle
 // (dépôt public). Ventes du 01/01 au 20/10/2026, date des tests : 27/10/2026.
 export const FIN_VENTES = '2026-10-20'
 const UNITES: [string, string, number, number, string, string][] = [

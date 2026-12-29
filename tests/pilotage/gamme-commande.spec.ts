@@ -5,7 +5,7 @@ import { zonesTropPetites } from './supabase-simule'
 import { MAGASINS } from './donnees-fictives'
 import { FIN_VENTES, coeurFictif, exempleFictif, fichierStock, fichierVentes, referentielFictif } from './gamme-fictive'
 
-// « Gamme et commande » (Joseph, 29/12/2026) : produits, ventes et cœur de gamme inventés, dépôt public
+// « Gamme » (Joseph, 29/12/2026) : produits, ventes et cœur de gamme inventés, dépôt public
 const NOM = MAGASINS[0]
 const enBase = (nom = NOM): GammeSimulee => {
   const x = exempleFictif(), ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map((k, i) => [k, l[i]]))
@@ -23,10 +23,10 @@ test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la r
   // Sans fichier, l'outil s'ouvre sur l'exemple, comme les simulateurs
   await ouvrir(page)
   await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Commander ou attendre' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Bilan' })).toBeVisible()
   await page.getByRole('button', { name: 'Choisir un magasin' }).click()
   await expect(page.getByText('Il manque le stock.')).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(2)
+  await expect(page.getByRole('tab')).toHaveCount(1)
   await page.getByLabel('Stock du jour', { exact: true }).setInputFiles(fichierStock())
   await expect(page.getByText('Il manque les ventes.')).toBeVisible()
   await page.getByLabel('Ventes de la cave', { exact: true }).setInputFiles(fichierVentes('cave'))
@@ -35,12 +35,12 @@ test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la r
   await page.getByRole('combobox', { name: 'Région du magasin' }).click()
   await page.getByRole('option', { name: 'Bretagne' }).click()
   await page.getByLabel('au', { exact: true }).fill(FIN_VENTES)
-  await page.getByRole('button', { name: 'Voir ce que je dois faire' }).click()
-  await expect(page.getByRole('region', { name: 'Commander ou attendre' })).toBeVisible()
+  await page.getByRole('button', { name: 'Voir ma gamme' }).click()
+  await expect(page.getByRole('region', { name: 'Bilan' })).toBeVisible()
   await expect.poll(() => (o.gammes![0]?.suivi as { fin?: string })?.fin).toBe(FIN_VENTES)
   expect(o.gammes![0].exports.stock).toHaveLength(1)
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Commander ou attendre' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Bilan' })).toBeVisible()
 })
 
 test('Un fichier inconnu ou déjà déposé est refusé avec une phrase claire', async ({ page }) => {
@@ -51,6 +51,22 @@ test('Un fichier inconnu ou déjà déposé est refusé avec une phrase claire',
   await page.getByLabel('Ventes de la cave', { exact: true }).setInputFiles(fichierVentes('cave'))
   await page.getByLabel('Ventes du bar', { exact: true }).setInputFiles(fichierVentes('cave'))
   await expect(page.getByText(/identique à un fichier déjà déposé/)).toBeVisible()
+})
+
+test('Le stock en plusieurs fichiers, un par catégorie : tout s’ajoute, une catégorie oubliée est signalée', async ({ page }) => {
+  const o = pret({ gammes: [{ ...enBase(), exports: { ...enBase().exports, stock: [] } }] })
+  await seConnecter(page, o)
+  await ouvrir(page, 'fichiers')
+  const lignes = fichierStock().buffer.toString('utf8').split('\r\n')
+  const partie = (nom: string, debut: RegExp) => ({ name: `${nom}.csv`, mimeType: 'text/csv', buffer: Buffer.from([lignes[0], ...lignes.slice(1).filter((l) => debut.test(l))].join('\r\n'), 'utf8') })
+  const stock = page.getByLabel('Stock du jour', { exact: true })
+  await stock.setInputFiles([partie('bieres', /^B/), partie('spiritueux', /^S/), partie('softs', /^Z/)])
+  await expect(page.getByText('Il manque le stock : vins.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Retirer .*, Stock du jour$/ })).toHaveCount(3)
+  await stock.setInputFiles(partie('vins', /^V/))
+  await expect(page.getByRole('button', { name: /^Retirer .*, Stock du jour$/ })).toHaveCount(4)
+  await expect(page.getByText(/^Il manque le stock/)).toHaveCount(0)
+  await expect.poll(() => (o.gammes![0].exports.stock as unknown[]).length).toBe(4)
 })
 
 test('Ma commande : quantité modifiable, Excel, commande passée et annulée', async ({ page }) => {
@@ -83,25 +99,95 @@ test('Garder l’ancien produit : le refus se retrouve dans le suivi', async ({ 
 test('Deux écrans ouverts : le travail de l’autre n’est jamais écrasé', async ({ page }) => {
   const o = pret()
   await seConnecter(page, o)
-  await ouvrir(page, 'reglages')
-  const franco = page.getByLabel(/^Franco de la centrale/)
-  await expect(franco).toBeVisible()
-  Object.assign(o.gammes![0], { version: 7, suivi: { ...o.gammes![0].suivi, franco: 2500 } })
-  await franco.fill('4000')
-  await franco.press('Enter')
+  await ouvrir(page, 'suivi')
+  const volume = (nom: RegExp) => page.getByRole('group', { name: 'Volume en rayon' }).getByRole('button', { name: nom })
+  await expect(volume(/^Plein/)).toHaveAttribute('aria-pressed', 'true')
+  Object.assign(o.gammes![0], { version: 7, suivi: { ...o.gammes![0].suivi, volMagasin: 'maxi' } })
+  await volume(/^Minimum/).click()
   await expect(page.getByText(/modifié depuis un autre écran/)).toBeVisible()
-  expect((o.gammes![0].suivi as { franco: number }).franco).toBe(2500)
+  expect((o.gammes![0].suivi as { volMagasin: string }).volMagasin).toBe('maxi')
   await page.getByRole('button', { name: 'Recharger' }).click()
-  await expect(franco).toHaveValue('2500')
+  await expect(volume(/^Maxi/)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('Enregistrement impossible : c’est dit, et la page garde la saisie', async ({ page }) => {
   await seConnecter(page, pret({ panneEcriture: true }))
-  await ouvrir(page, 'reglages')
+  await ouvrir(page, 'suivi')
+  const minimum = page.getByRole('group', { name: 'Volume en rayon' }).getByRole('button', { name: /^Minimum/ })
+  await minimum.click()
+  await expect(page.getByText('L’enregistrement n’a pas abouti. Garde cette page ouverte.')).toBeVisible()
+  await expect(minimum).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Règles de commande dans les Réglages de l’app : le Directeur les change pour tous les magasins', async ({ page }) => {
+  const o = pret({ gammes: [enBase(), { ...enBase('Annecy Test'), suivi: { ...enBase().suivi, franco: 1234 } }] })
+  await seConnecter(page, o)
+  await page.goto('./#/parametres/reglages?rubrique=commandes')
+  const franco = page.getByLabel(/^Franco de la centrale/), enregistrer = page.getByRole('button', { name: 'Enregistrer', exact: true })
+  await expect(franco).toHaveValue('3000')
+  await expect(enregistrer).toBeDisabled()
+  await franco.fill('4000')
+  await franco.press('Enter')
+  await enregistrer.click()
+  await expect(page.getByText('Règles de commande enregistrées pour tous les magasins.')).toBeVisible()
+  expect((o.gammeReferentiel!.reglages as { franco: number }).franco).toBe(4000)
+  // Tous les magasins suivent, même celui qui avait sa propre valeur
+  for (const nom of [NOM, 'Annecy Test']) {
+    await ouvrir(page, 'commande', nom)
+    await expect(page.getByText(/4.000.€/).first()).toBeVisible()
+  }
+  await page.goto('./#/parametres/reglages?rubrique=commandes')
+  await expect(franco).toHaveValue('4000')
+  await page.getByRole('button', { name: 'Remettre les valeurs de départ' }).click()
+  await expect(franco).toHaveValue('3000')
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(franco).toHaveValue('4000')
+})
+
+test('Règles de commande : enregistrement impossible, c’est dit et la saisie reste', async ({ page }) => {
+  await seConnecter(page, pret({ panneEcriture: true }))
+  await page.goto('./#/parametres/reglages?rubrique=commandes')
   await page.getByLabel(/^Franco de la centrale/).fill('4000')
   await page.getByLabel(/^Franco de la centrale/).press('Enter')
-  await expect(page.getByText('L’enregistrement n’a pas abouti. Garde cette page ouverte.')).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText(/Les réglages n’ont pas pu être enregistrés/)).toBeVisible()
   await expect(page.getByLabel(/^Franco de la centrale/)).toHaveValue('4000')
+})
+
+test('Ma gamme d’abord, la commande à la fin ; chaque univers a les mêmes blocs, dans le même ordre', async ({ page, isMobile }) => {
+  await seConnecter(page, pret())
+  await ouvrir(page)
+  const onglets = page.getByRole('tablist', { name: 'Gamme' })
+  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Ma gamme', 'Mon suivi', 'Mes fichiers', 'Ma commande'])
+  await expect(onglets.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true')
+  // Rien sur la commande dans la vue d'ensemble : ruptures et fûts sont dans « Ma commande »
+  await expect(page.getByText('À faire en premier')).toBeVisible()
+  await expect(page.getByText(/^Recommande tes/)).toHaveCount(0)
+  const univers = page.getByRole('tablist', { name: 'Univers' })
+  await expect(univers).toBeVisible()
+  const noms = (await univers.getByRole('tab').allInnerTexts()).slice(1)
+  expect(noms.length).toBeGreaterThan(3)
+  await page.getByRole('region', { name: 'Univers par univers' }).getByRole('button', { name: noms[1] }).click()
+  await expect(univers.getByRole('tab', { name: noms[1] })).toHaveAttribute('aria-selected', 'true')
+  for (const u of noms) {
+    await univers.getByRole('tab', { name: u, exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Bilan' }).getByRole('heading', { name: u })).toBeVisible()
+    const titres = (await page.locator('main section h2').allInnerTexts()).slice(1).map((x) => x.replace(/ \(.*$/, ''))
+    expect(titres, u).toEqual(['Place de chaque unité de besoin', 'À faire entrer', 'À remplacer', 'À sortir', 'À toi de décider', 'À garder'])
+  }
+})
+
+test('À sortir : garder un produit le retire de la liste, et on peut le remettre', async ({ page }) => {
+  await seConnecter(page, pret())
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
+  const sortir = page.getByRole('region', { name: /^À sortir/ }), garder = sortir.getByRole('button', { name: /^Garder : / }).first()
+  const nom = (await garder.getAttribute('aria-label'))!.replace('Garder : ', '')
+  await garder.click()
+  await page.getByRole('menuitem', { name: 'Produit local' }).click()
+  await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toHaveCount(0)
+  await page.getByRole('region', { name: 'À garder' }).getByRole('button', { name: /^(Gardés à ta demande|Retirés de la liste à sortir)/ }).first().click()
+  await page.getByRole('button', { name: new RegExp(`^(Remettre à sortir : ${nom}|Reproposer un équivalent)`) }).first().click()
+  await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toBeVisible()
 })
 
 test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre', async ({ page }) => {
@@ -121,10 +207,13 @@ test('Le Directeur charge le référentiel, puis une nouvelle liste du cœur de 
   const o = pret({ gammeReferentiel: {} })
   await seConnecter(page, o)
   await ouvrir(page)
+  await page.getByRole('link', { name: 'Déposer la liste' }).click()
   await expect(page.getByText('La liste du cœur de gamme n’est pas encore chargée.')).toBeVisible()
   await page.getByLabel('Fichier du réseau').setInputFiles({ name: 'reseau.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(referentielFictif())) })
-  await expect(page.getByRole('region', { name: 'Commander ou attendre' })).toBeVisible()
-  await ouvrir(page, 'reglages')
+  await expect(page.getByText('Fichier du réseau enregistré.')).toBeVisible()
+  await ouvrir(page)
+  await expect(page.getByRole('region', { name: 'Bilan' })).toBeVisible()
+  await page.goto('./#/parametres/reglages?rubrique=coeur')
   const l = coeurFictif().l.slice(0, 5)
   const texte = ['Produit;Code;Prix conseillé;Unité de besoin', ...l.map((x) => `${x[1]};${x[0]};${String(x[3]).replace('.', ',')};${x[2]}`), 'Sans prix;X1;;Rouge Bordeaux'].join('\n')
   await page.getByLabel('Fichier du réseau').setInputFiles({ name: 'liste.csv', mimeType: 'text/csv', buffer: Buffer.from(texte) })
@@ -133,18 +222,21 @@ test('Le Directeur charge le référentiel, puis une nouvelle liste du cœur de 
   expect(Object.keys(o.gammeReferentiel!)).toContain('exemple')
 })
 
-test('Franchisé : ses magasins seulement, sans la liste du réseau', async ({ page }) => {
+test('Franchisé : ses magasins seulement, sans les réglages du réseau', async ({ page }) => {
   await seConnecter(page, pret({ role: 'franchise' }))
-  await ouvrir(page, 'reglages', 'Annecy Test')
-  await expect(page.getByLabel(/^Franco de la centrale/)).toBeVisible()
+  await ouvrir(page, 'fichiers', 'Annecy Test')
+  await expect(page.getByRole('region', { name: 'Mes exports de caisse' })).toBeVisible()
+  await expect(page.getByText('Reprendre une sauvegarde')).toHaveCount(0)
+  await expect(page.locator('main').getByRole('tab', { name: 'Réglages' })).toHaveCount(0)
   await expect(page.getByText('Annecy Test')).toHaveCount(0)
-  await expect(page.getByText('Cœur de gamme du réseau')).toHaveCount(0)
+  await page.goto('./#/parametres/reglages?rubrique=commandes')
+  await expect(page.getByLabel(/^Franco de la centrale/)).toHaveCount(0)
 })
 
 test('Migration pas encore passée, ou liste absente : une phrase, pas une erreur', async ({ page }) => {
   await seConnecter(page, { role: 'coach', gammeReferentiel: null })
   await ouvrir(page)
-  await expect(page.getByText('Gamme et commande n’est pas encore ouvert sur ton réseau.')).toBeVisible()
+  await expect(page.getByText('La gamme n’est pas encore ouverte sur ton réseau.')).toBeVisible()
 })
 
 test('Tous les écrans : rien ne déborde, textes lisibles, zones assez grandes au doigt', async ({ page }, info) => {
@@ -152,16 +244,18 @@ test('Tous les écrans : rien ne déborde, textes lisibles, zones assez grandes 
   page.on('pageerror', (e) => erreurs.push(e.message))
   await seConnecter(page, pret())
   await page.goto('./#/')
-  if (info.project.name === 'pc') await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Gamme et commande' }).click()
-  for (const vue of ['faire', 'commande', 'gamme', 'suivi', 'fichiers', 'reglages']) {
-    await ouvrir(page, vue)
-    await expect(page.locator('main').getByRole('tab', { selected: true })).toBeVisible()
+  if (info.project.name === 'pc') await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Gamme' }).click()
+  for (const vue of ['gamme', 'gamme&univers=Bi%C3%A8re', 'suivi', 'fichiers', 'commande', 'coeur', 'commandes']) {
+    const reglages = ['coeur', 'commandes'].includes(vue)
+    if (reglages) await page.goto(`./#/parametres/reglages?rubrique=${vue}`)
+    else { await ouvrir(page, vue); await expect(page.locator('main').getByRole('tab', { selected: true }).first()).toBeVisible() }
+    if (reglages) await expect(page.getByRole('region', { name: vue === 'coeur' ? 'Cœur de gamme du réseau' : 'Stock minimum par rayon' })).toBeVisible()
     await expect(page.locator('main section').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), vue).toBeLessThanOrEqual(0)
     expect(await textesTropPetits(page), vue).toEqual([])
     // Cases, interrupteurs et dépôts de fichier : la zone tactile est leur libellé, de 48 px
-    if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^(INPUT|Stock du jour|Ventes d|Reprendre une sauvegarde|Fichier du réseau|Cœur de gamme : )/.test(z)), vue).toEqual([])
-    await page.screenshot({ path: `captures/gamme-${vue}-${info.project.name}.png`, fullPage: true })
+    if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^(INPUT|Stock du jour|Ventes d|Fichier du réseau|Cœur de gamme : )/.test(z)), vue).toEqual([])
+    await page.screenshot({ path: `captures/gamme-${vue.replace(/&.*/, '-univers')}-${info.project.name}.png`, fullPage: true })
   }
   expect(erreurs).toEqual([])
 })

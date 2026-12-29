@@ -652,6 +652,7 @@ RESET request.jwt.claim.sub;
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
 INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES ('coeur', '{"l":[]}');
+INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES ('reglages', '{"franco":3000}'); -- 0068
 INSERT INTO pilotage.gammes (store_name, suivi) VALUES ('Nice', '{"n":21}');
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 INSERT INTO pilotage.gammes (store_name, suivi) VALUES ('Lille', '{"n":21}');
@@ -667,7 +668,7 @@ SELECT pg_temp.attendre('Gamme : le franchisé ne touche pas un autre magasin', 
 SELECT pg_temp.attendre('Gamme : le franchisé ne lit pas un autre magasin', (SELECT count(*) FROM pilotage.gammes WHERE store_name <> 'Lille'), 0);
 SELECT pg_temp.attendre('Gamme : ni version ni auteur écrits à la main', pg_temp.refuse('UPDATE pilotage.gammes SET version = 9') + pg_temp.refuse('UPDATE pilotage.gammes SET maj_nom = NULL'), 2);
 SELECT pg_temp.attendre('Gamme : personne ne supprime depuis l''app', pg_temp.refuse('DELETE FROM pilotage.gammes'), 1);
-SELECT pg_temp.attendre('Gamme : le franchisé lit le cœur de gamme', (SELECT count(*) FROM pilotage.gamme_referentiel), 1);
+SELECT pg_temp.attendre('Gamme : le franchisé lit le cœur de gamme et les réglages du réseau', (SELECT count(*) FROM pilotage.gamme_referentiel), 2);
 SELECT pg_temp.attendre('Gamme : le franchisé n''écrit pas le référentiel', pg_temp.refuse('INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES (''exemple'', ''{}'')'), 1);
 WITH m AS (UPDATE pilotage.gamme_referentiel SET valeur = '{}' RETURNING 1)
 SELECT pg_temp.attendre('Gamme : le franchisé ne modifie pas le référentiel', (SELECT count(*) FROM m), 0);
