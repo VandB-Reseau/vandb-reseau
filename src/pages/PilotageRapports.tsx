@@ -31,7 +31,7 @@ import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
-import { brand } from '../theme/theme'
+import { brand, ton } from '../theme/theme'
 import { EffacerTriFiltres, Entete, LigneSansResultat, styleListe, useTableau, type ColonneTri, type Tri } from '../components/TableauTri'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
@@ -746,7 +746,7 @@ function CartesChiffres({ resultat, def, ctx }: { resultat: Resultat; def: Defin
       {cartes.map(({ i, c, ref, e, serie }) => (
         <Box role="listitem" key={i.id} sx={{ minWidth: 0, display: 'grid' }}>
           <CarteIndicateur libelle={i.libelle} valeur={formater(i.format, c)}
-            couleur={tonCellule(i, c) === 'bon' ? brand.vertFonce : tonCellule(i, c) === 'mauvais' ? brand.brique : undefined}
+            couleur={tonCellule(i, c) === 'bon' ? ton.bon : tonCellule(i, c) === 'mauvais' ? ton.agir : undefined}
             evolution={e === null ? null : { texte: formaterEcart(i, e), sens: sensDe(e, 0.0005), bon: ecartFavorable(i, e), reference: `vs ${court} : ${formater(i.format, ref!)}` }}
             fin={surPC && serie.filter((x) => x !== null).length > 1 ? <MiniCourbe valeurs={serie} couleur={brand.vertFonce} largeur={80} hauteur={32} label={`${i.libelle} sur 12 mois`} /> : undefined}>
             {/* 391 (24/11/2026) : sur téléphone, la courbe passe sous le chiffre */}
@@ -840,7 +840,8 @@ function Affichage({ resultat, def, changer, surPC, ctx, creuser }: { resultat: 
   )
 }
 
-const COULEURS = { bon: brand.vertFonce, mauvais: brand.brique, neutre: brand.anthracite }
+// Variables CSS (29/12/2026) : plus claires en mode sombre, l'anthracite du mode clair y devient un gris clair
+const COULEURS = { bon: ton.bon, mauvais: ton.agir, neutre: 'var(--mui-palette-info-main)' }
 const couleur = (i: Indicateur, c: Cellule) => { const t = tonCellule(i, c); return t ? COULEURS[t] : COULEURS.neutre }
 // Parts du camembert : couleurs bien distinctes, la dernière (gris) pour « Autres »
 const PARTS = ['#2f4f7a', '#a3162f', '#1d6b3a', '#b26a00', '#5b3f8c', '#1f7a7a', '#8c4a2f', '#6b6b6b']
@@ -1024,8 +1025,8 @@ function Courbe({ points, repere }: { points: Point[]; repere?: Repere }) {
       <Box component="svg" viewBox={`0 0 ${L} ${H}`} sx={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={points.map((p) => `${p.libelle} ${p.affiche}`).join(', ')}>
         <line x1={0} x2={L} y1={y(0)} y2={y(0)} stroke="currentColor" strokeOpacity={0.2} />
         {repere && <line data-repere x1={0} x2={L} y1={y(repere.valeur)} y2={y(repere.valeur)} stroke={brand.or} strokeWidth={3} />}
-        {traits((p) => p.ref).map((t) => <polyline key={`r${t}`} data-reference points={t} fill="none" stroke={COULEURS.neutre} strokeOpacity={0.7} strokeWidth={2} strokeDasharray="6 5" />)}
-        {traits((p) => p.valeur).map((t) => <polyline key={t} points={t} fill="none" stroke={COULEURS.neutre} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />)}
+        {traits((p) => p.ref).map((t) => <polyline key={`r${t}`} data-reference points={t} fill="none" style={{ stroke: COULEURS.neutre }} strokeOpacity={0.7} strokeWidth={2} strokeDasharray="6 5" />)}
+        {traits((p) => p.valeur).map((t) => <polyline key={t} points={t} fill="none" style={{ stroke: COULEURS.neutre }} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />)}
         {points.map((p, k) => p.valeur !== null && <circle key={p.libelle} cx={x(k)} cy={y(p.valeur)} r={5} fill={p.couleur}><title>{`${p.libelle} : ${p.affiche}${p.refAffiche ? ` (référence ${p.refAffiche})` : ''}`}</title></circle>)}
       </Box>
       <Etiquettes points={points} />
@@ -1071,7 +1072,7 @@ function Camembert({ points, formatAutres }: { points: Point[]; formatAutres: (v
     <Box data-graphe="camembert" sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
       {!total ? <Typography variant="body2" color="text.secondary">Tout est à zéro sur cette période.</Typography> : (
         <Box component="svg" viewBox="0 0 180 180" sx={{ width: 160, height: 160, flexShrink: 0 }} role="img" aria-label={arcs.map((a) => `${a.libelle} ${Math.round(a.part * 100)} %`).join(', ')}>
-          {arcs.map((a) => a.part <= 0 ? null : a.d ? <path key={a.libelle} d={a.d} fill={a.teinte} stroke="#fff" strokeWidth={1.5}><title>{`${a.libelle} : ${a.texte}`}</title></path>
+          {arcs.map((a) => a.part <= 0 ? null : a.d ? <path key={a.libelle} d={a.d} fill={a.teinte} style={{ stroke: 'var(--mui-palette-background-paper)' }} strokeWidth={1.5}><title>{`${a.libelle} : ${a.texte}`}</title></path>
             : <circle key={a.libelle} cx={C} cy={C} r={R} fill={a.teinte}><title>{`${a.libelle} : ${a.texte}`}</title></circle>)}
         </Box>
       )}

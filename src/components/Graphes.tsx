@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { brand, styleIntertitre } from '../theme/theme'
+import { brand, styleIntertitre, ton } from '../theme/theme'
 
 export interface Part { libelle: string; valeur: number; couleur?: string }
 export const couleursParts = [brand.or, brand.vertFonce, brand.orange, brand.anthracite, brand.beige, brand.brique]
@@ -79,8 +79,8 @@ export function Barres({ barres, format, label, hauteur = 150, ouvrir, libelleOu
             <Box key={b.libelle} {...(ouvrir ? { component: 'button' as const, type: 'button' as const, onClick: () => ouvrir(i), 'aria-label': libelleOuvrir?.(b) ?? b.libelle, title: libelleOuvrir?.(b) } : {})}
               sx={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 0.5,
                 ...(ouvrir ? { border: 0, p: 0, m: 0, bgcolor: 'transparent', font: 'inherit', cursor: 'pointer', minWidth: 0, borderRadius: 1, '&:hover, &:focus-visible': { bgcolor: 'action.hover' } } : {}) }}>
-              {avecRef && <Box sx={{ width: '34%', maxWidth: 18, height: b.reference == null ? 0 : Math.max(2, (b.reference / max) * (hauteur - 28)), borderRadius: '4px 4px 0 0', bgcolor: brand.beige, borderBottom: 0 }} />}
-              <Box sx={{ position: 'relative', width: avecRef ? '40%' : '62%', maxWidth: avecRef ? 22 : 40, height: h, borderRadius: '6px 6px 0 0', bgcolor: dernier ? brand.vertFonce : 'rgba(48, 118, 114, 0.35)' }}>
+              {avecRef && <Box sx={{ width: '34%', maxWidth: 18, height: b.reference == null ? 0 : Math.max(2, (b.reference / max) * (hauteur - 28)), borderRadius: '4px 4px 0 0', bgcolor: 'var(--vb-an-dernier)', borderBottom: 0 }} />}
+              <Box sx={{ position: 'relative', width: avecRef ? '40%' : '62%', maxWidth: avecRef ? 22 : 40, height: h, borderRadius: '6px 6px 0 0', bgcolor: dernier ? ton.bon : `color-mix(in srgb, ${ton.bon} 40%, transparent)` }}>
                 {dernier && b.valeur != null && <Box component="span" sx={{ position: 'absolute', bottom: '100%', left: '50%', transform: 'translate(-50%, -4px)', px: 0.75, py: 0.25, borderRadius: 1, bgcolor: 'text.primary', color: 'background.paper', fontSize: '0.75rem', fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{format(b.valeur)}</Box>}
               </Box>
             </Box>
@@ -92,8 +92,8 @@ export function Barres({ barres, format, label, hauteur = 150, ouvrir, libelleOu
       </Box>
       {avecRef && (
         <Box aria-hidden sx={{ display: 'flex', gap: 2, mt: 1, fontSize: '0.75rem', color: 'text.secondary' }}>
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="span" sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: brand.vertFonce }} />Cette année</Box>
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="span" sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: brand.beige }} />L’an dernier</Box>
+          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="span" sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: ton.bon }} />Cette année</Box>
+          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="span" sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: 'var(--vb-an-dernier)' }} />L’an dernier</Box>
         </Box>
       )}
       <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{barres.map((b) => `${b.libelle} : ${b.valeur == null ? 'pas de chiffre' : format(b.valeur)}`).join(', ')}</Box>
