@@ -3,7 +3,7 @@ import { bilan, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCo
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, referentielFictif } from '../gamme-fictive'
 
-// Règles de « Gamme et commande », sur un magasin inventé
+// Règles de « Gamme », sur un magasin inventé
 const x = exempleFictif()
 const ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map((k, i) => [k, l[i]]))
 const f = (sig: string, rows: unknown[]) => [{ nom: sig, fam: sig, sig, n: rows.length, rows }]

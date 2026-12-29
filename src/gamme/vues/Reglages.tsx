@@ -20,7 +20,7 @@ import type { Rayon } from '../moteur/moteur'
 import { Carte, Nombre, Repli } from '../ui'
 import { Reseau, type MessageReseau } from './Reseau'
 
-// Réglages de l'app, groupe « Gamme et commande » (Joseph, 29/12/2026) : communs à tous les magasins, tenus par le Directeur
+// Réglages de l'app, groupe « Gamme » (Joseph, 29/12/2026) : communs à tous les magasins, tenus par le Directeur
 
 const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
 type Cle = 'franco' | 'delai' | 'seuil' | 'promoTx' | 'perte' | 'tamponFut' | 'maxBasc' | 'tolPrix' | 'elast' | 'objMx' | 'cible' | 'maxEntre' | 'destN' | 'report'
@@ -40,7 +40,7 @@ export function ReglagesGamme({ rubrique, signaler }: { rubrique: 'coeur' | 'com
   const charger = useCallback(() => { chargerReferentiel().then((ref) => setLu({ ref }), (erreur: unknown) => setLu({ erreur: erreur ?? new Error() })) }, [])
   useEffect(charger, [charger])
   if (lu.erreur) {
-    return lu.erreur instanceof PasActivee ? <EmptyState titre="Bientôt disponible" texte="Gamme et commande n’est pas encore ouvert sur ton réseau." />
+    return lu.erreur instanceof PasActivee ? <EmptyState titre="Bientôt disponible" texte="La gamme n’est pas encore ouverte sur ton réseau." />
       : <EmptyState titre="Chargement impossible" texte="Vérifie ta connexion, puis réessaie." action={<Button variant="contained" onClick={() => { setLu({}); charger() }} sx={{ minHeight: 48 }}>Réessayer</Button>} />
   }
   if (lu.ref === undefined) return <Skeleton variant="rounded" height={320} aria-label="Chargement" />

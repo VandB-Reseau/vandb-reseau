@@ -717,7 +717,7 @@ export const AIDE = {
     quoi: 'Les magasins entrés et sortis du réseau chaque année, et le nombre de magasins au 31 décembre. Une sortie est une fermeture, une liquidation, une tombée d’enseigne ou une cession hors réseau. La partie claire d’une barre est prévue, pas encore faite.',
     calcul: 'Parc au 31/12 = magasins ouverts aujourd’hui, moins les ouvertures et plus les sorties qui ont eu lieu depuis (pour une année passée) ou plus les ouvertures et moins les sorties prévues d’ici là (pour l’année en cours ou à venir). Un magasin déjà ouvert sans date d’ouverture compte dans le parc mais dans aucune année ; un projet sans date n’est pas encore compté.',
   },
-  // Gamme et commande (29/12/2026)
+  // Gamme (29/12/2026)
   gammeFichiers: {
     titre: 'Mes exports de caisse',
     quoi: 'L’export du stock du jour et ceux du chiffre d’affaires des produits, pour la cave et pour le bar. Ils sont enregistrés dans l’app : ton Coach, ton Responsable Régional et la direction du réseau les voient aussi, jamais les autres franchisés.',
@@ -732,8 +732,28 @@ export const AIDE = {
   },
   gammeRemplacements: {
     titre: 'Remplacements vers le cœur de gamme',
-    quoi: 'Un produit épuisé laisse sa place à son équivalent, seulement si cet équivalent manque dans le magasin. L’objectif est d’avoir tout le cœur de gamme, pas de n’avoir que lui.',
+    quoi: 'Ne recommande pas un produit épuisé : mets son équivalent à la même place. Ceux qui ont le bouton « Remplacer » attendent la commande suivante. Un produit épuisé laisse sa place à son équivalent, seulement si cet équivalent manque dans le magasin. L’objectif est d’avoir tout le cœur de gamme, pas de n’avoir que lui.',
     calcul: 'Équivalent : même unité de besoin, même style, prix proche. Le gain est annuel, avec les prix et les marges du magasin, si tous les clients passent au nouveau produit.',
+  },
+  gammeEntrer: {
+    titre: 'À faire entrer',
+    quoi: 'Le cœur de gamme absent du magasin, du plus utile au moins utile. Quelques-uns à chaque commande suffisent.',
+    calcul: 'Classement : d’abord ce qui s’est déjà vendu ici, puis les unités de besoin qui vendent le plus. Quantité : le stock minimum du rayon.',
+  },
+  gammeSortir: {
+    titre: 'À sortir',
+    quoi: 'Vends ce qui reste, sans recommander. « À vendre ce mois-ci » : le produit est dans la liste de déstockage de Mon suivi.',
+    calcul: 'Produits remplacés par le cœur de gamme, jamais vendus ou les moins vendus, dans la limite de la place à faire. Les meilleures ventes ne sortent jamais.',
+  },
+  gammeDecider: {
+    titre: 'À toi de décider',
+    quoi: 'Un équivalent existe dans le cœur de gamme, mais pas tout à fait comparable. Sans réponse, l’ancien produit reste.',
+    calcul: 'Même unité de besoin, mais un prix ou un style un peu différent.',
+  },
+  gammeGarder: {
+    titre: 'À garder',
+    quoi: 'Tout le reste est ton choix : recommande ce qui se vend. Les craft tournent, sans remplacement un pour un.',
+    calcul: 'Meilleures ventes : la moitié du chiffre d’affaires.',
   },
   gammePresence: {
     titre: 'La place de chaque unité de besoin',

@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **« Gamme et commande » devient « Gamme », en plus visuel**. Anneaux, chiffres clés à icône et barres (place
+  et ventes) remplacent les phrases dans Ma gamme, Mon suivi et Ma commande ; les explications passent sous l'icône (i)
+  ou dans des parties à ouvrir (Joseph, 29/12/2026). Sans migration.
 - Sprint 22 : **Gamme et commande : un fichier par catégorie**. Le stock accepte plusieurs fichiers, comme les ventes : un
   deuxième fichier s'ajoute au lieu d'effacer le premier, un export plus récent ne remplace que sa catégorie. Date de dépôt
   affichée, et alerte quand il manque le stock ou les ventes d'une catégorie (Joseph, 29/12/2026). Sans migration.

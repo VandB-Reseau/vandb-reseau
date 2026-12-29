@@ -5,7 +5,7 @@ import { zonesTropPetites } from './supabase-simule'
 import { MAGASINS } from './donnees-fictives'
 import { FIN_VENTES, coeurFictif, exempleFictif, fichierStock, fichierVentes, referentielFictif } from './gamme-fictive'
 
-// « Gamme et commande » (Joseph, 29/12/2026) : produits, ventes et cœur de gamme inventés, dépôt public
+// « Gamme » (Joseph, 29/12/2026) : produits, ventes et cœur de gamme inventés, dépôt public
 const NOM = MAGASINS[0]
 const enBase = (nom = NOM): GammeSimulee => {
   const x = exempleFictif(), ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map((k, i) => [k, l[i]]))
@@ -157,7 +157,7 @@ test('Règles de commande : enregistrement impossible, c’est dit et la saisie 
 test('Ma gamme d’abord, la commande à la fin ; chaque univers a les mêmes blocs, dans le même ordre', async ({ page, isMobile }) => {
   await seConnecter(page, pret())
   await ouvrir(page)
-  const onglets = page.getByRole('tablist', { name: 'Gamme et commande' })
+  const onglets = page.getByRole('tablist', { name: 'Gamme' })
   if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Ma gamme', 'Mon suivi', 'Mes fichiers', 'Ma commande'])
   await expect(onglets.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true')
   // Rien sur la commande dans la vue d'ensemble : ruptures et fûts sont dans « Ma commande »
@@ -171,21 +171,21 @@ test('Ma gamme d’abord, la commande à la fin ; chaque univers a les mêmes bl
   await expect(univers.getByRole('tab', { name: noms[1] })).toHaveAttribute('aria-selected', 'true')
   for (const u of noms) {
     await univers.getByRole('tab', { name: u, exact: true }).click()
-    await expect(page.getByRole('region', { name: 'Bilan' })).toContainText(`${u} : `)
+    await expect(page.getByRole('region', { name: 'Bilan' }).getByRole('heading', { name: u })).toBeVisible()
     const titres = (await page.locator('main section h2').allInnerTexts()).slice(1).map((x) => x.replace(/ \(.*$/, ''))
-    expect(titres, u).toEqual(['1. La place de chaque unité de besoin', '2. À faire entrer', '3. À remplacer', '4. À sortir', '5. À toi de décider', '6. À garder'])
+    expect(titres, u).toEqual(['Place de chaque unité de besoin', 'À faire entrer', 'À remplacer', 'À sortir', 'À toi de décider', 'À garder'])
   }
 })
 
 test('À sortir : garder un produit le retire de la liste, et on peut le remettre', async ({ page }) => {
   await seConnecter(page, pret())
   await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
-  const sortir = page.getByRole('region', { name: /^4\. À sortir/ }), garder = sortir.getByRole('button', { name: /^Garder : / }).first()
+  const sortir = page.getByRole('region', { name: /^À sortir/ }), garder = sortir.getByRole('button', { name: /^Garder : / }).first()
   const nom = (await garder.getAttribute('aria-label'))!.replace('Garder : ', '')
   await garder.click()
   await page.getByRole('menuitem', { name: 'Produit local' }).click()
   await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toHaveCount(0)
-  await page.getByRole('region', { name: '6. À garder' }).getByRole('button', { name: /^(Gardés à ta demande|Retirés de la liste à sortir)/ }).first().click()
+  await page.getByRole('region', { name: 'À garder' }).getByRole('button', { name: /^(Gardés à ta demande|Retirés de la liste à sortir)/ }).first().click()
   await page.getByRole('button', { name: new RegExp(`^(Remettre à sortir : ${nom}|Reproposer un équivalent)`) }).first().click()
   await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toBeVisible()
 })
@@ -236,7 +236,7 @@ test('Franchisé : ses magasins seulement, sans les réglages du réseau', async
 test('Migration pas encore passée, ou liste absente : une phrase, pas une erreur', async ({ page }) => {
   await seConnecter(page, { role: 'coach', gammeReferentiel: null })
   await ouvrir(page)
-  await expect(page.getByText('Gamme et commande n’est pas encore ouvert sur ton réseau.')).toBeVisible()
+  await expect(page.getByText('La gamme n’est pas encore ouverte sur ton réseau.')).toBeVisible()
 })
 
 test('Tous les écrans : rien ne déborde, textes lisibles, zones assez grandes au doigt', async ({ page }, info) => {
@@ -244,7 +244,7 @@ test('Tous les écrans : rien ne déborde, textes lisibles, zones assez grandes 
   page.on('pageerror', (e) => erreurs.push(e.message))
   await seConnecter(page, pret())
   await page.goto('./#/')
-  if (info.project.name === 'pc') await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Gamme et commande' }).click()
+  if (info.project.name === 'pc') await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Gamme' }).click()
   for (const vue of ['gamme', 'gamme&univers=Bi%C3%A8re', 'suivi', 'fichiers', 'commande', 'coeur', 'commandes']) {
     const reglages = ['coeur', 'commandes'].includes(vue)
     if (reglages) await page.goto(`./#/parametres/reglages?rubrique=${vue}`)

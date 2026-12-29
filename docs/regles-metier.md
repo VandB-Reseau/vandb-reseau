@@ -201,7 +201,7 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Tableaux selon le volume (Joseph, 16/12/2026) : gain du contrat, masse de marge d'un gros marché et offre en lot vont
   par paliers réguliers jusqu'à 1,5 fois le plus grand du volume prévu et de l'équilibre (au plus 8 paliers ronds).
 
-## Gamme et commande
+## Gamme
 
 Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchisés.
 

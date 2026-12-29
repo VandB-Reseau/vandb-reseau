@@ -92,8 +92,8 @@ export const chiffres: Destination = { chemin: '/performance', libelle: 'Chiffre
 export const budgetPrevisionnel: Destination = { chemin: '/budgets', libelle: 'Budget prévisionnel', court: 'Budget', description: 'Budgets de l’année des magasins : construire, envoyer et valider', icone: <RequestQuoteOutlined />, iconeActive: <RequestQuote />, sprint: 'Refonte' }
 // Simulateurs de l'équipe (choix 157, Joseph 14/11/2026) : un magasin ou plusieurs, juste sous le Budget prévisionnel
 export const simulateursEquipe: Destination = { chemin: '/simulateurs', libelle: 'Simulateurs', court: 'Simuler', description: 'Simuler pour un magasin, ou un levier sur plusieurs magasins', icone: <CalculateOutlined />, iconeActive: <Calculate />, sprint: 'Choix 157' }
-// Gamme et commande (Joseph, 29/12/2026) : l'outil des franchisés, une partie à part à côté des Simulateurs
-export const gammeCommande: Destination = { chemin: '/gamme', libelle: 'Gamme et commande', court: 'Gamme', description: 'Gamme par univers, cœur de gamme, déstockage et commande d’un magasin', icone: <LiquorOutlined />, iconeActive: <Liquor />, sprint: 'Sprint 22' }
+// Gamme (Joseph, 29/12/2026) : l'outil des franchisés, une partie à part à côté des Simulateurs
+export const gammeCommande: Destination = { chemin: '/gamme', libelle: 'Gamme', court: 'Gamme', description: 'Gamme par univers, cœur de gamme, déstockage et commande d’un magasin', icone: <LiquorOutlined />, iconeActive: <Liquor />, sprint: 'Sprint 22' }
 // Marché extérieur (Joseph, 16/11/2026) : le plan d'action d'un magasin, aussi depuis le menu, comme les Simulateurs
 export const marcheExterieur: Destination = { chemin: '/marche-exterieur', libelle: 'Prospection', court: 'Prospection', description: 'Repérer les entreprises et prescripteurs autour d’un magasin, bâtir son plan d’action', icone: <HandshakeOutlined />, iconeActive: <Handshake />, sprint: 'Marché extérieur' }
 // Pilotage (Joseph, 17/11/2026, propositions 286 à 292) : rapports, graphes et tableaux croisés sur tous les sujets

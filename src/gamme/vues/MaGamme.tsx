@@ -10,6 +10,12 @@ import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import AddCircleOutlineOutlined from '@mui/icons-material/AddCircleOutlineOutlined'
+import FavoriteBorderOutlined from '@mui/icons-material/FavoriteBorderOutlined'
+import HelpOutlineOutlined from '@mui/icons-material/HelpOutlineOutlined'
+import LogoutOutlined from '@mui/icons-material/LogoutOutlined'
+import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined'
+import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
 import { LigneVide, styleBloc } from '../../components/Section'
 import { styleSousNavigation } from '../../components/Onglets'
@@ -17,7 +23,8 @@ import { Pastille } from '../../components/Social'
 import { bilan, garderAncien, moteur as E, nomRef, type Analyse, type Bilan, type Referentiel } from '../etat'
 import type { Bascule, EtatBascule, Produit } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
-import { Carte, Element, Liste, Motif, Nombre, Petit, Repli, Suite, Tableau, eur, n0, pc, s, signe } from '../ui'
+import type { SujetAide } from '../../pilotage/lib/aide'
+import { Anneau, Barre, Carte, Compare, Element, Legende, Liste, Motif, Nombre, Petit, Repli, Rond, Suite, Tableau, Tuile, eur, grilleTuiles, n0, pc, s, signe, type TonIcone } from '../ui'
 import { Actions, type Vue } from './AFaire'
 import { Remplacement } from './Remplacement'
 
@@ -40,33 +47,38 @@ export function MaGamme({ g, A, referentiel, univers, ouvrir, aller }: { g: Gamm
   )
 }
 
-const phrase = (b: Bilan) => {
-  const l = [b.entrer.length && `${n0(b.entrer.length)} à faire entrer`, b.remplacer.length && `${n0(b.remplacer.length)} à remplacer`, b.sortir.length && `${n0(b.sortir.length)} à sortir`, b.decider.length && `${n0(b.decider.length)} à décider`].filter(Boolean)
-  return l.length ? l.join(', ') : 'rien à changer'
-}
-function CarteBilan({ titre, b }: { titre: string; b: Bilan }) {
-  const chiffres: [string, string][] = [['Références en stock', n0(b.refs)], ['Cœur de gamme en rayon', b.coeurTotal ? `${n0(b.coeur)} sur ${n0(b.coeurTotal)}` : 'Aucun prévu'], ['Part du cœur de gamme dans les ventes', pc(b.partCoeur)], ['Stock à sortir', eur(b.valeurSortir)]]
+// Un geste, une icône, une couleur : les mêmes dans le bilan, le tableau des univers et les titres des blocs
+type Geste = 'entrer' | 'remplacer' | 'sortir' | 'decider'
+const GESTES: [Geste, string, ReactNode, TonIcone][] = [['entrer', 'À faire entrer', <AddCircleOutlineOutlined key="e" />, 'vert'], ['remplacer', 'À remplacer', <SwapHorizOutlined key="r" />, 'neutre'], ['sortir', 'À sortir', <LogoutOutlined key="s" />, 'orange'], ['decider', 'À décider', <HelpOutlineOutlined key="d" />, 'neutre']]
+const bloc = (k: string) => `gamme-${k}`
+function CarteBilan({ titre, b, lien }: { titre: string; b: Bilan; lien?: boolean }) {
   return (
     <Card component="section" aria-label="Bilan" sx={styleBloc}>
-      <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.25rem', mb: 1.5 }}>{titre} : {phrase(b)}</Typography>
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
-        {chiffres.map(([t, v]) => <Box key={t}><Typography sx={{ fontWeight: 700, fontSize: '1.25rem' }}>{v}</Typography><Petit>{t}</Petit></Box>)}
+      <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.25rem', mb: 1.5 }}>{titre}</Typography>
+      <Box sx={{ display: 'grid', gap: { xs: 2, md: 3 }, alignItems: 'center', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: '300px minmax(0, 1fr)' } }}>
+        {b.coeurTotal ? <Anneau part={b.coeur / b.coeurTotal} titre="Cœur de gamme en rayon" detail={<>{n0(b.coeur)} sur {n0(b.coeurTotal)}<br />{pc(b.partCoeur)} des ventes</>} />
+          : <Typography color="text.secondary">Pas de cœur de gamme dans cet univers</Typography>}
+        <Box sx={{ ...grilleTuiles, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(4, minmax(0, 1fr))' } }}>
+          {GESTES.map(([k, nom, icone, ton]) => <Tuile key={k} icone={icone} ton={ton} valeur={n0(b[k].length)} libelle={nom} onClick={lien && b[k].length ? () => document.getElementById(bloc(k))?.scrollIntoView({ behavior: 'smooth' }) : undefined} />)}
+        </Box>
       </Box>
     </Card>
   )
 }
 
 function Ensemble({ g, A, liste, referentiel, ouvrir, aller }: { g: Gamme; A: Analyse; liste: string[]; referentiel: Referentiel; ouvrir: (u: string) => void; aller: (v: Vue) => void }) {
-  const ca = Object.values(A.un).reduce((t, u) => t + u.ca, 0)
   return (
     <>
       <CarteBilan titre="Tout le magasin" b={bilan(A, null)} />
-      <Carte titre="Univers par univers">
-        <Tableau label="Univers par univers" colonnes={['Univers', 'Part du CA', 'Références', 'Cœur de gamme', 'À faire entrer', 'À remplacer', 'À sortir', 'À décider']} lignes={liste.map((u) => {
+      <Carte titre="Univers par univers" action={<Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>{GESTES.map(([k, nom, icone, ton]) => <Box key={k} sx={{ display: 'inline-flex', alignItems: 'center' }}><Rond icone={icone} ton={ton} taille={24} /><Petit>{nom}</Petit></Box>)}</Box>}>
+        <Tableau label="Univers par univers" colonnes={['Univers', 'Références', 'Cœur de gamme', 'À changer']} lignes={liste.map((u) => {
           const b = bilan(A, u)
           return { cle: u, cases: [
             <ButtonBase key="u" onClick={() => ouvrir(u)} sx={{ minHeight: 48, fontWeight: 700, fontFamily: 'inherit', fontSize: '1rem', gap: 0.5 }}>{u}<ChevronRightOutlined fontSize="small" /></ButtonBase>,
-            pc(ca ? A.un[u].ca / ca : 0), n0(b.refs), b.coeurTotal ? `${n0(b.coeur)} sur ${n0(b.coeurTotal)}` : '', ...[b.entrer, b.remplacer, b.sortir, b.decider].map((l) => (l.length ? n0(l.length) : '')),
+            n0(b.refs), b.coeurTotal ? <Barre part={b.coeur / b.coeurTotal} texte={`${n0(b.coeur)} sur ${n0(b.coeurTotal)}`} /> : '',
+            <Box key="c" sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+              {GESTES.filter(([k]) => b[k].length).map(([k, nom, icone, ton]) => <Box key={k} role="img" title={nom} aria-label={`${nom} : ${b[k].length}`} sx={{ display: 'inline-flex', alignItems: 'center', fontWeight: 700, minWidth: 64 }}><Rond icone={icone} ton={ton} taille={28} />{n0(b[k].length)}</Box>)}
+            </Box>,
           ] }
         })} />
       </Carte>
@@ -78,23 +90,23 @@ function Ensemble({ g, A, liste, referentiel, ouvrir, aller }: { g: Gamme; A: An
 
 // ── Une page d'univers : bilan, place, faire entrer, remplacer, sortir, décider, le reste
 function Univers({ g, A, un }: { g: Gamme; A: Analyse; un: string }) {
-  const b = bilan(A, un), e = g.calcul.etat
-  const carte = (n: number, titre: string, l: unknown[], vide: string, texte: string, corps: ReactNode) => (
-    <Carte titre={`${n}. ${titre}${l.length ? ` (${n0(l.length)})` : ''}`} aide={n === 3 ? 'gammeRemplacements' : undefined}>
-      {l.length ? <><Typography variant="body2" sx={{ mb: 1 }}>{texte}</Typography>{corps}</> : <LigneVide>{vide}</LigneVide>}
-    </Carte>
-  )
+  const b = bilan(A, un)
+  const carte = (k: Geste, titre: string, aide: SujetAide, vide: string, fin: ReactNode, corps: ReactNode) => {
+    const [, , icone, ton] = GESTES.find(([x]) => x === k)!, n = b[k].length
+    return <Carte id={bloc(k)} icone={<Rond icone={icone} ton={ton} />} titre={`${titre}${n ? ` (${n0(n)})` : ''}`} aide={aide} action={n > 0 && fin}>{n ? corps : <LigneVide>{vide}</LigneVide>}</Carte>
+  }
+  const montant = (texte: string) => <Typography sx={{ fontWeight: 700 }}>{texte}</Typography>
   const remplacements = (l: Bascule[], titre: string, o: (x: Bascule) => { proposer?: boolean; garder?: string }) => <Suite label={titre} lignes={l.map((x) => <Remplacement key={x.p.key} b={x} g={g} A={A} {...o(x)} />)} />
   return (
     <>
-      <CarteBilan titre={un} b={b} />
+      <CarteBilan titre={un} b={b} lien />
       <Place g={g} A={A} un={un} />
-      {carte(2, 'À faire entrer', b.entrer, 'Tout le cœur de gamme de cet univers est en rayon ou arrive en remplacement.', `Cœur de gamme absent de ton magasin, du plus utile au moins utile. ${e.maxEntre ? `${e.maxEntre} au plus par commande, ` : ''}${eur(b.entrer.reduce((t, x) => t + x.cout, 0))} au total.`, (
+      {carte('entrer', 'À faire entrer', 'gammeEntrer', 'Rien à faire entrer.', montant(eur(b.entrer.reduce((t, x) => t + x.cout, 0))), (
         <Tableau label="À faire entrer" colonnes={['Produit', 'Unité de besoin', 'À prendre', 'Coût']} lignes={b.entrer.map((x) => ({ cle: x.c.code, cases: [<b key="n">{nomRef(x.c)}</b>, x.ub, n0(x.q), eur(x.cout)] }))} />
       ))}
-      {carte(3, 'À remplacer', b.remplacer, 'Aucun produit épuisé à remplacer.', `Produits épuisés ou presque : ne les recommande pas, mets l’équivalent du cœur de gamme à la même place.${b.remplacer.some((x) => x.st === 'tour') ? ` ${e.maxBasc} au plus par commande : ceux qui ont le bouton « Remplacer » attendent leur tour.` : ''}`, remplacements(b.remplacer, 'À remplacer', (x) => ({ proposer: x.st === 'tour', garder: 'Garder l’ancien' })))}
-      {carte(4, 'À sortir', b.sortir, 'Aucune référence à sortir.', 'Vends ce qui reste, sans recommander.', <Sortir g={g} A={A} l={b.sortir} />)}
-      {carte(5, 'À toi de décider', b.decider, 'Rien à trancher.', 'Un équivalent existe, mais pas tout à fait comparable. Sans réponse, l’ancien produit reste.', remplacements(b.decider, 'À toi de décider', () => ({ proposer: true, garder: 'Ne plus proposer' })))}
+      {carte('remplacer', 'À remplacer', 'gammeRemplacements', 'Rien à remplacer.', null, remplacements(b.remplacer, 'À remplacer', (x) => ({ proposer: x.st === 'tour', garder: 'Garder l’ancien' })))}
+      {carte('sortir', 'À sortir', 'gammeSortir', 'Rien à sortir.', montant(`${eur(b.valeurSortir)} de stock`), <Sortir g={g} A={A} l={b.sortir} />)}
+      {carte('decider', 'À toi de décider', 'gammeDecider', 'Rien à trancher.', null, remplacements(b.decider, 'À toi de décider', () => ({ proposer: true, garder: 'Ne plus proposer' })))}
       <Reste g={g} A={A} un={un} />
     </>
   )
@@ -125,17 +137,19 @@ function lignesPlace(g: Gamme, A: Analyse, un: string): LignePlace[] {
 }
 function Place({ g, A, un }: { g: Gamme; A: Analyse; un: string }) {
   const l = lignesPlace(g, A, un), changer = l.filter((x) => x.change), bien = l.filter((x) => !x.change)
+  const max = Math.max(...l.map((x) => Math.max(x.pr, x.pc)))
   const tableau = (x: LignePlace[], label: string) => (
-    <Tableau label={label} colonnes={['Unité de besoin', 'Aujourd’hui', 'Part de la place', 'Part des ventes', 'Conseil']} lignes={x.map((u) => ({ cle: `${u.unite}-${u.ub}`, cases: [
+    <Tableau label={label} colonnes={['Unité de besoin', 'Place et ventes', 'Conseil']} lignes={x.map((u) => ({ cle: `${u.unite}-${u.ub}`, cases: [
       <><b>{u.ub}</b>{u.unite === 'emplacement' ? ', au sol' : ''} {u.local && <Pastille ton="type">Ta région</Pastille>}{u.detail && <Petit>{u.detail}</Petit>}</>,
-      `${n0(u.n)} ${u.unite}${s(u.n)}`, pc(u.pr), pc(u.pc),
-      u.change ? <><Pastille ton={u.change > 0 ? 'vert' : 'orange'}>{u.change > 0 ? `Ajoute ${u.change}` : `Retire ${-u.change}`}</Pastille><Petit>pour arriver à {n0(u.vise)}</Petit></> : <Pastille ton="gris">Bien</Pastille>,
+      <Compare key="c" pris={u.pr} vendu={u.pc} max={max} />,
+      u.change ? <><Pastille ton={u.change > 0 ? 'vert' : 'orange'}>{u.change > 0 ? `Ajoute ${u.change}` : `Retire ${-u.change}`}</Pastille><Petit>{n0(u.n)} → {n0(u.vise)} {u.unite}s</Petit></> : <><Pastille ton="gris">Bien</Pastille><Petit>{n0(u.n)} {u.unite}{s(u.n)}</Petit></>,
     ] }))} />
   )
   const marge = l.reduce((t, x) => t + (x.m ?? 0), 0)
   return (
-    <Carte titre={`1. La place de chaque unité de besoin${changer.length ? ` (${changer.length} à changer)` : ''}`} aide="gammePresence">
-      {changer.length ? <>{marge > 0 && <Typography variant="body2" sx={{ mb: 1 }}>Donner à chacune la place que ses ventes méritent : environ <b>{signe(marge)} de marge par an</b>.</Typography>}{tableau(changer, 'Place à changer')}</> : <LigneVide>Chaque unité de besoin a la place que ses ventes méritent.</LigneVide>}
+    <Carte titre={`Place de chaque unité de besoin${changer.length ? ` (${changer.length} à changer)` : ''}`} aide="gammePresence" icone={<Rond icone={<ViewModuleOutlined />} />} action={changer.length > 0 && marge > 0 && <Typography sx={{ fontWeight: 700 }}>{signe(marge)} de marge par an</Typography>}>
+      <Legende pris="Part de la place" />
+      {changer.length ? tableau(changer, 'Place à changer') : <LigneVide>Rien à changer.</LigneVide>}
       {bien.length > 0 && <Repli titre={`Bien placées (${bien.length})`}>{tableau(bien, 'Bien placées')}</Repli>}
       {un === 'Bière' && <Emplacements g={g} A={A} />}
     </Carte>
@@ -170,9 +184,10 @@ function Emplacements({ g, A }: { g: Gamme; A: Analyse }) {
 function Sortir({ g, A, l }: { g: Gamme; A: Analyse; l: Produit[] }) {
   const garder = (p: Produit, m: string) => g.agir((e) => { if (p.bas?.st === 'ecoule') garderAncien(A, e, p.bas, m); else e.destNon[p.key] = { m, d: A.auj } }, { message: `${p.nom} reste dans ta gamme.` })
   const suite = (p: Produit) => (p.bas?.st === 'ecoule' && p.bas.e ? `Ensuite : ${nomRef(p.bas.e)}` : p.note?.[0] === 'arreter' ? p.note[1] : '')
+  const max = Math.max(1, ...l.map((p) => p.val))
   return (
-    <Tableau label="À sortir" colonnes={['Produit', 'Unité de besoin', 'En stock', 'Valeur', 'Conseil', '']} lignes={l.map((p) => ({ cle: p.key, cases: [
-      <><b>{p.nom}</b><Petit>{suite(p)}</Petit></>, p.ub, n0(p.stk), eur(p.val),
+    <Tableau label="À sortir" colonnes={['Produit', 'En stock', 'Place et ventes', 'Conseil', '']} titres={{ 2: 'Valeur' }} lignes={l.map((p) => ({ cle: p.key, cases: [
+      <><b>{p.nom}</b><Petit>{p.ub}{suite(p) && `. ${suite(p)}`}</Petit></>, n0(p.stk), <Barre key="v" part={p.val} max={max} ton="gris" texte={eur(p.val)} />,
       A.dst?.has(p.key) ? <Pastille ton="orange">À vendre ce mois-ci</Pastille> : <Pastille ton="gris">Laisse s’écouler</Pastille>,
       g.ecriture && <Motif libelle="Garder" nom={p.nom} motifs={['Je veux le garder', 'Mes clients le demandent', 'Produit local', 'Vient d’arriver']} onChoisir={(m) => garder(p, m)} />,
     ] }))} />
@@ -184,16 +199,17 @@ function Reste({ g, A, un }: { g: Gamme; A: Analyse; un: string }) {
   const P = A.P.filter((p) => p.univ === un && p.r !== 'cof'), gardes = P.filter((p) => e.destNon[p.key] && p.note?.[0] === 'garder')
   const mieux = P.filter((p) => p.q > 0).sort((a, b) => b.marge - a.marge).slice(0, 10), bloque = P.filter((p) => p.stk > 0 && p.exces > 0).sort((a, b) => b.exces - a.exces).slice(0, 10)
   const craft = de('craft').length ? A.C.liste.filter((c) => /^Craft/.test(c.ub)).sort((a, b) => (b.p?.q ?? 0) - (a.p?.q ?? 0)).slice(0, 5).map(nomRef) : []
-  const bloc = (k: EtatBascule, titre: string, proposer = false) => { const l = de(k); return l.length > 0 && <Repli titre={`${titre} (${l.length})`}><Suite label={titre} lignes={l.map((b) => <Remplacement key={b.p.key} b={b} g={g} A={A} proposer={proposer} />)} /></Repli> }
+  const reste = craft.length + gardes.length + (['top', 'libre', 'fait', 'garde'] as const).reduce((t, k) => t + de(k).length, 0)
+  const groupe = (k: EtatBascule, titre: string, proposer = false) => { const l = de(k); return l.length > 0 && <Repli titre={`${titre} (${l.length})`}><Suite label={titre} lignes={l.map((b) => <Remplacement key={b.p.key} b={b} g={g} A={A} proposer={proposer} />)} /></Repli> }
   return (
     <>
-      <Carte titre="6. À garder">
-        <Typography variant="body2">Tout le reste est ton choix : recommande ce qui se vend.</Typography>
-        {craft.length > 0 && <Typography variant="body2" sx={{ mt: 1 }}><b>Craft :</b> les références tournent, sans remplacement un pour un. Au réassort, prends d’abord : {craft.join(', ')}.</Typography>}
-        {bloc('top', 'Meilleures ventes hors cœur de gamme', true)}
-        {bloc('libre', 'Équivalent déjà en rayon : garde les deux si les deux se vendent')}
-        {bloc('fait', 'Déjà remplacés')}
-        {bloc('garde', 'Gardés à ta demande')}
+      <Carte titre="À garder" aide="gammeGarder" icone={<Rond icone={<FavoriteBorderOutlined />} ton="vert" />}>
+        {!reste && <LigneVide>Tout le reste est ton choix.</LigneVide>}
+        {craft.length > 0 && <Repli titre="Craft : à prendre d’abord au réassort"><Typography variant="body2">{craft.join(', ')}</Typography></Repli>}
+        {groupe('top', 'Meilleures ventes hors cœur de gamme', true)}
+        {groupe('libre', 'Ton choix, équivalent déjà en rayon')}
+        {groupe('fait', 'Déjà remplacés')}
+        {groupe('garde', 'Gardés à ta demande')}
         {gardes.length > 0 && <Repli titre={`Retirés de la liste à sortir (${gardes.length})`}><Liste label="Retirés de la liste à sortir">{gardes.map((p) => <Element key={p.key} titre={p.nom} detail={e.destNon[p.key].m} fin={g.ecriture && <Button size="small" aria-label={`Remettre à sortir : ${p.nom}`} onClick={() => g.agir((n) => { delete n.destNon[p.key] })} sx={bouton}>Remettre à sortir</Button>} />)}</Liste></Repli>}
       </Carte>
       <Repli carte titre="Repères : ce qui rapporte, ce qui bloque de l’argent">

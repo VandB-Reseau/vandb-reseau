@@ -249,10 +249,10 @@ function RegleVisite({ reseau }: { reseau: Reseau }) {
 // Refonte vague 2 (Joseph, 09/11/2026, 14A) : un seul endroit pour régler l'outil, en 4 groupes ; les réglages des budgets
 // (hypothèses du réseau, paramètres de l'année, imports de caisse) quittent la page Budgets pour venir ici
 export type Rubrique = 'concurrence' | 'interlocuteurs' | 'tempsforts' | 'etapes' | 'parcours' | 'charge' | 'chiffres' | 'visite' | 'ninebox' | 'thematiques' | 'audits' | 'photos' | 'historique' | 'hypotheses' | 'budget' | 'imports' | 'coeur' | 'commandes'
-type Groupe = 'Visites et suivi' | 'Animation' | 'Budgets' | 'Gamme et commande' | 'Données' | 'Historique'
-const GROUPES: Groupe[] = ['Visites et suivi', 'Animation', 'Budgets', 'Gamme et commande', 'Données', 'Historique']
+type Groupe = 'Visites et suivi' | 'Animation' | 'Budgets' | 'Gamme' | 'Données' | 'Historique'
+const GROUPES: Groupe[] = ['Visites et suivi', 'Animation', 'Budgets', 'Gamme', 'Données', 'Historique']
 const GROUPE: Record<Rubrique, Groupe> = { concurrence: 'Visites et suivi', interlocuteurs: 'Animation', tempsforts: 'Animation', etapes: 'Animation', parcours: 'Animation', charge: 'Visites et suivi', chiffres: 'Visites et suivi', visite: 'Visites et suivi', ninebox: 'Visites et suivi', thematiques: 'Visites et suivi', audits: 'Visites et suivi',
-  hypotheses: 'Budgets', budget: 'Budgets', coeur: 'Gamme et commande', commandes: 'Gamme et commande', imports: 'Données', photos: 'Données', historique: 'Historique' }
+  hypotheses: 'Budgets', budget: 'Budgets', coeur: 'Gamme', commandes: 'Gamme', imports: 'Données', photos: 'Données', historique: 'Historique' }
 function rubriques(reseau: Reseau): { id: Rubrique; libelle: string; detail: string; icone: ReactNode }[] {
   const p = reseau.parametres, s = reseau.seuils
   const premiere = casesDelai[0]

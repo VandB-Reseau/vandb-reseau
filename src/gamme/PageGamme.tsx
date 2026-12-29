@@ -30,7 +30,7 @@ import { Fichiers } from './vues/Fichiers'
 import { MaGamme } from './vues/MaGamme'
 import { Suivi } from './vues/Suivi'
 
-// Gamme et commande (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
+// Gamme (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
 // tout se calcule sur l'appareil ; le suivi s'enregistre seul en base (migration 0065). Les réglages et la liste du cœur de
 // gamme sont communs au réseau, dans les Réglages de l'app (0067).
 // Joseph (29/12/2026) : le travail de la gamme d'abord, la commande à la fin
@@ -52,7 +52,7 @@ export function PageGamme() {
   return (
     <Box>
       <GlobalStyles styles={impression} />
-      <Box className="pas-a-l-impression"><PageHeader titre="Gamme et commande" /></Box>
+      <Box className="pas-a-l-impression"><PageHeader titre="Gamme" /></Box>
       <AvecReseau>{(reseau) => <ZonePilotage>{(p) => <Contenu noms={reseau.magasins.filter((m) => m.statut !== 'avenir').map((m) => m.nom)} apercu={!!p.apercu} />}</ZonePilotage>}</AvecReseau>
     </Box>
   )
@@ -69,7 +69,7 @@ function useLecture<T>(lire: () => Promise<T>) {
   return r
 }
 function Panne({ erreur, reessayer }: { erreur: unknown; reessayer: () => void }) {
-  if (erreur instanceof PasActivee) return <EmptyState titre="Bientôt disponible" texte="Gamme et commande n’est pas encore ouvert sur ton réseau." />
+  if (erreur instanceof PasActivee) return <EmptyState titre="Bientôt disponible" texte="La gamme n’est pas encore ouverte sur ton réseau." />
   return <EmptyState titre="Chargement impossible" texte="Vérifie ta connexion, puis réessaie. Rien n’est perdu." action={<Button variant="contained" onClick={reessayer} sx={{ minHeight: 48 }}>Réessayer</Button>} />
 }
 
@@ -158,7 +158,7 @@ function Outil({ nom, referentiel, ecriture, changer, sortie, depart, recharger 
       {!nom && <Alert severity="info" className="pas-a-l-impression" sx={{ mb: 2, alignItems: 'center' }} action={sortie && <Button color="inherit" onClick={() => changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>{sortie}</Button>}>Exemple. Rien n’est enregistré.</Alert>}
       <Etat g={g} nom={nom} />
       <Typography component="p" className="impression-seule" sx={{ fontWeight: 700 }}>{magasin}</Typography>
-      <Onglets libelle="Gamme et commande" rubriques={rubriques} valeur={vue} onChange={aller} />
+      <Onglets libelle="Gamme" rubriques={rubriques} valeur={vue} onChange={aller} />
       <ContenuOnglet>
         {nom && <Incomplet g={g} ouvrir={vue === 'fichiers' ? undefined : () => aller('fichiers')} />}
         {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
