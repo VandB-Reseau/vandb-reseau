@@ -55,7 +55,7 @@ test('188-191 et 195 : familles, derniers utilisés, caisse, résultat en vue, b
   await expect(statut).toContainText(/1\s680 articles par an/)
   await expect(page.locator('.source-chiffre', { hasText: 'budget' })).toBeVisible()
   // 189 : le résultat colle (en haut de la carte sur PC, en bas de l'écran sur téléphone)
-  expect(await statut.evaluate((e) => getComputedStyle(e).position)).toBe('sticky')
+  expect(await statut.evaluate((e) => getComputedStyle(e.parentElement!).position)).toBe('sticky')
   // Le budget comme base : la phrase change
   await page.getByRole('button', { name: /^Budget 20/ }).click()
   await expect(statut).not.toContainText(/1\s680 articles par an/)

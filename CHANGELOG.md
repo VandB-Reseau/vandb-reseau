@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **simulations, bouton « Enregistrer » toujours en vue**. Sur PC, il est dans le bandeau doré du résultat,
+  collé en haut de la carte ; sur téléphone, en tête des actions sous le résultat (le bandeau collé en bas reste court) ; une fois cliqué, il devient une pastille verte « Enregistrée »
+  jusqu'à la prochaine saisie. Le 2e clic met à jour la même simulation au lieu d'en créer une autre ; « Garder une
+  copie » reste en bas de la carte. Sans migration.
 - Sprint 22 : **mode sombre de l'appareil corrigé**. Les couleurs calculées par l'app (colonne figée des tableaux, titres,
   filets, graphiques) suivaient toujours le mode clair : sous Chrome en sombre, la première colonne des tableaux sortait
   en blanc, texte illisible. Elles suivent maintenant le réglage de l'appareil. Sans migration.

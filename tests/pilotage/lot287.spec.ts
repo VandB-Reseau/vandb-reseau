@@ -80,8 +80,8 @@ test('287 : salaire ou dividendes, ce que je garde par mois et ce qui part en im
   expect(await textesTropPetits(page)).toEqual([])
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
   // Le franchisé garde sa simulation (type remuneration, migration 0034)
-  await page.getByRole('button', { name: 'Garder', exact: true }).click()
-  await expect(page.getByText('Simulation gardée.')).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
   expect(ecritures.find((e) => e.table === 'simulations' && e.methode === 'POST')?.corps).toMatchObject({ type: 'remuneration' })
 })
 

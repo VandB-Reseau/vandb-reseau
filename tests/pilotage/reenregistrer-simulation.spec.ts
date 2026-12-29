@@ -37,13 +37,15 @@ test.afterEach(async ({ page }) => {
 
 test('une simulation rouverte s’enregistre par-dessus elle-même, ou se garde en copie', async ({ page, isMobile }) => {
   const ecritures = await connecter(page, { simulations: [mienne, duCoach] })
-  await expect(page.getByRole('button', { name: 'Garder', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Garder une copie' })).toHaveCount(0)
 
   await ligne(page, 'Précommande de Noël').getByRole('button', { name: 'Rouvrir' }).click()
   await expect(page.getByRole('heading', { name: 'Acheter en volume' })).toBeVisible()
   await expect(page.getByLabel('Nom de la simulation')).toHaveValue('Précommande de Noël')
-  await expect(page.getByRole('button', { name: 'Garder', exact: true })).toHaveCount(0)
+  // Rouverte sans changement : déjà enregistrée
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
   expect(await textesTropPetits(page)).toEqual([])
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 
@@ -51,7 +53,7 @@ test('une simulation rouverte s’enregistre par-dessus elle-même, ou se garde 
   await page.getByLabel('Part de ce reste qui dormira').fill('100')
   await page.getByLabel('Nom de la simulation').fill('Précommande de Noël, version 2')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
-  await expect(page.getByText('« Précommande de Noël, version 2 » est enregistrée.')).toBeVisible()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
   const patch = ecritures.find((e) => e.table === 'simulations' && e.methode === 'PATCH')!
   expect(patch.filtre).toContain('id=eq.7')
   expect(patch.corps).toMatchObject({ nom: 'Précommande de Noël, version 2', donnees: { dormant: 1 } })
@@ -77,15 +79,41 @@ test('la simulation d’un autre se rouvre et se garde à son nom, sans l’écr
   const ecritures = await connecter(page, { simulations: [mienne, duCoach] })
   await ligne(page, 'Précommande de Pâques').getByRole('button', { name: 'Rouvrir' }).click()
   await expect(page.getByLabel('Nom de la simulation')).toHaveValue('Précommande de Pâques')
-  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Garder', exact: true }).click()
-  await expect(page.getByText('Simulation gardée.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Garder une copie' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
   expect(ecritures.filter((e) => e.table === 'simulations' && e.methode === 'PATCH')).toEqual([])
   // Changer de simulateur referme la simulation rouverte
   await ligne(page, 'Précommande de Noël').getByRole('button', { name: 'Rouvrir' }).click()
-  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Garder une copie' })).toBeVisible()
   await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=chiffres&partie=simulateurs&sim=embauche`)
   await expect(page.getByRole('heading', { name: 'Embaucher' })).toBeVisible()
   await expect(page.getByLabel('Nom de la simulation')).toHaveValue('')
-  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Garder une copie' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeVisible()
+})
+
+// Bouton « Enregistrer » dans le bandeau du résultat (Joseph, 29/12/2026) : toujours en vue, il devient « Enregistrée »,
+// revient dès qu'une saisie change, et le 2e enregistrement met à jour la même simulation au lieu d'en créer une autre
+test('« Enregistrer » reste en vue, devient « Enregistrée » et met à jour au 2e clic', async ({ page, isMobile }) => {
+  const ecritures = await connecter(page, { simulations: [] })
+  const bouton = page.getByRole('button', { name: 'Enregistrer', exact: true })
+  await expect(bouton).toBeVisible()
+  if (!isMobile) await expect(bouton).toBeInViewport()
+  await bouton.click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
+  await expect(bouton).toHaveCount(0)
+  await expect(liste(page).getByRole('listitem')).toHaveCount(1)
+  expect(ecritures.filter((e) => e.table === 'simulations' && e.methode === 'POST')).toHaveLength(1)
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+
+  // Une saisie change : le bouton revient, et il met à jour la même ligne
+  await page.getByLabel('Nom de la simulation').fill('Embauche printemps')
+  await expect(page.getByText('Enregistrée', { exact: true })).toHaveCount(0)
+  await bouton.click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
+  await expect.poll(() => ecritures.filter((e) => e.table === 'simulations' && e.methode === 'PATCH').length).toBe(1)
+  expect(ecritures.filter((e) => e.table === 'simulations' && e.methode === 'POST')).toHaveLength(1)
+  await expect(ligne(page, 'Embauche printemps')).toBeVisible()
 })

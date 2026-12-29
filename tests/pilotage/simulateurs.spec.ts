@@ -61,8 +61,8 @@ test('franchisé : le menu ouvre les simulateurs de son magasin ; embauche chiff
   await page.screenshot({ path: `captures/${info.project.name}-simulateurs-embauche.png`, fullPage: true })
 
   await page.getByLabel('Nom de la simulation').fill('Vendeur pour Noël')
-  await page.getByRole('button', { name: 'Garder', exact: true }).click()
-  await expect(page.getByText('Simulation gardée.')).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
   const ecrite = ecritures.find((e) => e.table === 'simulations' && e.methode === 'POST')?.corps as Record<string, unknown>
   expect(ecrite).toMatchObject({ store_name: NOM, type: 'embauche', nom: 'Vendeur pour Noël', donnees: { mouvement: 'embauche', brut: 2_000, heures: 35 } })
   expect(String(ecrite.resume)).toMatch(/^Embauche Vendeur 35 h en janvier : coûte/)
@@ -119,7 +119,7 @@ test('Coach : les simulateurs dans les chiffres du magasin, sans toucher au budg
   // Exemple : travaux terrasse de 25 000 €, 20 000 € de CA au bar à 70 % : 14 000 − 600 − 8 000 = 5 400 € d'EBE par an
   await expect(page.getByRole('status')).toContainText(/Travaux terrasse de 25\s000\s€ : 5\s400\s€ d’EBE en plus par an, remboursé en 4,6 ans/)
   await expect(page.getByRole('button', { name: /Mettre dans mon budget/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Garder', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeVisible()
   // La simulation du franchisé se lit, mais seul son auteur la retire
   const ligne = page.getByRole('region', { name: 'Simulations gardées' }).getByRole('listitem').filter({ hasText: 'Précommande de Noël' })
   await expect(ligne.getByRole('button', { name: 'Rouvrir' })).toBeVisible()
@@ -156,7 +156,7 @@ test('avant la mise à jour 0031 de la base : les simulateurs marchent, sans « 
   await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=chiffres&partie=simulateurs&sim=tresorerie`)
   await expect(page.getByRole('table', { name: 'Trésorerie de fin de mois' }).getByRole('row')).toHaveCount(13)
   await expect(page.getByRole('status')).toContainText('CA − 15 %')
-  await expect(page.getByRole('button', { name: 'Garder', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Simulations gardées' })).toHaveCount(0)
 })
 
