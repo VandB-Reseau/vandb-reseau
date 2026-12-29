@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **franchisés rangés par nombre de magasins**. Équipe › Personnes › Franchisés : bascule « Par nom » /
+  « Par nombre de magasins » (du plus gros au plus petit), et le nombre de magasins de chacun en tête de sa ligne. Un
+  magasin à plusieurs associés compte pour chacun d'eux. Sans migration.
 - Sprint 22 : **menu allégé, Déploiements et Évolution du parc rangés en onglets**. La rubrique Réseau garde Magasins,
   Santé du parc, Visites et Carnet. Les Déploiements deviennent le troisième onglet de la Santé du parc, l'Évolution du
   parc un onglet des Magasins ; les adresses et les anciens liens ne changent pas. Sans migration.
