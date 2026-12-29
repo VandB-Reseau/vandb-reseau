@@ -456,7 +456,6 @@ WITH m AS (UPDATE pilotage.budgets SET statut = 'valide', parametres = '{"tauxRe
 SELECT pg_temp.attendre('Franchisé : « valide » ne passe pas, sans paramètres figés', (SELECT count(*) FROM m WHERE statut = 'propose' AND parametres IS NULL), 1);
 WITH m AS (UPDATE pilotage.budgets SET hypotheses = '{}' WHERE store_name = 'Nice' RETURNING 1)
 SELECT pg_temp.attendre('Franchisé : rien sur un autre magasin', (SELECT count(*) FROM m), 0);
-SELECT pg_temp.attendre('Franchisé : ne crée pas de budget', pg_temp.refuse('INSERT INTO pilotage.budgets (store_name, annee, proposition, hypotheses) VALUES (''Lille'', 2028, ''{}'', ''{}'')'), 1);
 WITH m AS (DELETE FROM pilotage.budgets RETURNING 1)
 SELECT pg_temp.attendre('Franchisé : ne supprime pas', (SELECT count(*) FROM m), 0);
 SELECT pg_temp.attendre('Franchisé : lit les paramètres', (SELECT count(*) FROM pilotage.parametres_reseau), 1);
@@ -505,9 +504,15 @@ SELECT pg_temp.attendre('Franchisé : ne retire pas la version du Directeur', (S
 WITH m AS (DELETE FROM pilotage.versions_nommees WHERE auteur_role = 'franchise' RETURNING 1)
 SELECT pg_temp.attendre('Franchisé : retire sa propre version', (SELECT count(*) FROM m), 1);
 
+-- 0066 : il construit le budget d'une année sans budget, toujours au statut proposé, sans position du siège
+WITH m AS (INSERT INTO pilotage.budgets (store_name, annee, base, proposition, hypotheses, statut, ajustements_siege, envoye_le) VALUES ('Lille', 2028, '{"b":1}', '{"b":1}', '{"b":1}', 'valide', '{"x":1}', now()) RETURNING statut, ajustements_siege, envoye_le, valide_le, parametres)
+SELECT pg_temp.attendre('Franchisé : construit le budget de son magasin, proposé, ni envoyé ni validé (0066)', (SELECT count(*) FROM m WHERE statut = 'propose' AND ajustements_siege = '{}'::jsonb AND envoye_le IS NULL AND valide_le IS NULL AND parametres IS NULL), 1);
+SELECT pg_temp.attendre('Franchisé : sa création tracée à son nom (0066)', (SELECT count(*) FROM pilotage.versions_budget WHERE annee = 2028 AND auteur_role = 'franchise'), 1);
+SELECT pg_temp.attendre('Franchisé : ne crée pas de budget pour un autre magasin', pg_temp.refuse('INSERT INTO pilotage.budgets (store_name, annee, proposition, hypotheses) VALUES (''Nice'', 2028, ''{}'', ''{}'')'), 1);
+SELECT pg_temp.attendre('Franchisé : ne remplace pas un budget existant', pg_temp.refuse('INSERT INTO pilotage.budgets (store_name, annee, proposition, hypotheses) VALUES (''Lille'', 2028, ''{"v":9}'', ''{}'') ON CONFLICT (store_name, annee) DO UPDATE SET proposition = EXCLUDED.proposition'), 1);
 -- ── Directeur : valide ; le budget validé est figé pour le franchisé
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
-WITH m AS (UPDATE pilotage.budgets SET statut = 'valide' WHERE store_name = 'Lille' RETURNING valide_le)
+WITH m AS (UPDATE pilotage.budgets SET statut = 'valide' WHERE store_name = 'Lille' AND annee = 2027 RETURNING valide_le)
 SELECT pg_temp.attendre('Directeur : valide et date la validation', (SELECT count(*) FROM m WHERE valide_le IS NOT NULL), 1);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
 SELECT pg_temp.attendre('Franchisé : budget validé figé', pg_temp.refuse('UPDATE pilotage.budgets SET hypotheses = ''{"v":3}'' WHERE store_name = ''Lille'''), 1);

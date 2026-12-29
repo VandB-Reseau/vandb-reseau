@@ -52,6 +52,11 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   rapport du mois. Chaque rôle n'est prévenu que pour les magasins de son périmètre.
 - « Le siège propose, on se met d'accord » : le budget d'un magasin est proposé par le siège, discuté avec le franchisé,
   validé par le RR (ses magasins) ou le Directeur. Le RR valide ou rouvre sans modifier.
+- **Le franchisé construit son budget** (Joseph, 29/12/2026, migration 0066) : tant que le siège n'a pas proposé de
+  budget pour l'année de la campagne, le franchisé le construit lui-même depuis l'atterrissage de son magasin (même calcul
+  que la proposition du siège). Le budget arrive au statut proposé ; le franchisé l'ajuste et l'envoie au siège, la
+  validation reste au RR ou au Directeur. Il ne remplace jamais une proposition du siège ; le Directeur peut toujours
+  mettre la proposition à jour.
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé
   d'`app_config`. Une seule liste de tâches pour tout (visites, campagnes, budget, marché extérieur).
 - Date d'ouverture d'un magasin : `store_overrides.open_date` (fiche magasin).
@@ -235,6 +240,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   tournois par an se saisissent (aucune source publique).
 - **Export de la prospection** (Joseph, 16/12/2026) : PDF en A4 paysage, la matrice qui situe chaque cible, puis le plan
   d'action et les communes prospectées ; fiche vierge pour noter les cibles à la main en visite.
+- **Cibles à lancer plus tard, notes des cibles** (Joseph, 29/12/2026) : une cible à fort potentiel qu'on ne contacte pas
+  maintenant reçoit le mois où l'on commence à la travailler ; elle reste dans le plan, à part, jusqu'à ce mois. Chaque
+  cible a ses notes datées (auteur, date), pour ce qui se fait hors des actions ; une note se retire par son auteur ou
+  par le Directeur. Même accès que le reste de la prospection (équipe et franchisé).
 - **Gros sites jamais oubliés, enseigne de la société** (Joseph, 28/12/2026, Leclerc d'Avranches absent) : l'Annuaire
   ne classe pas par effectif et la lecture s'arrête à 200 entreprises par recherche. Les entreprises se cherchent donc par
   paquets, les plus grosses d'abord (100 salariés et plus, 50 à 99, puis le reste). L'enseigne déclarée sur un site

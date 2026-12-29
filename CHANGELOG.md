@@ -43,7 +43,16 @@ rangée sous son sprint quand le sprint se termine.
   budget pour cible. Le réel (frais chargés et heures) se saisit chaque mois, aussi depuis la clôture du mois. Vue « tous
   les magasins » d'un franchisé qui en a plusieurs, avec les postes communs répartis au prorata du CA ou par clés.
   Arrivée et départ d'un poste de l'équipe au jour près. Migration **0067_frais_personnel_mois à passer**.
-
+- Sprint 22 : **prospection, cibles à lancer plus tard et notes**. Chaque cible peut recevoir un mois de lancement
+  (« Commencer à travailler la cible », dans la cible ou son objectif) : une cible à fort potentiel qu'on ne contacte pas
+  tout de suite passe sous « Lancement programmé » dans le plan d'action, rangée par mois, et revient dans le plan le
+  mois venu (« À lancer ce mois-ci »). Des notes datées et signées gardent la trace de ce qui se fait en dehors des
+  actions (appel, rencontre, relance) : depuis la liste des cibles ou le plan, la dernière note visible sous la cible.
+  Sans migration.
+- Sprint 22 : **le franchisé construit lui-même son budget**. Sans proposition du siège pour l'année de la campagne, son
+  onglet Budget propose « Construire mon budget » : le budget part de l'atterrissage de son magasin, calculé comme la
+  proposition du siège, arrive au statut proposé ; il l'ajuste, l'envoie au siège, le RR ou le Directeur valident. Il ne
+  remplace jamais une proposition du siège. Migration **0066_budget_construit_par_franchise à passer**.
 - Sprint 22 : **simulations, bouton « Enregistrer » toujours en vue**. Sur PC, il est dans le bandeau doré du résultat,
   collé en haut de la carte ; sur téléphone, en tête des actions sous le résultat (le bandeau collé en bas reste court) ; une fois cliqué, il devient une pastille verte « Enregistrée »
   jusqu'à la prochaine saisie. Le 2e clic met à jour la même simulation au lieu d'en créer une autre ; « Garder une

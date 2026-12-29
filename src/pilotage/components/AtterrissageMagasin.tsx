@@ -34,13 +34,15 @@ import { Aide } from './Aide'
 // Joseph (03/11/2026) : la carte « Saisonnalité » (part de l'année réalisée par univers) est retirée ; le calcul reste
 // automatique, et une part déjà enregistrée reste prise en compte.
 
-export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, directeur, allerA, apresProposition, tresorerieDepart, saisonnaliteBudget, baseCA, repartition }: {
+export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, directeur, construire = false, allerA, apresProposition, tresorerieDepart, saisonnaliteBudget, baseCA, repartition }: {
   ligne: LigneMagasin
   d: DonneesBudgets
   annee: number
   anneeBudget: number
   parametres: ParametresReseau
   directeur: boolean
+  // Joseph (29/12/2026, migration 0066) : le franchisé construit lui-même son budget quand le siège n'en a pas proposé
+  construire?: boolean
   peutSaisir: boolean
   allerA: (onglet: string) => void
   apresProposition: () => void
@@ -90,7 +92,7 @@ export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, 
   const prets = d.prets?.[magasin]
   const h = avecEquipeEtFrais(r.base, equipe, frais, comptes, prets)
   const b = calculerBudget(h, parametres)
-  const peutProposer = directeur && ligne.statut !== 'valide'
+  const peutProposer = (directeur || (construire && !ligne.base)) && ligne.statut !== 'valide'
   // Lot 41 (proposition 2) : ce qui manque pour proposer un budget juste ; sans équipe ni frais, l'EBE est incomplet
   const etatFiche = {
     reel: !reelEnRetard(syntheseReel(donnees.n.lignes, donnees.n.tickets).moisRenseignes), ouverture: !!(donnees.secours.ouverture ?? d.ouvertures?.[magasin]),
@@ -107,7 +109,7 @@ export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, 
       const base = { ...avecEquipeEtFrais(r.base, undefined, frais), annee: anneeBudget }
       const { hypotheses } = appliquerCibles(avecEquipeEtFrais(base, equipe, frais, comptes, prets), niveauxDe(ligne, d))
       await proposerBudget(magasin, anneeBudget, base, hypotheses)
-      setMessage({ gravite: 'success', texte: `Budget ${anneeBudget} proposé à partir de l’atterrissage ${annee}.` })
+      setMessage({ gravite: 'success', texte: directeur ? `Budget ${anneeBudget} proposé à partir de l’atterrissage ${annee}.` : `Budget ${anneeBudget} construit à partir de l’atterrissage ${annee}. Ajuste-le, puis envoie-le au siège.` })
       apresProposition()
     } catch {
       setMessage({ gravite: 'error', texte: 'L’enregistrement n’a pas abouti. Vérifie ta connexion, puis réessaie.' })
@@ -127,7 +129,7 @@ export function AtterrissageMagasin({ ligne, d, annee, anneeBudget, parametres, 
       {peutProposer && (
         <Box>
           <Button variant="contained" startIcon={<SendOutlined />} disabled={occupe} onClick={() => void proposer()} sx={{ minHeight: 48 }}>
-            {ligne.base ? `Mettre à jour la proposition ${anneeBudget}` : `Proposer le budget ${anneeBudget}`}
+            {!directeur ? `Construire mon budget ${anneeBudget}` : ligne.base ? `Mettre à jour la proposition ${anneeBudget}` : `Proposer le budget ${anneeBudget}`}
           </Button>
         </Box>
       )}

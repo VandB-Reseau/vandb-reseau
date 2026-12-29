@@ -248,6 +248,8 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
   const b = resolu ? calculerBudget(resolu.hypotheses, parametres) : null
   const modifie = JSON.stringify(brouillon) !== JSON.stringify(ligne.ajustements)
   const peutAjuster = (directeur || profil?.role === 'franchise') && !profil?.apercu && !!ligne.base && ligne.statut !== 'valide'
+  // Joseph (29/12/2026, migration 0066) : sans proposition du siège, le franchisé construit son budget depuis l'atterrissage
+  const peutConstruire = franchise && !profil?.apercu && !ligne.base && ligne.statut !== 'valide' && annees().campagne
   const nbEcarts = resolu ? ecarts(resolu.provenance).length : 0
   // Lot 35 : frais du budget à partir des frais de l'année en cours ; inflation des frais pour les lignes sans choix
   const baseFrais = ligne.base ? avecEquipeEtFrais(ligne.base, d.equipes[ligne.magasin], d.frais[ligne.magasin], d.comptes?.[ligne.magasin], d.prets?.[ligne.magasin]) : null
@@ -355,7 +357,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
     reel: reelRetard ? { detail: 'en retard' } : undefined,
     frais: !d.frais[ligne.magasin]?.length ? { detail: 'à renseigner' } : undefined,
     budget: !d.equipes[ligne.magasin]?.length && !d.comptes?.[ligne.magasin]?.quadrimestres.length ? { detail: 'équipe à renseigner' } : undefined,
-    atterrissage: directeur && !ligne.statut ? { detail: 'budget à proposer' } : undefined,
+    atterrissage: directeur && !ligne.statut ? { detail: 'budget à proposer' } : peutConstruire ? { detail: 'budget à construire' } : undefined,
   }
   const anneesPassees = [...annees().aClore, ...annees().passees]
   const parties = [...partiesDe(espace, anneeEnCours), ...(espace === 'suivi' && anneesPassees.length ? [{ cle: 'passees', libelle: 'Années passées' }] : [])]
@@ -661,7 +663,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
         {onglet === 'atterrissage' && (
           <AtterrissageMagasin
             key={ligne.magasin} ligne={ligne} d={d} annee={anneeEnCours} anneeBudget={annee} parametres={donnees.parametresN}
-            directeur={directeur && annees().campagne} peutSaisir={peutSaisir} allerA={aller} apresProposition={recharger} repartition={ligne.ajustements.poidsMois}
+            directeur={directeur && annees().campagne} construire={peutConstruire} peutSaisir={peutSaisir} allerA={aller} apresProposition={peutConstruire ? () => { recharger(); aller('budget') } : recharger} repartition={ligne.ajustements.poidsMois}
           />
         )}
         {onglet === 'stock' && mode !== 'chiffres' && (
@@ -814,8 +816,10 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
           titre={`Pas encore de budget ${annee}`}
           texte={directeur
             ? `Le budget ${annee} se propose à partir de l’atterrissage ${anneeEnCours} du magasin.`
+            : peutConstruire ? `Ton budget ${annee} part de l’atterrissage ${anneeEnCours} de ton magasin : tu l’ajustes, puis tu l’envoies au siège.`
             : `Le siège n’a pas encore proposé de budget ${annee} pour ce magasin. Il apparaîtra ici dès sa proposition.`}
-          action={directeur ? <Button variant="contained" onClick={() => aller('atterrissage')} sx={{ minHeight: 48 }}>Voir l’atterrissage {anneeEnCours}</Button> : undefined}
+          action={directeur ? <Button variant="contained" onClick={() => aller('atterrissage')} sx={{ minHeight: 48 }}>Voir l’atterrissage {anneeEnCours}</Button>
+            : peutConstruire ? <Button variant="contained" onClick={() => aller('atterrissage')} sx={{ minHeight: 48 }}>Construire mon budget {annee}</Button> : undefined}
         />
       ) : (
         <>
