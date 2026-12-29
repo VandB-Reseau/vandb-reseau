@@ -57,6 +57,9 @@ import CelebrationOutlined from '@mui/icons-material/CelebrationOutlined'
 import FlagOutlined from '@mui/icons-material/FlagOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import SellOutlined from '@mui/icons-material/SellOutlined'
+import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
+import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined'
+import { ReglagesGamme } from '../gamme/vues/Reglages'
 import { ReglagesConcurrence } from '../components/ReglagesConcurrence'
 import { REPERES_DEFAUT } from '../data/concurrence'
 
@@ -245,11 +248,11 @@ function RegleVisite({ reseau }: { reseau: Reseau }) {
 // Sur PC, le sommaire reste à gauche et la rubrique s'affiche à droite.
 // Refonte vague 2 (Joseph, 09/11/2026, 14A) : un seul endroit pour régler l'outil, en 4 groupes ; les réglages des budgets
 // (hypothèses du réseau, paramètres de l'année, imports de caisse) quittent la page Budgets pour venir ici
-export type Rubrique = 'concurrence' | 'interlocuteurs' | 'tempsforts' | 'etapes' | 'parcours' | 'charge' | 'chiffres' | 'visite' | 'ninebox' | 'thematiques' | 'audits' | 'photos' | 'historique' | 'hypotheses' | 'budget' | 'imports'
-type Groupe = 'Visites et suivi' | 'Animation' | 'Budgets' | 'Données' | 'Historique'
-const GROUPES: Groupe[] = ['Visites et suivi', 'Animation', 'Budgets', 'Données', 'Historique']
+export type Rubrique = 'concurrence' | 'interlocuteurs' | 'tempsforts' | 'etapes' | 'parcours' | 'charge' | 'chiffres' | 'visite' | 'ninebox' | 'thematiques' | 'audits' | 'photos' | 'historique' | 'hypotheses' | 'budget' | 'imports' | 'coeur' | 'commandes'
+type Groupe = 'Visites et suivi' | 'Animation' | 'Budgets' | 'Gamme et commande' | 'Données' | 'Historique'
+const GROUPES: Groupe[] = ['Visites et suivi', 'Animation', 'Budgets', 'Gamme et commande', 'Données', 'Historique']
 const GROUPE: Record<Rubrique, Groupe> = { concurrence: 'Visites et suivi', interlocuteurs: 'Animation', tempsforts: 'Animation', etapes: 'Animation', parcours: 'Animation', charge: 'Visites et suivi', chiffres: 'Visites et suivi', visite: 'Visites et suivi', ninebox: 'Visites et suivi', thematiques: 'Visites et suivi', audits: 'Visites et suivi',
-  hypotheses: 'Budgets', budget: 'Budgets', imports: 'Données', photos: 'Données', historique: 'Historique' }
+  hypotheses: 'Budgets', budget: 'Budgets', coeur: 'Gamme et commande', commandes: 'Gamme et commande', imports: 'Données', photos: 'Données', historique: 'Historique' }
 function rubriques(reseau: Reseau): { id: Rubrique; libelle: string; detail: string; icone: ReactNode }[] {
   const p = reseau.parametres, s = reseau.seuils
   const premiere = casesDelai[0]
@@ -268,6 +271,8 @@ function rubriques(reseau: Reseau): { id: Rubrique; libelle: string; detail: str
     { id: 'interlocuteurs', libelle: 'Demandes des franchisés', detail: `${Object.keys(reseau.interlocuteursDemandes ?? {}).length} thème${Object.keys(reseau.interlocuteursDemandes ?? {}).length > 1 ? 's' : ''} avec un interlocuteur`, icone: <SupportAgentOutlined /> },
     { id: 'hypotheses', libelle: 'Hypothèses du réseau', detail: 'Cibles par univers et par famille', icone: <TuneOutlined /> },
     { id: 'budget', libelle: `Paramètres ${anneeBudget()}`, detail: 'Redevance, publicité, stock cible, congés payés, campagne', icone: <CalculateOutlined /> },
+    { id: 'coeur', libelle: 'Cœur de gamme', detail: 'Liste commune à tous les magasins', icone: <LiquorOutlined /> },
+    { id: 'commandes', libelle: 'Règles de commande', detail: 'Franco, stock minimum, saisonnalité, durées de vie', icone: <ShoppingCartOutlined /> },
     { id: 'imports', libelle: 'Imports de caisse', detail: 'Fichiers de la caisse, codes des magasins', icone: <UploadFileOutlined /> },
     { id: 'photos', libelle: 'Espace photos', detail: 'Place occupée', icone: <PhotoLibraryOutlined /> },
     { id: 'historique', libelle: 'Historique des modifications', detail: 'Qui a changé quoi, 90 derniers jours', icone: <HistoryOutlined /> },
@@ -293,6 +298,7 @@ function ContenuRubrique({ id, reseau, signaler }: { id: Rubrique; reseau: Resea
       {id === 'historique' && <HistoriqueModifications reseau={reseau} />}
       {id === 'hypotheses' && <ZonePilotage>{() => <Hypotheses />}</ZonePilotage>}
       {id === 'budget' && <ZonePilotage>{() => <ParametresBudget />}</ZonePilotage>}
+      {(id === 'coeur' || id === 'commandes') && <ZonePilotage key={id}>{() => <ReglagesGamme rubrique={id} signaler={signaler} />}</ZonePilotage>}
       {id === 'imports' && <ZonePilotage>{() => <Imports />}</ZonePilotage>}
     </Box>
   )

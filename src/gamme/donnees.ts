@@ -1,5 +1,5 @@
 import { pilotage } from '../pilotage/lib/supabase'
-import { etatNeuf, exportsVides, type Etat, type Exports, type Referentiel } from './etat'
+import { etatNeuf, exportsVides, type Etat, type Exports, type Referentiel, type ReglagesReseau } from './etat'
 import type { Coeur } from './moteur/moteur'
 
 // Base de l'outil (schéma « pilotage », migration 0065) : une ligne par magasin, et le référentiel du réseau. Le dépôt est
@@ -16,10 +16,10 @@ function verifier(e: { code?: string; message?: string } | null) {
 }
 
 export async function chargerReferentiel(): Promise<Referentiel | null> {
-  const { data, error } = await pilotage().from('gamme_referentiel').select('cle, valeur').in('cle', ['classement', 'coeur'])
+  const { data, error } = await pilotage().from('gamme_referentiel').select('cle, valeur').in('cle', ['classement', 'coeur', 'reglages'])
   verifier(error)
   const v = Object.fromEntries((data ?? []).map((l: { cle: string; valeur: unknown }) => [l.cle, l.valeur]))
-  return v.coeur ? { coeur: v.coeur as Coeur, classement: (v.classement ?? {}) as Record<string, string> } : null
+  return v.coeur ? { coeur: v.coeur as Coeur, classement: (v.classement ?? {}) as Record<string, string>, reglages: (v.reglages ?? null) as Partial<ReglagesReseau> | null } : null
 }
 export async function chargerExemple(): Promise<Exemple | null> {
   const { data, error } = await pilotage().from('gamme_referentiel').select('valeur').eq('cle', 'exemple').maybeSingle()
@@ -28,6 +28,13 @@ export async function chargerExemple(): Promise<Exemple | null> {
 }
 export async function enregistrerReferentiel(lignes: { cle: 'classement' | 'coeur' | 'exemple'; valeur: unknown }[]) {
   const { error } = await pilotage().from('gamme_referentiel').upsert(lignes, { onConflict: 'cle' })
+  verifier(error)
+}
+
+// Avant la migration 0067, la base refuse la clé « reglages » (23514)
+export async function enregistrerReglages(valeur: ReglagesReseau) {
+  const { error } = await pilotage().from('gamme_referentiel').upsert([{ cle: 'reglages', valeur }], { onConflict: 'cle' })
+  if (error?.code === '23514') throw new PasActivee()
   verifier(error)
 }
 

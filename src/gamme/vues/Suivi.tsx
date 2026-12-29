@@ -20,7 +20,7 @@ import { useTheme } from '@mui/material/styles'
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined'
 import { LigneVide } from '../../components/Section'
 import { Pastille } from '../../components/Social'
-import { appliquerVolume, deIso, libere, moisRestants, moteur as E, nomRef, parCle, parSemaine, referencesEnStock, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
+import { deIso, libere, moisRestants, moteur as E, parCle, parSemaine, referencesEnStock, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
 import { telechargerSuivi } from '../exportsExcel'
 import type { FamilleVolume, Mesure, NiveauVolume, Simulation, Tresorerie } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
@@ -58,10 +58,9 @@ function Plan({ g, A, mi, fin }: { g: Gamme; A: Analyse; mi: { mix: number }; fi
       <Typography sx={{ mt: 1.5 }}>Cœur de gamme en rayon : <b>{en} sur {coeur.length}</b>, objectif : tout le {jourMois(plusJours(e.plan!.d, 365))}</Typography>
       <Jauge part={en / Math.max(1, coeur.length)} libelle="Cœur de gamme en rayon" />
       <Typography sx={{ mt: 1.5 }}>Taille du magasin : <b>{n0(refs)} références en stock</b>, environ {n0(refs - PL.X.length + PL.aj.length)} au bout du plan</Typography>
-      <Typography sx={{ mt: 1.5 }}><b>{PL.aj.length} références cœur de gamme à faire entrer, {PL.X.length} autres à sortir.</b> Le reste est ton choix : {n0(libre)} références hors cœur de gamme restent. Faire entrer ce qui manque coûte environ {eur(PL.aj.reduce((x, a) => x + a.cout, 0))} au total{e.maxEntre ? `, à raison de ${e.maxEntre} par commande au plus` : ''}.</Typography>
+      <Typography sx={{ mt: 1.5 }}><b>{PL.aj.length} références cœur de gamme à faire entrer, {PL.X.length} autres à sortir, remplacements compris.</b> Le reste est ton choix : {n0(libre)} références hors cœur de gamme restent. Faire entrer ce qui manque coûte environ {eur(PL.aj.reduce((x, a) => x + a.cout, 0))} au total{e.maxEntre ? `, à raison de ${e.maxEntre} par commande au plus` : ''}.</Typography>
       <Typography sx={{ mt: 1.5 }}><b>Le rythme de sortie : {nb} produit{s(nb)} par mois, soit {parSemaine(e)} par semaine.</b> En le tenant, tu serais à {Math.round(mi.mix)} sur 100 à mi-parcours, et il resterait {fin.reste} produit{s(fin.reste)} à sortir au bout d’un an. {retard > 5 ? <Pastille ton="orange">En retard de {retard} références</Pastille> : retard < -5 ? <Pastille ton="vert">En avance de {-retard} références</Pastille> : null}</Typography>
       <Petit>Si tout partait avec 25 % de remise, cela coûterait environ {eur(fin.rem)} de ventes, pour {eur(PL.X.reduce((x, p) => x + p.val, 0))} de stock sorti.</Petit>
-      {PL.aj.length > 0 && <Repli titre={`À faire entrer (${PL.aj.length})`}><Liste label="Cœur de gamme à faire entrer">{PL.aj.map((x) => <Element key={x.c.code} titre={nomRef(x.c)} detail={x.ub} fin={`${x.q} à prendre, ${eur(x.cout)}`} />)}</Liste></Repli>}
     </Carte>
   )
 }
@@ -105,7 +104,7 @@ function TresorerieStock({ g, t }: { g: Gamme; t: Tresorerie }) {
     <Carte titre="Où dort ta trésorerie" aide="gammeTresorerie">
       <Typography sx={{ mb: 1.5 }}><b>{eur(t.st)}</b> de stock aujourd’hui, <b>{eur(t.ut)}</b> utiles : {eur(t.mi)} de stock minimum en rayon et {eur(t.ut - t.mi)} de ventes entre deux livraisons.</Typography>
       <ToggleButtonGroup className="pas-a-l-impression" exclusive size="small" value={volumeActuel(g.calcul.etat)} disabled={!g.ecriture} aria-label="Volume en rayon" sx={{ flexWrap: 'wrap', mb: 1.5 }}
-        onChange={(_, k: NiveauVolume | null) => k && g.agir((e) => appliquerVolume(e, k), { message: 'Stock minimum changé.' })}>
+        onChange={(_, k: NiveauVolume | null) => k && g.agir((e) => { e.volMagasin = k }, { message: 'Stock minimum changé.' })}>
         {NIVEAUX.map(([k, nom, detail]) => <ToggleButton key={k} value={k} sx={{ minHeight: 56, px: 2, flexDirection: 'column', textTransform: 'none' }}><Box component="span" sx={{ fontWeight: 700 }}>{nom}</Box><Box component="span" sx={{ fontSize: '0.75rem' }}>{detail}</Box></ToggleButton>)}
       </ToggleButtonGroup>
       {surPC ? (
@@ -188,7 +187,6 @@ function Suivent({ g, A, M }: { g: Gamme; A: Analyse; M: Mesure }) {
               <>
                 <Typography>{M.sur ? <><b>{part(taux)}</b> des ventes des anciens produits sont reprises par leur remplaçant.</> : <><b>Trop tôt pour conclure.</b> Premier relevé : {taux - M.se >= 1 ? '100 % ou plus' : `entre ${part(taux - M.se)} et ${part(Math.min(1, taux + M.se))}`} des ventes reprises, sur {M.j} jours.</>}</Typography>
                 <Petit>{eur(M.pe)} de ventes en moins sur les anciens, {eur(Math.max(0, M.re))} en plus sur les remplaçants.</Petit>
-                {M.sur && g.ecriture && Math.round(taux * 100) !== e.report && <Button variant="outlined" onClick={() => g.agir((n) => { n.report = Math.min(100, Math.max(0, Math.round(taux * 100))) }, { message: 'Prévisions mises à jour.' })} sx={{ minHeight: 48, mt: 1 }}>Utiliser {part(Math.min(1, taux))} dans mes prévisions, au lieu de {e.report} %</Button>}
               </>
             )}
       {baisses.length > 0 && <Typography sx={{ mt: 1 }}><b>À regarder :</b> {baisses.map((x) => `${x.ub} (${part(1 - x.ubR / x.ubA)} de moins que prévu)`).join(', ')}. Si des clients demandent l’ancien produit, remets-le.</Typography>}

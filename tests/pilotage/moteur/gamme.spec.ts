@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { calculer, etatNeuf, lignesCommande, lireSauvegarde, moteur as E, passerCommande, type Exports } from '../../../src/gamme/etat'
+import { bilan, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, moteur as E, passerCommande, ranger, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, referentielFictif } from '../gamme-fictive'
 
@@ -52,14 +52,6 @@ test('Recalculer les mêmes données donne le même résultat ; la liste à dés
   expect(E.treso(passe().A)).toEqual(E.treso(a.A))
 })
 
-test('Sauvegarde de l’outil HTML : reprise sans le nom du magasin ; un autre fichier est refusé', () => {
-  const { etat } = passe(), r = lireSauvegarde(JSON.stringify({ ...etat, nom: 'Magasin inventé', r101: 1, F: exports }))
-  expect(r.etat).not.toHaveProperty('nom')
-  expect(r.etat.fin).toBe(x.fin)
-  expect(r.exports.stock[0].rows).toHaveLength(x.stock.length)
-  expect(() => lireSauvegarde('{"a":1}')).toThrow()
-})
-
 test('Liste Excel du cœur de gamme : colonnes dans tous les ordres, lignes incomplètes écartées', () => {
   const r = lireListeCoeur([['Cœur de gamme 2027'], ['Produit', 'Code', 'Prix conseillé', 'Unité de besoin'], ['Lager Essai 50 cl', 'BBO777', '2,40 €', 'Blondes légères 50 cl'], ['Sans prix', 'BBO778', '', 'Blondes légères 50 cl'], ['Double', 'BBO777', 3, 'Blondes légères 50 cl']], coeurFictif(), '27/10/2026')
   expect(r.coeur.l).toEqual([['BBO777', 'Lager Essai 50 cl', 'Blondes légères 50 cl', 2.4, '']])
@@ -67,4 +59,49 @@ test('Liste Excel du cœur de gamme : colonnes dans tous les ordres, lignes inco
   expect(() => lireListeCoeur([['Nom', 'Prix']], null, '')).toThrow('colonnes')
   expect(lireReferentiel(JSON.stringify(referentielFictif())).map((l) => l.cle)).toEqual(['classement', 'coeur', 'exemple'])
   expect(() => lireReferentiel('{}')).toThrow('format')
+})
+
+test('Réglages du réseau : ils passent devant ceux gardés par le magasin, qui ne choisit que son volume en rayon', () => {
+  const reglages = { franco: 4000, rayons: { ...etatNeuf().rayons, sol: { ...etatNeuf().rayons.sol, t: [60, 30] as [number, number] } }, vol: 'perso' }
+  const c = calculer({ ...depart(), franco: 1234 }, exports, { ...referentielFictif(), reglages }, jour).etat
+  expect([c.franco, c.delai, c.rayons.sol.t[0]]).toEqual([4000, 7, 60])
+  expect(calculer({ ...depart(), volMagasin: 'normal' }, exports, { ...referentielFictif(), reglages }, jour).etat.rayons.sol.t).toEqual(E.VOL.normal.sol)
+})
+
+test('Bilan : chaque produit dans une seule recommandation, et les univers font le total du magasin', () => {
+  const { A } = passe(), tout = bilan(A, null), univers = Object.keys(E.UNIV).map((u) => bilan(A, u))
+  const cles = [...tout.remplacer.map((b) => b.p.key), ...tout.sortir.map((p) => p.key), ...tout.decider.map((b) => b.p.key)]
+  expect(new Set(cles).size).toBe(cles.length)
+  // Tout ce que le plan fait sortir est montré, et un remplaçant n'est pas redemandé dans « À faire entrer »
+  expect(A.plan.X.filter((p) => !cles.includes(p.key))).toEqual([])
+  expect(tout.entrer.filter((x) => tout.remplacer.some((b) => b.e.code === x.c.code))).toEqual([])
+  for (const k of ['entrer', 'remplacer', 'sortir', 'decider'] as const) expect(univers.reduce((t, b) => t + b[k].length, 0), k).toBe(tout[k].length)
+  expect(univers.reduce((t, b) => t + b.refs, 0)).toBe(tout.refs)
+  expect(univers.reduce((t, b) => t + b.coeurTotal, 0)).toBe(tout.coeurTotal)
+})
+
+test('Fichiers par catégorie : ils s’ajoutent, et un export plus récent ne remplace que sa catégorie', () => {
+  const stock = exports.stock[0].rows, ventes = exports.cave[0].rows, e = etatNeuf(), y = exportsVides()
+  const S = (p: string, stk?: number) => ({ type: 'stock' as const, rows: stock.filter((l) => l.code.startsWith(p)).map((l) => (stk === undefined ? l : { ...l, stk })) })
+  const V = (p: string) => ({ type: 'ventes' as const, rows: ventes.filter((l) => l.code.startsWith(p)) })
+  const total = () => y.stock.reduce((t, f) => t + f.rows.length, 0)
+  for (const p of ['B', 'V', 'S', 'Z']) { ranger(e, y, 'stock', p, S(p)); ranger(e, y, 'cave', p, V(p)) }
+  expect(y.stock.map((f) => f.fam)).toEqual(['Bières', 'Vins', 'Spiritueux', 'Softs'])
+  expect([total(), y.cave.length]).toEqual([stock.length, 4])
+  expect(categoriesManquantes(y)).toEqual({ stock: [], ventes: [] })
+  // Vins plus récents : les autres catégories restent
+  ranger(e, y, 'stock', 'vins', S('V', 3))
+  expect([total(), y.stock.length]).toEqual([stock.length, 4])
+  expect(y.stock.at(-1)!.rows.every((l) => l.stk === 3)).toBe(true)
+  // Un fichier complet remplace tout, puis une catégorie seule ne change que ses lignes
+  ranger(e, y, 'stock', 'tout', S(''))
+  expect([total(), y.stock.length]).toEqual([stock.length, 1])
+  ranger(e, y, 'stock', 'vins', S('V', 5))
+  expect([total(), y.stock.length]).toEqual([stock.length, 2])
+  ranger(e, y, 'cave', 'tout', V(''))
+  expect(y.cave).toHaveLength(1)
+  // Une catégorie oubliée est signalée, dans les deux sens
+  const sans = (l: typeof y.stock) => l.map((f) => ({ ...f, rows: f.rows.filter((r) => !r.code.startsWith('V')) }))
+  expect(categoriesManquantes({ ...y, stock: sans(y.stock) }).stock).toEqual(['Vins'])
+  expect(categoriesManquantes({ ...y, cave: y.cave.map((f) => ({ ...f, rows: f.rows.filter((r) => !r.code.startsWith('V')) })), bar: [] }).ventes).toEqual(['Vins'])
 })

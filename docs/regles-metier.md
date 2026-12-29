@@ -211,6 +211,16 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   les autres magasins. Les taux de marge de la centrale n'entrent jamais dans l'outil.
 - **Qui voit, qui écrit** : le franchisé sur ses magasins, le Coach et le RR sur leur périmètre, le Directeur partout ;
   la Direction lit. Le cœur de gamme, le classement et le magasin d'exemple : lus par tous, déposés par le Directeur seul.
+- **La gamme d'abord, la commande à la fin** (Joseph, 29/12/2026) : l'outil s'ouvre sur Ma gamme (tout le magasin, puis une page
+  par univers) ; Ma commande est le dernier onglet. Toutes les pages d'univers ont les mêmes blocs dans le même ordre :
+  bilan, place par unité de besoin, à faire entrer, à remplacer, à sortir, à décider, à garder. Un produit n'est que dans une
+  seule recommandation.
+- **Réglages centralisés** (Joseph, 29/12/2026) : franco, délai, stock minimum par rayon, saisonnalité, durées de vie et le
+  reste se règlent une fois pour tout le réseau, dans les Réglages de l'app, par le Directeur seul. Un magasin garde sa
+  région, ses dates de ventes et son volume en rayon (Mon suivi).
+- **Plusieurs fichiers** (Joseph, 29/12/2026) : la caisse n'extrait que par catégorie. Stock, ventes de la cave et du bar se
+  déposent en autant de fichiers qu'il y a de catégories ; ils s'ajoutent, et un export plus récent ne remplace que sa
+  catégorie. Une catégorie vendue sans son stock, ou en stock sans ses ventes, est signalée sur tous les onglets.
 - **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Tant qu'un magasin n'a pas déposé ses fichiers,
   l'outil s'ouvre dessus, comme les simulateurs (Joseph, 29/12/2026). Elles vivent en base, jamais dans le dépôt public.
 - Une partie à part, à côté des Simulateurs (lecture faite de la demande du 29/12/2026, à confirmer).

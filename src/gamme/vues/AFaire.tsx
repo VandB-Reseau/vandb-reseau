@@ -11,8 +11,7 @@ import type { Action } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
 import { Element, Liste, Petit, Repli, eur, jourEntier, plusJours } from '../ui'
 
-export type Vue = 'faire' | 'commande' | 'gamme' | 'suivi' | 'fichiers' | 'reglages'
-const VUES: Record<Action['go'], Vue> = { cmd: 'commande', gamme: 'gamme', suivi: 'suivi' }
+export type Vue = 'gamme' | 'suivi' | 'fichiers' | 'commande'
 
 const titreVerdict = (v: Verdict) => ({ ok: 'Passe ta commande cette semaine', allonge: `Commande, mais pour ${v.next} jours`, saute: 'Saute la commande cette semaine', sous: 'Petite commande : à toi de voir' })[v.k]
 function phraseVerdict(v: Verdict, A: Analyse, franco: number) {
@@ -38,9 +37,11 @@ export function CarteVerdict({ v, A, franco, action }: { v: Verdict; A: Analyse;
 
 export const cleFait = (e: Etat, g: Gamme) => `${periode(e)}|${g.exports.stock.map((f) => f.sig).join()}`
 
-export function AFaire({ g, A, verdict, aller }: { g: Gamme; A: Analyse; verdict: Verdict; aller: (v: Vue) => void }) {
+// Les actions les plus rentables : celles de la gamme en tête de « Ma gamme », ruptures et fûts dans « Ma commande »
+export function Actions({ g, A, pour, aller }: { g: Gamme; A: Analyse; pour: 'gamme' | 'commande'; aller: (v: Vue) => void }) {
   const e = g.calcul.etat, cle = cleFait(e, g)
-  const actions = E.actions(A)
+  const actions = E.actions(A).filter((a) => (a.go === 'cmd') === (pour === 'commande'))
+  if (!actions.length) return null
   const details = (a: Action) => (
     <>
       <Repli titre="Voir la liste">
@@ -55,7 +56,7 @@ export function AFaire({ g, A, verdict, aller }: { g: Gamme; A: Analyse; verdict
   )
   return (
     <Stack spacing={2}>
-      <CarteVerdict v={verdict} A={A} franco={e.franco} action={<Button variant="contained" onClick={() => aller('commande')} sx={{ minHeight: 48 }}>Voir ma commande</Button>} />
+      <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.125rem' }}>{pour === 'gamme' ? 'À faire en premier' : 'À ne pas oublier dans la commande'}</Typography>
       {actions.slice(0, 5).map((a, i) => {
         const fait = e.fait[a.id] === cle
         return (
@@ -64,7 +65,7 @@ export function AFaire({ g, A, verdict, aller }: { g: Gamme; A: Analyse; verdict
               <Box aria-hidden sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: fait ? 'success.main' : 'text.primary', color: 'background.paper', display: 'grid', placeItems: 'center', fontWeight: 700, flexShrink: 0 }}>{fait ? <CheckOutlined fontSize="small" /> : i + 1}</Box>
               <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
                 <Pastille ton="type">{a.ic}</Pastille>
-                <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.0625rem', mt: 0.5 }}>{a.t}</Typography>
+                <Typography component="h3" sx={{ fontWeight: 700, fontSize: '1.0625rem', mt: 0.5 }}>{a.t}</Typography>
                 <Typography variant="body2">{a.d}</Typography>
               </Box>
               <Box sx={{ textAlign: { md: 'right' }, width: { xs: '100%', md: 200 }, flexShrink: 0 }}>
@@ -75,7 +76,7 @@ export function AFaire({ g, A, verdict, aller }: { g: Gamme; A: Analyse; verdict
             {details(a)}
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
               {g.ecriture && <Button variant={fait ? 'text' : 'outlined'} onClick={() => g.agir((n) => { if (fait) delete n.fait[a.id]; else n.fait[a.id] = cle })} sx={{ minHeight: 48 }}>{fait ? 'Remettre à faire' : 'C’est fait'}</Button>}
-              <Button onClick={() => aller(VUES[a.go])} sx={{ minHeight: 48 }}>{{ cmd: 'Ma commande', gamme: 'Ma gamme', suivi: 'Mon suivi' }[a.go]}</Button>
+              {a.go === 'suivi' && <Button onClick={() => aller('suivi')} sx={{ minHeight: 48 }}>Mon suivi</Button>}
             </Box>
           </Card>
         )

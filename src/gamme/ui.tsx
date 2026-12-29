@@ -6,6 +6,14 @@ import Collapse from '@mui/material/Collapse'
 import IconButton from '@mui/material/IconButton'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableContainer from '@mui/material/TableContainer'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useTheme } from '@mui/material/styles'
 import Button from '@mui/material/Button'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
@@ -80,6 +88,46 @@ export function Element({ titre, detail, fin, children }: { titre: ReactNode; de
       </Box>
       {children}
     </Box>
+  )
+}
+
+// Listes longues : les 8 premières, puis le reste à la demande
+const DEBUT = 8
+function useDebut<T>(l: T[]) {
+  const [tout, setTout] = useState(false)
+  const reste = l.length - DEBUT
+  return { vues: tout ? l : l.slice(0, DEBUT), suite: reste > 0 && <Button onClick={() => setTout((x) => !x)} className="pas-a-l-impression" sx={{ minHeight: 48 }}>{tout ? 'Voir moins' : `Voir ${reste > 1 ? `les ${n0(reste)} autres` : 'l’autre'}`}</Button> }
+}
+export function Suite({ label, lignes }: { label: string; lignes: ReactNode[] }) {
+  const { vues, suite } = useDebut(lignes)
+  return <><Liste label={label}>{vues}</Liste>{suite}</>
+}
+// Tableau sur PC, lignes sur téléphone. La 1re case est le nom ; une case vide ne s'affiche pas sur téléphone
+export function Tableau({ label, colonnes, lignes }: { label: string; colonnes: string[]; lignes: { cle: string; cases: ReactNode[] }[] }) {
+  const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
+  const { vues, suite } = useDebut(lignes), chiffre = (i: number) => i > 0 && !['Unité de besoin', 'Conseil', ''].includes(colonnes[i])
+  return (
+    <>
+      {surPC ? (
+        <TableContainer>
+          <Table size="small" aria-label={label}>
+            <TableHead><TableRow>{colonnes.map((c, i) => <TableCell key={i} align={chiffre(i) ? 'right' : 'left'}>{c}</TableCell>)}</TableRow></TableHead>
+            <TableBody>{vues.map((l) => <TableRow key={l.cle}>{l.cases.map((c, i) => <TableCell key={i} align={chiffre(i) ? 'right' : 'left'}>{c}</TableCell>)}</TableRow>)}</TableBody>
+          </Table>
+        </TableContainer>
+      ) : (
+        <Liste label={label}>
+          {vues.map((l) => (
+            <Box component="li" key={l.cle} sx={{ py: 1.25 }}>
+              <Box sx={{ overflowWrap: 'anywhere' }}>{l.cases[0]}</Box>
+              <Petit>{l.cases.map((c, i) => (chiffre(i) && c !== '' ? `${colonnes[i]} : ${c as string}` : colonnes[i] === 'Unité de besoin' && i > 0 ? c as string : null)).filter(Boolean).join(' · ')}</Petit>
+              {l.cases.some((c, i) => i > 0 && !!c && ['Conseil', ''].includes(colonnes[i])) && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>{l.cases.map((c, i) => (i > 0 && ['Conseil', ''].includes(colonnes[i]) ? <Box key={i}>{c}</Box> : null))}</Box>}
+            </Box>
+          ))}
+        </Liste>
+      )}
+      {suite}
+    </>
   )
 }
 

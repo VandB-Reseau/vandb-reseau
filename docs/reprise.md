@@ -115,6 +115,7 @@ Ordre pour reconstruire une base vide : app 0001 à 0038, pilotage 0001 à 0038,
 | `0060_administrateur_process.sql` (puis redéployer la fonction `comptes`) | Administrateur désigné par le Directeur ; onglet Process (qui est prévenu, porteur par défaut) | Pas d'Administrateur ; l'onglet Process dit qu'il attend la mise à jour, la cloche garde les réglages d'avant |
 | `0061_process_notifications.sql` | Process › Notifications : qui est prévenu de chaque événement de la cloche, franchisé compris | Les cases ne s'enregistrent pas (message clair) ; la cloche garde les réglages par défaut |
 | `0065_gamme_commande.sql` (dans sa version hors dépôt, avec les données du réseau) | Gamme et commande : exports et suivi par magasin, cœur de gamme, magasin d'exemple | La page dit « Bientôt disponible » |
+| `0067_gamme_reglages_reseau.sql` | Règles de commande du réseau, dans Paramètres › Gamme et commande | Les valeurs de départ s'appliquent ; l'enregistrement est refusé avec un message clair |
 
 ### Réglages à faire dans Paramètres (Directeur)
 

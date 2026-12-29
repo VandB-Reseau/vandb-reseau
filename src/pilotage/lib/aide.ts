@@ -721,7 +721,7 @@ export const AIDE = {
   gammeFichiers: {
     titre: 'Mes exports de caisse',
     quoi: 'L’export du stock du jour et ceux du chiffre d’affaires des produits, pour la cave et pour le bar. Ils sont enregistrés dans l’app : ton Coach, ton Responsable Régional et la direction du réseau les voient aussi, jamais les autres franchisés.',
-    remplir: 'Dépose un fichier par famille, ou un seul avec tout. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début.',
+    remplir: 'Dépose un fichier par catégorie, tous en même temps si tu veux, ou un seul avec tout. Un fichier plus récent remplace l’ancien de la même catégorie. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début.',
     calcul: 'Un produit absent de l’export du stock est compté comme épuisé.',
   },
   gammeCommande: {
@@ -733,17 +733,12 @@ export const AIDE = {
   gammeRemplacements: {
     titre: 'Remplacements vers le cœur de gamme',
     quoi: 'Un produit épuisé laisse sa place à son équivalent, seulement si cet équivalent manque dans le magasin. L’objectif est d’avoir tout le cœur de gamme, pas de n’avoir que lui.',
-    calcul: 'Équivalent : même unité de besoin, même style, prix proche. Le gain est annuel, avec les prix et les marges du magasin, si tous les clients passent au nouveau produit (réglable).',
-  },
-  gammeSol: {
-    titre: 'Emplacements au sol',
-    quoi: 'Un emplacement est une pile de caisses, quelle que soit sa hauteur. Chaque bière compte pour 1 tant que tu n’as rien corrigé.',
-    calcul: 'Les emplacements sont partagés selon les ventes de chaque style. Une bière qui vend 3 fois plus qu’une bière au sol ordinaire, et dont 48 bouteilles partent en moins de 3 mois, mérite 2 emplacements.',
+    calcul: 'Équivalent : même unité de besoin, même style, prix proche. Le gain est annuel, avec les prix et les marges du magasin, si tous les clients passent au nouveau produit.',
   },
   gammePresence: {
-    titre: 'Unités de besoin',
-    quoi: 'Une unité de besoin regroupe les produits équivalents pour le client. Elle est trop présente quand elle prend plus de place qu’elle ne fait de ventes. Les vins de ta région ont droit à plus de place.',
-    calcul: 'Part des références en stock comparée à la part du chiffre d’affaires, dans le même univers.',
+    titre: 'La place de chaque unité de besoin',
+    quoi: 'Une unité de besoin regroupe les produits équivalents pour le client. Elle a trop de place quand elle en prend plus qu’elle ne fait de ventes. Les vins de ta région ont droit à plus de place.',
+    calcul: 'Part de la place comparée à la part du chiffre d’affaires, dans le même univers ; pour la bière, le sol et la crémaillère se comptent à part. La place se compte en références, et en emplacements pour la bière au sol : une pile de caisses, quelle que soit sa hauteur. Une bière qui vend 3 fois plus qu’une bière au sol ordinaire, et dont 48 bouteilles partent en moins de 3 mois, mérite 2 emplacements.',
   },
   gammePlan: {
     titre: 'Mon plan sur un an',
@@ -758,7 +753,7 @@ export const AIDE = {
   gammeTresorerie: {
     titre: 'Stock utile',
     quoi: 'Le stock minimum des références qui restent, plus les ventes entre deux livraisons. Hors coffrets et fûts, au prix d’achat hors taxes.',
-    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, jamais plus de 3 mois de ventes. Chaque rayon se règle dans Réglages.',
+    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, jamais plus de 3 mois de ventes.',
   },
   gammeDestock: {
     titre: 'À déstocker ce mois-ci',
@@ -771,8 +766,8 @@ export const AIDE = {
     calcul: 'La saison et la tendance du magasin sont déduites. Il faut au moins 28 jours et assez de ventes pour conclure.',
   },
   gammeReglages: {
-    titre: 'Réglages du magasin',
-    quoi: 'Les valeurs de départ conviennent à la plupart des magasins. Les meilleures ventes sont celles qui font 80 % du chiffre d’affaires.',
+    titre: 'Règles de commande',
+    quoi: 'Les mêmes pour tous les magasins. Les valeurs de départ conviennent à la plupart des magasins. Les meilleures ventes sont celles qui font 80 % du chiffre d’affaires.',
     calcul: 'Durée de vie : mois entre l’arrivée et la date, 0 = pas de limite. La date écrite sur le produit passe avant. Saisonnalité : 1 = un mois moyen, 2 = deux fois plus de ventes.',
   },
 } satisfies Record<string, TexteAide>

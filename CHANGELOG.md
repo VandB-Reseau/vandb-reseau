@@ -38,6 +38,18 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme et commande : un fichier par catégorie**. Le stock accepte plusieurs fichiers, comme les ventes : un
+  deuxième fichier s'ajoute au lieu d'effacer le premier, un export plus récent ne remplace que sa catégorie. Date de dépôt
+  affichée, et alerte quand il manque le stock ou les ventes d'une catégorie (Joseph, 29/12/2026). Sans migration.
+- Sprint 22 : **Gamme et commande : la gamme d'abord, la commande à la fin**. L'outil s'ouvre sur Ma gamme : bilan du
+  magasin, tableau des univers, puis les actions les plus rentables. Chaque univers a la même page (place par unité de besoin, à
+  faire entrer, à remplacer, à sortir, à décider, à garder), un produit dans une seule recommandation. Ma commande passe
+  en dernier onglet et reprend les ruptures et les fûts ; l'onglet À faire disparaît (Joseph, 29/12/2026). Sans migration.
+- Sprint 22 : **Gamme et commande : réglages centralisés**. L'onglet Réglages de chaque magasin disparaît ; les règles de
+  commande et la liste du cœur de gamme sont dans les Réglages de l'app (groupe « Gamme et commande »), tenues par le
+  Directeur et communes à tous les magasins. Le bouton « Reprendre une sauvegarde de l'outil HTML » est retiré (Joseph,
+  29/12/2026). Migration à passer : **0067_gamme_reglages_reseau.sql** (sans elle, les valeurs de départ s'appliquent et
+  ne se changent pas).
 - Sprint 22 : **simulations, bouton « Enregistrer » toujours en vue**. Sur PC, il est dans le bandeau doré du résultat,
   collé en haut de la carte ; sur téléphone, en tête des actions sous le résultat (le bandeau collé en bas reste court) ; une fois cliqué, il devient une pastille verte « Enregistrée »
   jusqu'à la prochaine saisie. Le 2e clic met à jour la même simulation au lieu d'en créer une autre ; « Garder une

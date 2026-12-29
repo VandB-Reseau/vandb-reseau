@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import Table from '@mui/material/Table'
@@ -11,10 +13,14 @@ import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
-import { moteur as E, reglagesDeDepart, type Etat } from '../etat'
+import { EmptyState } from '../../components/EmptyState'
+import { PasActivee, chargerReferentiel, enregistrerReglages } from '../donnees'
+import { moteur as E, reglagesDuReseau, type Referentiel, type ReglagesReseau } from '../etat'
 import type { Rayon } from '../moteur/moteur'
-import type { Gamme } from '../useGamme'
 import { Carte, Nombre, Repli } from '../ui'
+import { Reseau, type MessageReseau } from './Reseau'
+
+// Réglages de l'app, groupe « Gamme et commande » (Joseph, 29/12/2026) : communs à tous les magasins, tenus par le Directeur
 
 const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
 type Cle = 'franco' | 'delai' | 'seuil' | 'promoTx' | 'perte' | 'tamponFut' | 'maxBasc' | 'tolPrix' | 'elast' | 'objMx' | 'cible' | 'maxEntre' | 'destN' | 'report'
@@ -22,15 +28,40 @@ const COMMANDE: [Cle, string, number?][] = [['franco', 'Franco de la centrale, h
   ['promoTx', 'Remise habituelle d’une promo de la centrale (%)', 100], ['perte', 'Perte au tirage des fûts (%)', 100], ['tamponFut', 'Stock minimum par style de fût (litres)']]
 const COEUR: [Cle, string, number?][] = [['maxBasc', 'Remplacements au maximum par commande'], ['maxEntre', 'Références cœur de gamme à faire entrer par commande, au maximum'], ['tolPrix', 'Écart de prix accepté entre l’ancien et le nouveau (%)', 100],
   ['report', 'Part des ventes de l’ancien reprise par le nouveau (%)', 100], ['elast', 'Ventes gagnées pour 100 % de place en plus (%)', 100], ['objMx', 'Équilibre du mix visé à 6 mois (sur 100)', 100],
-  ['cible', 'Taille visée du magasin, en références (0 = comme aujourd’hui, entre 1 000 et 1 300)'], ['destN', 'Produits à déstocker par mois (0 = calculé par le plan)', 200]]
+  ['cible', 'Taille visée des magasins, en références (0 = celle de chaque magasin, entre 1 000 et 1 300)'], ['destN', 'Produits à déstocker par mois (0 = calculé par le plan)', 200]]
 
 function Ligne({ libelle, children }: { libelle: string; children: ReactNode }) {
   return <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 0.75, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}><Typography variant="body2" sx={{ flex: 1 }}>{libelle}</Typography>{children}</Box>
 }
 
-export function Reglages({ g }: { g: Gamme }) {
-  const e = g.calcul.etat, non = !g.ecriture
-  const poser = (f: (n: Etat) => void) => g.agir(f, { message: 'Réglage changé.' })
+export function ReglagesGamme({ rubrique, signaler }: { rubrique: 'coeur' | 'commandes'; signaler: (m: string) => void }) {
+  const [lu, setLu] = useState<{ ref?: Referentiel | null; erreur?: unknown }>({})
+  const [message, setMessage] = useState<MessageReseau>(null)
+  const charger = useCallback(() => { chargerReferentiel().then((ref) => setLu({ ref }), (erreur: unknown) => setLu({ erreur: erreur ?? new Error() })) }, [])
+  useEffect(charger, [charger])
+  if (lu.erreur) {
+    return lu.erreur instanceof PasActivee ? <EmptyState titre="Bientôt disponible" texte="Gamme et commande n’est pas encore ouvert sur ton réseau." />
+      : <EmptyState titre="Chargement impossible" texte="Vérifie ta connexion, puis réessaie." action={<Button variant="contained" onClick={() => { setLu({}); charger() }} sx={{ minHeight: 48 }}>Réessayer</Button>} />
+  }
+  if (lu.ref === undefined) return <Skeleton variant="rounded" height={320} aria-label="Chargement" />
+  if (rubrique === 'coeur') return <Reseau referentiel={lu.ref} recharger={charger} message={message} setMessage={setMessage} />
+  if (!lu.ref) return <EmptyState titre="Pas encore de cœur de gamme" texte="Dépose d’abord la liste dans « Cœur de gamme »." />
+  return <ReglesCommande depart={lu.ref.reglages} signaler={signaler} />
+}
+
+function ReglesCommande({ depart, signaler }: { depart?: Partial<ReglagesReseau> | null; signaler: (m: string) => void }) {
+  const [base, setBase] = useState(() => reglagesDuReseau(depart))
+  const [e, setE] = useState(base)
+  const [envoi, setEnvoi] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const non = envoi, modifie = JSON.stringify(e) !== JSON.stringify(base)
+  const poser = (f: (n: ReglagesReseau) => void) => setE((x) => { const n = structuredClone(x); f(n); return n })
+  const enregistrer = async () => {
+    setEnvoi(true); setErreur(null)
+    try { await enregistrerReglages(e); setBase(e); signaler('Règles de commande enregistrées pour tous les magasins.') }
+    catch (x) { setErreur(x instanceof PasActivee ? 'La mise à jour de la base n’est pas encore passée : les magasins gardent les valeurs de départ.' : 'Les réglages n’ont pas pu être enregistrés. Vérifie ta connexion et réessaie.') }
+    finally { setEnvoi(false) }
+  }
   const champs = (l: [Cle, string, number?][]) => l.map(([k, t, max]) => <Ligne key={k} libelle={t}><Nombre label={t} max={max} valeur={e[k]} desactive={non} onChange={(v) => poser((n) => { n[k] = v })} /></Ligne>)
   const rayons = (Object.keys(e.rayons) as Rayon[]).filter((k) => k !== 'cof')
   return (
@@ -74,7 +105,12 @@ export function Reglages({ g }: { g: Gamme }) {
         </TableContainer>
       </Repli>
       <Repli carte titre="Durée de vie en rayon, en mois">{Object.entries(E.VIE).map(([k, [nom]]) => <Ligne key={k} libelle={nom}><Nombre label={`Durée de vie : ${nom}`} valeur={e.vie[k]} desactive={non} onChange={(v) => poser((n) => { n.vie[k] = v })} /></Ligne>)}</Repli>
-      {g.ecriture && <Box><Button onClick={() => g.agir(reglagesDeDepart, { message: 'Valeurs de départ remises.' })} sx={{ minHeight: 48 }}>Remettre les valeurs de départ</Button></Box>}
+      {erreur && <Alert severity="error">{erreur}</Alert>}
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <Button disabled={envoi} onClick={() => setE(reglagesDuReseau())} sx={{ minHeight: 48, mr: 'auto' }}>Remettre les valeurs de départ</Button>
+        <Button disabled={!modifie || envoi} onClick={() => setE(base)} sx={{ minHeight: 48 }}>Annuler</Button>
+        <Button variant="contained" disabled={!modifie || envoi} onClick={() => void enregistrer()} sx={{ minHeight: 48 }}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Button>
+      </Box>
     </Stack>
   )
 }
