@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **recherche du franchisé**. La barre de recherche arrive dans l'espace franchisé (Ctrl K sur PC, en tête
+  sur téléphone) : ses magasins, pages, simulateurs, tâches, comptes rendus de visite et d'échange, simulations
+  enregistrées et cibles de prospection, rien d'autre que ce que la base lui renvoie déjà. Sans migration.
 - Sprint 22 : **frais de personnel mois par mois**. Nouvelle puce « Frais de personnel » dans les chiffres du magasin :
   CA, frais et heures prévus par le budget face au réel, % FP, frais ÷ marge et CA par heure du mois et cumulés, avec le
   budget pour cible. Le réel (frais chargés et heures) se saisit chaque mois, aussi depuis la clôture du mois. Vue « tous

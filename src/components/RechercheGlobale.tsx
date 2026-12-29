@@ -28,10 +28,17 @@ import CalculateOutlined from '@mui/icons-material/CalculateOutlined'
 import ArticleOutlined from '@mui/icons-material/ArticleOutlined'
 import { parametres as pagesReglages, rubriquesMenu } from '../navigation/destinations'
 import { LISTE_SIMULATEURS } from '../pilotage/lib/listeSimulateurs'
+import TaskAltOutlined from '@mui/icons-material/TaskAltOutlined'
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined'
+import SaveOutlined from '@mui/icons-material/SaveOutlined'
+import TravelExploreOutlined from '@mui/icons-material/TravelExploreOutlined'
+import { espaceFranchise } from '../navigation/destinations'
+import { resultatsFranchise, useSimulationsFranchise } from './rechercheFranchise'
 
-interface Resultat { type: 'Messages' | 'Actions' | 'Favoris' | 'Consultés récemment' | 'Magasins' | 'Coachs' | 'Responsables Régionaux' | 'Franchisés' | 'Direction' | 'Pages' | 'Simulateurs'; libelle: string; detail: string; cible: string; cle: string; faire?: { choix: Choix | 'message'; magasin?: string } }
+export interface Resultat { type: 'Messages' | 'Actions' | 'Favoris' | 'Consultés récemment' | 'Magasins' | 'Coachs' | 'Responsables Régionaux' | 'Franchisés' | 'Direction' | 'Pages' | 'Simulateurs' | 'Tâches' | 'Comptes rendus' | 'Simulations enregistrées' | 'Prospection'; libelle: string; detail: string; cible: string; cle: string; faire?: { choix: Choix | 'message'; magasin?: string } }
 
-const icones = { Messages: <ForumOutlined />, Actions: <AddOutlined />, Favoris: <StarOutlined />, 'Consultés récemment': <HistoryOutlined />, Magasins: <StorefrontOutlined />, Coachs: <PersonOutline />, 'Responsables Régionaux': <SupervisorAccountOutlined />, Franchisés: <HandshakeOutlined />, Direction: <AdminPanelSettingsOutlined />, Pages: <ArticleOutlined />, Simulateurs: <CalculateOutlined /> }
+const icones = { Messages: <ForumOutlined />, Actions: <AddOutlined />, Favoris: <StarOutlined />, 'Consultés récemment': <HistoryOutlined />, Magasins: <StorefrontOutlined />, Coachs: <PersonOutline />, 'Responsables Régionaux': <SupervisorAccountOutlined />, Franchisés: <HandshakeOutlined />, Direction: <AdminPanelSettingsOutlined />, Pages: <ArticleOutlined />, Simulateurs: <CalculateOutlined />,
+  Tâches: <TaskAltOutlined />, 'Comptes rendus': <DescriptionOutlined />, 'Simulations enregistrées': <SaveOutlined />, Prospection: <TravelExploreOutlined /> }
 
 // 232 (Joseph, 16/11/2026) : les pages du menu et chaque simulateur se trouvent aussi en deux touches
 const ordreTypes: Resultat['type'][] = ['Coachs', 'Responsables Régionaux', 'Direction', 'Franchisés', 'Magasins', 'Pages', 'Simulateurs']
@@ -77,7 +84,11 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
   const naviguer = useNavigate()
   const creer = useCreer()
   const { profil } = useAuth()
-  const avecActions = !!profil && profil.role !== 'franchise'
+  // Espace franchisé (Joseph, 29/12/2026) : la recherche ne lit que ce que la base lui renvoie, ses magasins seulement ;
+  // pas d'actions ni de messages. En « Voir comme » du Directeur, la même recherche que le franchisé.
+  const franchise = !!reseau?.espace
+  const avecActions = !!profil && profil.role !== 'franchise' && !franchise
+  const simulations = useSimulationsFranchise(franchise ? reseau : null)
   const champ = useRef<HTMLInputElement | null>(null)
   // Messages retrouvés par leur texte (63A) ; en « Voir comme », jamais les échanges privés
   const { messagerie } = useMessagerie()
@@ -93,6 +104,14 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
   }, [menu])
   const options = useMemo<Resultat[]>(() => {
     if (!reseau) return []
+    if (franchise) {
+      const seul = reseau.magasins.length === 1 ? reseau.magasins[0].nom : null
+      return [
+        ...reseau.magasins.map((m) => ({ type: 'Magasins' as const, libelle: m.nom, detail: [m.ville, m.departement && `Dépt ${m.departement}`].filter(Boolean).join(' · '), cible: lienFiche(m.nom), cle: `m-${m.nom}` })),
+        ...espaceFranchise.map((d) => ({ type: 'Pages' as const, libelle: d.libelle, detail: d.description, cible: d.chemin, cle: `p-${d.chemin}` })),
+        ...LISTE_SIMULATEURS.map((x) => ({ type: 'Simulateurs' as const, libelle: x.titre, detail: x.question, cible: seul ? lienSimulateurs(seul, x.cle) : `/simulateurs?sim=${x.cle}`, cle: `s-${x.cle}` })),
+      ]
+    }
     const nbCoach = (c: string) => reseau.magasins.filter((m) => m.coach === c).length
     return [
       ...reseau.magasins.map((m) => ({ type: 'Magasins' as const, libelle: m.nom, detail: [m.ville, m.departement && `Dépt ${m.departement}`, m.coach].filter(Boolean).join(' · '), cible: lienFiche(m.nom), cle: `m-${m.nom}` })),
@@ -104,22 +123,24 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
         .map((d) => ({ type: 'Pages' as const, libelle: d.libelle, detail: d.description, cible: d.chemin, cle: `p-${d.chemin}` })),
       ...LISTE_SIMULATEURS.map((x) => ({ type: 'Simulateurs' as const, libelle: x.titre, detail: x.question, cible: `/simulateurs?sim=${x.cle}`, cle: `s-${x.cle}` })),
     ]
-  }, [reseau, profil?.role])
+  }, [reseau, profil?.role, franchise])
   // Champ vide : favoris puis dernières fiches ouvertes
   const suivis = useSuivis()
   const enTete = useMemo<Resultat[]>(() => {
+    if (franchise) return []
     const magasins = new Map(options.filter((o) => o.type === 'Magasins').map((o) => [o.libelle, o]))
     const s = magasinsSuivis(suivis, new Set(magasins.keys()))
     return [
       ...s.favoris.map((n) => ({ ...magasins.get(n)!, type: 'Favoris' as const, cle: `fav-${n}` })),
       ...s.recents.map((n) => ({ ...magasins.get(n)!, type: 'Consultés récemment' as const, cle: `rec-${n}` })),
     ]
-  }, [options, suivis])
+  }, [options, suivis, franchise])
 
   return (
     <Autocomplete
       options={[...enTete, ...options]}
       openOnFocus={enTete.length > 0 || (!!menu && avecActions)}
+      onOpen={simulations.charger}
       groupBy={(o) => o.type}
       getOptionLabel={(o) => o.libelle}
       getOptionKey={(o) => o.cle}
@@ -151,6 +172,8 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
           .map((a) => ({ type: 'Actions' as const, libelle: `${a.avecMagasin} ${premier.libelle}`, detail: '', cible: '', cle: `a-${a.choix}-${premier.libelle}`, faire: { choix: a.choix, magasin: premier.libelle } })),
           { type: 'Actions' as const, libelle: `Carnet de ${premier.libelle}`, detail: '', cible: `${lienFiche(premier.libelle)}?vue=carnet`, cle: `a-carnet-${premier.libelle}` },
           { type: 'Actions' as const, libelle: `Simuler pour ${premier.libelle}`, detail: '', cible: lienSimulateurs(premier.libelle), cle: `a-simuler-${premier.libelle}` }] : []
+        // Franchisé : ses tâches, comptes rendus, simulations enregistrées et cibles de prospection, retrouvés par leur texte
+        if (franchise) return [...tries, ...(reseau && t.length >= 3 ? resultatsFranchise(reseau, profil, simulations, t) : [])]
         const messages: Resultat[] = []
         if (reseau && messagerie && t.length >= 3) {
           for (const x of [...messagerie.messages].reverse()) {
@@ -188,7 +211,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
           <InputBase
             inputRef={champ}
             inputProps={{ ...p.slotProps.htmlInput, 'aria-label': 'Recherche globale', 'aria-keyshortcuts': menu ? 'Control+K' : undefined }}
-            placeholder={court ? 'Rechercher' : menu ? 'Rechercher ou agir' : 'Rechercher un magasin, une personne, une ville'}
+            placeholder={court ? 'Rechercher' : menu ? (franchise ? 'Rechercher' : 'Rechercher ou agir') : 'Rechercher un magasin, une personne, une ville'}
             sx={{ flex: 1, fontSize: '0.875rem', color: surFonce ? '#ffffff' : 'text.primary', '& input::placeholder': { color: surFonce ? 'rgba(255,255,255,0.78)' : 'text.secondary', opacity: 1 } }}
           />
           {menu && <Box component="kbd" aria-hidden sx={{ fontFamily: 'inherit', fontSize: '0.75rem', color: surFonce ? 'rgba(255,255,255,0.78)' : 'text.secondary', border: '1px solid', borderColor: surFonce ? 'rgba(255,255,255,0.3)' : 'divider', borderRadius: 1, px: 0.5, whiteSpace: 'nowrap' }}>Ctrl K</Box>}
