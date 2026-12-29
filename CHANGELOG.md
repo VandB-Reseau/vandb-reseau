@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **prospection, cibles à lancer plus tard et notes**. Chaque cible peut recevoir un mois de lancement
+  (« Commencer à travailler la cible », dans la cible ou son objectif) : une cible à fort potentiel qu'on ne contacte pas
+  tout de suite passe sous « Lancement programmé » dans le plan d'action, rangée par mois, et revient dans le plan le
+  mois venu (« À lancer ce mois-ci »). Des notes datées et signées gardent la trace de ce qui se fait en dehors des
+  actions (appel, rencontre, relance) : depuis la liste des cibles ou le plan, la dernière note visible sous la cible.
+  Sans migration.
 - Sprint 22 : **simulations, bouton « Enregistrer » toujours en vue**. Sur PC, il est dans le bandeau doré du résultat,
   collé en haut de la carte ; sur téléphone, en tête des actions sous le résultat (le bandeau collé en bas reste court) ; une fois cliqué, il devient une pastille verte « Enregistrée »
   jusqu'à la prochaine saisie. Le 2e clic met à jour la même simulation au lieu d'en créer une autre ; « Garder une
