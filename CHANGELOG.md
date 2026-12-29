@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **mode sombre revu sur tous les écrans** (110 vues, PC et téléphone, équipe et franchisé). La colonne figée
+  des tableaux (Nom de la Prospection…) prend son fond des variables CSS du thème, sans dépendre du JavaScript ; montants
+  du Pilotage de nouveau visibles, rythme des Visites, puces des tâches, écarts des simulateurs et barres « Cette année /
+  L'an dernier » éclaircis ; tons Agir/Surveiller/Bon/Neutre en variables CSS ; boutons des feuilles (bilan, fiche avant
+  visite) aux couleurs du mode clair. Test `tests/mode-sombre.spec.ts` étendu. Sans migration.
 - Sprint 22 : **frais de personnel mois par mois**. Nouvelle puce « Frais de personnel » dans les chiffres du magasin :
   CA, frais et heures prévus par le budget face au réel, % FP, frais ÷ marge et CA par heure du mois et cumulés, avec le
   budget pour cible. Le réel (frais chargés et heures) se saisit chaque mois, aussi depuis la clôture du mois. Vue « tous

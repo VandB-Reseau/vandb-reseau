@@ -7,12 +7,15 @@ import { alpha, type Theme } from '@mui/material/styles'
 //   passer) ; quand la première colonne est une case à cocher, la colonne suivante est figée avec elle.
 //   Une cellule qui couvre plusieurs colonnes (titre de groupe) ne se fige pas, elle masquerait ses voisines.
 // - La cellule figée garde le survol et la sélection de sa ligne (fond opaque teinté, pas transparent).
+// Mode sombre (Joseph, 29/12/2026, colonne Nom de la Prospection restée blanche) : les couleurs passent par les
+// variables CSS du thème (theme.vars), qui suivent le réglage de l'appareil sans attendre le JavaScript.
 export function styleTable(theme: Theme) {
-  const fond = theme.palette.background.paper
-  const filet = `inset -1px 0 0 ${theme.palette.divider}`
+  const v = theme.vars?.palette
+  const fond = v ? v.background.paper : theme.palette.background.paper
+  const filet = `inset -1px 0 0 ${v ? v.divider : theme.palette.divider}`
   const teinte = (c: string) => `linear-gradient(${c}, ${c})`
-  const survol = teinte(theme.palette.action.hover)
-  const choisi = teinte(alpha(theme.palette.primary.main, theme.palette.action.selectedOpacity))
+  const survol = teinte(v ? v.action.hover : theme.palette.action.hover)
+  const choisi = teinte(v ? `rgba(${v.primary.mainChannel} / ${v.action.selectedOpacity})` : alpha(theme.palette.primary.main, theme.palette.action.selectedOpacity))
   const fige = '&:not(.sans-colonne-fixe) tr > :first-of-type:not([colspan]):not(.MuiTableCell-paddingCheckbox), &:not(.sans-colonne-fixe) tr > .MuiTableCell-paddingCheckbox:first-of-type + :not([colspan])'
   return {
     // Anciennes classes gardées : elles disent la même chose que le rendu par défaut
@@ -38,7 +41,7 @@ export function styleTable(theme: Theme) {
 
 export function styleCellule(theme: Theme) {
   return {
-    root: { borderColor: theme.palette.divider, fontVariantNumeric: 'tabular-nums' },
-    head: { color: theme.palette.text.secondary, fontWeight: 700, whiteSpace: 'nowrap' as const },
+    root: { borderColor: theme.vars ? theme.vars.palette.divider : theme.palette.divider, fontVariantNumeric: 'tabular-nums' },
+    head: { color: theme.vars ? theme.vars.palette.text.secondary : theme.palette.text.secondary, fontWeight: 700, whiteSpace: 'nowrap' as const },
   }
 }
