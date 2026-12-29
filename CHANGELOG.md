@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **menu allégé, Déploiements et Évolution du parc rangés en onglets**. La rubrique Réseau garde Magasins,
+  Santé du parc, Visites et Carnet. Les Déploiements deviennent le troisième onglet de la Santé du parc, l'Évolution du
+  parc un onglet des Magasins ; les adresses et les anciens liens ne changent pas. Sans migration.
 - Sprint 22 : **Prospection : le Leclerc d'Avranches retrouvé**. Entreprises cherchées par paquets de taille, les plus
   grosses d'abord, pour qu'un gros site local ne passe plus derrière les agences des grands groupes ; l'enseigne d'un site
   vaut pour toute la société (« E.Leclerc (Soc de Distribution de l'Avranchin) ») ; la recherche par nom porte aussi sur

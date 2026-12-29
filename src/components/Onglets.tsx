@@ -54,7 +54,8 @@ export function combienVisibles(noms: string[], largeur: number, mesure: (t: str
 
 // titre (refonte vague 2, 11A) : sur PC, le nom de la fiche s'affiche dans la bande collante dès que l'en-tête est sorti de l'écran
 // defilant (Joseph, 17/11/2026, fiche magasin) : tous les onglets restent dans la bande, qui défile vers la droite, sans « Plus »
-export function Onglets<V extends string>({ valeur, onChange, rubriques, libelle, fiche, libres, titre, defilant }: { valeur: V; onChange: (v: V) => void; rubriques: Rubrique<V>[]; libelle: string; fiche?: boolean; libres?: boolean; titre?: ReactNode; defilant?: boolean }) {
+// serre : moins d'écart sous les onglets, pour garder les lignes d'un tableau à l'écran (Magasins, 29/12/2026)
+export function Onglets<V extends string>({ valeur, onChange, rubriques, libelle, fiche, libres, titre, defilant, serre }: { valeur: V; onChange: (v: V) => void; rubriques: Rubrique<V>[]; libelle: string; fiche?: boolean; libres?: boolean; titre?: ReactNode; defilant?: boolean; serre?: boolean }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const avecTitre = !!titre && surPC && !libres
   const repere = useRef<HTMLDivElement | null>(null)
@@ -102,7 +103,7 @@ export function Onglets<V extends string>({ valeur, onChange, rubriques, libelle
     <Tabs ref={dansBande ? undefined : bande} className={fiche ? 'onglets-fiche' : undefined} value={ouverteAilleurs ? PLUS : rubriques.some((r) => r.vue === valeur) ? valeur : false} onChange={(_e, v) => { if (v !== PLUS) onChange(v as V) }} variant="scrollable" scrollButtons={false} aria-label={libelle}
       slotProps={{ indicator: { sx: { bgcolor: 'secondary.main', height: 3, borderRadius: '3px 3px 0 0' } } }}
       sx={{
-        mb: dansBande ? 0 : { xs: 1.5, md: 2.5 }, minHeight: 48, ...(dansBande ? { flex: 1, minWidth: 0 } : {}), mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 }, // Fiche magasin (08/12/2026) : onze onglets avec Concurrence, un peu moins d'écart pour qu'ils tiennent dès 1280 px
+        mb: dansBande ? 0 : serre ? 1 : { xs: 1.5, md: 2.5 }, minHeight: 48, ...(dansBande ? { flex: 1, minWidth: 0 } : {}), mx: { xs: -2, sm: 0 }, px: { xs: 2, sm: 0 }, // Fiche magasin (08/12/2026) : onze onglets avec Concurrence, un peu moins d'écart pour qu'ils tiennent dès 1280 px
         // Fiche magasin (11/12/2026) : douze onglets avec Événements, écart de 10 px pour qu'ils tiennent toujours dès 1280 px
         '& .MuiTabs-flexContainer, & .MuiTabs-list': { gap: fiche ? { xs: 0.25, md: 1.25, xl: 3 } : { xs: 0.25, md: 3 } },
         boxShadow: dansBande ? 'none' : (t) => `inset 0 -1px 0 ${t.palette.divider}`,

@@ -34,12 +34,11 @@ import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined'
 import { CarteLignes, ChoixAffichage, Initiales, LigneCompacte, useAffichage, cartouche } from '../components/Social'
 import { DialogEtapes, DialogLancerReprise, LigneOuverture, LigneProjet, libelleEtat } from '../components/Ouverture'
-import { Onglets } from '../components/Onglets'
+import { OngletsMagasins, SousOnglets } from '../components/OngletsParc'
 import { useDroits } from '../auth/Droits'
 import { etatReprise, projetsDuReseau, type EtatOuverture, type GenreParcours, type ProjetMagasin } from '../data/ouvertures'
 import { useSearchParams } from 'react-router-dom'
 import AddOutlined from '@mui/icons-material/AddOutlined'
-import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOutlined'
 import Tooltip from '@mui/material/Tooltip'
 import { PageHeader } from '../components/PageHeader'
 import { AvecReseau } from '../components/EtatDonnees'
@@ -231,14 +230,17 @@ function Contenu({ reseau, integre }: { reseau: Reseau; integre?: boolean }) {
   const saisie = panneau && <DialogEtapes reseau={reseau} m={panneau.m} genre={panneau.genre} avecLien onFermer={(msg) => { setPanneau(null); if (msg) setConfirmation(msg) }} />
   const message = confirmation && <Snackbar open autoHideDuration={4000} onClose={() => setConfirmation('')} message={confirmation} />
   const onglets = integre ? null : (
-    <Onglets valeur={vue} onChange={(v) => setParams(v === 'parc' ? {} : { vue: v }, { replace: true })} libelle="Évolution du parc" rubriques={[
-      { vue: 'parc', libelle: 'Le parc', icone: <TimelineOutlined /> },
-      { vue: 'projets', libelle: 'Ouvertures et reprises', court: 'Projets', icone: <AssignmentTurnedInOutlined /> },
-    ]} />
+    <>
+      <OngletsMagasins valeur="evolution" />
+      <SousOnglets valeur={vue} onChange={(v) => setParams(v === 'parc' ? {} : { vue: v }, { replace: true })} libelle="Évolution du parc" rubriques={[
+        { vue: 'parc', libelle: 'Le parc' },
+        { vue: 'projets', libelle: 'Ouvertures et reprises' },
+      ]} />
+    </>
   )
   if (vue === 'projets' && !integre) return (
     <>
-      <PageHeader titre="Évolution du parc" />
+      <PageHeader titre="Magasins" />
       {onglets}
       <Box sx={{ mt: 2 }}><Projets reseau={reseau} ouvrir={(m, genre) => setPanneau({ m, genre })} signaler={setConfirmation} /></Box>
       {saisie}{message}
@@ -246,7 +248,7 @@ function Contenu({ reseau, integre }: { reseau: Reseau; integre?: boolean }) {
   )
   return (
     <>
-      {integre ? null : <PageHeader titre="Évolution du parc" />}
+      {integre ? null : <PageHeader titre="Magasins" />}
       {onglets}
       {onglets && <Box sx={{ mt: 2 }} />}
       {saisie}{message}

@@ -51,7 +51,7 @@ test('PC : menu clair en quatre rubriques, tête noire ; téléphone : barre du 
     for (const r of ['Mon travail', 'Réseau', 'Performance', 'Siège']) await expect(menu.getByText(r, { exact: true })).toBeVisible()
     // 29/11/2026 : Siège et Réglages repliés, ouverts d'un clic
     for (const r of [/^Siège/, /^Réglages/]) await menu.getByRole('button', { name: r }).click()
-    await expect(menu.getByRole('button')).toHaveText(['Accueil', /^Tâches/, 'Agenda', 'Magasins', 'Santé du parc', /Visites/, /Carnet/, 'Déploiements', 'Évolution du parc', 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Prospection', 'Concurrence', 'Siège', /^Animation/, /^Demandes/, 'Réglages', 'Équipe', 'Paramètres', 'Utilisateurs'])
+    await expect(menu.getByRole('button')).toHaveText(['Accueil', /^Tâches/, 'Agenda', 'Magasins', 'Santé du parc', /Visites/, /Carnet/, 'Chiffres', 'Pilotage', 'Budget prévisionnel', 'Simulateurs', 'Prospection', 'Concurrence', 'Siège', /^Animation/, /^Demandes/, 'Réglages', 'Équipe', 'Paramètres', 'Utilisateurs'])
     // Choix 213 (15/11/2026) : Actualités et Campagnes réunies dans Animation ; l'ancienne adresse y mène
     await expect(menu.getByRole('button', { name: 'Campagnes' })).toHaveCount(0)
     await page.goto('./#/animation')
@@ -134,11 +134,12 @@ test('PC : les magasins en tableau, une ligne ouvre l’aperçu ; téléphone : 
   const tableau = page.getByRole('table', { name: 'Tableau des magasins' })
   await expect(tableau).toBeVisible()
   await expect(tableau.getByRole('columnheader')).toContainText(['Magasin', 'CA du mois', 'vs N-1', 'Nine box', 'Dernière visite', 'Tâches'])
-  // Plus de lignes qu'avant à l'écran (9 avant la refonte) : au moins 12 magasins visibles sans défiler
+  // Plus de lignes qu'avant à l'écran (9 avant la refonte) : au moins 11 magasins visibles sans défiler
+  // (12 avant les onglets Magasins / Évolution du parc, Joseph 29/12/2026)
   // 321 (18/11/2026) : les magasins sans chiffres sont repliés en bas
   await page.getByRole('button', { name: /^Afficher les \d+ sans chiffres$/ }).click()
   const visibles = await tableau.locator('tbody tr').evaluateAll((l) => l.filter((r) => r.getBoundingClientRect().bottom <= window.innerHeight).length)
-  expect(visibles).toBeGreaterThanOrEqual(12)
+  expect(visibles).toBeGreaterThanOrEqual(11)
   await expect(page.getByRole('group', { name: 'Vues enregistrées' }).getByRole('button', { name: /^Tous/ })).toHaveAttribute('aria-pressed', 'true')
   await tableau.getByRole('row').filter({ hasText: M }).getByRole('cell').nth(5).click()
   const apercu = page.getByRole('complementary', { name: `Aperçu de ${M}` })
