@@ -52,6 +52,11 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   rapport du mois. Chaque rôle n'est prévenu que pour les magasins de son périmètre.
 - « Le siège propose, on se met d'accord » : le budget d'un magasin est proposé par le siège, discuté avec le franchisé,
   validé par le RR (ses magasins) ou le Directeur. Le RR valide ou rouvre sans modifier.
+- **Le franchisé construit son budget** (Joseph, 29/12/2026, migration 0066) : tant que le siège n'a pas proposé de
+  budget pour l'année de la campagne, le franchisé le construit lui-même depuis l'atterrissage de son magasin (même calcul
+  que la proposition du siège). Le budget arrive au statut proposé ; le franchisé l'ajuste et l'envoie au siège, la
+  validation reste au RR ou au Directeur. Il ne remplace jamais une proposition du siège ; le Directeur peut toujours
+  mettre la proposition à jour.
 - Données rangées par magasin : dans `suivi_magasins` (une ligne par magasin et par rubrique), jamais dans une clé
   d'`app_config`. Une seule liste de tâches pour tout (visites, campagnes, budget, marché extérieur).
 - Date d'ouverture d'un magasin : `store_overrides.open_date` (fiche magasin).

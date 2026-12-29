@@ -15,7 +15,7 @@ async function lire(nom: string): Promise<EtatBudget> {
   const libelle = `Budget ${annee}`
   const [d, { parametres }] = await Promise.all([chargerBudgets(annee), chargerParametres(annee)])
   const ligne = d.magasins.find((l) => l.magasin === nom)
-  if (!ligne?.statut) return { libelle, valeur: 'Pas encore proposé', detail: 'Le siège propose, on se met d’accord' }
+  if (!ligne?.statut) return { libelle, valeur: 'Pas encore de budget', detail: 'Proposé par le siège ou construit par le franchisé' }
   const h = hypothesesDe(ligne, d)
   if (!h) return { libelle, valeur: statutLibelle[ligne.statut] }
   const b = calculerBudget(h.hypotheses, parametresDuBudget(ligne, parametres))
