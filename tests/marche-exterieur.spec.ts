@@ -221,8 +221,8 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
   // 6 · Plan : la priorité en tête ; CA visé et simulateur sur la cible ; plusieurs actions, chacune une tâche du magasin
   await page.getByRole('button', { name: 'Plan d’action', exact: true }).click()
   await expect(page.getByRole('region', { name: /^Actions pour / }).first()).toHaveAttribute('aria-label', 'Actions pour Traiteur Du Test (Saveurs Simulees)')
-  await page.getByRole('button', { name: 'CA visé pour Traiteur Du Test (Saveurs Simulees)' }).click()
-  const o = page.getByRole('dialog', { name: /^CA visé pour Traiteur/ })
+  await page.getByRole('button', { name: 'Objectif pour Traiteur Du Test (Saveurs Simulees)' }).click()
+  const o = page.getByRole('dialog', { name: /^Objectif pour Traiteur/ })
   await o.getByLabel('CA visé sur un an (€ HT)').fill('8000')
   await o.getByRole('button', { name: 'Enregistrer' }).click()
   await page.getByRole('button', { name: 'Ajouter une action pour Traiteur Du Test (Saveurs Simulees)' }).click()
@@ -490,6 +490,67 @@ test('Prospection : dirigeant repris de l’Annuaire, téléphone et e-mail sais
   // Cible sans dirigeant connu : relu dans l'Annuaire par son SIREN à l'ouverture
   await page.getByRole('button', { name: 'Modifier Logistique Discrete' }).click()
   await expect(page.getByRole('dialog', { name: 'Modifier Logistique Discrete' }).getByLabel('Dirigeant')).toHaveValue('Holding Fictive, Gérant')
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+})
+
+test('Prospection : une cible à lancer plus tard et des notes pour garder la trace', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  await seConnecter(page, { ecritures, persister: true })
+  await page.goto(fiche(3))
+  // Deux cibles saisies à la main : l'une travaillée tout de suite, l'autre à fort potentiel mise de côté
+  for (const nom of ['Club fictif du lac', 'Grand comité fictif']) {
+    await page.getByRole('button', { name: 'Ajouter une cible' }).click()
+    const d = page.getByRole('dialog', { name: 'Ajouter une cible' })
+    await d.getByRole('textbox', { name: 'Nom', exact: true }).fill(nom)
+    await d.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect(d).toHaveCount(0)
+  }
+  await page.getByRole('button', { name: 'Modifier Grand comité fictif' }).click()
+  const d = page.getByRole('dialog', { name: 'Modifier Grand comité fictif' })
+  await d.getByLabel('Commencer à travailler la cible').click()
+  await page.getByRole('option', { name: 'Mars 2027' }).click()
+  await d.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('À lancer en mars 2027')).toBeVisible()
+  await expect(page.getByText('1 à lancer plus tard')).toBeVisible()
+  await expect.poll(() => derniere(ecritures, 'exterieur_magasins')?.[NOM]?.cibles?.find((c: { nom: string }) => c.nom === 'Grand comité fictif')?.lancement).toBe('2027-03')
+
+  // Une note depuis la liste des cibles
+  await page.getByRole('button', { name: 'Ajouter une note sur Grand comité fictif' }).click()
+  const n = page.getByRole('dialog', { name: 'Notes sur Grand comité fictif' })
+  await expect(n.getByText(/Aucune note pour l’instant/)).toBeVisible()
+  await n.getByLabel('Nouvelle note').fill('Croisé le président au salon, à rappeler après le budget')
+  await n.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('button', { name: 'Notes sur Grand comité fictif (1)' })).toBeVisible()
+
+  // Plan d'action : la cible mise de côté passe sous « Lancement programmé », avec sa dernière note
+  await page.getByRole('button', { name: /^Étape Plan d’action/ }).click()
+  await expect(page.getByRole('heading', { name: 'Lancement programmé · 1' })).toBeVisible()
+  const plusTard = page.getByLabel('Cibles à lancer plus tard')
+  await expect(plusTard.getByRole('region', { name: 'Actions pour Grand comité fictif' })).toBeVisible()
+  await expect(plusTard.getByRole('region', { name: 'Actions pour Club fictif du lac' })).toHaveCount(0)
+  await expect(plusTard.getByText('Lancement prévu en mars 2027.')).toBeVisible()
+  await expect(plusTard.getByText('Croisé le président au salon, à rappeler après le budget')).toBeVisible()
+  await expect(plusTard.getByText(/27\/10\/2026/)).toBeVisible()
+  // Deuxième note, la plus récente en tête de l'historique ; on retire la première
+  await page.getByRole('button', { name: 'Notes sur Grand comité fictif' }).click()
+  const n2 = page.getByRole('dialog', { name: 'Notes sur Grand comité fictif' })
+  await expect(n2.getByRole('list', { name: 'Historique des notes sur Grand comité fictif' }).getByRole('listitem')).toHaveCount(1)
+  await n2.getByLabel('Nouvelle note').fill('Mail envoyé au secrétariat')
+  await n2.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(plusTard.getByText('Mail envoyé au secrétariat')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Notes sur Grand comité fictif' })).toHaveText(/Notes · 2/)
+  await expect.poll(() => derniere(ecritures, 'exterieur_magasins')?.[NOM]?.cibles?.find((c: { nom: string }) => c.nom === 'Grand comité fictif')?.journal?.length).toBe(2)
+  // Remis à maintenant depuis l'objectif : la cible revient dans le plan courant
+  await page.getByRole('button', { name: 'Objectif pour Grand comité fictif' }).click()
+  const o = page.getByRole('dialog', { name: 'Objectif pour Grand comité fictif' })
+  await o.getByLabel('Commencer à travailler la cible').click()
+  await page.getByRole('option', { name: 'Dès maintenant' }).click()
+  await o.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('heading', { name: /^Lancement programmé/ })).toHaveCount(0)
+  // Gardé après rechargement
+  await page.reload()
+  await expect(page.getByText('Mail envoyé au secrétariat')).toBeVisible()
   expect(await textesTropPetits(page)).toEqual([])
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 })

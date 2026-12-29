@@ -10,7 +10,7 @@ import CloseOutlined from '@mui/icons-material/CloseOutlined'
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined'
 import { Bloc, FILET, GRIS, NOIR, ROUGE, VERT, tableau } from './Feuille'
 import { formatEuros } from '../data/chiffres'
-import { CRITERES, QUADRANTS, SEUIL, axes, estNotee, libelleCategorie, ordrePlan, quadrant, tachesDuPlan, type Cible, type CommuneProche, type PlanExterieur, type Quadrant } from '../data/marcheExterieur'
+import { CRITERES, QUADRANTS, SEUIL, aLancerPlusTard, libelleMois, axes, estNotee, libelleCategorie, ordrePlan, quadrant, tachesDuPlan, type Cible, type CommuneProche, type PlanExterieur, type Quadrant } from '../data/marcheExterieur'
 import type { Magasin, Reseau } from '../data/modele'
 
 // ── Dessin de la matrice, commun à l'écran et au PDF ────────────────
@@ -126,7 +126,7 @@ export function FeuilleProspection({ reseau, m, plan, vierge, communes, onFermer
                       <td><strong>{c.nom}</strong>{!vierge && [c.dirigeant, c.telephone, c.email, c.contact].some(Boolean) ? <><br /><span style={{ color: GRIS }}>{[c.dirigeant, c.telephone, c.email, c.contact].filter(Boolean).join(' · ')}</span></> : null}</td>
                       <td>{libelleCategorie(c.categorie)}</td>
                       {CRITERES.map((k) => <td key={k.cle} className="note">{vierge ? '' : c.notes[k.cle] ?? '–'}</td>)}
-                      <td>{vierge || !q ? '' : <span style={{ color: COULEURS[q], fontWeight: 700 }}>{QUADRANTS.find((x) => x.cle === q)!.libelle}</span>}</td>
+                      <td>{vierge || !q ? '' : <span style={{ color: COULEURS[q], fontWeight: 700 }}>{QUADRANTS.find((x) => x.cle === q)!.libelle}</span>}{!vierge && aLancerPlusTard(c, reseau.jour) && <><br /><span style={{ color: GRIS }}>{`À lancer en ${libelleMois(c.lancement)}`}</span></>}</td>
                       <td>{vierge ? '' : siennes.length ? siennes.map((t) => <div key={t.id}>{`${t.faite ? 'Fait : ' : ''}${t.action}`}</div>) : <span style={{ color: GRIS }}>Aucune action</span>}</td>
                       <td>{vierge ? '' : siennes.map((t) => <div key={t.id}>{[t.porteur, t.echeance && dateFr(t.echeance)].filter(Boolean).join(', ') || '–'}</div>)}</td>
                       <td className="nombre">{vierge || c.caVise === null ? '' : formatEuros(c.caVise)}</td>

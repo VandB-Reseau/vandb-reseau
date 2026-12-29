@@ -80,9 +80,15 @@ export interface Cible {
   caVise: number | null // € HT sur un an
   statut: StatutAction
   offre: Offre
+  // Joseph (29/12/2026) : une cible à fort potentiel qu'on ne contacte pas tout de suite reçoit son mois de lancement
+  // (AAAA-MM, vide = maintenant) ; et des notes datées gardent la trace de ce qui se fait en dehors des actions
+  lancement: string
+  journal: NoteCible[]
   par: string
   le: string
 }
+export interface NoteCible { id: string; texte: string; par: string; le: string }
+export const NOTES_MAX = 100
 // centre : autre point de départ du repérage, par exemple pour « prendre » les extérieurs d'un concurrent (Joseph, 17/11/2026)
 export interface Centre { adresse: string; lat: number; lon: number }
 // communes : codes INSEE des communes prospectées, choisies à la main (Joseph, 16/12/2026 : ne pas aller sur le terrain des
@@ -112,9 +118,27 @@ export function normaliserCible(x: Record<string, unknown>): Cible | null {
     contact: texte(x.contact, 200), membres: entier(x.membres), caSite: entier(x.caSite), evenements: entier(x.evenements), notes, action: texte(x.action, 300), qui: texte(x.qui, 80),
     contrat: (() => { const k = x.contrat; if (!k || typeof k !== 'object' || Array.isArray(k)) return null; const o = k as Record<string, unknown>; const v = nombre(o.ca); return { ca: v !== null && v >= 0 ? v : null, ecrit: o.ecrit === true } })(),
     echeance: /^\d{4}-\d{2}-\d{2}$/.test(String(x.echeance)) ? String(x.echeance) : '', caVise: ca !== null && ca >= 0 ? ca : null,
-    statut: dans(x.statut, STATUTS.map(([k]) => k), 'a_faire'), offre: dans(x.offre, OFFRES.map(([k]) => k), ''), par: texte(x.par, 80), le: texte(x.le, 10),
+    statut: dans(x.statut, STATUTS.map(([k]) => k), 'a_faire'), offre: dans(x.offre, OFFRES.map(([k]) => k), ''),
+    lancement: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(x.lancement)) ? String(x.lancement) : '',
+    journal: (Array.isArray(x.journal) ? x.journal : []).filter((n): n is Record<string, unknown> => !!n && typeof n === 'object' && !Array.isArray(n))
+      .map((n) => ({ id: texte(n.id, 40), texte: texte(n.texte, 1000), par: texte(n.par, 80), le: /^\d{4}-\d{2}-\d{2}$/.test(String(n.le)) ? String(n.le) : '' }))
+      .filter((n) => n.id && n.texte).slice(0, NOTES_MAX),
+    par: texte(x.par, 80), le: texte(x.le, 10),
   }
 }
+
+// ── Lancement différé et notes ─────────────────────────────────────
+const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+export const libelleMois = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${NOMS_MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : '')
+const decalerMois = (m: string, n: number) => { const t = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}` }
+// Mois proposés : du mois prochain à deux ans
+export const moisAVenir = (jour: string, n = 24) => Array.from({ length: n }, (_, i) => decalerMois(jour.slice(0, 7), i + 1))
+// Cible mise de côté jusqu'à son mois de lancement
+export const aLancerPlusTard = (c: Pick<Cible, 'lancement'>, jour: string) => !!c.lancement && c.lancement > jour.slice(0, 7)
+// Le mois de lancement est arrivé (ce mois-ci) : la cible revient dans le plan, signalée
+export const lanceeCeMois = (c: Pick<Cible, 'lancement'>, jour: string) => !!c.lancement && c.lancement === jour.slice(0, 7)
+// Notes de la plus récente à la plus ancienne
+export const notesRecentes = (c: Pick<Cible, 'journal'>) => [...c.journal].reverse().sort((a, b) => b.le.localeCompare(a.le))
 export function normaliserPlan(v: unknown): PlanExterieur | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const o = v as Record<string, unknown>
@@ -171,18 +195,18 @@ export function actionProposee(c: Cible): { action: string; offre: Offre } {
   }
 }
 
-export interface Synthese { cibles: number; notees: number; parQuadrant: Record<Quadrant, number>; actions: number; faites: number; caVise: number; sousContrat: number; caContrat: number }
+export interface Synthese { plusTard: number; cibles: number; notees: number; parQuadrant: Record<Quadrant, number>; actions: number; faites: number; caVise: number; sousContrat: number; caContrat: number }
 // Actions du plan = tâches du magasin rattachées à une cible (0049, Joseph 17/11/2026)
 export const tachesDuPlan = (taches: ActionLibre[] | undefined, p: PlanExterieur) => {
   const ids = new Set(p.cibles.map((c) => c.id))
   return (taches ?? []).filter((t) => t.exterieur && ids.has(t.exterieur.cible))
 }
-export function synthese(p: PlanExterieur, taches: ActionLibre[] = []): Synthese {
+export function synthese(p: PlanExterieur, taches: ActionLibre[] = [], jour = ''): Synthese {
   const parQuadrant: Record<Quadrant, number> = { priorite: 0, client: 0, relais: 0, plus_tard: 0 }
   for (const c of p.cibles) { const q = quadrant(c); if (q) parQuadrant[q]++ }
   const t = tachesDuPlan(taches, p)
   return {
-    cibles: p.cibles.length, notees: p.cibles.filter(estNotee).length, parQuadrant, actions: t.length,
+    plusTard: jour ? p.cibles.filter((c) => aLancerPlusTard(c, jour)).length : 0, cibles: p.cibles.length, notees: p.cibles.filter(estNotee).length, parQuadrant, actions: t.length,
     faites: t.filter((x) => x.faite).length, caVise: p.cibles.reduce((s, c) => s + (c.caVise ?? 0), 0),
     sousContrat: p.cibles.filter((c) => c.contrat).length, caContrat: p.cibles.reduce((s, c) => s + (c.contrat?.ca ?? 0), 0),
   }
@@ -500,7 +524,7 @@ export async function chercher(categorie: Categorie, communes: string[], lat: nu
 }
 
 export function cibleDepuis(t: Trouvee, par: string, le: string): Cible {
-  return { id: t.id, nom: t.nom, categorie: t.categorie, detail: t.detail, adresse: t.adresse, distance: t.distance, siren: t.siren, source: 'annuaire', dirigeant: t.dirigeant ?? '', telephone: '', email: '', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
+  return { id: t.id, nom: t.nom, categorie: t.categorie, detail: t.detail, adresse: t.adresse, distance: t.distance, siren: t.siren, source: 'annuaire', dirigeant: t.dirigeant ?? '', telephone: '', email: '', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', lancement: '', journal: [], par, le }
 }
 export const nouvelId = () => `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 export const libelleDistance = (d: number | null) => (d === null ? '' : d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`)
