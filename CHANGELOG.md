@@ -44,6 +44,10 @@ rangée sous son sprint quand le sprint se termine.
   mois venu (« À lancer ce mois-ci »). Des notes datées et signées gardent la trace de ce qui se fait en dehors des
   actions (appel, rencontre, relance) : depuis la liste des cibles ou le plan, la dernière note visible sous la cible.
   Sans migration.
+- Sprint 22 : **le franchisé construit lui-même son budget**. Sans proposition du siège pour l'année de la campagne, son
+  onglet Budget propose « Construire mon budget » : le budget part de l'atterrissage de son magasin, calculé comme la
+  proposition du siège, arrive au statut proposé ; il l'ajuste, l'envoie au siège, le RR ou le Directeur valident. Il ne
+  remplace jamais une proposition du siège. Migration **0066_budget_construit_par_franchise à passer**.
 - Sprint 22 : **simulations, bouton « Enregistrer » toujours en vue**. Sur PC, il est dans le bandeau doré du résultat,
   collé en haut de la carte ; sur téléphone, en tête des actions sous le résultat (le bandeau collé en bas reste court) ; une fois cliqué, il devient une pastille verte « Enregistrée »
   jusqu'à la prochaine saisie. Le 2e clic met à jour la même simulation au lieu d'en créer une autre ; « Garder une
