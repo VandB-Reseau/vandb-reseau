@@ -71,6 +71,7 @@ const PageSimulateurs = chargementDiffere(() => pilotage().then((m) => ({ defaul
 const PagePilotage = chargementDiffere(() => import('./pages/PilotageRapports').then((m) => ({ default: m.PilotageRapports })))
 const Utilisateurs = chargementDiffere(() => import('./pages/Utilisateurs').then((m) => ({ default: m.Utilisateurs })))
 const PageConcurrence = chargementDiffere(() => import('./pages/Concurrence').then((m) => ({ default: m.PageConcurrence })))
+const PageGamme = chargementDiffere(() => import('./gamme/PageGamme').then((m) => ({ default: m.PageGamme })))
 const PageMarcheExterieur = chargementDiffere(() => import('./pages/MarcheExterieurEquipe').then((m) => ({ default: m.PageMarcheExterieur })))
 const ExterieurFranchise = chargementDiffere(() => espace().then((m) => ({ default: m.ExterieurFranchise })))
 const SelonControleGestion = chargementDiffere(() => import('./pilotage/ControleGestion').then((m) => ({ default: m.SelonControleGestion })))
@@ -210,6 +211,7 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
         <Route path="/partage" element={<Partage />} />
         <Route path="/budgets/*" element={<PagesBudgets />} />
         <Route path="/simulateurs" element={<PageSimulateurs />} />
+        <Route path="/gamme" element={<PageGamme />} />
         <Route path="/marche-exterieur" element={<PageMarcheExterieur />} />
         <Route path="/concurrence" element={<PageConcurrence />} />
         <Route path="/pilotage" element={<PagePilotage />} />
@@ -241,6 +243,7 @@ function RoutesFranchise({ apercu }: { apercu: boolean }) {
         <Route path="/demandes" element={<PageDemandes />} />
         <Route path="/budgets/*" element={<PagesBudgets />} />
         <Route path="/simulateurs" element={<SimulateursFranchise />} />
+        <Route path="/gamme" element={<PageGamme />} />
         <Route path="/marche-exterieur" element={<ExterieurFranchise />} />
         <Route path="/pilotage" element={<PagePilotage />} />
         <Route path="/echanges/reseau" element={<Vers cible={(_p, r) => (r.get('c') ? avec('/infos', r) : '/')} />} />

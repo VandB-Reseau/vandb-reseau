@@ -193,6 +193,24 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - Tableaux selon le volume (Joseph, 16/12/2026) : gain du contrat, masse de marge d'un gros marché et offre en lot vont
   par paliers réguliers jusqu'à 1,5 fois le plus grand du volume prévu et de l'équilibre (au plus 8 paliers ronds).
 
+## Gamme et commande
+
+Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchisés.
+
+- **Gamme** : un magasin a 1 000 à 1 300 références en stock (accessoires, snacking et fûts compris), avec tout le cœur
+  de gamme ; le reste est au libre choix du franchisé. N'avoir que du cœur de gamme n'est pas le but. Mix équilibré à
+  6 mois, cœur de gamme complet à 1 an.
+- **Minimum en rayon**, même si ça tourne peu : 24 par bière au sol, 6 en crémaillère, 6 par vin, 2 par vin qui tourne
+  peu. Au-delà, 2 à 3 mois de ventes de bière, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
+- **Remplacement** par un produit du cœur de gamme de la même unité de besoin, du même style, à 15 % de prix près, et
+  seulement s'il manque dans le magasin ; 10 au plus par commande. Le franchisé peut toujours garder l'ancien, avec un motif.
+- Le franchisé est convaincu par ses gains : CA, marge, trésorerie, volume en rayon. Il ne voit aucune comparaison avec
+  les autres magasins. Les taux de marge de la centrale n'entrent jamais dans l'outil.
+- **Qui voit, qui écrit** : le franchisé sur ses magasins, le Coach et le RR sur leur périmètre, le Directeur partout ;
+  la Direction lit. Le cœur de gamme, le classement et le magasin d'exemple : lus par tous, déposés par le Directeur seul.
+- **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Elles vivent en base, jamais dans le dépôt.
+- Une partie à part, à côté des Simulateurs (lecture faite de la demande du 29/12/2026, à confirmer).
+
 ## Marché extérieur et concurrence
 
 - **Prospection par communes** (Joseph, 16/12/2026) : on ne prospecte pas sur le terrain des autres V and B (Bordeaux,

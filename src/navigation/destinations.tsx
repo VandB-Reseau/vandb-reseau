@@ -38,6 +38,8 @@ import InsightsOutlined from '@mui/icons-material/InsightsOutlined'
 import Insights from '@mui/icons-material/Insights'
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined'
 import MenuBook from '@mui/icons-material/MenuBook'
+import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
+import Liquor from '@mui/icons-material/Liquor'
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
 import RocketLaunch from '@mui/icons-material/RocketLaunch'
 
@@ -90,13 +92,15 @@ export const chiffres: Destination = { chemin: '/performance', libelle: 'Chiffre
 export const budgetPrevisionnel: Destination = { chemin: '/budgets', libelle: 'Budget prévisionnel', court: 'Budget', description: 'Budgets de l’année des magasins : construire, envoyer et valider', icone: <RequestQuoteOutlined />, iconeActive: <RequestQuote />, sprint: 'Refonte' }
 // Simulateurs de l'équipe (choix 157, Joseph 14/11/2026) : un magasin ou plusieurs, juste sous le Budget prévisionnel
 export const simulateursEquipe: Destination = { chemin: '/simulateurs', libelle: 'Simulateurs', court: 'Simuler', description: 'Simuler pour un magasin, ou un levier sur plusieurs magasins', icone: <CalculateOutlined />, iconeActive: <Calculate />, sprint: 'Choix 157' }
+// Gamme et commande (Joseph, 29/12/2026) : l'outil des franchisés, une partie à part à côté des Simulateurs
+export const gammeCommande: Destination = { chemin: '/gamme', libelle: 'Gamme et commande', court: 'Commande', description: 'Commande de la semaine, cœur de gamme et déstockage d’un magasin', icone: <LiquorOutlined />, iconeActive: <Liquor />, sprint: 'Sprint 22' }
 // Marché extérieur (Joseph, 16/11/2026) : le plan d'action d'un magasin, aussi depuis le menu, comme les Simulateurs
 export const marcheExterieur: Destination = { chemin: '/marche-exterieur', libelle: 'Prospection', court: 'Prospection', description: 'Repérer les entreprises et prescripteurs autour d’un magasin, bâtir son plan d’action', icone: <HandshakeOutlined />, iconeActive: <Handshake />, sprint: 'Marché extérieur' }
 // Pilotage (Joseph, 17/11/2026, propositions 286 à 292) : rapports, graphes et tableaux croisés sur tous les sujets
 export const pilotageRapports: Destination = { chemin: '/pilotage', libelle: 'Pilotage', court: 'Pilotage', description: 'Rapports, graphes et tableaux croisés sur tous les indicateurs', icone: <InsightsOutlined />, iconeActive: <Insights />, sprint: 'Pilotage' }
 // Concurrence (Joseph, 08/12/2026) : magasins exposés, enseignes concurrentes, repères des estimations de CA
 export const concurrence: Destination = { chemin: '/concurrence', libelle: 'Concurrence', description: 'Concurrents suivis autour des magasins : menaces, enseignes, CA estimé', icone: <StoreMallDirectoryOutlined />, iconeActive: <StoreMallDirectory />, sprint: 'Sprint 22' }
-export const secondaires: Destination[] = [demandes, chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence, agenda]
+export const secondaires: Destination[] = [demandes, chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence, agenda]
 export const pourRole = (liste: Destination[], role: string | undefined) => liste.filter((d) => !d.roles || (!!role && d.roles.includes(role)))
 
 // Évolution du parc (Joseph, 23/11/2026) : quitte les onglets de Chiffres pour la rubrique Réseau, sous Visites.
@@ -121,7 +125,7 @@ export function rubriquesMenu(sansParametres?: boolean, administrateur?: boolean
     { titre: 'Mon travail', destinations: [accueil, taches, agenda] },
     // Joseph (17/11/2026) : Réseau = Magasins, Santé du parc, Visites ; les chiffres et outils passent sous Performance
     { titre: 'Réseau', destinations: [magasins, sante, visites, carnetReseau, deploiements, ...(sansParametres ? [] : [evolution])] },
-    { titre: 'Performance', destinations: [chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence] },
+    { titre: 'Performance', destinations: [chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence] },
     { titre: 'Siège', destinations: [infosReseau, demandes] },
     // 309 (Joseph, 18/11/2026) : Équipe et Paramètres visibles dans le menu du Directeur, plus seulement dans le menu du compte
     ...(sansParametres ? (administrateur ? [reglagesAdministrateur] : []) : [{ titre: 'Réglages', destinations: parametres }]),
@@ -138,7 +142,7 @@ export const menuTelephoneRubriques = (role: string | undefined, sansEvolution =
   { titre: 'Mon travail', destinations: pourRole([agenda], role) },
   { titre: 'Réseau', destinations: pourRole([sante, deploiements, ...(sansEvolution ? [] : [evolution])], role) },
   { titre: 'Siège', destinations: pourRole([infosReseau, demandes], role) },
-  { titre: 'Performance', destinations: pourRole([chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, marcheExterieur, concurrence], role) },
+  { titre: 'Performance', destinations: pourRole([chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence], role) },
 ].filter((r) => r.destinations.length)
 
 // Espace d'un franchisé : ses magasins seulement, sans Paramètres
@@ -148,6 +152,7 @@ export const espaceFranchise: Destination[] = [
   { chemin: '/budgets', libelle: 'Mon budget', court: 'Budget', description: 'Budget de l’année, suivi face au réel et saisies', icone: <RequestQuoteOutlined />, iconeActive: <RequestQuote />, sprint: 'Fusion' },
   // Choix 125 (Joseph, 13/11/2026) : embaucher, faire une promo, investir… chiffres en main
   { chemin: '/simulateurs', libelle: 'Simulateurs', court: 'Simuler', description: 'Embauche, promo, trésorerie, vente additionnelle, soirée, achat, investissement', icone: <CalculateOutlined />, iconeActive: <Calculate />, sprint: 'Choix 125' },
+  { ...gammeCommande, description: 'Ma commande de la semaine, mon cœur de gamme et mon déstockage' },
   { ...marcheExterieur, description: 'Repérer les entreprises et prescripteurs autour de mon magasin, bâtir mon plan d’action' },
   { ...pilotageRapports, description: 'Rapports, graphes et tableaux de mon magasin' },
   taches,
@@ -158,8 +163,8 @@ export const espaceFranchise: Destination[] = [
 // (Mon budget, Mes demandes, Bonnes pratiques)
 // Vague 8 (109A) : le menu du franchisé en deux rubriques, comme celui de l'équipe
 export const rubriquesFranchise = (liste: Destination[]): Rubrique[] => [
-  { titre: 'Mon magasin', destinations: liste.filter((d) => ['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/marche-exterieur', '/taches'].includes(d.chemin)) },
-  { titre: 'Échanger', destinations: liste.filter((d) => !['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/marche-exterieur', '/taches'].includes(d.chemin)) },
+  { titre: 'Mon magasin', destinations: liste.filter((d) => ['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/gamme', '/marche-exterieur', '/taches'].includes(d.chemin)) },
+  { titre: 'Échanger', destinations: liste.filter((d) => !['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/gamme', '/marche-exterieur', '/taches'].includes(d.chemin)) },
 ].filter((r) => r.destinations.length)
 export const barreFranchise = (liste: Destination[]) => liste.filter((d) => ['/', '/magasins', '/taches'].includes(d.chemin))
 export const plusFranchise = (liste: Destination[]) => liste.filter((d) => !['/', '/magasins', '/taches'].includes(d.chemin))

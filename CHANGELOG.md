@@ -42,6 +42,13 @@ rangée sous son sprint quand le sprint se termine.
   limite à 7 appels par seconde : les appels partent désormais espacés et un refus « trop de demandes » est rejoué après
   l'attente demandée, au lieu d'afficher « ne répond pas ». Dans la liste du repérage, puces par nombre de salariés du
   site (100 et plus, 50 à 99, 20 à 49, 10 à 19, moins de 10, non publié), comptées. Sans migration.
+- Sprint 22 : **Gamme et commande**. L'outil HTML des franchisés devient une partie de l'app (menu Performance ; « Mon
+  magasin » pour le franchisé). À partir des exports de caisse (stock, ventes de la cave et du bar) : ce qu'il faut faire
+  cette semaine, la commande avec les remplacements vers le cœur de gamme, la gamme par unité de besoin, le plan sur un
+  an, la trésorerie et le déstockage. Enregistré tout seul, retrouvé sur tout appareil ; Excel et impression ; reprise
+  d'une sauvegarde de l'outil HTML ; magasin d'exemple sans nom. La liste du cœur de gamme se dépose par le Directeur
+  (Réglages). Migration à passer : **0065_gamme_commande.sql** (sans elle, la page dit « Bientôt disponible »), puis le
+  Directeur dépose le fichier du réseau (hors dépôt).
 - Sprint 22 : **Prospection : le Leclerc d'Avranches retrouvé**. Entreprises cherchées par paquets de taille, les plus
   grosses d'abord, pour qu'un gros site local ne passe plus derrière les agences des grands groupes ; l'enseigne d'un site
   vaut pour toute la société (« E.Leclerc (Soc de Distribution de l'Avranchin) ») ; la recherche par nom porte aussi sur
