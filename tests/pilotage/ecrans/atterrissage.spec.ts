@@ -174,6 +174,27 @@ test('le Directeur propose le budget de l’an prochain à partir de l’atterri
   await expect(page.getByRole('complementary', { name: 'Impact des changements' })).toBeVisible()
 })
 
+// Joseph (29/12/2026, migration 0066) : sans proposition du siège, le franchisé construit lui-même son budget
+test('le franchisé construit son budget à partir de l’atterrissage, sans attendre le siège', async ({ page, isMobile }) => {
+  const ecritures = await seConnecter(page, { role: 'franchise', reel: reelPour(MAGASINS[2]), tickets: ticketsPour(MAGASINS[2]), frais: [loyer(MAGASINS[2])] })
+  await page.getByText(MAGASINS[2], { exact: true }).last().click()
+  await ouvrir(page, 'Cartes des hypothèses')
+  await expect(page.getByText(`Pas encore de budget ${B}`)).toBeVisible()
+  await page.getByRole('button', { name: `Construire mon budget ${B}` }).click()
+  await page.getByRole('button', { name: `Construire mon budget ${B}` }).click()
+  await expect(page.getByText(`Budget ${B} construit à partir de l’atterrissage ${N}. Ajuste-le, puis envoie-le au siège.`)).toBeVisible()
+  const envoi = ecritures.find((e) => e.table === 'budgets')?.corps as { store_name: string; annee: number; statut: string; base: { annee: number } }
+  expect(envoi.store_name).toBe(MAGASINS[2])
+  expect(envoi.annee).toBe(B)
+  expect(envoi.statut).toBe('propose')
+  expect(envoi.base.annee).toBe(B)
+  // Une fois construit, il ne le remplace plus : le bouton disparaît, il ajuste et envoie au siège
+  await expect(page.getByRole('button', { name: `Construire mon budget ${B}` })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Envoyer au siège/ }).first()).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+})
+
 test('sans réel de l’année, l’atterrissage renvoie vers le réel', async ({ page }) => {
   await seConnecter(page, { role: 'franchise' })
   await page.getByText(MAGASINS[0], { exact: true }).last().click()

@@ -228,6 +228,8 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
         // Comme garde_budget (0022) : le franchisé enregistre sans changer le statut, l'envoi le met en discussion ;
         // la position du siège suit les ajustements écrits par le Directeur
         if (options.role === 'franchise') {
+          // 0066 : le franchisé crée le budget d'un magasin qui n'en a pas, toujours au statut proposé
+          if (creation) { m.statut = 'propose'; m.ajustements_siege = {} }
           if (c.statut === 'en_discussion' && 'envoye_le' in c) { m.statut = 'en_discussion'; m.envoye_le = '2026-11-03T09:00:00Z' }
         } else {
           m.statut = (c.statut as MagasinSimule['statut']) ?? m.statut
