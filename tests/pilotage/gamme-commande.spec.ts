@@ -20,7 +20,11 @@ const passer = (page: Page) => page.getByRole('button', { name: 'Commande passé
 test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la réouverture', async ({ page }) => {
   const o: OptionsSimulation = { role: 'franchise', gammeReferentiel: referentielFictif(), gammes: [] }
   await seConnecter(page, o)
+  // Sans fichier, l'outil s'ouvre sur l'exemple, comme les simulateurs
   await ouvrir(page)
+  await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Commander ou attendre' })).toBeVisible()
+  await page.getByRole('button', { name: 'Choisir un magasin' }).click()
   await expect(page.getByText('Il manque le stock.')).toBeVisible()
   await expect(page.getByRole('tab')).toHaveCount(2)
   await page.getByLabel('Stock du jour', { exact: true }).setInputFiles(fichierStock())
@@ -103,12 +107,13 @@ test('Enregistrement impossible : c’est dit, et la page garde la saisie', asyn
 test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre', async ({ page }) => {
   const o = pret({ gammes: [] }), ecritures = await seConnecter(page, o)
   await ouvrir(page)
-  await page.getByRole('button', { name: 'Voir l’exemple d’un magasin' }).click()
-  await expect(page.getByText('Magasin d’exemple. Rien n’est enregistré.')).toBeVisible()
+  await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
   await page.getByRole('button', { name: 'C’est fait' }).first().click()
   await expect(page.getByRole('button', { name: 'Remettre à faire' })).toBeVisible()
-  await page.getByRole('button', { name: 'Quitter l’exemple' }).click()
+  await page.getByRole('button', { name: 'Choisir un magasin' }).click()
   await expect(page.getByText('Il manque le stock.')).toBeVisible()
+  await page.getByRole('button', { name: 'Voir l’exemple d’un magasin' }).click()
+  await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
   expect(ecritures.filter((e) => e.table === 'gammes')).toEqual([])
 })
 

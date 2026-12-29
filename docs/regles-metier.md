@@ -208,7 +208,8 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   les autres magasins. Les taux de marge de la centrale n'entrent jamais dans l'outil.
 - **Qui voit, qui écrit** : le franchisé sur ses magasins, le Coach et le RR sur leur périmètre, le Directeur partout ;
   la Direction lit. Le cœur de gamme, le classement et le magasin d'exemple : lus par tous, déposés par le Directeur seul.
-- **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Elles vivent en base, jamais dans le dépôt.
+- **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Tant qu'un magasin n'a pas déposé ses fichiers,
+  l'outil s'ouvre dessus, comme les simulateurs (Joseph, 29/12/2026). Elles vivent en base, jamais dans le dépôt public.
 - Une partie à part, à côté des Simulateurs (lecture faite de la demande du 29/12/2026, à confirmer).
 
 ## Marché extérieur et concurrence

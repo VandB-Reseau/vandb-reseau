@@ -100,7 +100,7 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
   const exemple = params.get('exemple') === '1'
   const changer = (m: Record<string, string | null>) => setParams((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(m)) { if (v === null) n.delete(k); else n.set(k, v) } return n }, { replace: true })
   const reseau = directeur ? <Reseau referentiel={referentiel} recharger={recharger} message={message} setMessage={setMessage} /> : null
-  if (exemple) return <Magasin key={`exemple-${garde.n}`} nom={null} referentiel={referentiel} ecriture changer={changer} />
+  if (exemple) return <Magasin key={`exemple-${garde.n}`} nom={null} referentiel={referentiel} ecriture changer={changer} sortie={!noms.length ? undefined : noms.length > 1 ? 'Choisir un magasin' : ecriture ? 'Déposer mes fichiers' : 'Mon magasin'} />
   if (!noms.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="La direction du réseau peut rattacher des magasins à ton accès." action={<Button variant="outlined" onClick={() => changer({ exemple: '1', vue: null })} sx={{ minHeight: 48 }}>Voir l’exemple d’un magasin</Button>} />
   const nom = [params.get('magasin'), dernier()].find((n) => n && noms.includes(n)) ?? noms[0]
   const choisir = (n: string) => { retenir(n); changer({ magasin: n, vue: null }) }
@@ -116,7 +116,7 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
   )
 }
 
-interface PropsMagasin { nom: string | null; referentiel: Referentiel; ecriture: boolean; changer: (m: Record<string, string | null>) => void; reseau?: ReactNode }
+interface PropsMagasin { nom: string | null; referentiel: Referentiel; ecriture: boolean; changer: (m: Record<string, string | null>) => void; reseau?: ReactNode; sortie?: string }
 
 function depuisExemple(x: Exemple): Depart {
   const ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map((k, i) => [k, l[i]]))
@@ -136,13 +136,19 @@ function Magasin(p: PropsMagasin) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nom, tour])
   const r = useLecture(lire), recharger = () => setTour((t) => t + 1)
+  // Comme les simulateurs (Joseph, 29/12/2026) : sans fichier déposé, l'outil s'ouvre sur l'exemple
+  const [params] = useSearchParams()
+  const vide = !!nom && !!r.v && !params.get('vue') && !r.v.exports.stock.length && !r.v.exports.cave.length && !r.v.exports.bar.length
+  const { changer } = p
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (vide) changer({ exemple: '1' }) }, [vide])
   if (r.erreur) return <Panne erreur={r.erreur} reessayer={recharger} />
-  if (r.v === undefined) return <Silhouette />
-  if (!r.v) return <EmptyState titre="Pas encore d’exemple" texte="Le Directeur de réseau n’a pas encore chargé le magasin d’exemple." action={<Button variant="outlined" onClick={() => p.changer({ exemple: null })} sx={{ minHeight: 48 }}>Revenir à mon magasin</Button>} />
+  if (vide || r.v === undefined) return <Silhouette />
+  if (!r.v) return <EmptyState titre="Pas encore d’exemple" texte="Le Directeur de réseau n’a pas encore chargé le magasin d’exemple." action={<Button variant="outlined" onClick={() => p.changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>Revenir à mon magasin</Button>} />
   return <Outil {...p} depart={r.v} recharger={recharger} />
 }
 
-function Outil({ nom, referentiel, ecriture, changer, reseau, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
+function Outil({ nom, referentiel, ecriture, changer, reseau, sortie, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
   const [params] = useSearchParams()
   const { g, bandeau } = useGamme(nom, depart, referentiel, ecriture, recharger)
   const { A, etat } = g.calcul
@@ -158,7 +164,7 @@ function Outil({ nom, referentiel, ecriture, changer, reseau, depart, recharger 
   const rubriques = RUBRIQUES.filter((r) => (nom || r.vue !== 'fichiers') && (pret || ['fichiers', 'reglages'].includes(r.vue)))
   return (
     <>
-      {!nom && <Alert severity="info" className="pas-a-l-impression" sx={{ mb: 2, alignItems: 'center' }} action={<Button color="inherit" onClick={() => changer({ exemple: null, vue: null })} sx={{ minHeight: 48 }}>Quitter l’exemple</Button>}>Magasin d’exemple. Rien n’est enregistré.</Alert>}
+      {!nom && <Alert severity="info" className="pas-a-l-impression" sx={{ mb: 2, alignItems: 'center' }} action={sortie && <Button color="inherit" onClick={() => changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>{sortie}</Button>}>Exemple. Rien n’est enregistré.</Alert>}
       <Etat g={g} nom={nom} />
       <Typography component="p" className="impression-seule" sx={{ fontWeight: 700 }}>{magasin}</Typography>
       <Onglets libelle="Gamme et commande" rubriques={rubriques} valeur={vue} onChange={aller} />
