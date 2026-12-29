@@ -552,7 +552,12 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
 // ── 3 · Cibles ──────────────────────────────────────────────────────
 function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean; par: string; le: string }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
-  const [edition, setEdition] = useState<Cible | null | undefined>(undefined)
+  // Cible ouverte depuis la recherche (« cible » dans l'adresse, Joseph 29/12/2026) ; en aperçu, rien ne s'ouvre en saisie
+  const [params, setParams] = useSearchParams()
+  const [edition, setEdition] = useState<Cible | null | undefined>(() => (lecture ? undefined : plan.cibles.find((c) => c.id === params.get('cible'))))
+  useEffect(() => {
+    if (params.get('cible')) setParams((p) => { const n = new URLSearchParams(p); n.delete('cible'); return n }, { replace: true })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [notes, setNotes] = useState<Cible | null>(null)
   const { signaler, bandeau } = useMessageAnnulable()
   return (

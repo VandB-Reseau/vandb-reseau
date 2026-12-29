@@ -267,8 +267,8 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
         </Box>
         {/* Refonte vague 2 (10A) : la cloche des notifications à côté de la recherche */}
         <Box sx={{ px: 1.5, pb: 1.25, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          {!franchise && <Box sx={{ flex: 1, minWidth: 0 }}><RechercheGlobale menu surFonce /></Box>}
-          {franchise && <Box sx={{ flex: 1 }} />}
+          {/* Le franchisé a la sienne (Joseph, 29/12/2026) : ses magasins, tâches, comptes rendus, simulations, prospection */}
+          <Box sx={{ flex: 1, minWidth: 0 }}><RechercheGlobale menu surFonce /></Box>
           <Cloche />
         </Box>
       </Box>
@@ -358,7 +358,7 @@ function BarreBasse({ franchise, sansCompteur }: { franchise?: Destination[]; sa
   )
 }
 
-// franchise : navigation réduite de l'espace franchisé (sans recherche ni Paramètres) ; bandeau : sous l'en-tête ;
+// franchise : navigation réduite de l'espace franchisé (sa propre recherche, sans Paramètres) ; bandeau : sous l'en-tête ;
 // sansParametres : Coach ou Responsable Régional ; sansCompteur : aperçu de l'espace d'un franchisé, sans ses nouveautés
 export function AppShell({ children, franchise, bandeau, sansParametres = false, sansCompteur = false }: { children: ReactNode; franchise?: Destination[]; bandeau?: ReactNode; sansParametres?: boolean; sansCompteur?: boolean }) {
   const theme = useTheme()
@@ -396,8 +396,7 @@ export function AppShell({ children, franchise, bandeau, sansParametres = false,
           <Toolbar sx={{ minHeight: 60, gap: 0.5, px: { xs: 1.5, sm: 2 } }}>
             <Box sx={{ display: 'flex', flexShrink: 0, px: 0.5 }}><Logo size={14} /></Box>
             <Box sx={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', px: 0.5 }}>
-              {!franchise && <RechercheGlobale court surFonce />}
-              {franchise && <Typography component="span" sx={{ fontWeight: 700, mr: 'auto', ml: 1 }}>Espace franchisé</Typography>}
+              <RechercheGlobale court surFonce />
             </Box>
             {/* Vague 8 (110A) : en-tête allégé (logo, recherche, cloche, compte) ; Actualités passe au menu du compte, le « + » flotte */}
             {/* 278 : une page peut poser ici son picto (l'Accueil y met « Mon point du jour ») */}
