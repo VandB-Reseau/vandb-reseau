@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **prospection, dirigeant et coordonnées des cibles**. Le repérage affiche le dirigeant de chaque société
+  (président, gérant ou directeur général, repris de l'Annuaire des entreprises ; jamais le commissaire aux comptes) ; il
+  est repris sur la cible retenue, et relu par son SIREN pour une cible retenue avant. La cible a ses champs Dirigeant,
+  Téléphone, E-mail (cliquables dans la liste et repris sur le PDF) et Autre contact, avec deux recherches toutes prêtes
+  (« Chercher le standard », « Chercher le dirigeant »). Sans migration.
 - Sprint 22 : **franchisés rangés par nombre de magasins**. Équipe › Personnes › Franchisés : bascule « Par nom » /
   « Par nombre de magasins » (du plus gros au plus petit), et le nombre de magasins de chacun en tête de sa ligne. Un
   magasin à plusieurs associés compte pour chacun d'eux. Sans migration.

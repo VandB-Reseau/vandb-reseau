@@ -123,7 +123,7 @@ export function FeuilleProspection({ reseau, m, plan, vierge, communes, onFermer
                   const q = quadrant(c)
                   return (
                     <tr key={c.id}>
-                      <td><strong>{c.nom}</strong>{c.contact && !vierge ? <><br /><span style={{ color: GRIS }}>{c.contact}</span></> : null}</td>
+                      <td><strong>{c.nom}</strong>{!vierge && [c.dirigeant, c.telephone, c.email, c.contact].some(Boolean) ? <><br /><span style={{ color: GRIS }}>{[c.dirigeant, c.telephone, c.email, c.contact].filter(Boolean).join(' · ')}</span></> : null}</td>
                       <td>{libelleCategorie(c.categorie)}</td>
                       {CRITERES.map((k) => <td key={k.cle} className="note">{vierge ? '' : c.notes[k.cle] ?? '–'}</td>)}
                       <td>{vierge || !q ? '' : <span style={{ color: COULEURS[q], fontWeight: 700 }}>{QUADRANTS.find((x) => x.cle === q)!.libelle}</span>}</td>

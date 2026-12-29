@@ -60,7 +60,12 @@ export interface Cible {
   distance: number | null // mètres
   siren: string
   source: 'annuaire' | 'saisie'
-  contact: string
+  // Dirigeant repris de l'Annuaire des entreprises (Joseph, 29/12/2026) ; téléphone et e-mail ne sont publiés nulle part
+  // en source ouverte : ils se saisissent
+  dirigeant: string
+  telephone: string
+  email: string
+  contact: string // autre contact
   membres: number | null // salariés du site, licenciés ou membres, saisi (libellé selon le type : libelleMembres)
   // Joseph (08/12/2026) : l'Annuaire donne le chiffre de toute l'entreprise, pas celui du site ; le CA du site se saisit.
   // Pour une association, le nombre d'événements dans l'année compte autant que ses licenciés.
@@ -103,6 +108,7 @@ export function normaliserCible(x: Record<string, unknown>): Cible | null {
   return {
     id, nom, categorie: dans(x.categorie, CATEGORIES.map((c) => c.cle), 'entreprise'), detail: texte(x.detail, 200), adresse: texte(x.adresse, 200),
     distance: d !== null && d >= 0 ? Math.round(d) : null, siren: texte(x.siren, 14), source: x.source === 'annuaire' ? 'annuaire' : 'saisie',
+    dirigeant: texte(x.dirigeant, 160), telephone: texte(x.telephone, 30), email: texte(x.email, 120),
     contact: texte(x.contact, 200), membres: entier(x.membres), caSite: entier(x.caSite), evenements: entier(x.evenements), notes, action: texte(x.action, 300), qui: texte(x.qui, 80),
     contrat: (() => { const k = x.contrat; if (!k || typeof k !== 'object' || Array.isArray(k)) return null; const o = k as Record<string, unknown>; const v = nombre(o.ca); return { ca: v !== null && v >= 0 ? v : null, ecrit: o.ecrit === true } })(),
     echeance: /^\d{4}-\d{2}-\d{2}$/.test(String(x.echeance)) ? String(x.echeance) : '', caVise: ca !== null && ca >= 0 ? ca : null,
@@ -229,9 +235,25 @@ const libelleNaf = (code: string) => {
 // pour le site que si l'entreprise n'a qu'un établissement ouvert (caDuSite). Correctif Joseph (08/12/2026) : le CA et
 // l'effectif repris étaient souvent ceux de tout le groupe ; ils sont maintenant signalés comme tels et ne servent ni au
 // conseil ni au tri. sites : établissements ouverts de l'entreprise. conseil : pourquoi l'app la met en avant.
-export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; caDuSite: boolean; sites: number | null; conseil: string; mots?: string }
+export interface Trouvee { id: string; nom: string; categorie: Categorie; activite: string; effectif: number | null; libelleEffectif: string; taille: string; detail: string; adresse: string; distance: number; siren: string; ca: { montant: number; annee: string } | null; caDuSite: boolean; sites: number | null; conseil: string; mots?: string; dirigeant?: string }
 type Etablissement = { siret?: string; commune?: string; adresse?: string; latitude?: string | number | null; longitude?: string | number | null; activite_principale?: string; tranche_effectif_salarie?: string | null; liste_enseignes?: string[] | null; etat_administratif?: string }
-type Resultat = { siren?: string; nombre_etablissements_ouverts?: number | null; nom_complet?: string; nom_raison_sociale?: string; activite_principale?: string; tranche_effectif_salarie?: string | null; matching_etablissements?: Etablissement[]; siege?: Etablissement; finances?: Record<string, { ca?: number | null } | null> | null }
+type Resultat = { siren?: string; nombre_etablissements_ouverts?: number | null; nom_complet?: string; nom_raison_sociale?: string; activite_principale?: string; tranche_effectif_salarie?: string | null; matching_etablissements?: Etablissement[]; siege?: Etablissement; finances?: Record<string, { ca?: number | null } | null> | null; dirigeants?: Dirigeant[] | null }
+type Dirigeant = { nom?: string | null; prenoms?: string | null; denomination?: string | null; qualite?: string | null; type_dirigeant?: string | null }
+
+// Dirigeant principal (Joseph, 29/12/2026) : président, gérant ou directeur général ; une personne avant une société
+// (holding) ; jamais le commissaire aux comptes
+const RANG_QUALITE: [RegExp, number][] = [[/pr[ée]sident(?!.*surveillance)/i, 0], [/g[ée]rant/i, 1], [/directeur g[ée]n[ée]ral(?! d[ée]l[ée]gu)/i, 2], [/directeur g[ée]n[ée]ral d[ée]l[ée]gu/i, 3]]
+export function dirigeantPrincipal(liste: Dirigeant[] | null | undefined): string {
+  const rang = (d: Dirigeant) => RANG_QUALITE.find(([re]) => re.test(d.qualite ?? ''))?.[1] ?? 9
+  const nomDe = (d: Dirigeant) => d.type_dirigeant === 'personne morale' || d.denomination
+    ? majuscules(d.denomination ?? '')
+    : [majuscules((d.prenoms ?? '').trim().split(/\s+/)[0] ?? ''), majuscules(d.nom ?? '')].filter(Boolean).join(' ')
+  const d = (liste ?? [])
+    .filter((x) => !/commissaire|suppl[ée]ant/i.test(x.qualite ?? '') && nomDe(x))
+    .sort((a, b) => rang(a) - rang(b) || Number(a.type_dirigeant === 'personne morale') - Number(b.type_dirigeant === 'personne morale'))[0]
+  if (!d) return ''
+  return [nomDe(d), d.qualite?.trim()].filter(Boolean).join(', ').slice(0, 160)
+}
 
 // Dernier chiffre d'affaires publié
 export function dernierCA(f: Resultat['finances']): Trouvee['ca'] {
@@ -315,7 +337,7 @@ export function lireResultats(j: { results?: Resultat[] }, depuis: { lat: number
         const ca = dernierCA(r.finances)
         const effectif = t ? t.min : null
         const detailCA = ca ? `${detail} · CA ${unSite ? 'du site' : 'de toute l’entreprise'} ${libelleCA(ca)}` : detail
-        return [{ id: `siret/${e.siret ?? r.siren}`, nom: nom.slice(0, 160), categorie: cat, activite, effectif, libelleEffectif, taille, detail: detailCA.slice(0, 200), adresse: majuscules(e.adresse ?? '').slice(0, 200), distance: Math.round(d), siren: r.siren ?? '', ca, caDuSite: unSite, sites, conseil: conseil({ categorie: cat, effectif, ca, caDuSite: unSite, activite }), mots: motsSociete.slice(0, 400) }]
+        return [{ id: `siret/${e.siret ?? r.siren}`, nom: nom.slice(0, 160), categorie: cat, activite, effectif, libelleEffectif, taille, detail: detailCA.slice(0, 200), adresse: majuscules(e.adresse ?? '').slice(0, 200), distance: Math.round(d), siren: r.siren ?? '', ca, caDuSite: unSite, sites, conseil: conseil({ categorie: cat, effectif, ca, caDuSite: unSite, activite }), mots: motsSociete.slice(0, 400), dirigeant: dirigeantPrincipal(r.dirigeants) }]
       })
   })
 }
@@ -478,7 +500,22 @@ export async function chercher(categorie: Categorie, communes: string[], lat: nu
 }
 
 export function cibleDepuis(t: Trouvee, par: string, le: string): Cible {
-  return { id: t.id, nom: t.nom, categorie: t.categorie, detail: t.detail, adresse: t.adresse, distance: t.distance, siren: t.siren, source: 'annuaire', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
+  return { id: t.id, nom: t.nom, categorie: t.categorie, detail: t.detail, adresse: t.adresse, distance: t.distance, siren: t.siren, source: 'annuaire', dirigeant: t.dirigeant ?? '', telephone: '', email: '', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
 }
 export const nouvelId = () => `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 export const libelleDistance = (d: number | null) => (d === null ? '' : d < 1000 ? `${Math.max(10, Math.round(d / 10) * 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`)
+
+// Dirigeant d'une cible retenue avant le 29/12/2026 : relu dans l'Annuaire par son SIREN
+export async function dirigeantDuSiren(siren: string): Promise<string> {
+  if (!/^\d{9}$/.test(siren)) return ''
+  const j = await lire<{ results?: Resultat[] }>(`${API}?q=${siren}&per_page=1`)
+  const r = (j.results ?? []).find((x) => x.siren === siren)
+  return r ? dirigeantPrincipal(r.dirigeants) : ''
+}
+
+// Recherches toutes prêtes pour trouver le standard et le dirigeant (aucune source ouverte ne publie téléphone ni e-mail)
+const commune = (adresse: string) => adresse.match(/\b\d{5}\s+(.+)$/)?.[1] ?? ''
+export const lienStandard = (c: Pick<Cible, 'nom' | 'adresse'>) =>
+  `https://www.google.com/search?q=${encodeURIComponent([c.nom, commune(c.adresse), 'téléphone'].filter(Boolean).join(' '))}`
+export const lienDirigeant = (c: Pick<Cible, 'nom' | 'dirigeant'>) =>
+  `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent([c.dirigeant.split(',')[0], c.nom.replace(/\s*\(.*\)$/, '')].filter(Boolean).join(' '))}`
