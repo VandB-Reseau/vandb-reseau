@@ -351,14 +351,42 @@ export function codesDansLeRayon(communes: CommuneGeo[], lat: number, lon: numbe
 }
 
 const ATTENTE = 15000
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// L'Annuaire accepte au plus 7 appels par seconde et par adresse IP, puis répond 429 (« trop de demandes ») le temps
+// indiqué par Retry-After. Une prospection en enchaîne des dizaines (catégories × paquets de taille × pages) : ses
+// appels partent donc espacés, et un 429 est rejoué après l'attente demandée (Joseph, 29/12/2026 : ça marchait
+// seulement au second clic, deux minutes plus tard).
+export const ESPACEMENT_ANNUAIRE = 250
+const ESSAIS_429 = 4
+let prochainCreneau = 0
+async function attendreSonTour(url: string) {
+  if (!url.startsWith('https://recherche-entreprises.api.gouv.fr/')) return
+  const maintenant = Date.now()
+  const depart = Math.max(maintenant, prochainCreneau)
+  prochainCreneau = depart + ESPACEMENT_ANNUAIRE
+  if (depart > maintenant) await pause(depart - maintenant)
+}
+export const delaiApres429 = (retryAfter: string | null, essai: number) => {
+  const s = Number(retryAfter)
+  return Number.isFinite(s) && s > 0 ? Math.min(s, 10) * 1000 : 1500 * (essai + 1)
+}
 export async function lire<T>(url: string): Promise<T> {
-  const ctrl = new AbortController()
-  const minuterie = setTimeout(() => ctrl.abort(), ATTENTE)
-  try {
-    const r = await fetch(url, { signal: ctrl.signal })
-    if (!r.ok) throw new Error(String(r.status))
-    return await r.json() as T
-  } finally { clearTimeout(minuterie) }
+  for (let essai = 0; ; essai++) {
+    await attendreSonTour(url)
+    const ctrl = new AbortController()
+    const minuterie = setTimeout(() => ctrl.abort(), ATTENTE)
+    try {
+      const r = await fetch(url, { signal: ctrl.signal })
+      if (r.status === 429 && essai < ESSAIS_429) {
+        const delai = delaiApres429(r.headers.get('Retry-After'), essai)
+        // Tout le monde attend : les appels suivants repartent après le délai demandé
+        prochainCreneau = Math.max(prochainCreneau, Date.now() + delai)
+        continue
+      }
+      if (!r.ok) throw new Error(String(r.status))
+      return await r.json() as T
+    } finally { clearTimeout(minuterie) }
+  }
 }
 
 async function communesDesDepartements(lat: number, lon: number, rayonKm: number): Promise<CommuneGeo[]> {

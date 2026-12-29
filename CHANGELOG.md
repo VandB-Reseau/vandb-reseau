@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Prospection : l'Annuaire des entreprises ne cale plus, filtre par nombre de salariés**. L'Annuaire
+  limite à 7 appels par seconde : les appels partent désormais espacés et un refus « trop de demandes » est rejoué après
+  l'attente demandée, au lieu d'afficher « ne répond pas ». Dans la liste du repérage, puces par nombre de salariés du
+  site (100 et plus, 50 à 99, 20 à 49, 10 à 19, moins de 10, non publié), comptées. Sans migration.
 - Sprint 22 : **Prospection : le Leclerc d'Avranches retrouvé**. Entreprises cherchées par paquets de taille, les plus
   grosses d'abord, pour qu'un gros site local ne passe plus derrière les agences des grands groupes ; l'enseigne d'un site
   vaut pour toute la société (« E.Leclerc (Soc de Distribution de l'Avranchin) ») ; la recherche par nom porte aussi sur

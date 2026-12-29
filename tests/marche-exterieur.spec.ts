@@ -136,10 +136,16 @@ test('Marché extérieur : repérage, cibles, diagnostic, matrice et plan d’ac
     await page.getByRole('button', { name: /^Retirer tri et filtres/ }).click()
   }
   await expect(page.getByLabel(/^Retenir /).first()).toHaveAttribute('aria-label', 'Retenir Groupe Aeronautique Fictif')
-  // Filtres de la liste : effectif du site, puis nom
-  await page.getByLabel('Effectif du site', { exact: true }).selectOption('100')
+  // Filtres de la liste : nombre de salariés du site en puces comptées (Joseph, 29/12/2026), puis nom
+  const salaries = page.getByRole('group', { name: 'Filtrer par nombre de salariés' })
+  await salaries.getByRole('button', { name: '100 salariés et plus · 1' }).click()
   await expect(page.getByRole('button', { name: 'Tous · 1' })).toBeVisible()
-  await page.getByLabel('Effectif du site', { exact: true }).selectOption('0')
+  await expect(page.getByLabel('Retenir Groupe Aeronautique Fictif')).toHaveCount(1)
+  await salaries.getByRole('button', { name: '50 à 99 salariés · 1' }).click()
+  await expect(page.getByLabel('Retenir Ateliers Fictifs Du Lac')).toHaveCount(1)
+  await salaries.getByRole('button', { name: 'Effectif non publié · 1' }).click()
+  await expect(page.getByLabel('Retenir Logistique Discrete')).toHaveCount(1)
+  await salaries.getByRole('button', { name: /^Tous effectifs · / }).click()
   await expect(page.getByRole('button', { name: 'Tous · 4' })).toBeVisible()
   await page.getByLabel('Chercher un nom ou une activité').fill('traiteur')
   await expect(page.getByRole('button', { name: 'Tous · 1' })).toBeVisible()
@@ -291,6 +297,25 @@ test('Marché extérieur : annuaire injoignable, un message humain et l’ajout 
   await page.goto(fiche(2))
   await page.getByRole('button', { name: 'Chercher dans un rayon de 10 km' }).click()
   await expect(page.getByText('L’Annuaire des entreprises ne répond pas pour le moment. Réessaie dans quelques minutes, ou ajoute tes cibles à la main à l’étape suivante.')).toBeVisible()
+})
+
+test('Prospection : l’Annuaire saturé (trop de demandes) est réessayé après l’attente demandée', async ({ page }) => {
+  await seConnecter(page)
+  await annuaire(page)
+  // L'Annuaire limite à 7 appels par seconde : les premiers appels répondent 429, la recherche repart seule ensuite
+  let refus = 3
+  const departs: number[] = []
+  await page.route(/^https:\/\/recherche-entreprises\.api\.gouv\.fr\//, (r) => {
+    departs.push(Date.now())
+    if (refus-- > 0) return r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, body: '' })
+    return r.fallback()
+  })
+  await page.goto(fiche(2))
+  await page.getByRole('button', { name: 'Chercher dans un rayon de 10 km' }).click()
+  await expect(page.getByLabel('Retenir Ateliers Fictifs Du Lac')).toHaveCount(1, { timeout: 20000 })
+  await expect(page.getByText('L’Annuaire des entreprises ne répond pas pour le moment.', { exact: false })).toHaveCount(0)
+  // Jamais plus de 7 appels dans la même seconde
+  for (const d of departs) expect(departs.filter((x) => x >= d && x < d + 1000).length).toBeLessThanOrEqual(7)
 })
 
 test('Marché extérieur : repérage autour d’une autre adresse, celle d’un concurrent par exemple', async ({ page, isMobile }) => {
