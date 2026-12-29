@@ -169,3 +169,21 @@ test('fiche magasin : Franchisé à la place du responsable, sans adjoint ni pla
   await page.getByRole('option', { name: /^Alex NORD/ }).click()
   await expect(page.getByRole('heading', { name: 'Alex NORD', level: 1 })).toBeVisible()
 })
+
+// Joseph (29/12/2026) : les plus gros franchisés d'abord, avec le nombre de magasins de chacun
+test('franchisés rangés par nombre de magasins', async ({ page, isMobile }) => {
+  await seConnecter(page)
+  await page.goto('./#/equipe?vue=franchises')
+  const liste = page.getByRole('region', { name: 'Franchisés' })
+  await expect(liste.getByText(/\d+ magasins?\b/).first()).toBeVisible()
+  if (isMobile) await page.getByRole('button', { name: 'Filtres' }).click()
+  await page.getByRole('button', { name: 'Par nombre de magasins' }).click()
+  await expect(page).toHaveURL(/tri=magasins/)
+  await expect(page.getByRole('button', { name: 'Par nombre de magasins' })).toHaveAttribute('aria-pressed', 'true')
+  const nombres = (await liste.getByText(/^\d+ magasins? · /).allTextContents()).map((t) => Number(t.match(/^(\d+)/)![1]))
+  expect(nombres.length).toBeGreaterThan(1)
+  expect(nombres).toEqual([...nombres].sort((a, b) => b - a))
+  expect(nombres[0]).toBeGreaterThan(nombres.at(-1)!)
+  await page.getByRole('button', { name: 'Par nom', exact: true }).click()
+  await expect(page).not.toHaveURL(/tri=magasins/)
+})

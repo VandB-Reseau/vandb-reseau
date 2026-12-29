@@ -7,6 +7,10 @@ import Chip from '@mui/material/Chip'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Snackbar from '@mui/material/Snackbar'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import SortByAlphaOutlined from '@mui/icons-material/SortByAlphaOutlined'
+import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined'
 import PersonOutlineOutlined from '@mui/icons-material/PersonOutlineOutlined'
 import ChevronRight from '@mui/icons-material/ChevronRight'
@@ -76,7 +80,12 @@ export function VuePersonnes({ reseau, perimetre }: { reseau: Reseau; perimetre:
   const seulFaibles = perimetre === 'franchises' && params.get('engagement') === 'faible'
   const basculerFaibles = () => { const p = new URLSearchParams(params); if (seulFaibles) p.delete('engagement'); else p.set('engagement', 'faible'); setParams(p, { replace: true }) }
   const t = normaliser(texte)
-  const visibles = toutes.filter((p) => (perimetre === 'franchises' || filtre === 'tous' || p.type === filtre) && (!seulFaibles || faibles.has(p.cle)) && (!t || normaliser(`${p.nom} ${p.role} ${p.rattachement} ${p.fiche.ville}`).includes(t)))
+  // Franchisés rangés par nom ou par nombre de magasins, du plus gros au plus petit (Joseph, 29/12/2026)
+  const parMagasins = perimetre === 'franchises' && params.get('tri') === 'magasins'
+  const changerTri = (v: 'nom' | 'magasins') => { const p = new URLSearchParams(params); if (v === 'nom') p.delete('tri'); else p.set('tri', v); setParams(p, { replace: true }) }
+  const filtrees = toutes.filter((p) => (perimetre === 'franchises' || filtre === 'tous' || p.type === filtre) && (!seulFaibles || faibles.has(p.cle)) && (!t || normaliser(`${p.nom} ${p.role} ${p.rattachement} ${p.fiche.ville}`).includes(t)))
+  const visibles = parMagasins ? [...filtrees].sort((a, b) => (b.magasins?.length ?? 0) - (a.magasins?.length ?? 0) || a.nom.localeCompare(b.nom, 'fr', { numeric: true })) : filtrees
+  const nbMagasins = (p: LignePersonne) => { const n = p.magasins?.length ?? 0; return `${n} magasin${n > 1 ? 's' : ''}` }
   const fermer = (m?: string, nom?: string, lien?: (n: string) => string) => { setAjout(null); if (m) { setMessage(m); if (nom && lien) naviguer(lien(nom)) } }
 
   return (
@@ -91,6 +100,12 @@ export function VuePersonnes({ reseau, perimetre }: { reseau: Reseau; perimetre:
             <Chip key={f.id} label={`${f.libelle} (${compte(f.id)})`} onClick={() => changerFiltre(f.id)} variant="outlined" aria-pressed={filtre === f.id} sx={{ height: 36, fontSize: '0.875rem', fontWeight: filtre === f.id ? 700 : 500, borderRadius: 2, ...(filtre === f.id && { borderColor: 'text.primary', borderWidth: 2, bgcolor: 'background.paper' }) }} />
           ))}
         </Box>}
+        {perimetre === 'franchises' && (
+          <ToggleButtonGroup exclusive size="small" value={parMagasins ? 'magasins' : 'nom'} onChange={(_e, v: 'nom' | 'magasins' | null) => { if (v) changerTri(v) }} aria-label="Ranger les franchisés">
+            <ToggleButton value="nom" sx={{ minHeight: 48, px: 2, gap: 1 }}><SortByAlphaOutlined fontSize="small" />Par nom</ToggleButton>
+            <ToggleButton value="magasins" sx={{ minHeight: 48, px: 2, gap: 1 }}><StorefrontOutlined fontSize="small" />Par nombre de magasins</ToggleButton>
+          </ToggleButtonGroup>
+        )}
         {perimetre === 'franchises' && calcul && (
           <Chip label={`Peu engagés (${faibles.size})`} onClick={basculerFaibles} aria-pressed={seulFaibles}
             color={seulFaibles ? 'secondary' : 'default'} variant={seulFaibles ? 'filled' : 'outlined'} sx={{ height: { xs: 48, sm: 36 }, fontSize: '0.875rem', fontWeight: 500, borderRadius: 2 }} />
@@ -109,7 +124,7 @@ export function VuePersonnes({ reseau, perimetre }: { reseau: Reseau; perimetre:
         <CarteLignes label={perimetre === 'franchises' ? 'Franchisés' : 'Collaborateurs'}>
           {visibles.map((p) => (
             <LigneCompacte key={p.cle} lien={p.lien} label={p.nom} avatar={<Initiales nom={p.nom} />} titre={p.nom}
-              detail={engagements.has(p.cle) ? [p.rattachement, resumeEngagement(engagements.get(p.cle)!, reseau.jour)].join(' · ') : [p.role, p.rattachement, p.fiche.ville].filter(Boolean).join(' · ')}
+              detail={p.type === 'franchise' ? [nbMagasins(p), p.rattachement, engagements.has(p.cle) ? resumeEngagement(engagements.get(p.cle)!, reseau.jour) : p.fiche.ville].filter(Boolean).join(' · ') : engagements.has(p.cle) ? [p.rattachement, resumeEngagement(engagements.get(p.cle)!, reseau.jour)].join(' · ') : [p.role, p.rattachement, p.fiche.ville].filter(Boolean).join(' · ')}
               fin={<ChevronRight color="action" />} />
           ))}
         </CarteLignes>
