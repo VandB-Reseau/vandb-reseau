@@ -53,6 +53,7 @@ import { QuadrimestresMagasin } from '../components/QuadrimestresMagasin'
 import { ReelAnnee } from '../components/ReelAnnee'
 import { poidsValides, SaisonnaliteMagasin } from '../components/SaisonnaliteMagasin'
 import { StockMagasin } from '../components/StockMagasin'
+import { PersonnelMois } from '../components/PersonnelMois'
 import { SuiviBudget } from '../components/SuiviBudget'
 import { TravauxMagasin } from '../components/TravauxMagasin'
 import { BaseCAMagasin } from '../components/BaseCAMagasin'
@@ -636,6 +637,7 @@ export function Magasin({ nom, mode, sante, santeLibelle = 'Santé et leviers' }
         )}
         {onglet === 'synthese' && <ExplicationsEcarts key={`explications-${ligne.magasin}`} magasin={ligne.magasin} annee={anneeEnCours} />}
         {onglet === 'mois' && <SuiviBudget key={`detail-${ligne.magasin}`} magasin={ligne.magasin} annee={anneeEnCours} allerA={aller} vue="detail" ouvert />}
+        {onglet === 'personnel' && <PersonnelMois key={`personnel-${ligne.magasin}`} magasin={ligne.magasin} annee={anneeEnCours} peutSaisir={peutSaisir} />}
         {(onglet === 'comptes' || (mode === 'chiffres' && onglet === 'stock')) && (
           <>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>

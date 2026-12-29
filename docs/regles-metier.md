@@ -135,6 +135,14 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - **Équipe** : postes anonymes, gérant TNS, primes annuelles, taux de charges par catégorie et réduction générale,
   extras = un poste comme un autre, hausses de salaire datées par poste. Provision congés payés ≈ 10 % du salaire de base
   des salariés, chargée (ni TNS, ni extras, ni primes). Ratio affiché « % FP » = frais de personnel ÷ CA HT.
+- **Frais de personnel mois par mois** (Joseph, 29/12/2026, repris de l'Excel de suivi multisite) : chaque mois, le prévu
+  du budget (CA, frais de personnel, heures = CA ÷ CA par heure du budget) face au réel (CA de la caisse, frais chargés et
+  heures saisis à la clôture du mois). % FP = frais ÷ CA HT, frais ÷ marge et CA par heure, du mois et cumulés sur les
+  seuls mois saisis ; la cible est le budget des mêmes mois. Arrivée et départ d'un poste au jour près (prorata des jours
+  calendaires du mois ; sans jour, le mois entier). Vue « tous les magasins » d'un franchisé (magasins qui partagent un
+  associé en place) : magasins additionnés, plus les postes communs (gérant multisite…) répartis au prorata du CA prévu
+  du mois ou par clés en % ; leur coût est calculé, le même au prévu et au réel, et n'est pas dans les frais saisis par
+  magasin. Écarté : le scénario « magasins hors réseau » de l'Excel.
 - **Frais** : lignes de l'onglet des frais de l'Excel (charges externes, impôts et taxes, autres charges ; sous l'EBE
   amortissements et intérêts). Formation, taxe d'apprentissage, CSG dans la masse salariale.
 - **Prêts** : saisis une fois par magasin (capital restant ou date de 1re échéance + mensualité) ; un prêt est déjà

@@ -12,6 +12,10 @@
 //   salariale chargée. Ni pour le gérant TNS, ni pour les extras (congés déjà dans leur taux horaire), ni pour les primes
 //   d'équipe ; les primes annuelles n'y entrent pas. Taux réglé dans les Paramètres réseau, 0 pour les paramètres
 //   enregistrés avant (les budgets déjà calculés ne bougent pas tant que le Directeur ne l'a pas saisi).
+// - dates exactes (Joseph, 29/12/2026) : arrivée et départ au jour près (« AAAA-MM-JJ ») ; le mois d'arrivée et celui du
+//   départ comptent au prorata des jours calendaires (salaire de base, heures, congés payés, ETP et SMIC de référence de la
+//   réduction). Une date au mois (« AAAA-MM ») garde le mois entier, comme avant. Les primes sont versées en entier dès que
+//   la personne est là dans le mois.
 // Fonction pure, testée dans tests/moteur/equipe.spec.ts.
 
 export type Categorie = 'employe' | 'agent_maitrise' | 'cadre' | 'apprenti' | 'gerant_tns'
@@ -28,8 +32,8 @@ export interface Personne {
   heuresHebdo: number
   brutMensuel: number      // rémunération mensuelle pour un gérant TNS
   primes: Prime[]
-  entree: string | null    // « AAAA-MM » ; null : déjà là au 1er janvier
-  sortie: string | null    // « AAAA-MM », dernier mois travaillé ; null : pas de départ prévu
+  entree: string | null    // « AAAA-MM » ou « AAAA-MM-JJ » (date exacte, 29/12/2026) ; null : déjà là au 1er janvier
+  sortie: string | null    // « AAAA-MM », dernier mois travaillé, ou « AAAA-MM-JJ », dernier jour ; null : pas de départ prévu
   heuresSaisie?: 'semaine' | 'mois'  // unité choisie à la saisie (lot 26) ; le calcul part toujours des heures par semaine
   enveloppe?: boolean      // primes d'équipe sans salarié (lot 26) : ni heures ni salaire, charges de la catégorie, sans réduction
   tauxHoraire?: number     // extras : taux horaire brut ; brutMensuel = taux × heures moyennes du mois
@@ -70,12 +74,25 @@ const DUREE_LEGALE = 35
 const somme = (l: number[]) => l.reduce((a, b) => a + b, 0)
 const deux = (n: number) => String(n).padStart(2, '0')
 
-// Mois de l'année où la personne est présente (entrée et sortie comprises)
-export function moisPresents(p: Pick<Personne, 'entree' | 'sortie'>, annee: number): boolean[] {
+const joursDuMois = (annee: number, mois: number) => new Date(Date.UTC(annee, mois, 0)).getUTCDate()
+
+// Part de chaque mois de l'année où la personne est présente (entrée et sortie comprises) : 1 pour un mois entier, la part
+// des jours calendaires pour un mois d'arrivée ou de départ daté au jour près, 0 hors de sa présence
+export function partsPresence(p: Pick<Personne, 'entree' | 'sortie'>, annee: number): number[] {
   return Array.from({ length: 12 }, (_, i) => {
     const m = `${annee}-${deux(i + 1)}`
-    return (!p.entree || p.entree <= m) && (!p.sortie || p.sortie >= m)
+    const e = p.entree?.slice(0, 7) ?? null, s = p.sortie?.slice(0, 7) ?? null
+    if ((e && e > m) || (s && s < m)) return 0
+    const jours = joursDuMois(annee, i + 1)
+    const debut = e === m && p.entree!.length >= 10 ? Math.min(jours, Number(p.entree!.slice(8, 10))) : 1
+    const fin = s === m && p.sortie!.length >= 10 ? Math.min(jours, Number(p.sortie!.slice(8, 10))) : jours
+    return fin < debut ? 0 : (fin - debut + 1) / jours
   })
+}
+
+// Mois de l'année où la personne est présente, même quelques jours
+export function moisPresents(p: Pick<Personne, 'entree' | 'sortie'>, annee: number): boolean[] {
+  return partsPresence(p, annee).map((x) => x > 0)
 }
 
 // Coefficient de la réduction générale pour un brut annuel, avec le SMIC ramené au temps de travail et aux mois présents
@@ -95,9 +112,10 @@ export function facteurHausses(p: Pick<Personne, 'hausses'>, mois: string): numb
 export const avecCongesPayes = (p: Personne) => p.categorie !== 'gerant_tns' && !p.enveloppe && !p.tauxHoraire
 
 export function coutPersonne(p: Personne, c: ParametresCharges, annee: number, hausse = 0): CoutPersonne {
-  const presents = moisPresents(p, annee)
-  const nbMois = presents.filter(Boolean).length
-  const base = presents.map((ok, i) => (ok ? p.brutMensuel * (1 + hausse) * facteurHausses(p, `${annee}-${deux(i + 1)}`) : 0))
+  const parts = partsPresence(p, annee)
+  const presents = parts.map((x) => x > 0)
+  const nbMois = somme(parts)
+  const base = parts.map((x, i) => (x > 0 ? p.brutMensuel * x * (1 + hausse) * facteurHausses(p, `${annee}-${deux(i + 1)}`) : 0))
   const brut = base.map((b, i) => b + (presents[i] ? somme(p.primes.filter((x) => x.mois === i + 1).map((x) => x.montant)) : 0))
   const brutAnnuel = somme(brut)
   const taux = c.taux[p.categorie] ?? 0
@@ -110,7 +128,7 @@ export function coutPersonne(p: Personne, c: ParametresCharges, annee: number, h
   const tauxCP = avecCongesPayes(p) ? c.congesPayes ?? 0 : 0
   const congesPayes = base.map((b) => b * tauxCP * (1 + taux - coefficient))
   const cout = brut.map((b, i) => b + charges[i] - reduction[i] + congesPayes[i])
-  const heures = presents.map((ok) => (ok ? p.heuresHebdo * SEMAINES_PAR_MOIS : 0))
+  const heures = parts.map((x) => p.heuresHebdo * SEMAINES_PAR_MOIS * x)
   return {
     personne: p, brut, charges, reduction, congesPayes, cout, heures, brutAnnuel, coutAnnuel: somme(cout), congesPayesAnnuel: somme(congesPayes), coefficient,
     tauxEffectif: taux - coefficient, etp: (p.heuresHebdo / DUREE_LEGALE) * (nbMois / 12),
