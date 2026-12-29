@@ -64,7 +64,12 @@ test('magasins : la recherche reste sous la barre du haut', async ({ page, isMob
   await expect(recherche).toBeVisible()
   await allonger(recherche)
   await defiler(page)
-  await expect.poll(async () => (await recherche.boundingBox())!.y).toBeLessThan((isMobile ? 64 : 0) + 24)
+  // Évolution du parc est un onglet des Magasins (29/12/2026, #307) : la recherche se range juste sous les onglets
+  const onglets = page.getByRole('main').getByRole('tablist').first()
+  await expect.poll(() => haut(onglets)).toBe(isMobile ? 64 : 0)
+  await expect.poll(async () => (await recherche.boundingBox())!.y).toBeLessThan(await bas(onglets) + 24)
+  expect((await recherche.boundingBox())!.y).toBeGreaterThanOrEqual(await bas(onglets))
+  expect(await visible(onglets)).toBe(true)
   expect(await visible(recherche)).toBe(true)
 })
 
