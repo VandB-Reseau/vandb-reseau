@@ -359,6 +359,10 @@ function NomConseil({ t, cible }: { t: Trouvee; cible?: Cible }) {
 
 // Tri et filtres par colonne (Joseph, 17/11/2026), comme les autres tableaux : clic sur le titre, entonnoir au survol
 type OrdreReperage = 'pertinence' | 'effectif' | 'ca' | 'distance' | 'nom'
+type TrancheFiltre = 'tous' | '100' | '50' | '20' | '10' | 'moins' | 'np'
+const TRANCHES_FILTRE: [TrancheFiltre, string][] = [['tous', 'Tous effectifs'], ['100', '100 salariés et plus'], ['50', '50 à 99 salariés'], ['20', '20 à 49 salariés'], ['10', '10 à 19 salariés'], ['moins', 'Moins de 10 salariés'], ['np', 'Effectif non publié']]
+const BORNES: Record<Exclude<TrancheFiltre, 'tous' | 'np'>, [number, number]> = { '100': [100, Infinity], '50': [50, 100], '20': [20, 50], '10': [10, 20], moins: [0, 10] }
+const dansTranche = (t: Trouvee, k: TrancheFiltre) => k === 'tous' || (k === 'np' ? t.effectif === null : t.effectif !== null && t.effectif >= BORNES[k][0] && t.effectif < BORNES[k][1])
 const ORDRES_REPERAGE: [OrdreReperage, string][] = [['pertinence', 'Conseillées d’abord'], ['effectif', 'Effectif du site'], ['ca', 'Chiffre d’affaires'], ['distance', 'Distance'], ['nom', 'Nom']]
 function ordonner(l: Trouvee[], o: OrdreReperage): Trouvee[] {
   if (o === 'pertinence') return l
@@ -419,7 +423,7 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
   const [taille, setTaille] = useState(20)
   const [filtre, setFiltre] = useState<Categorie | 'tous'>('tous')
   // Filtres de la liste (Joseph, 16/11/2026) : effectif du site, distance, nom
-  const [effectifMin, setEffectifMin] = useState(0)
+  const [effectif, setEffectif] = useState<TrancheFiltre>('tous')
   const [distanceMax, setDistanceMax] = useState(0)
   const [nomCherche, setNomCherche] = useState('')
   const [conseillees, setConseillees] = useState(false)
@@ -462,7 +466,8 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
   }
   const liste = recherche.etat === 'pret' ? recherche.liste : []
   const mot = nomCherche.trim().toLowerCase()
-  const filtrees = liste.filter((t) => (!effectifMin || (t.effectif ?? -1) >= effectifMin) && (!distanceMax || t.distance <= distanceMax * 1000) && correspondAuNom(t, mot) && (!conseillees || !!t.conseil))
+  const horsEffectif = liste.filter((t) => (!distanceMax || t.distance <= distanceMax * 1000) && correspondAuNom(t, mot) && (!conseillees || !!t.conseil))
+  const filtrees = horsEffectif.filter((t) => dansTranche(t, effectif))
   const vues = filtre === 'tous' ? filtrees : filtrees.filter((t) => t.categorie === filtre)
   return (
     <>
@@ -493,10 +498,6 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
         <>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', mb: 1.5 }}>
             <TextField label="Chercher un nom ou une activité" value={nomCherche} onChange={(e) => setNomCherche(e.target.value)} sx={{ flex: '1 1 240px', maxWidth: 360 }} />
-            <TextField select label="Effectif du site" value={effectifMin} onChange={(e) => setEffectifMin(Number(e.target.value))} sx={{ minWidth: 200 }} slotProps={{ select: { native: true } }}>
-              <option value={0}>Tous, publié ou non</option>
-              {[10, 20, 50, 100, 250, 500].map((t) => <option key={t} value={t}>{`${t} salariés et plus`}</option>)}
-            </TextField>
             <TextField select label="Distance" value={distanceMax} onChange={(e) => setDistanceMax(Number(e.target.value))} sx={{ minWidth: 160 }} slotProps={{ select: { native: true } }}>
               <option value={0}>{`Tout le rayon (${plan.rayon} km)`}</option>
               {[1, 2, 5, 10].filter((d) => d < plan.rayon).map((d) => <option key={d} value={d}>{`À moins de ${d} km`}</option>)}
@@ -507,6 +508,14 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
               </TextField>
             )}
             <Chip icon={<Favorite />} label={`Conseillées · ${liste.filter((t) => t.conseil).length}`} onClick={() => setConseillees((x) => !x)} color={conseillees ? 'secondary' : 'default'} variant={conseillees ? 'filled' : 'outlined'} aria-pressed={conseillees} sx={{ minHeight: 48, borderRadius: 999, fontWeight: 600 }} />
+          </Box>
+          {/* Filtre par nombre de salariés du site (Joseph, 29/12/2026), en puces comptées comme les types */}
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }} role="group" aria-label="Filtrer par nombre de salariés">
+            {TRANCHES_FILTRE.map(([k, l]) => {
+              const n = horsEffectif.filter((t) => dansTranche(t, k)).length
+              if (!n && k !== 'tous' && k !== effectif) return null
+              return <Chip key={k} label={`${l} · ${n}`} onClick={() => setEffectif(k)} color={effectif === k ? 'secondary' : 'default'} variant={effectif === k ? 'filled' : 'outlined'} aria-pressed={effectif === k} sx={{ minHeight: 48, borderRadius: 999, fontWeight: 600 }} />
+            })}
           </Box>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }} role="group" aria-label="Filtrer par type">
             {[{ cle: 'tous' as const, pluriel: 'Tous' }, ...CATEGORIES].map((c) => {
