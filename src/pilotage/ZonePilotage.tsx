@@ -111,7 +111,7 @@ export function ZonePilotage({ children }: { children: (p: Profil) => ReactNode 
   // Entrée dans un montant : champ suivant (saisie rapide de l'ancien pilotage, perdue à la fusion)
   useEffect(installerChampSuivant, [])
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={theme} forceThemeRerender>
       <GlobalStyles styles={impression} />
       <PerimetreApercu>
         <PilotageAuthProvider>

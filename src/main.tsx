@@ -24,7 +24,9 @@ const policesPretes: Promise<unknown> = 'fonts' in document
 
 policesPretes.then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider theme={theme}>
+    {/* forceThemeRerender (29/12/2026) : sans lui, les couleurs lues dans le thème (theme.palette) restent celles du mode
+        clair, même quand l'appareil est en sombre (colonne figée des tableaux en blanc sous Chrome) */}
+    <ThemeProvider theme={theme} forceThemeRerender>
       <CssBaseline enableColorScheme />
       {/* Place de la barre de défilement toujours réservée : rien ne bouge en changeant d'onglet */}
       <GlobalStyles styles={{ html: { scrollbarGutter: 'stable', overflowY: 'scroll' } }} />

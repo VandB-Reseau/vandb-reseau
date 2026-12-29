@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **mode sombre de l'appareil corrigé**. Les couleurs calculées par l'app (colonne figée des tableaux, titres,
+  filets, graphiques) suivaient toujours le mode clair : sous Chrome en sombre, la première colonne des tableaux sortait
+  en blanc, texte illisible. Elles suivent maintenant le réglage de l'appareil. Sans migration.
 - Sprint 22 : **prospection, dirigeant et coordonnées des cibles**. Le repérage affiche le dirigeant de chaque société
   (président, gérant ou directeur général, repris de l'Annuaire des entreprises ; jamais le commissaire aux comptes) ; il
   est repris sur la cible retenue, et relu par son SIREN pour une cible retenue avant. La cible a ses champs Dirigeant,
