@@ -10,6 +10,8 @@ import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined'
 import SaveOutlined from '@mui/icons-material/SaveOutlined'
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined'
 import Grow from '@mui/material/Grow'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useTheme } from '@mui/material/styles'
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined'
 import Chip from '@mui/material/Chip'
 import Autocomplete from '@mui/material/Autocomplete'
@@ -700,6 +702,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   // Le bandeau collant du téléphone s'efface dès que le bloc Résultat est à l'écran : il ne le recouvre plus (Joseph, 17/11/2026)
   const [blocResultat, setBlocResultat] = useState<HTMLElement | null>(null)
   const [resultatEnVue, setResultatEnVue] = useState(false)
+  const isPhone = useMediaQuery(useTheme().breakpoints.down('md'))
   useEffect(() => {
     if (!blocResultat || typeof IntersectionObserver === 'undefined') { setResultatEnVue(false); return }
     const obs = new IntersectionObserver(([x]) => setResultatEnVue(x.isIntersecting), { threshold: 0 })
@@ -2984,6 +2987,16 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   const peutEnregistrer = peutGarder && gardees !== null && simulateur.gardable !== false
   const estEnregistree = !!enregistree && enregistree === empreinte(choisi, etats[choisi], nom)
   const enregistrer = () => void (peutReenregistrer ? reenregistrer() : garder())
+  const enregistrement = estEnregistree ? (
+                  <Grow in appear>
+                    <Box className="pas-a-l-impression" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 48, px: 1.5, borderRadius: '24px', bgcolor: 'success.main', color: 'success.contrastText', fontWeight: 700, fontSize: '0.9375rem' }}>
+                      <CheckCircleOutlined fontSize="small" />Enregistrée
+                    </Box>
+                  </Grow>
+                ) : (
+                  <Button variant="contained" color="secondary" className="pas-a-l-impression" startIcon={<SaveOutlined />} onClick={enregistrer} aria-disabled={occupe}
+                    sx={{ minHeight: 48, borderRadius: '24px', px: 2.5, fontWeight: 700, boxShadow: 2, flexShrink: 0 }}>Enregistrer</Button>
+  )
   const versBudget = async () => {
     if (!mettreAuBudget || !ajout) return
     setOccupe(true); setMessage(null)
@@ -3094,21 +3107,14 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                 '@media print': { position: 'static', boxShadow: 'none' },
               }}>
                 <Typography role="status" sx={{ flex: '1 1 280px', minWidth: 0, fontWeight: 600, fontSize: { xs: '0.875rem', md: '1rem' }, maxWidth: '75ch' }}>{phrase}</Typography>
-                {peutEnregistrer && (estEnregistree ? (
-                  <Grow in appear>
-                    <Box className="pas-a-l-impression" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 48, px: 1.5, borderRadius: '24px', bgcolor: 'success.main', color: 'success.contrastText', fontWeight: 700, fontSize: '0.9375rem' }}>
-                      <CheckCircleOutlined fontSize="small" />Enregistrée
-                    </Box>
-                  </Grow>
-                ) : (
-                  <Button variant="contained" color="secondary" className="pas-a-l-impression" startIcon={<SaveOutlined />} onClick={enregistrer} aria-disabled={occupe}
-                    sx={{ minHeight: 48, borderRadius: '24px', px: 2.5, fontWeight: 700, boxShadow: 2, flexShrink: 0 }}>Enregistrer</Button>
-                ))}
-                {erreurEnregistrement && <Typography role="alert" sx={{ flexBasis: '100%', fontWeight: 600, color: 'error.main', fontSize: '0.875rem' }}>{erreurEnregistrement}</Typography>}
+                {/* Téléphone : le bandeau collé en bas reste court pour ne pas couvrir la saisie ; le bouton est en tête des actions */}
+                {peutEnregistrer && !isPhone && enregistrement}
+                {erreurEnregistrement && !isPhone && <Typography role="alert" sx={{ flexBasis: '100%', fontWeight: 600, color: 'error.main', fontSize: '0.875rem' }}>{erreurEnregistrement}</Typography>}
               </Box>
             )}
             {phrase && (
               <Box className="pas-a-l-impression" sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-end', pt: 1, borderTop: 1, borderColor: 'divider' }}>
+                {peutEnregistrer && isPhone && enregistrement}
                 {peutEnregistrer && (
                   <>
                     <Champ libelle="Nom de la simulation">
@@ -3123,6 +3129,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
                 {ajout && !mettreAuBudget && budgetValide && <Typography color="text.secondary" sx={{ alignSelf: 'center' }}>Le budget {annee} est validé : la simulation se garde sans le changer.</Typography>}
               </Box>
             )}
+            {erreurEnregistrement && isPhone && <Typography role="alert" sx={{ fontWeight: 600, color: 'error.main' }}>{erreurEnregistrement}</Typography>}
             {message && <Typography role="alert" sx={{ fontWeight: 600, color: message.bon ? 'success.dark' : 'error.main' }}>{message.texte}</Typography>}
           </>
         )}
