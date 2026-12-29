@@ -41,6 +41,10 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **mode sombre de l'appareil corrigé**. Les couleurs calculées par l'app (colonne figée des tableaux, titres,
   filets, graphiques) suivaient toujours le mode clair : sous Chrome en sombre, la première colonne des tableaux sortait
   en blanc, texte illisible. Elles suivent maintenant le réglage de l'appareil. Sans migration.
+- Sprint 22 : **plafond du mécénat sur tous les dons des simulations**. 20 000 € de dons par an (ou 0,5 % du CA HT
+  du budget si c'est plus), soit au plus 12 000 € de réduction : appliqué au bloc Don du Contrat extérieur (partagé avec
+  la remise en don) et au billet en don du Prix du fût d'un gros marché, qui n'avaient pas de plafond. Ce qui dépasse
+  s'affiche « sans réduction ». Sans migration.
 - Sprint 22 : **prospection, dirigeant et coordonnées des cibles**. Le repérage affiche le dirigeant de chaque société
   (président, gérant ou directeur général, repris de l'Annuaire des entreprises ; jamais le commissaire aux comptes) ; il
   est repris sur la cible retenue, et relu par son SIREN pour une cible retenue avant. La cible a ses champs Dirigeant,

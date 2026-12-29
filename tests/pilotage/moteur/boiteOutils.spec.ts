@@ -62,8 +62,8 @@ test('contrat extérieur : net par fût, coûts fixes, équilibre, remise maxima
 
 test('don à l’association : réduction mécénat de 60 % seulement si le réseau l’autorise et que le reçu Cerfa est demandé', () => {
   const argent = { ...contrat, don: { type: 'argent' as const, montant: 1_000, futs: 0, cerfa: true } }
-  expect(simulerExterieur(argent, p, true).don).toEqual({ valeur: 1_000, reduction: 600, cout: 400 })
-  expect(simulerExterieur(argent, p, false).don).toEqual({ valeur: 1_000, reduction: 0, cout: 1_000 })
+  expect(simulerExterieur(argent, p, true).don).toEqual({ valeur: 1_000, reduction: 600, cout: 400, horsPlafond: 0 })
+  expect(simulerExterieur(argent, p, false).don).toEqual({ valeur: 1_000, reduction: 0, cout: 1_000, horsPlafond: 0 })
   expect(simulerExterieur({ ...argent, don: { ...argent.don, cerfa: false } }, p, true).don.cout).toBe(1_000)
   proche(simulerExterieur(argent, p, true).coutFixe, 1_180)
   // En nature : 10 fûts au prix d'achat = 413,40 €, réduction 248,04 €, coût 165,36 €

@@ -86,7 +86,7 @@ import {
 } from '../moteur/simulateurs'
 import {
   auditPression, cartePression, margeFut, coutComposition, coutContrats, margePourPrix, nouveauBec, palierExterieur, prixPourMarge,
-  gainsSelonFuts, masseSelonFuts, prixFutMarche, simulerExterieur, simulerLoyer, simulerMix, simulerGamme, simulerHeuresSup, simulerOuverture, simulerParc, simulerProspection, simulerRemisesB2B, simulerRemisesBar, unitaireB2B, cibleProductivite, TAUX_MECENAT, type AlerteB2B, type Bec, type LigneGamme, type Composant, type LigneB2B, type PalierRemise, type LigneBar, type NatureBar, type PalierBar,
+  gainsSelonFuts, masseSelonFuts, prixFutMarche, simulerExterieur, simulerLoyer, simulerMix, simulerGamme, simulerHeuresSup, simulerOuverture, simulerParc, simulerProspection, simulerRemisesB2B, simulerRemisesBar, unitaireB2B, cibleProductivite, TAUX_MECENAT, plafondMecenat, type AlerteB2B, type Bec, type LigneGamme, type Composant, type LigneB2B, type PalierRemise, type LigneBar, type NatureBar, type PalierBar,
 } from '../moteur/boiteOutils'
 import { baseCaisse, budgetSurCaisse, meilleursLeviers, type CleLevier } from '../moteur/leviers'
 import { libelleFamille } from '../moteur/reel'
@@ -1470,12 +1470,12 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const versHT = (v: number) => (ttc ? v / (1 + tvaFut) : v)
     const achatBouteille = e.achatBouteille ?? Math.round(e.prixBouteille / (1 + s.tva.normale) * (1 - e.margeBouteille) * 100) / 100
     // Plafond du mécénat (article 238 bis du CGI) : 20 000 € ou 0,5 % du CA HT du magasin, le plus élevé
-    const plafondMecenat = Math.max(20_000, (b?.ca ?? 0) * 0.005)
+    const plafond = plafondMecenat(b?.ca ?? 0)
     // Le CO2 est vendu au client à la bouteille : plus de coût de CO2 par fût dans le contrat (il reste au Parc de tireuses)
     const r = simulerExterieur({
       futs: e.futs, prixVente: e.prixVente, remise: geste === 'remise' ? e.remise : 0, prixAchat: e.prixAchat, co2: 0, gobelets: 0, gobeletsContrat: { nombre: e.nbGobelets, prix: e.prixGobelet },
       tireuses: e.nbTireuses, futsOfferts: geste === 'gratuite' ? e.futsOfferts : 0,
-      remiseEnDon: geste === 'don' ? { parFut: e.remise, tva: tvaFut, plafond: plafondMecenat } : undefined,
+      remiseEnDon: geste === 'don' ? { parFut: e.remise, tva: tvaFut, plafond } : undefined, plafondMecenat: plafond,
       co2Bouteilles: { enPlace: bouteilles, vendues: bouteillesVendues, prixTTC: e.prixBouteille, marge: e.margeBouteille, tva: s.tva.normale, achat: achatBouteille },
       consignes: { fut: e.consigneFut, bouteille: e.consigneBouteille, facturees: e.consignesClient },
       tireuse: e.tireuse, prixTireuse: e.prixTireuse, dureeTireuse: e.duree, entretien: e.entretien,
@@ -1538,7 +1538,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             {geste === 'gratuite' && <Montant libelle="Fûts offerts par an" valeur={e.futsOfferts} onChange={(v) => maj('exterieur', { geste: 'gratuite', futsOfferts: Math.round(v) })} unite="" />}
           </Saisies>
           {geste === 'don' && <Typography color="text.secondary">
-            Fût facturé au plein prix, puis {centimes(donR.parFut)} par fût reversés en don à l’association (reçu Cerfa) : {montant(donR.valeur)} sur l’année, {montant(donR.reduction)} de réduction d’impôt l’année suivante{donR.horsPlafond > 0 ? ` (${montant(donR.horsPlafond)} au-delà du plafond de ${montant(plafondMecenat)}, sans réduction)` : ''}, soit {montant(donR.cout)} de coût réel. En remise commerciale, la même remise coûterait {montant(donR.coutRemise)} : {donR.economie >= 0 ? `${montant(donR.economie)} d’économie avec le don` : `${montant(-donR.economie)} de plus avec le don`}.
+            Fût facturé au plein prix, puis {centimes(donR.parFut)} par fût reversés en don à l’association (reçu Cerfa) : {montant(donR.valeur)} sur l’année, {montant(donR.reduction)} de réduction d’impôt l’année suivante{donR.horsPlafond > 0 ? ` (${montant(donR.horsPlafond)} au-delà du plafond de ${montant(plafond)}, sans réduction)` : ''}, soit {montant(donR.cout)} de coût réel. En remise commerciale, la même remise coûterait {montant(donR.coutRemise)} : {donR.economie >= 0 ? `${montant(donR.economie)} d’économie avec le don` : `${montant(-donR.economie)} de plus avec le don`}.
           </Typography>}
           {geste !== 'aucun' && geste !== 'don' && <Typography color="text.secondary">
             Marge des fûts : {montant(r.geste.margeAvec)}{r.geste.tauxAvec !== null ? ` (${taux(r.geste.tauxAvec)})` : ''} au lieu de {montant(r.geste.margeSans)}{r.geste.tauxSans !== null ? ` (${taux(r.geste.tauxSans)})` : ''} sans geste{geste === 'gratuite' && r.futsOfferts > 0 ? `, ${entier(r.futsOfferts)} fûts offerts à ${centimes(e.prixAchat)} d’achat` : ''}. Le gain de l’année baisse de {montant(r.geste.coutGain)}{geste === 'remise' ? ', redevance et publicité en moins comprises' : ''}.
@@ -1591,7 +1591,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             {e.don === 'nature' && <Montant libelle="Fûts offerts" valeur={e.futsDon} onChange={(v) => maj('exterieur', { futsDon: Math.round(v) })} unite="" />}
             {e.don !== 'aucun' && <FormControlLabel control={<Checkbox sx={{ width: 48, height: 48 }} checked={e.cerfa} onChange={(x) => maj('exterieur', { cerfa: x.target.checked })} />} label="Reçu Cerfa demandé" sx={{ minHeight: 48, mr: 0 }} />}
           </Saisies>
-          {r.don.valeur > 0 && <Typography color="text.secondary">Coût réel du don : {montant(r.don.cout)}{r.don.reduction ? ` (${montant(r.don.valeur)} moins ${montant(r.don.reduction)} de réduction d’impôt grâce au reçu Cerfa)` : ` : sans reçu Cerfa, pas de réduction d’impôt (${montant(r.don.valeur * TAUX_MECENAT)} perdus)`}.</Typography>}
+          {r.don.valeur > 0 && <Typography color="text.secondary">Coût réel du don : {montant(r.don.cout)}{r.don.reduction ? ` (${montant(r.don.valeur)} moins ${montant(r.don.reduction)} de réduction d’impôt grâce au reçu Cerfa${r.don.horsPlafond > 0 ? ` ; ${montant(r.don.horsPlafond)} au-delà du plafond de ${montant(plafond)}, sans réduction` : ''})` : ` : sans reçu Cerfa, pas de réduction d’impôt (${montant(r.don.valeur * TAUX_MECENAT)} perdus)`}.</Typography>}
           <Saisies>
             <FormControlLabel control={<Checkbox sx={{ width: 48, height: 48 }} checked={e.sponsoring} onChange={(x) => maj('exterieur', { sponsoring: x.target.checked })} />} label="Sponsoring (contrepartie publicitaire)" sx={{ minHeight: 48, mr: 0 }} />
             {e.sponsoring && <>
@@ -1658,7 +1658,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
         {contratCourt && <Indicateur libelle="Reste non amorti en fin de contrat" valeur={moins(r.resteNonAmorti).valeur} negatif detail={`tireuse de ${ans(e.duree)}, à payer dans les ${ans(e.dureeContrat)} du contrat ; perdu si elle ne ressert pas`} />}
         {contratCourt && r.equilibreDureeVie !== null && <Indicateur libelle="Équilibre si la tireuse ressert" valeur={entier(r.equilibreDureeVie)} detail={`fûts par an, tireuse amortie sur ${ans(e.duree)}`} />}
         {r.remiseMax !== null && <Indicateur libelle="Remise maximale par fût" valeur={centimes(r.remiseMax)} detail={`HT, soit un prix facturé d’au moins ${centimes(Math.max(0, e.prixVente - r.remiseMax))} ; au-delà, ${e.futs} fûts ne paient plus les coûts fixes`} />}
-        {r.don.valeur > 0 && <Indicateur libelle="Coût réel du don" valeur={moins(r.don.cout).valeur} negatif={r.don.cout > 0} detail={r.don.reduction ? `${montant(r.don.valeur)} moins ${taux(TAUX_MECENAT)} de réduction d’impôt` : 'sans reçu Cerfa, pas de réduction'} />}
+        {r.don.valeur > 0 && <Indicateur libelle="Coût réel du don" valeur={moins(r.don.cout).valeur} negatif={r.don.cout > 0} detail={r.don.reduction ? `${montant(r.don.valeur)} moins ${montant(r.don.reduction)} de réduction d’impôt` : 'sans reçu Cerfa, pas de réduction'} />}
       </Resultats>
       {/* 239 : le gain selon le nombre de fûts, comme dans la fiche « Rentabilité Extérieur » */}
       <Box sx={{ overflowX: 'auto' }}>
@@ -1686,7 +1686,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const bouteilles = e.bouteilles ?? e.nbTireuses + 1
     const r = prixFutMarche({
       futs: e.futs, prixAchat: e.prixAchat, couts: e.couts, tva: s.tva.normale,
-      billet: { type: e.billet, montant: e.montantBillet, cerfa: e.cerfa },
+      billet: { type: e.billet, montant: e.montantBillet, cerfa: e.cerfa }, plafondMecenat: plafondMecenat(b?.ca ?? 0),
       marge: { mode: e.mode, valeur: e.mode === 'taux' ? e.taux : e.mode === 'parFut' ? e.parFut : e.total },
       dureeContrat: e.dureeContrat, reversement: e.reversement,
       tireuses: { nombre: e.nbTireuses, prix: e.prixTireuse, dureeVie: e.dureeTireuse },
@@ -1758,7 +1758,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             {e.billet !== 'aucun' && <Montant libelle={`Montant du ${e.billet === 'don' ? 'don' : 'sponsoring'}`} valeur={e.montantBillet} onChange={m('montantBillet')} />}
             {e.billet === 'don' && <FormControlLabel control={<Checkbox sx={{ width: 48, height: 48 }} checked={e.cerfa} onChange={(x) => maj('prix_fut', { cerfa: x.target.checked })} />} label="Reçu Cerfa demandé" sx={{ minHeight: 48, mr: 0 }} />}
           </Saisies>
-          {e.billet === 'don' && r.billet.valeur > 0 && <Typography color="text.secondary">Coût réel du don : {montant(r.billet.cout)}{r.billet.reduction ? ` (${montant(r.billet.valeur)} moins ${montant(r.billet.reduction)} de réduction d’impôt grâce au reçu Cerfa)` : ` : sans reçu Cerfa, pas de réduction d’impôt (${montant(r.billet.valeur * TAUX_MECENAT)} perdus)`}.</Typography>}
+          {e.billet === 'don' && r.billet.valeur > 0 && <Typography color="text.secondary">Coût réel du don : {montant(r.billet.cout)}{r.billet.reduction ? ` (${montant(r.billet.valeur)} moins ${montant(r.billet.reduction)} de réduction d’impôt grâce au reçu Cerfa${r.billet.horsPlafond > 0 ? ` ; ${montant(r.billet.horsPlafond)} au-delà du plafond de ${montant(plafondMecenat(b?.ca ?? 0))}, sans réduction` : ''})` : ` : sans reçu Cerfa, pas de réduction d’impôt (${montant(r.billet.valeur * TAUX_MECENAT)} perdus)`}.</Typography>}
           {e.billet === 'sponsoring' && r.billet.valeur > 0 && <Typography color="text.secondary">Sponsoring : contrepartie publicitaire, charge pleine, sans réduction d’impôt.</Typography>}
         </Bloc>
         <Bloc titre="6. Marge souhaitée">
