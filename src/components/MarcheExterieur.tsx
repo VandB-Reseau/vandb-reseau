@@ -41,6 +41,8 @@ import { geolocaliser } from '../data/geolocalisation'
 import { EffacerTriFiltres, Entete, LigneSansResultat, useTableau, type ColonneTri } from './TableauTri'
 import { useMessageAnnulable } from './Annulable'
 import TuneOutlined from '@mui/icons-material/TuneOutlined'
+import PhoneOutlined from '@mui/icons-material/PhoneOutlined'
+import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined'
 import DeleteOutline from '@mui/icons-material/DeleteOutlined'
 import { ChampDate } from './ChampDate'
 import { Pastille } from './Social'
@@ -51,7 +53,7 @@ import { enregistrerExterieur, enregistrerExterieurFranchise } from '../data/cha
 import { chiffresDuMagasin, formatEuros } from '../data/chiffres'
 import {
   CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, TAILLES, actionProposee, axes, chercher, cibleDepuis, communesAutour, communesRetenues, correspondAuNom, trierParPotentiel, estNotee, ideesPartenariat, parMembres,
-  caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, planVide, quadrant, synthese, tachesDuPlan,
+  caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, dirigeantDuSiren, lienDirigeant, lienStandard, planVide, quadrant, synthese, tachesDuPlan,
   type Categorie, type Cible, type CommuneProche, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
 } from '../data/marcheExterieur'
 import type { ActionLibre, Magasin, Reseau } from '../data/modele'
@@ -327,7 +329,7 @@ function EtapeMagasin({ reseau, m, plan, changer, lecture, zone }: { reseau: Res
 // ── 2 · Repérage ────────────────────────────────────────────────────
 const TRANCHE_COURTE = (t: Trouvee) => t.libelleEffectif.replace(' sur le site', '')
 type EtatRecherche = { etat: 'repos' } | { etat: 'chargement'; fait: number } | { etat: 'pret'; liste: Trouvee[]; echecs: number }
-const CLE_CACHE = 'vandb-reperage-exterieur-5'
+const CLE_CACHE = 'vandb-reperage-exterieur-6'
 const JOURS_CACHE = 30
 function lireCache(cle: string): Trouvee[] | null {
   try {
@@ -352,6 +354,7 @@ function NomConseil({ t, cible }: { t: Trouvee; cible?: Cible }) {
         <Typography component="span" sx={{ fontWeight: 600 }}>{t.nom}</Typography>
       </Box>
       {t.conseil && <Typography variant="body2" sx={{ color: 'secondary.dark' }}>{t.conseil}</Typography>}
+      {t.dirigeant && <Typography variant="body2" color="text.secondary">{t.dirigeant}</Typography>}
       {cible?.contrat && <Box sx={{ mt: 0.5 }}><Contrat c={cible} /></Box>}
     </>
   )
@@ -566,7 +569,7 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
                   <TableCell><Typography sx={{ fontWeight: 600 }}>{c.nom}</Typography><Typography variant="body2" color="text.secondary">{c.detail}</Typography>{c.contrat && <Box sx={{ mt: 0.5 }}><Contrat c={c} /></Box>}</TableCell>
                   <TableCell><Pastille ton="type">{libelleCategorie(c.categorie)}</Pastille></TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{tailleCible(c).length ? tailleCible(c).map((l) => <Typography key={l} variant="body2">{l}</Typography>) : <Typography component="span" variant="body2" color="text.secondary">{`${libelleMembres(c.categorie)} à compléter`}</Typography>}</TableCell>
-                  <TableCell>{c.contact || <Typography component="span" variant="body2" color="text.secondary">À compléter</Typography>}</TableCell>
+                  <TableCell><Contacts c={c} /></TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{libelleDistance(c.distance)}</TableCell>
                   <TableCell><Pastille ton={tonQuadrant(quadrant(c))}>{libelleQuadrant(quadrant(c))}</Pastille></TableCell>
                   <TableCell align="right">{!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}</TableCell>
@@ -581,7 +584,8 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
             <Box component="li" key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600 }}>{c.nom}</Typography>
-                <Typography variant="body2" color="text.secondary">{[libelleCategorie(c.categorie), ...tailleCible(c), c.contact, libelleDistance(c.distance)].filter(Boolean).join(' · ')}</Typography>
+                <Typography variant="body2" color="text.secondary">{[libelleCategorie(c.categorie), ...tailleCible(c), libelleDistance(c.distance)].filter(Boolean).join(' · ')}</Typography>
+                {aDesContacts(c) && <Box sx={{ mt: 0.5 }}><Contacts c={c} /></Box>}
                 {c.contrat && <Box sx={{ mt: 0.5 }}><Contrat c={c} /></Box>}
               </Box>
               {!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
@@ -592,6 +596,21 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
       {edition !== undefined && <FenetreCible cible={edition} plan={plan} changer={changer} par={par} le={le} onFermer={(msg) => { setEdition(undefined); if (msg) signaler(msg) }} />}
       {bandeau}
     </>
+  )
+}
+
+// Contacts d'une cible (Joseph, 29/12/2026) : dirigeant, téléphone et e-mail cliquables, autre contact
+const aDesContacts = (c: Cible) => !!(c.dirigeant || c.telephone || c.email || c.contact)
+function Contacts({ c }: { c: Cible }) {
+  if (!aDesContacts(c)) return <Typography component="span" variant="body2" color="text.secondary">À compléter</Typography>
+  const lien = { display: 'inline-flex', alignItems: 'center', minHeight: { xs: 48, md: 32 }, color: 'primary.main', fontWeight: 600, overflowWrap: 'anywhere' } as const
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+      {c.dirigeant && <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.dirigeant}</Typography>}
+      {c.telephone && <Typography component="a" variant="body2" href={`tel:${c.telephone.replace(/[^\d+]/g, '')}`} sx={lien}>{c.telephone}</Typography>}
+      {c.email && <Typography component="a" variant="body2" href={`mailto:${c.email}`} sx={lien}>{c.email}</Typography>}
+      {c.contact && <Typography variant="body2" color="text.secondary">{c.contact}</Typography>}
+    </Box>
   )
 }
 
@@ -616,6 +635,19 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
   const [categorie, setCategorie] = useState<Categorie>(c?.categorie ?? 'club')
   const [detail, setDetail] = useState(c?.detail ?? '')
   const [contact, setContact] = useState(c?.contact ?? '')
+  const [dirigeant, setDirigeant] = useState(c?.dirigeant ?? '')
+  const [telephone, setTelephone] = useState(c?.telephone ?? '')
+  const [email, setEmail] = useState(c?.email ?? '')
+  // Cible retenue avant que l'app lise les dirigeants : relu une fois dans l'Annuaire
+  const relu = useRef(false)
+  useEffect(() => {
+    if (relu.current || !c?.siren || c.dirigeant) return
+    relu.current = true
+    let fini = false
+    dirigeantDuSiren(c.siren).then((d) => { if (!fini && d) setDirigeant((x) => x || d) }).catch(() => { /* Annuaire indisponible : saisie à la main */ })
+    return () => { fini = true }
+  }, [c])
+  const emailValide = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
   const [membres, setMembres] = useState(c?.membres != null ? String(c.membres) : '')
   const [evenements, setEvenements] = useState(c?.evenements != null ? String(c.evenements) : '')
   const [caSite, setCaSite] = useState(c?.caSite != null ? String(c.caSite) : '')
@@ -623,16 +655,16 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
   const [caContrat, setCaContrat] = useState(c?.contrat?.ca != null ? String(c.contrat.ca) : '')
   const [ecrit, setEcrit] = useState(!!c?.contrat?.ecrit)
   const enregistrer = async () => {
-    const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
+    const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', dirigeant: '', telephone: '', email: '', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
     const ca = caContrat.trim() ? Number(caContrat.replace(',', '.')) : NaN
-    const ligne: Cible = { ...base, contrat: enContrat ? { ca: Number.isFinite(ca) && ca >= 0 ? Math.round(ca) : null, ecrit } : null, nom: nom.trim().slice(0, 160), categorie, detail: detail.trim().slice(0, 200), contact: contact.trim().slice(0, 200), membres: entier(membres),
+    const ligne: Cible = { ...base, contrat: enContrat ? { ca: Number.isFinite(ca) && ca >= 0 ? Math.round(ca) : null, ecrit } : null, nom: nom.trim().slice(0, 160), categorie, detail: detail.trim().slice(0, 200), contact: contact.trim().slice(0, 200), dirigeant: dirigeant.trim().slice(0, 160), telephone: telephone.trim().slice(0, 30), email: email.trim().slice(0, 120), membres: entier(membres),
       evenements: parMembres(categorie) ? entier(evenements) : null, caSite: parMembres(categorie) ? null : entier(caSite) }
     changer({ ...plan, cibles: c ? plan.cibles.map((x) => (x.id === c.id ? ligne : x)) : [...plan.cibles, ligne] }, true)
     return c ? 'Cible enregistrée.' : 'Cible ajoutée.'
   }
   const retirer = async () => { changer({ ...plan, cibles: plan.cibles.filter((x) => x.id !== c!.id) }, true); return 'Cible retirée.' }
   return (
-    <Fenetre titre={c ? `Modifier ${c.nom}` : 'Ajouter une cible'} ouvert onFermer={onFermer} valide={!!nom.trim()} enregistrer={enregistrer} sansRechargement
+    <Fenetre titre={c ? `Modifier ${c.nom}` : 'Ajouter une cible'} ouvert onFermer={onFermer} valide={!!nom.trim() && emailValide} enregistrer={enregistrer} sansRechargement
       supprimer={c ? retirer : undefined} libelleSuppression={c ? `Retirer « ${c.nom} » des cibles ? Son diagnostic et son action partent avec.` : undefined}>
       <TextField label="Nom" value={nom} onChange={(e) => setNom(e.target.value)} required slotProps={{ htmlInput: { maxLength: 160 } }} />
       <TextField select label="Type" value={categorie} onChange={(e) => setCategorie(e.target.value as Categorie)}>
@@ -644,7 +676,16 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
       {parMembres(categorie)
         ? <TextField label={categorie === 'sport' ? 'Tournois et événements par an' : 'Événements par an'} value={evenements} onChange={(e) => setEvenements(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 4 } }} />
         : <TextField label="CA du site (€ HT par an)" value={caSite} onChange={(e) => setCaSite(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 11 } }} />}
-      <TextField label="Contact (nom, téléphone, email)" value={contact} onChange={(e) => setContact(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
+      <TextField label="Dirigeant" value={dirigeant} onChange={(e) => setDirigeant(e.target.value)} slotProps={{ htmlInput: { maxLength: 160 } }} />
+      <TextField label="Téléphone" type="tel" value={telephone} onChange={(e) => setTelephone(e.target.value.replace(/[^\d+ .()-]/g, ''))} slotProps={{ htmlInput: { inputMode: 'tel', maxLength: 30 } }} />
+      <TextField label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={!emailValide} helperText={emailValide ? undefined : 'Adresse incomplète'} slotProps={{ htmlInput: { maxLength: 120 } }} />
+      {nom.trim() && (
+        <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1 }}>
+          <Button variant="text" startIcon={<PhoneOutlined />} href={lienStandard({ nom, adresse: c?.adresse ?? '' })} target="_blank" rel="noopener noreferrer" sx={{ minHeight: 48 }}>Chercher le standard</Button>
+          {dirigeant.trim() && <Button variant="text" startIcon={<PersonSearchOutlined />} href={lienDirigeant({ nom, dirigeant })} target="_blank" rel="noopener noreferrer" sx={{ minHeight: 48 }}>Chercher le dirigeant</Button>}
+        </Stack>
+      )}
+      <TextField label="Autre contact" value={contact} onChange={(e) => setContact(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
       <FormControlLabel control={<Switch checked={enContrat} onChange={(e) => setEnContrat(e.target.checked)} />} label="Contrat en cours" sx={{ minHeight: 48, ml: 0 }} />
       {enContrat && <>
         <TextField label="CA annuel du contrat (€ HT)" value={caContrat} onChange={(e) => setCaContrat(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 9 } }} />

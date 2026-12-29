@@ -34,11 +34,16 @@ async function annuaire(page: Page, { sport = false, leclerc = false } = {}) {
     const { lat, lon } = centre()
     const etab = (siret: string, naf: string, tranche: string | null, dlat: number, enseigne?: string) => ({ siret, commune: dlat > 0.03 ? '74011' : '74010', activite_principale: naf, tranche_effectif_salarie: tranche, latitude: String(lat + dlat), longitude: String(lon), adresse: '1 RUE DES ESSAIS 74000 ANNECY', etat_administratif: 'A', liste_enseignes: enseigne ? [enseigne] : null })
     const vide = { results: [], total_pages: 1 }
+    // Relecture du dirigeant d'une cible déjà retenue, par son SIREN
+    if (u.searchParams.get('q') === '000000006') return r.fulfill({ json: { total_pages: 1, results: [{ siren: '000000006', nom_complet: 'LOGISTIQUE DISCRETE', dirigeants: [{ type_dirigeant: 'personne morale', denomination: 'HOLDING FICTIVE', qualite: 'Gérant' }] }] } })
     const tranches = u.searchParams.get('tranche_effectif_salarie')
     if (tranches) {
       // Comme l'Annuaire : seules les entreprises des tranches demandées (paquets de taille, les plus grosses d'abord)
       return r.fulfill({ json: { total_pages: 1, results: [
-        { siren: '000000001', nom_complet: 'ATELIERS FICTIFS DU LAC', tranche_effectif_salarie: '21', matching_etablissements: [etab('00000000100011', '28.29B', '21', 0.01)] },
+        { siren: '000000001', nom_complet: 'ATELIERS FICTIFS DU LAC', tranche_effectif_salarie: '21', dirigeants: [
+          { type_dirigeant: 'personne morale', denomination: 'CABINET DE REVISION FICTIF', qualite: 'Commissaire aux comptes titulaire' },
+          { type_dirigeant: 'personne physique', nom: 'EXEMPLE', prenoms: 'CAMILLE ANDRE', qualite: 'Président de SAS' },
+        ], matching_etablissements: [etab('00000000100011', '28.29B', '21', 0.01)] },
         { siren: '000000002', nom_complet: 'V AND B EXEMPLE', tranche_effectif_salarie: '12', matching_etablissements: [etab('00000000200011', '47.25Z', '12', 0.005)] },
         { siren: '000000004', nom_complet: 'GROUPE AERONAUTIQUE FICTIF', tranche_effectif_salarie: '53', nombre_etablissements_ouverts: 40, finances: { '2023': { ca: 5200000000 } }, matching_etablissements: [etab('00000000400011', '26.51A', '41', 0.04), etab('00000000400029', '26.51A', '32', 0.5)] },
         { siren: '000000005', nom_complet: 'BANQUE FICTIVE', tranche_effectif_salarie: '53', matching_etablissements: [etab('00000000500011', '64.19Z', '02', 0.001)] },
@@ -452,4 +457,39 @@ test('Prospection : enseigne de la société reprise sur tous ses sites, retrouv
   await expect(page.getByRole('button', { name: 'Tous · 2' })).toBeVisible()
   await page.getByLabel('Chercher un nom ou une activité').fill('E Leclerc')
   await expect(page.getByRole('button', { name: 'Tous · 2' })).toBeVisible()
+})
+
+test('Prospection : dirigeant repris de l’Annuaire, téléphone et e-mail saisis sur la cible', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  await seConnecter(page, { ecritures, persister: true })
+  await annuaire(page)
+  await page.goto(fiche())
+  await page.getByRole('button', { name: 'Repérage', exact: true }).click()
+  await page.getByRole('button', { name: 'Chercher dans un rayon de 10 km' }).click()
+  // Le président, jamais le commissaire aux comptes ; prénom usuel seulement
+  await expect(page.getByText('Camille Exemple, Président de SAS')).toBeVisible()
+  await expect(page.getByText(/Cabinet De Revision/)).toHaveCount(0)
+  await page.getByLabel('Retenir Ateliers Fictifs Du Lac').check()
+  await page.getByLabel('Retenir Logistique Discrete').check()
+  await page.getByRole('button', { name: 'Cibles', exact: true }).click()
+  await expect(page.getByText('Camille Exemple, Président de SAS')).toBeVisible()
+  await page.getByRole('button', { name: 'Modifier Ateliers Fictifs Du Lac' }).click()
+  const d = page.getByRole('dialog', { name: 'Modifier Ateliers Fictifs Du Lac' })
+  await expect(d.getByLabel('Dirigeant')).toHaveValue('Camille Exemple, Président de SAS')
+  await expect(d.getByRole('link', { name: 'Chercher le standard' })).toHaveAttribute('href', /google\.com\/search\?q=Ateliers%20Fictifs%20Du%20Lac%20Annecy%20t%C3%A9l%C3%A9phone/)
+  await expect(d.getByRole('link', { name: 'Chercher le dirigeant' })).toHaveAttribute('href', /linkedin\.com\/.*Camille%20Exemple%20Ateliers/)
+  await d.getByLabel('Téléphone').fill('04 00 00 00 00')
+  await d.getByLabel('E-mail').fill('camille@exemple')
+  await expect(d.getByRole('button', { name: 'Enregistrer' })).toBeDisabled()
+  await d.getByLabel('E-mail').fill('camille@exemple.test')
+  await d.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('link', { name: '04 00 00 00 00' })).toHaveAttribute('href', 'tel:0400000000')
+  await expect(page.getByRole('link', { name: 'camille@exemple.test' })).toHaveAttribute('href', 'mailto:camille@exemple.test')
+  await expect.poll(() => derniere(ecritures, 'exterieur_magasins')?.[NOM]?.cibles?.find((c: { nom: string }) => c.nom === 'Ateliers Fictifs Du Lac'))
+    .toMatchObject({ dirigeant: 'Camille Exemple, Président de SAS', telephone: '04 00 00 00 00', email: 'camille@exemple.test' })
+  // Cible sans dirigeant connu : relu dans l'Annuaire par son SIREN à l'ouverture
+  await page.getByRole('button', { name: 'Modifier Logistique Discrete' }).click()
+  await expect(page.getByRole('dialog', { name: 'Modifier Logistique Discrete' }).getByLabel('Dirigeant')).toHaveValue('Holding Fictive, Gérant')
+  expect(await textesTropPetits(page)).toEqual([])
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 })

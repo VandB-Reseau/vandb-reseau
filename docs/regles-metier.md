@@ -229,6 +229,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   paquets, les plus grosses d'abord (100 salariés et plus, 50 à 99, puis le reste). L'enseigne déclarée sur un site
   (« E.Leclerc ») vaut pour tous les sites de la société, et le nom cherché porte aussi sur la raison sociale et les
   enseignes, points et accents ignorés.
+- **Dirigeant et coordonnées des cibles** (Joseph, 29/12/2026) : le dirigeant vient de l'Annuaire des entreprises
+  (président, gérant, directeur général ; une personne avant une holding). Aucune source ouverte ne publie téléphone ni
+  e-mail : ils se saisissent sur la cible, aidés de deux recherches web toutes prêtes. Pas d'API payante (Pappers…).
 - **Chiffres du site, pas du groupe** (Joseph, 08/12/2026) : le CA publié dans l'Annuaire des entreprises couvre toute
   l'entreprise. Il ne vaut pour le site que si l'entreprise n'a qu'un établissement ouvert ; sinon il est affiché
   « toute l'entreprise, N sites » et ne sert ni au tri ni au conseil. L'équipe saisit les salariés et le CA du site ; pour
