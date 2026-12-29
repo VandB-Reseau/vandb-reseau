@@ -304,7 +304,7 @@ function SectionTaches({ reseau, magasins, masquerSiVide = false }: { reseau: Re
           {priorites.map(({ p, magasin }, i) => (
             <Card key={`${magasin}-${p.id}`} component="section" aria-label={`Priorité ${i + 1} : ${p.titre}`} sx={{ border: 0 }}>
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', px: 2, pt: 1.5, pb: 1 }}>
-                <FlagOutlined sx={{ color: '#307672' }} aria-hidden />
+                <FlagOutlined sx={{ color: 'var(--vb-bon)' }} aria-hidden />
                 <Typography sx={{ fontWeight: 700, flex: 1, minWidth: 0 }}>{p.titre}{magasins.length > 1 ? ` · ${magasin}` : ''}</Typography>
               </Box>
               {sous(p.id, magasin).length

@@ -163,7 +163,9 @@ const aFaireDe = (reseau: Reseau, noms: string[], porteur: string) => tachesDe(r
 function Liste({ reseau, noms, porteur, signaler, choixPorteur, ajoutVide }: { reseau: Reseau; noms: string[]; porteur: string; signaler: (m: string, annuler?: () => void) => void; choixPorteur?: ReactNode; ajoutVide?: ReactNode }) {
   const { recharger } = useReseau()
   const ecriture = useEcritureActions(reseau)
-  const [recherche, setRecherche] = useState('')
+  // Tâche ouverte depuis la recherche du franchisé (« q » dans l'adresse) : la liste arrive filtrée sur son texte
+  const [params] = useSearchParams()
+  const [recherche, setRecherche] = useState(() => params.get('q') ?? '')
   const [magasin, setMagasin] = useState<string | null>(null)
   const [ancreMagasin, setAncreMagasin] = useState<HTMLElement | null>(null)
   const [enCours, setEnCours] = useState<string | null>(null)

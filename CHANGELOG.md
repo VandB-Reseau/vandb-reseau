@@ -53,6 +53,14 @@ rangée sous son sprint quand le sprint se termine.
   Directeur et communes à tous les magasins. Le bouton « Reprendre une sauvegarde de l'outil HTML » est retiré (Joseph,
   29/12/2026). Migration à passer : **0068_gamme_reglages_reseau.sql** (sans elle, les valeurs de départ s'appliquent et
   ne se changent pas).
+- Sprint 22 : **recherche du franchisé**. La barre de recherche arrive dans l'espace franchisé (Ctrl K sur PC, en tête
+  sur téléphone) : ses magasins, pages, simulateurs, tâches, comptes rendus de visite et d'échange, simulations
+  enregistrées et cibles de prospection, rien d'autre que ce que la base lui renvoie déjà. Sans migration.
+- Sprint 22 : **mode sombre revu sur tous les écrans** (110 vues, PC et téléphone, équipe et franchisé). La colonne figée
+  des tableaux (Nom de la Prospection…) prend son fond des variables CSS du thème, sans dépendre du JavaScript ; montants
+  du Pilotage de nouveau visibles, rythme des Visites, puces des tâches, écarts des simulateurs et barres « Cette année /
+  L'an dernier » éclaircis ; tons Agir/Surveiller/Bon/Neutre en variables CSS ; boutons des feuilles (bilan, fiche avant
+  visite) aux couleurs du mode clair. Test `tests/mode-sombre.spec.ts` étendu. Sans migration.
 - Sprint 22 : **frais de personnel mois par mois**. Nouvelle puce « Frais de personnel » dans les chiffres du magasin :
   CA, frais et heures prévus par le budget face au réel, % FP, frais ÷ marge et CA par heure du mois et cumulés, avec le
   budget pour cible. Le réel (frais chargés et heures) se saisit chaque mois, aussi depuis la clôture du mois. Vue « tous

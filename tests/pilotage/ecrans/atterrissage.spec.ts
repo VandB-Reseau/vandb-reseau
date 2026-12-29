@@ -181,6 +181,8 @@ test('le franchisé construit son budget à partir de l’atterrissage, sans att
   await ouvrir(page, 'Cartes des hypothèses')
   await expect(page.getByText(`Pas encore de budget ${B}`)).toBeVisible()
   await page.getByRole('button', { name: `Construire mon budget ${B}` }).click()
+  // Le même bouton existe sur les deux pages : attendre l'atterrissage avant le deuxième clic
+  await expect(page).toHaveURL(/[?&]partie=atterrissage/)
   await page.getByRole('button', { name: `Construire mon budget ${B}` }).click()
   await expect(page.getByText(`Budget ${B} construit à partir de l’atterrissage ${N}. Ajuste-le, puis envoie-le au siège.`)).toBeVisible()
   const envoi = ecritures.find((e) => e.table === 'budgets')?.corps as { store_name: string; annee: number; statut: string; base: { annee: number } }

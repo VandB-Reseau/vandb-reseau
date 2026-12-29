@@ -317,6 +317,11 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   onglet des Magasins (Le parc, Ouvertures et reprises en dessous), seulement pour qui voit tout le réseau.
 - **Recherche (Ctrl K)** : elle trouve et elle agit. Un geste et un magasin tapés ensemble (« visite agde », « tache
   manosque », « carnet sete », « budget sete », « chiffres sete ») proposent directement ce geste sur ce magasin.
+- **Recherche du franchisé** (29/12/2026) : la même barre (Ctrl K sur PC, en tête sur téléphone), limitée à son domaine :
+  ses magasins, les pages de son espace, les simulateurs, ses tâches, ses comptes rendus de visite et d'échange, ses
+  simulations enregistrées et ses cibles de prospection. Elle ne lit que ce que la base lui renvoie déjà (jamais un autre
+  magasin, le carnet ni les médianes) ; ni actions ni messages. Ses tâches ouvrent sa liste filtrée, celles des autres
+  l'onglet Tâches du magasin.
 - **Recherche dans les actualités** (09/12/2026) : en tête du fil de l'Accueil, équipe et franchisé. Par mots-clés,
   sans accents ni majuscules, chaque mot doit se retrouver (titre, texte, auteur, magasin, type de publication) ; elle
   porte sur tout l'historique (communications, campagnes, bonnes pratiques, comptes rendus), à la une comprises, et se

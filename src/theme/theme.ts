@@ -26,7 +26,12 @@ export const brandStripe = `linear-gradient(90deg, ${brand.or} 0 62%, ${brand.ve
 
 // Vague 8 (Joseph, 10/11/2026, 93A) : jetons communs. Couleurs par sens (à agir, à surveiller, bon, neutre) et trois
 // arrondis seulement : 8 px champs et boutons, 12 px cartes, pilule pour les puces et la recherche.
-export const ton = { agir: brand.brique, surveiller: '#b84a1e', bon: brand.vertFonce, neutre: '#5a5550' } as const
+// Mode sombre (29/12/2026) : chaque ton est une variable CSS, plus claire en sombre pour rester lisible sur le fond
+// anthracite (valeurs dans MuiCssBaseline plus bas). En clair, les mêmes couleurs qu'avant.
+export const ton = { agir: 'var(--vb-agir)', surveiller: 'var(--vb-surveiller)', bon: 'var(--vb-bon)', neutre: 'var(--vb-neutre)' } as const
+// Valeurs de ces variables, en clair puis en sombre
+export const tonClair = { agir: brand.brique, surveiller: '#b84a1e', bon: brand.vertFonce, neutre: '#5a5550' } as const
+const tonSombre = { agir: brand.orange, surveiller: brand.or, bon: '#5fb3b0', neutre: '#b4b4ba' } as const
 export type Ton = keyof typeof ton
 export const rayon = { champ: 8, carte: 12, pilule: 999 } as const
 // Couleurs autorisées pour un repère choisi par quelqu'un (événement d'agenda, zone…) : la charte, rien d'autre
@@ -70,6 +75,8 @@ export const fondEnTete = 'var(--vb-entete)'
 const telephone = base.breakpoints.down('sm')
 const ordinateur = base.breakpoints.up('md')
 
+const variablesTon = (t: Record<keyof typeof ton, string>) => Object.fromEntries(Object.entries(t).map(([k, v]) => [`--vb-${k}`, v]))
+
 // Options du thème, reprises telles quelles par le budget (vague 8, 94A : un seul thème)
 export const optionsTheme: ThemeOptions = {
   // Aucune animation (choix de Joseph, 20/10/2026) : chaque écran, menu et fenêtre s'affiche aussitôt
@@ -96,10 +103,12 @@ export const optionsTheme: ThemeOptions = {
       palette: {
         primary: { main: brand.or, contrastText: brand.noir },
         secondary: { main: brand.or, contrastText: brand.noir },
-        info: { main: '#e6e1da', light: '#e6e1da' },
-        warning: { main: brand.or, light: brand.or },
-        error: { main: brand.orange },
-        success: { main: '#5fb3b0', light: '#5fb3b0' },
+        // Nuances « dark » posées (29/12/2026) : un texte en success.dark ou warning.dark (écart, « 0,0 % »…) restait foncé
+        // sur le fond anthracite ; en sombre, la nuance de texte est la couleur claire
+        info: { main: '#e6e1da', light: '#e6e1da', dark: '#e6e1da' },
+        warning: { main: brand.or, light: brand.or, dark: brand.or },
+        error: { main: brand.orange, light: brand.orange, dark: brand.orange },
+        success: { main: '#5fb3b0', light: '#5fb3b0', dark: '#5fb3b0' },
         background: { default: '#1d1d1b', paper: '#312e2e' },
         text: { primary: '#f2f2f0', secondary: '#b4b4ba' },
         divider: '#4a4545',
@@ -185,7 +194,7 @@ export const optionsTheme: ThemeOptions = {
         root: ({ theme }) => ({
           position: 'sticky', top: 0, zIndex: 3,
           '& th': { backgroundColor: fondEnTete, fontSize: '0.8125rem' },
-          '& tr:last-of-type > th': { boxShadow: `inset 0 -1px 0 ${theme.palette.divider}` },
+          '& tr:last-of-type > th': { boxShadow: `inset 0 -1px 0 ${theme.vars ? theme.vars.palette.divider : theme.palette.divider}` },
         }),
       },
     },
@@ -211,8 +220,19 @@ export const optionsTheme: ThemeOptions = {
     MuiToggleButton: { styleOverrides: { root: ({ theme }) => ({ color: theme.vars ? theme.vars.palette.text.primary : theme.palette.text.primary, textTransform: 'none', fontWeight: 600 }) } },
     // Écrans « marque » (Accueil, Infos réseau, compte rendu) : titres en capitales de la charte
     MuiCssBaseline: { styleOverrides: {
-      ':root': { '--vb-entete': '#f3eee6' },
-      '@media (prefers-color-scheme: dark)': { ':root': { '--vb-entete': '#3a3636' } },
+      // --vb-an-dernier : barres de l'an dernier (beige de la charte, atténué en sombre pour ne pas écraser l'année en cours)
+      ':root': { '--vb-entete': '#f3eee6', '--vb-an-dernier': brand.beige, ...variablesTon(tonClair) },
+      '@media (prefers-color-scheme: dark)': {
+        ':root': { '--vb-entete': '#3a3636', '--vb-an-dernier': '#6b6458', ...variablesTon(tonSombre) },
+        // Une feuille au format lettre (fiche avant visite, bilan, compte rendu) reste une page blanche : ses boutons et
+        // ses textes gardent les couleurs du mode clair (sinon l'or du mode sombre sur blanc, illisible)
+        '.feuille': {
+          colorScheme: 'light', ...variablesTon(tonClair),
+          '--mui-palette-primary-main': brand.noir, '--mui-palette-primary-mainChannel': '29 29 27', '--mui-palette-primary-contrastText': '#ffffff',
+          '--mui-palette-text-primary': brand.noir, '--mui-palette-text-secondary': '#5a5550', '--mui-palette-divider': '#ebe3d6',
+          '--mui-palette-background-paper': '#ffffff', '--mui-palette-action-hover': 'rgba(0, 0, 0, 0.04)',
+        },
+      },
       '.marque .MuiTypography-h1': { textTransform: 'uppercase', letterSpacing: '0.01em' },
     } },
     MuiBottomNavigationAction: {
