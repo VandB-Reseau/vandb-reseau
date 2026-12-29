@@ -64,6 +64,10 @@ function estActive(d: Destination, pathname: string, santeDansMagasins = true): 
   if (d.chemin === '/parametres/reglages' && /^\/parametres\/(charge|donnees)/.test(pathname)) return true
   // La santé du parc est une vue des Magasins ; le Budget prévisionnel a son entrée depuis le 10/11/2026
   if (santeDansMagasins && d.chemin === '/magasins' && pathname.startsWith('/plus/sante')) return true
+  // Joseph (29/12/2026) : Déploiements, onglet de la Santé du parc ; Évolution du parc, onglet des Magasins
+  if (d.chemin === '/plus/sante' && pathname.startsWith('/deploiements')) return true
+  if (santeDansMagasins && d.chemin === '/magasins' && pathname.startsWith('/deploiements')) return true
+  if (d.chemin === '/magasins' && pathname.startsWith('/evolution')) return true
   return d.chemin === '/' ? pathname === '/' : pathname.startsWith(d.chemin)
 }
 

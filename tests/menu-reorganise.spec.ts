@@ -18,9 +18,9 @@ test('Réglages en deux entrées : Équipe, Paramètres', async ({ page, isMobil
     const menu = page.getByRole('navigation', { name: 'Navigation principale' })
     // 309 (18/11/2026) : Équipe et Paramètres dans le menu latéral, rubrique Réglages
     for (const l of ['Équipe', 'Paramètres']) await expect(menu.getByRole('button', { name: l, exact: true })).toBeVisible()
-    // Joseph (23/11/2026) : Évolution du parc dans la rubrique Réseau, sous Visites
+    // Joseph (29/12/2026) : Déploiements dans la Santé du parc, Évolution du parc dans Magasins, en onglets
     const reseau = menu.getByRole('list').filter({ has: page.getByText('Réseau', { exact: true }) })
-    await expect(reseau.getByRole('button')).toHaveText(['Magasins', 'Santé du parc', /Visites/, /Carnet/, 'Déploiements', 'Évolution du parc'])
+    await expect(reseau.getByRole('button')).toHaveText(['Magasins', 'Santé du parc', /Visites/, /Carnet/])
     for (const l of ['Charge des Coachs', 'Collaborateurs', 'Franchisés', 'Import et export']) await expect(menu.getByRole('button', { name: l, exact: true })).toHaveCount(0)
   }
   const sommaire = page.getByRole('region', { name: 'Rubriques des paramètres' })

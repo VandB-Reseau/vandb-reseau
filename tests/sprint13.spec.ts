@@ -36,7 +36,7 @@ test('un Coach ne voit pas les boutons des référentiels et ne les écrit pas',
   await expect(page.getByRole('button', { name: 'Ajouter une campagne' })).toHaveCount(0)
   // Depuis le 07/12/2026 (#278), les déploiements ont leur page : le Coach y suit l'avancement, ne crée pas de chantier
   await page.goto('./#/plus/sante?vue=deploiements')
-  await expect(page.getByRole('heading', { name: 'Déploiements', level: 1 })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Déploiements', selected: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nouveau chantier' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Gérer les thématiques' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Importer Excel' })).toHaveCount(0)

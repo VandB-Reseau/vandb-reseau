@@ -37,6 +37,7 @@ import { PageHeader } from '../components/PageHeader'
 import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
 import { Onglets } from '../components/Onglets'
+import { OngletsSante, SousOnglets } from '../components/OngletsParc'
 import { CarteLignes, Initiales, LigneCompacte, Pastille, Puces, TitreSection } from '../components/Social'
 import { Fenetre } from '../components/EditionEquipe'
 import { ChampDate } from '../components/ChampDate'
@@ -105,14 +106,15 @@ function Contenu({ reseau }: { reseau: Reseau }) {
   const chantiers = reseau.deploiements.thematiques
   return (
     <Box>
-      <PageHeader titre="Déploiements" sousTitre={`${chantiers.length} chantier${chantiers.length > 1 ? 's' : ''}`}
+      <PageHeader titre="Santé du parc" sousTitre={`${chantiers.length} chantier${chantiers.length > 1 ? 's' : ''} en déploiement`}
         actions={droits.chantiers ? <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           {chantiers.length > 1 && <Button variant="outlined" startIcon={<CallMergeOutlined />} onClick={() => setRegrouper(true)} sx={{ minHeight: 48 }}>Regrouper</Button>}
           <Button variant="contained" startIcon={<AddOutlined />} onClick={() => setEdition(null)} sx={{ minHeight: 48 }}>Nouveau chantier</Button>
         </Box> : undefined} />
-      <Onglets valeur={vue} onChange={(v) => setParams(v === 'chantiers' ? {} : { vue: v }, { replace: true })} libelle="Déploiements" rubriques={[
-        { vue: 'chantiers', libelle: 'Chantiers', icone: <RocketLaunchOutlined /> },
-        { vue: 'magasins', libelle: 'Par magasin', court: 'Magasins', icone: <EventOutlined /> },
+      <OngletsSante valeur="deploiements" />
+      <SousOnglets valeur={vue} onChange={(v) => setParams(v === 'chantiers' ? {} : { vue: v }, { replace: true })} libelle="Déploiements" rubriques={[
+        { vue: 'chantiers', libelle: 'Chantiers' },
+        { vue: 'magasins', libelle: 'Par magasin' },
       ]} />
       <Box sx={{ mt: 2 }}>
         {vue === 'magasins' ? <TableauDeploiements reseau={reseau} /> : <ListeChantiers reseau={reseau} ouvrir={(c) => setParams({ chantier: c.id })} />}

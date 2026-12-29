@@ -238,7 +238,7 @@ test('le titre et la recherche restent en place d’un onglet à l’autre', asy
 
 test('plus d’import ni de réglage dans la Santé du parc, et plus de doublon Carte', async ({ page }) => {
   await seConnecter(page)
-  for (const [vue, titre] of [['evaluer', 'Santé du parc'], ['deploiements', 'Déploiements']]) {
+  for (const [vue, titre] of [['evaluer', 'Santé du parc'], ['deploiements', 'Santé du parc']]) {
     await page.goto(`./#/plus/sante?vue=${vue}`)
     await expect(page.getByRole('heading', { name: titre, level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: /Importer|Gérer les thématiques|Supprimer toutes les notes/ })).toHaveCount(0)

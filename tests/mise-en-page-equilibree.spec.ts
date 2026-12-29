@@ -49,16 +49,17 @@ test('Nine box : les déploiements sous la grille sur PC, à côté de la santé
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 })
 
-test('Évolution du parc : une entrée de la rubrique Réseau, plus un onglet de Chiffres', async ({ page, isMobile }) => {
+// Joseph (29/12/2026) : un onglet des Magasins, plus une entrée du menu
+test('Évolution du parc : un onglet des Magasins, plus un onglet de Chiffres', async ({ page, isMobile }) => {
   await seConnecter(page)
-  if (isMobile) {
-    await page.goto('./#/evolution')
-  } else {
-    await page.goto('./#/magasins')
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Évolution du parc', exact: true }).click()
-  }
+  await page.goto('./#/magasins')
+  if (!isMobile) await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Évolution du parc', exact: true })).toHaveCount(0)
+  await page.getByRole('tab', { name: /Évolution/ }).click()
   await expect(page).toHaveURL(/#\/evolution$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Évolution du parc' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Magasins' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Ouvertures et reprises' }).click()
+  await expect(page).toHaveURL(/vue=projets/)
+  await page.getByRole('tab', { name: 'Le parc' }).click()
   await expect(page.getByRole('img', { name: /Ouvertures : / })).toBeVisible()
   await page.goto('./#/performance')
   await expect(page.getByRole('tablist', { name: 'Parties des chiffres' }).getByRole('tab', { name: /Évolution/ })).toHaveCount(0)

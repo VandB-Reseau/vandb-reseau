@@ -67,7 +67,7 @@ test('la page Performance réunit les chiffres, le budget, les clôtures et l’
   // Les anciennes adresses mènent ici
   await page.goto('./#/parametres/evolution')
   await expect(page).toHaveURL(/#\/evolution$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Évolution du parc' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Évolution/, selected: true })).toBeVisible()
   await page.goto('./#/performance?vue=evolution')
   await expect(page).toHaveURL(/#\/evolution$/)
 })

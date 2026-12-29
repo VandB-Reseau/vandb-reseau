@@ -49,7 +49,7 @@ const derniere = (ecritures: Ecriture[]) => {
 async function ouvrir(page: Page, deploiements: unknown, o: OptionsSimulation = {}) {
   await seConnecter(page, { config: { deploiements }, ...o })
   await page.goto('./#/deploiements')
-  await expect(page.getByRole('heading', { level: 1, name: 'Déploiements' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Déploiements', selected: true })).toBeVisible()
 }
 
 test('le Directeur regroupe trois chantiers en un seul, avec un volet chacun, et peut annuler', async ({ page }) => {

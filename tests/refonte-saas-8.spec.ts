@@ -144,8 +144,8 @@ test('104 : les actions secondaires passent dans « ⋯ »', async ({ page, isMo
   test.skip(isMobile, 'PC : Évolution du parc depuis Magasins')
   await seConnecter(page)
   await page.goto('./#/magasins')
-  await page.getByRole('button', { name: 'Autres actions' }).click()
-  await page.getByRole('menuitem', { name: 'Évolution du parc' }).click()
+  // Joseph (29/12/2026) : l'Évolution du parc est un onglet des Magasins, plus une action de « ⋯ »
+  await page.getByRole('tab', { name: 'Évolution du parc' }).click()
   await expect(page).toHaveURL(/#\/evolution$/)
 })
 

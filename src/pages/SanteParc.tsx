@@ -48,9 +48,7 @@ import { TableauDeBord } from '../components/TableauDeBord'
 import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
 import { RechercheFiltres } from '../components/RechercheFiltres'
-import { Onglets } from '../components/Onglets'
-import GridViewOutlined from '@mui/icons-material/GridViewOutlined'
-import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined'
+import { OngletsSante } from '../components/OngletsParc'
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
 import QueryStatsOutlined from '@mui/icons-material/QueryStatsOutlined'
 import { VueChallenges } from '../components/Challenges'
@@ -859,10 +857,7 @@ function Contenu({ reseau, vue, surPC, aller }: { reseau: Reseau; vue: string; s
     <>
         <PageHeader titre="Santé du parc" sousTitre={`${classes} classé${classes > 1 ? 's' : ''} sur ${ouverts.length} ouvert${ouverts.length > 1 ? 's' : ''}`}
           actions={<Button component={RouterLink} to="/magasins" startIcon={<StorefrontOutlined />} sx={{ minHeight: 48, ml: 'auto' }}>Tous les magasins</Button>} />
-        <Onglets valeur={vue} onChange={aller} libelle="Rubriques de la santé du parc" rubriques={[
-          { vue: 'ninebox', libelle: 'Nine box', icone: <GridViewOutlined /> },
-          { vue: 'evaluer', libelle: 'Évaluer', icone: <FactCheckOutlined /> },
-        ]} />
+        <OngletsSante valeur={vue === 'evaluer' ? 'evaluer' : 'ninebox'} aller={aller} />
       {vue === 'ninebox' && <VueNineBox reseau={reseau} evaluer={() => aller('evaluer')} surPC={surPC} />}
       {vue === 'evaluer' && <VueEvaluer reseau={reseau} saisie={saisie} surPC={surPC} date={champDate} />}
       <Snackbar open={!!message} autoHideDuration={4000} onClose={() => setMessage('')} message={message} />

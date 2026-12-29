@@ -124,7 +124,8 @@ export function rubriquesMenu(sansParametres?: boolean, administrateur?: boolean
   return [
     { titre: 'Mon travail', destinations: [accueil, taches, agenda] },
     // Joseph (17/11/2026) : Réseau = Magasins, Santé du parc, Visites ; les chiffres et outils passent sous Performance
-    { titre: 'Réseau', destinations: [magasins, sante, visites, carnetReseau, deploiements, ...(sansParametres ? [] : [evolution])] },
+    // Joseph (29/12/2026) : Déploiements dans la Santé du parc, Évolution du parc dans Magasins (onglets), hors du menu
+    { titre: 'Réseau', destinations: [magasins, sante, visites, carnetReseau] },
     { titre: 'Performance', destinations: [chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence] },
     { titre: 'Siège', destinations: [infosReseau, demandes] },
     // 309 (Joseph, 18/11/2026) : Équipe et Paramètres visibles dans le menu du Directeur, plus seulement dans le menu du compte
@@ -138,9 +139,9 @@ export const menuTelephone = (role: string | undefined) => menuTelephoneRubrique
 // Vague 6 (Joseph, 10/11/2026) : le menu du compte sur téléphone rangé comme le menu du PC, en rubriques
 // 308 (18/11/2026) : sans Magasins (déjà dans la barre du bas), Siège remonté avant Performance
 // 25/11/2026 : sans Visites ni Carnet (dans la barre du bas) ; l'Agenda y arrive, sous « Mon travail »
-export const menuTelephoneRubriques = (role: string | undefined, sansEvolution = false): Rubrique[] => [
+export const menuTelephoneRubriques = (role: string | undefined, _sansEvolution = false): Rubrique[] => [
   { titre: 'Mon travail', destinations: pourRole([agenda], role) },
-  { titre: 'Réseau', destinations: pourRole([sante, deploiements, ...(sansEvolution ? [] : [evolution])], role) },
+  { titre: 'Réseau', destinations: pourRole([sante], role) },
   { titre: 'Siège', destinations: pourRole([infosReseau, demandes], role) },
   { titre: 'Performance', destinations: pourRole([chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence], role) },
 ].filter((r) => r.destinations.length)
