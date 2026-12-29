@@ -1,6 +1,11 @@
 import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles'
 import { styleCellule, styleTable } from './tableaux'
 
+// Variables CSS du thème activées (cssVariables) : déclaré pour TypeScript, ce qui ouvre forceThemeRerender au ThemeProvider
+declare module '@mui/material/styles' {
+  interface CssThemeVariables { enabled: true }
+}
+
 // Charte graphique V and B (guideline officielle) : couleurs en duos, aucune autre teinte, pas de bleu
 export const brand = {
   noir: '#1d1d1b',

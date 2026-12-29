@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **mode sombre de l'appareil corrigé**. Les couleurs calculées par l'app (colonne figée des tableaux, titres,
+  filets, graphiques) suivaient toujours le mode clair : sous Chrome en sombre, la première colonne des tableaux sortait
+  en blanc, texte illisible. Elles suivent maintenant le réglage de l'appareil. Sans migration.
 - Sprint 22 : **plafond du mécénat sur tous les dons des simulations**. 20 000 € de dons par an (ou 0,5 % du CA HT
   du budget si c'est plus), soit au plus 12 000 € de réduction : appliqué au bloc Don du Contrat extérieur (partagé avec
   la remise en don) et au billet en don du Prix du fût d'un gros marché, qui n'avaient pas de plafond. Ce qui dépasse
