@@ -260,6 +260,9 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   et points à surveiller) encore ouvertes. Visites et Carnet suivent le périmètre choisi dans le menu.
 - **Menu PC** (29/11/2026) : les compteurs se lisent en bout de ligne ; les rubriques Siège et Réglages sont repliées
   (ouvertes d'un clic, ou d'elles-mêmes quand la page ouverte en fait partie) pour que le menu tienne sans défiler.
+- **Rubrique Réseau du menu** (29/12/2026) : Magasins, Santé du parc, Visites, Carnet. Les Déploiements sont un onglet de
+  la Santé du parc (Nine box, Évaluer, Déploiements ; Chantiers et Par magasin en dessous) ; l'Évolution du parc est un
+  onglet des Magasins (Le parc, Ouvertures et reprises en dessous), seulement pour qui voit tout le réseau.
 - **Recherche (Ctrl K)** : elle trouve et elle agit. Un geste et un magasin tapés ensemble (« visite agde », « tache
   manosque », « carnet sete », « budget sete », « chiffres sete ») proposent directement ce geste sur ce magasin.
 - **Recherche dans les actualités** (09/12/2026) : en tête du fil de l'Accueil, équipe et franchisé. Par mots-clés,

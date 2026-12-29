@@ -38,18 +38,26 @@ const derniere = (ecritures: Ecriture[]) => {
 async function ouvrir(page: Page, o: OptionsSimulation = {}) {
   await seConnecter(page, { config: { deploiements }, ...o })
   await page.goto('./#/deploiements')
-  await expect(page.getByRole('heading', { level: 1, name: 'Déploiements' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Déploiements', selected: true })).toBeVisible()
 }
 
-test('le menu mène aux chantiers : avancement, retards, puis la fiche du chantier', async ({ page, isMobile }) => {
+// Joseph (29/12/2026) : les Déploiements sont un onglet de la Santé du parc, plus une entrée du menu
+test('la Santé du parc mène aux chantiers : avancement, retards, puis la fiche du chantier', async ({ page, isMobile }) => {
   await seConnecter(page, { config: { deploiements } })
   if (isMobile) {
     await page.getByRole('button', { name: 'Mon compte' }).click()
-    await page.getByRole('menu').getByRole('menuitem', { name: 'Déploiements', exact: true }).click()
+    await expect(page.getByRole('menu').getByRole('menuitem', { name: 'Déploiements', exact: true })).toHaveCount(0)
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Santé du parc', exact: true }).click()
   } else {
-    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Déploiements' }).click()
+    const menu = page.getByRole('navigation', { name: 'Navigation principale' })
+    await expect(menu.getByRole('button', { name: 'Déploiements' })).toHaveCount(0)
+    await menu.getByRole('button', { name: 'Santé du parc' }).click()
   }
-  await expect(page.getByRole('heading', { level: 1, name: 'Déploiements' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Déploiements' }).click()
+  await expect(page).toHaveURL(/#\/deploiements$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Santé du parc' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Chantiers', selected: true })).toBeVisible()
+  if (!isMobile) await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Santé du parc' })).toHaveAttribute('aria-current', 'page')
   const carte = page.getByRole('article', { name: 'Concept 2.0' })
   await expect(carte).toContainText('33 %')
   await expect(carte).toContainText('1 magasin sur 3')

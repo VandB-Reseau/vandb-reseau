@@ -19,7 +19,7 @@ import { BoutonAction } from '../components/Outils'
 import ToggleButton from '@mui/material/ToggleButton'
 import MonitorHeartOutlined from '@mui/icons-material/MonitorHeartOutlined'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import TimelineOutlined from '@mui/icons-material/TimelineOutlined'
+import { OngletsMagasins } from '../components/OngletsParc'
 import { MagasinsSuivis, TableauMagasins } from '../components/TableauMagasins'
 import { perimetreDuProfil } from '../data/perimetre'
 import { useAuth } from '../auth/AuthContext'
@@ -108,7 +108,6 @@ export function Magasins({ vueInitiale = 'liste' }: { vueInitiale?: 'liste' | 'c
             <PageHeader
               titre="Magasins"
               sousTitre={resultats.length === total ? `${restreint ? 'Tout le réseau : ' : ''}${libelleParc(reseau.magasins)}` : `${resultats.length} sur ${total} magasins`}
-              autres={voitEvolution && surPC ? [{ libelle: 'Évolution du parc', icone: <TimelineOutlined />, onClick: () => naviguer('/evolution') }] : undefined}
               actions={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ml: 'auto' }}>
                 {/* Refonte vague 4 (39A) : l'action principale à droite du titre, la bascule de vue au bout de la barre ;
                     vague 8 (104A) : les actions secondaires dans « ⋯ » */}
@@ -117,6 +116,8 @@ export function Magasins({ vueInitiale = 'liste' }: { vueInitiale?: 'liste' | 'c
                 {!surPC && bascule}
               </Box>}
             />
+            {/* Joseph (29/12/2026) : l'Évolution du parc est un onglet des Magasins (tout le parc : pas pour un périmètre) */}
+            {voitEvolution && <OngletsMagasins valeur="magasins" />}
             <BarreFiltres reseau={reseau} filtres={filtres} onChange={changerFiltres} alertesDe={parAlerte} levierDe={parLevier}
               actions={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>{vue === 'carte' && <Box ref={setEmplacementBoutons} sx={{ display: 'flex' }} />}
 {surPC && bascule}</Box>} />
