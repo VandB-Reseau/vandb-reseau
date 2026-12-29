@@ -50,6 +50,12 @@ rangée sous son sprint quand le sprint se termine.
   Directeur et communes à tous les magasins. Le bouton « Reprendre une sauvegarde de l'outil HTML » est retiré (Joseph,
   29/12/2026). Migration à passer : **0067_gamme_reglages_reseau.sql** (sans elle, les valeurs de départ s'appliquent et
   ne se changent pas).
+- Sprint 22 : **prospection, cibles à lancer plus tard et notes**. Chaque cible peut recevoir un mois de lancement
+  (« Commencer à travailler la cible », dans la cible ou son objectif) : une cible à fort potentiel qu'on ne contacte pas
+  tout de suite passe sous « Lancement programmé » dans le plan d'action, rangée par mois, et revient dans le plan le
+  mois venu (« À lancer ce mois-ci »). Des notes datées et signées gardent la trace de ce qui se fait en dehors des
+  actions (appel, rencontre, relance) : depuis la liste des cibles ou le plan, la dernière note visible sous la cible.
+  Sans migration.
 - Sprint 22 : **le franchisé construit lui-même son budget**. Sans proposition du siège pour l'année de la campagne, son
   onglet Budget propose « Construire mon budget » : le budget part de l'atterrissage de son magasin, calculé comme la
   proposition du siège, arrive au statut proposé ; il l'ajuste, l'envoie au siège, le RR ou le Directeur valident. Il ne

@@ -44,6 +44,8 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined'
 import PhoneOutlined from '@mui/icons-material/PhoneOutlined'
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined'
 import DeleteOutline from '@mui/icons-material/DeleteOutlined'
+import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined'
+import EventOutlined from '@mui/icons-material/EventOutlined'
 import { ChampDate } from './ChampDate'
 import { Pastille } from './Social'
 import { useAuth } from '../auth/AuthContext'
@@ -53,8 +55,8 @@ import { enregistrerExterieur, enregistrerExterieurFranchise } from '../data/cha
 import { chiffresDuMagasin, formatEuros } from '../data/chiffres'
 import {
   CATEGORIES, CRITERES, OFFRES, QUADRANTS, RAYONS, TAILLES, actionProposee, axes, chercher, cibleDepuis, communesAutour, communesRetenues, correspondAuNom, trierParPotentiel, estNotee, ideesPartenariat, parMembres,
-  caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, dirigeantDuSiren, lienDirigeant, lienStandard, planVide, quadrant, synthese, tachesDuPlan,
-  type Categorie, type Cible, type CommuneProche, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
+  aLancerPlusTard, lanceeCeMois, libelleMois, moisAVenir, notesRecentes, NOTES_MAX, caDuSite, libelleCA, libelleCategorie, libelleMembres, porteeCA, uniteMembres, libelleDistance, nouvelId, ordrePlan, dirigeantDuSiren, lienDirigeant, lienStandard, planVide, quadrant, synthese, tachesDuPlan,
+  type Categorie, type Cible, type CommuneProche, type NoteCible, type Critere, type Offre, type PlanExterieur, type Quadrant, type Trouvee,
 } from '../data/marcheExterieur'
 import type { ActionLibre, Magasin, Reseau } from '../data/modele'
 import Stack from '@mui/material/Stack'
@@ -119,7 +121,7 @@ export function MarcheExterieur({ reseau, m }: { reseau: Reseau; m: Magasin }) {
   }
   const par = profil?.nom ?? ''
   const le = reseau.jour
-  const s = synthese(plan, reseau.actionsLibres?.[m.nom])
+  const s = synthese(plan, reseau.actionsLibres?.[m.nom], reseau.jour)
   const zone = useZone(reseau, m, plan)
   const [feuille, setFeuille] = useState<'' | 'plein' | 'vierge'>('')
   const vues = [
@@ -136,7 +138,7 @@ export function MarcheExterieur({ reseau, m }: { reseau: Reseau; m: Magasin }) {
       <Frise etape={etape} fait={fait} allerA={allerA} />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', minHeight: 24 }}>
         <Typography variant="body2" color="text.secondary">
-          {[`${s.cibles} cible${s.cibles > 1 ? 's' : ''}`, `${s.notees} notée${s.notees > 1 ? 's' : ''}`, `${s.actions} action${s.actions > 1 ? 's' : ''}`, s.sousContrat > 0 && `${s.sousContrat} sous contrat`, s.caVise > 0 && `${formatEuros(s.caVise)} HT visés`].filter(Boolean).join(' · ')}
+          {[`${s.cibles} cible${s.cibles > 1 ? 's' : ''}`, `${s.notees} notée${s.notees > 1 ? 's' : ''}`, `${s.actions} action${s.actions > 1 ? 's' : ''}`, s.plusTard > 0 && `${s.plusTard} à lancer plus tard`, s.sousContrat > 0 && `${s.sousContrat} sous contrat`, s.caVise > 0 && `${formatEuros(s.caVise)} HT visés`].filter(Boolean).join(' · ')}
         </Typography>
         <Typography role="status" variant="body2" sx={{ ml: 'auto', color: etat === 'erreur' ? 'error.main' : 'text.secondary', fontWeight: etat === 'erreur' ? 600 : 400 }}>
           {etat === 'envoi' ? 'Enregistrement…' : etat === 'ok' ? 'Enregistré' : etat === 'erreur' ? 'Pas enregistré : vérifie la connexion, la saisie sera renvoyée au prochain changement.' : ''}
@@ -551,6 +553,7 @@ function EtapeReperage({ m, plan, changer, lecture, par, le, zone }: { m: Magasi
 function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean; par: string; le: string }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const [edition, setEdition] = useState<Cible | null | undefined>(undefined)
+  const [notes, setNotes] = useState<Cible | null>(null)
   const { signaler, bandeau } = useMessageAnnulable()
   return (
     <>
@@ -571,8 +574,11 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{tailleCible(c).length ? tailleCible(c).map((l) => <Typography key={l} variant="body2">{l}</Typography>) : <Typography component="span" variant="body2" color="text.secondary">{`${libelleMembres(c.categorie)} à compléter`}</Typography>}</TableCell>
                   <TableCell><Contacts c={c} /></TableCell>
                   <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{libelleDistance(c.distance)}</TableCell>
-                  <TableCell><Pastille ton={tonQuadrant(quadrant(c))}>{libelleQuadrant(quadrant(c))}</Pastille></TableCell>
-                  <TableCell align="right">{!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}</TableCell>
+                  <TableCell><Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.5 }}><Pastille ton={tonQuadrant(quadrant(c))}>{libelleQuadrant(quadrant(c))}</Pastille><Lancement c={c} jour={le} /></Box></TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <BoutonNotes c={c} ouvrir={() => setNotes(c)} lecture={lecture} />
+                    {!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -587,13 +593,16 @@ function EtapeCibles({ plan, changer, lecture, par, le }: { plan: PlanExterieur;
                 <Typography variant="body2" color="text.secondary">{[libelleCategorie(c.categorie), ...tailleCible(c), libelleDistance(c.distance)].filter(Boolean).join(' · ')}</Typography>
                 {aDesContacts(c) && <Box sx={{ mt: 0.5 }}><Contacts c={c} /></Box>}
                 {c.contrat && <Box sx={{ mt: 0.5 }}><Contrat c={c} /></Box>}
+                {aLancerPlusTard(c, le) && <Box sx={{ mt: 0.5 }}><Lancement c={c} jour={le} /></Box>}
               </Box>
+              <BoutonNotes c={c} ouvrir={() => setNotes(c)} lecture={lecture} />
               {!lecture && <IconButton onClick={() => setEdition(c)} aria-label={`Modifier ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
             </Box>
           ))}
         </Box>
       )}
       {edition !== undefined && <FenetreCible cible={edition} plan={plan} changer={changer} par={par} le={le} onFermer={(msg) => { setEdition(undefined); if (msg) signaler(msg) }} />}
+      {notes && <FenetreNotes cible={notes} plan={plan} changer={changer} par={par} le={le} lecture={lecture} onFermer={() => setNotes(null)} />}
       {bandeau}
     </>
   )
@@ -654,11 +663,12 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
   const [enContrat, setEnContrat] = useState(!!c?.contrat)
   const [caContrat, setCaContrat] = useState(c?.contrat?.ca != null ? String(c.contrat.ca) : '')
   const [ecrit, setEcrit] = useState(!!c?.contrat?.ecrit)
+  const [lancement, setLancement] = useState(c?.lancement ?? '')
   const enregistrer = async () => {
-    const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', dirigeant: '', telephone: '', email: '', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', par, le }
+    const base: Cible = c ?? { id: nouvelId(), nom: '', categorie, detail: '', adresse: '', distance: null, siren: '', source: 'saisie', dirigeant: '', telephone: '', email: '', contact: '', membres: null, caSite: null, evenements: null, contrat: null, notes: {}, action: '', qui: '', echeance: '', caVise: null, statut: 'a_faire', offre: '', lancement: '', journal: [], par, le }
     const ca = caContrat.trim() ? Number(caContrat.replace(',', '.')) : NaN
     const ligne: Cible = { ...base, contrat: enContrat ? { ca: Number.isFinite(ca) && ca >= 0 ? Math.round(ca) : null, ecrit } : null, nom: nom.trim().slice(0, 160), categorie, detail: detail.trim().slice(0, 200), contact: contact.trim().slice(0, 200), dirigeant: dirigeant.trim().slice(0, 160), telephone: telephone.trim().slice(0, 30), email: email.trim().slice(0, 120), membres: entier(membres),
-      evenements: parMembres(categorie) ? entier(evenements) : null, caSite: parMembres(categorie) ? null : entier(caSite) }
+      evenements: parMembres(categorie) ? entier(evenements) : null, caSite: parMembres(categorie) ? null : entier(caSite), lancement }
     changer({ ...plan, cibles: c ? plan.cibles.map((x) => (x.id === c.id ? ligne : x)) : [...plan.cibles, ligne] }, true)
     return c ? 'Cible enregistrée.' : 'Cible ajoutée.'
   }
@@ -686,6 +696,7 @@ function FenetreCible({ cible: c, plan, changer, par, le, onFermer }: { cible: C
         </Stack>
       )}
       <TextField label="Autre contact" value={contact} onChange={(e) => setContact(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} />
+      <ChampLancement valeur={lancement} changer={setLancement} jour={le} />
       <FormControlLabel control={<Switch checked={enContrat} onChange={(e) => setEnContrat(e.target.checked)} />} label="Contrat en cours" sx={{ minHeight: 48, ml: 0 }} />
       {enContrat && <>
         <TextField label="CA annuel du contrat (€ HT)" value={caContrat} onChange={(e) => setCaContrat(e.target.value.replace(/[^\d]/g, ''))} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 9 } }} />
@@ -825,6 +836,8 @@ function EtapeMatrice({ plan }: { plan: PlanExterieur }) {
 // le CA visé et le simulateur restent sur la cible
 function EtapePlan({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: Magasin; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; lecture: boolean }) {
   const [objectif, setObjectif] = useState<Cible | null>(null)
+  const [notes, setNotes] = useState<Cible | null>(null)
+  const { profil } = useAuth()
   const [tache, setTache] = useState<{ cible: Cible; a: ActionLibre | null } | null>(null)
   const [enCours, setEnCours] = useState('')
   const { signaler, bandeau } = useMessageAnnulable()
@@ -833,7 +846,11 @@ function EtapePlan({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: M
   const changerStatut = useChangerStatut(reseau, signaler)
   const taches = tachesDuPlan(reseau.actionsLibres?.[m.nom], plan)
   const lignes = ordrePlan(plan.cibles)
-  const s = synthese(plan, reseau.actionsLibres?.[m.nom])
+  const jour = reseau.jour
+  // Cibles mises de côté jusqu'à leur mois de lancement (Joseph, 29/12/2026) : à part, dans l'ordre des mois
+  const maintenant = lignes.filter((c) => !aLancerPlusTard(c, jour))
+  const ensuite = lignes.filter((c) => aLancerPlusTard(c, jour)).sort((a, b) => a.lancement.localeCompare(b.lancement))
+  const s = synthese(plan, reseau.actionsLibres?.[m.nom], jour)
   const lien = (o: Offre) => lienSimulateurs(m.nom, o)
   const suivie = (a: ActionLibre): ActionSuivie => ({ visite: null, libre: a, magasin: m.nom, date: a.creeLe, index: -1, a, cle: cleLibre(a.id) })
   const cocher = async (x: ActionSuivie, faite: boolean) => {
@@ -843,6 +860,37 @@ function EtapePlan({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: M
     finally { setEnCours('') }
   }
   const ecrire = !lecture && !ecriture.lectureSeule
+  const carte = (c: Cible) => {
+    const q = quadrant(c)
+    const siennes = taches.filter((t) => t.exterieur?.cible === c.id).map(suivie)
+    return (
+      <Box key={c.id} component="section" aria-label={`Actions pour ${c.nom}`} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: { xs: 1.5, md: 2 } }}>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Typography component="h3" sx={{ fontWeight: 700, fontSize: '1rem', mr: 0.5 }}>{c.nom}</Typography>
+          <Pastille ton={tonQuadrant(q)}>{libelleQuadrant(q)}</Pastille>
+          <Contrat c={c} />
+          <Lancement c={c} jour={jour} />
+          <Typography variant="body2" color="text.secondary" sx={{ ml: { md: 'auto' } }}>{c.caVise !== null ? `${formatEuros(c.caVise)} HT visés sur un an` : 'CA visé à fixer'}</Typography>
+          {c.offre && <Button component={RouterLink} to={lien(c.offre)} size="small" sx={{ minHeight: 48 }} aria-label={`Chiffrer ${c.nom} : ${OFFRES.find(([k]) => k === c.offre)?.[1]}`}>Chiffrer</Button>}
+          {!lecture && <IconButton onClick={() => setObjectif(c)} aria-label={`Objectif pour ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
+        </Box>
+        {siennes.length ? (
+          <Box component="ul" aria-label={`Tâches pour ${c.nom}`} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+            {siennes.map((x) => (
+              <LigneAction key={x.cle} reseau={reseau} x={x} avecPorteur enCours={enCours === x.cle} sansPriorite sansExterieur
+                cocher={ecrire ? (f) => void cocher(x, f) : undefined} changerStatut={ecrire ? changerStatut?.(x) : undefined}
+                modifier={ecrire ? () => setTache({ cible: c, a: x.libre }) : undefined} />
+            ))}
+          </Box>
+        ) : <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{aLancerPlusTard(c, jour) ? `Lancement prévu en ${libelleMois(c.lancement)}.` : q === 'plus_tard' ? 'Rien prévu cette année.' : 'Aucune action pour l’instant.'}</Typography>}
+        <DerniereNote c={c} />
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 0.5, ml: -1 }}>
+          {ecrire && <Button startIcon={<AddOutlined />} onClick={() => setTache({ cible: c, a: null })} sx={{ minHeight: 48 }} aria-label={`Ajouter une action pour ${c.nom}`}>Ajouter une action</Button>}
+          {(!lecture || c.journal.length > 0) && <Button startIcon={<StickyNote2Outlined />} onClick={() => setNotes(c)} sx={{ minHeight: 48 }} aria-label={`Notes sur ${c.nom}`}>{c.journal.length ? `Notes · ${c.journal.length}` : 'Ajouter une note'}</Button>}
+        </Box>
+      </Box>
+    )
+  }
   if (!lignes.length) return <><Titre>Plan d’action</Titre><Typography color="text.secondary">Aucune cible. Le plan se construit à partir des cibles retenues et notées.</Typography></>
   return (
     <>
@@ -854,34 +902,14 @@ function EtapePlan({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: M
         <Indicateur libelle="Part de l’objectif" valeur={plan.objectif ? `${Math.round((s.caVise / plan.objectif) * 100)} %` : '—'} />
       </Box>
       <Stack spacing={1.5}>
-        {lignes.map((c) => {
-          const q = quadrant(c)
-          const siennes = taches.filter((t) => t.exterieur?.cible === c.id).map(suivie)
-          return (
-            <Box key={c.id} component="section" aria-label={`Actions pour ${c.nom}`} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: { xs: 1.5, md: 2 } }}>
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                <Typography component="h3" sx={{ fontWeight: 700, fontSize: '1rem', mr: 0.5 }}>{c.nom}</Typography>
-                <Pastille ton={tonQuadrant(q)}>{libelleQuadrant(q)}</Pastille>
-                <Contrat c={c} />
-                <Typography variant="body2" color="text.secondary" sx={{ ml: { md: 'auto' } }}>{c.caVise !== null ? `${formatEuros(c.caVise)} HT visés sur un an` : 'CA visé à fixer'}</Typography>
-                {c.offre && <Button component={RouterLink} to={lien(c.offre)} size="small" sx={{ minHeight: 48 }} aria-label={`Chiffrer ${c.nom} : ${OFFRES.find(([k]) => k === c.offre)?.[1]}`}>Chiffrer</Button>}
-                {!lecture && <IconButton onClick={() => setObjectif(c)} aria-label={`CA visé pour ${c.nom}`} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>}
-              </Box>
-              {siennes.length ? (
-                <Box component="ul" aria-label={`Tâches pour ${c.nom}`} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-                  {siennes.map((x) => (
-                    <LigneAction key={x.cle} reseau={reseau} x={x} avecPorteur enCours={enCours === x.cle} sansPriorite sansExterieur
-                      cocher={ecrire ? (f) => void cocher(x, f) : undefined} changerStatut={ecrire ? changerStatut?.(x) : undefined}
-                      modifier={ecrire ? () => setTache({ cible: c, a: x.libre }) : undefined} />
-                  ))}
-                </Box>
-              ) : <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{q === 'plus_tard' ? 'Rien prévu cette année.' : 'Aucune action pour l’instant.'}</Typography>}
-              {ecrire && <Button startIcon={<AddOutlined />} onClick={() => setTache({ cible: c, a: null })} sx={{ minHeight: 48, mt: 0.5, ml: -1 }} aria-label={`Ajouter une action pour ${c.nom}`}>Ajouter une action</Button>}
-            </Box>
-          )
-        })}
+        {maintenant.map(carte)}
       </Stack>
-      {objectif && <FenetreObjectif cible={objectif} plan={plan} changer={changer} onFermer={(msg) => { setObjectif(null); if (msg) signaler(msg) }} />}
+      {ensuite.length > 0 && <>
+        <Typography component="h3" sx={{ fontWeight: 700, fontSize: '1rem', mt: 3, mb: 1 }}>{`Lancement programmé · ${ensuite.length}`}</Typography>
+        <Stack spacing={1.5} aria-label="Cibles à lancer plus tard">{ensuite.map(carte)}</Stack>
+      </>}
+      {objectif && <FenetreObjectif cible={objectif} plan={plan} changer={changer} jour={jour} onFermer={(msg) => { setObjectif(null); if (msg) signaler(msg) }} />}
+      {notes && <FenetreNotes cible={notes} plan={plan} changer={changer} par={profil?.nom ?? ''} le={jour} lecture={lecture} onFermer={() => setNotes(null)} />}
       {tache && <FenetreTache reseau={reseau} magasin={m.nom} cible={tache.cible} a={tache.a} premiere={!taches.some((t) => t.exterieur?.cible === tache.cible.id)} onFermer={(msg) => { setTache(null); if (msg) signaler(msg) }} />}
       {bandeau}
     </>
@@ -889,17 +917,19 @@ function EtapePlan({ reseau, m, plan, changer, lecture }: { reseau: Reseau; m: M
 }
 
 // CA visé sur un an et simulateur pour chiffrer : propres à la cible
-function FenetreObjectif({ cible: c, plan, changer, onFermer }: { cible: Cible; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; onFermer: (msg?: string) => void }) {
+function FenetreObjectif({ cible: c, plan, changer, jour, onFermer }: { cible: Cible; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; jour: string; onFermer: (msg?: string) => void }) {
   const [ca, setCa] = useState(c.caVise !== null ? String(c.caVise) : '')
+  const [lancement, setLancement] = useState(c.lancement)
   const [offre, setOffre] = useState<Offre>(c.offre || (c.caVise === null ? actionProposee(c).offre : ''))
   const n = nombreOuNull(ca)
   const valide = !ca.trim() || (n !== null && n >= 0)
   const enregistrer = async () => {
-    changer({ ...plan, cibles: plan.cibles.map((x) => (x.id === c.id ? { ...x, caVise: n, offre } : x)) }, true)
-    return 'CA visé enregistré.'
+    changer({ ...plan, cibles: plan.cibles.map((x) => (x.id === c.id ? { ...x, caVise: n, offre, lancement } : x)) }, true)
+    return 'Objectif enregistré.'
   }
   return (
-    <Fenetre titre={`CA visé pour ${c.nom}`} ouvert onFermer={onFermer} valide={valide} enregistrer={enregistrer} sansRechargement>
+    <Fenetre titre={`Objectif pour ${c.nom}`} ouvert onFermer={onFermer} valide={valide} enregistrer={enregistrer} sansRechargement>
+      <ChampLancement valeur={lancement} changer={setLancement} jour={jour} />
       <TextField label="CA visé sur un an (€ HT)" value={ca} onChange={(e) => setCa(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
       <TextField select label="Chiffrer avec" value={offre} onChange={(e) => setOffre(e.target.value as Offre)}>
         {OFFRES.map(([k, l]) => <MenuItem key={k || 'aucun'} value={k} sx={{ minHeight: 48 }}>{l}</MenuItem>)}
@@ -949,6 +979,78 @@ function FenetreTache({ reseau, magasin, cible: c, a, premiere, onFermer }: { re
       )}
       <ChampPorteur reseau={reseau} magasin={magasin} valeur={porteur} changer={setPorteur} />
       <ChampDate label="Échéance" value={echeance} onChange={(e) => setEcheance(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+    </Fenetre>
+  )
+}
+
+// ── Lancement différé et notes des cibles (Joseph, 29/12/2026) ─────
+// Une cible à fort potentiel qu'on ne contacte pas tout de suite : on fixe le mois où l'on commence à la travailler.
+function Lancement({ c, jour }: { c: Pick<Cible, 'lancement'>; jour: string }) {
+  if (aLancerPlusTard(c, jour)) return <Pastille ton="gris">{`À lancer en ${libelleMois(c.lancement)}`}</Pastille>
+  if (lanceeCeMois(c, jour)) return <Pastille ton="orange">À lancer ce mois-ci</Pastille>
+  return null
+}
+function ChampLancement({ valeur, changer, jour }: { valeur: string; changer: (v: string) => void; jour: string }) {
+  const mois = moisAVenir(jour)
+  const options = valeur && !mois.includes(valeur) ? [valeur, ...mois] : mois
+  return (
+    <TextField select label="Commencer à travailler la cible" value={valeur} onChange={(e) => changer(e.target.value)}
+      slotProps={{ input: { startAdornment: <EventOutlined fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} /> } }}>
+      <MenuItem value="" sx={{ minHeight: 48 }}>Dès maintenant</MenuItem>
+      {options.map((m) => <MenuItem key={m} value={m} sx={{ minHeight: 48 }}>{libelleMois(m).replace(/^./, (x) => x.toUpperCase())}</MenuItem>)}
+    </TextField>
+  )
+}
+
+const dateCourte = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : '')
+function BoutonNotes({ c, ouvrir, lecture }: { c: Cible; ouvrir: () => void; lecture: boolean }) {
+  if (lecture && !c.journal.length) return null
+  return (
+    <IconButton onClick={ouvrir} aria-label={c.journal.length ? `Notes sur ${c.nom} (${c.journal.length})` : `Ajouter une note sur ${c.nom}`} sx={{ width: 48, height: 48, gap: 0.25 }}>
+      <StickyNote2Outlined />
+      {c.journal.length > 0 && <Typography component="span" variant="body2" sx={{ fontWeight: 700, fontSize: '0.75rem' }}>{c.journal.length}</Typography>}
+    </IconButton>
+  )
+}
+function DerniereNote({ c }: { c: Cible }) {
+  const n = notesRecentes(c)[0]
+  if (!n) return null
+  return (
+    <Box sx={{ mt: 1, pl: 1.5, borderLeft: '3px solid', borderColor: 'divider' }}>
+      <Typography variant="body2" color="text.secondary">{[dateCourte(n.le), n.par].filter(Boolean).join(' · ')}</Typography>
+      <Typography variant="body2" sx={{ whiteSpace: 'pre-line', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{n.texte}</Typography>
+    </Box>
+  )
+}
+// Notes datées d'une cible : appel, rencontre, relance faits en dehors des actions du plan
+function FenetreNotes({ cible, plan, changer, par, le, lecture, onFermer }: { cible: Cible; plan: PlanExterieur; changer: (p: PlanExterieur, aussitot?: boolean) => void; par: string; le: string; lecture: boolean; onFermer: () => void }) {
+  const { profil } = useAuth()
+  const c = plan.cibles.find((x) => x.id === cible.id) ?? cible
+  const [texte, setTexte] = useState('')
+  const propre = texte.trim().slice(0, 1000)
+  const peutRetirer = (n: NoteCible) => !lecture && (profil?.role === 'directeur' || (!!par && n.par === par))
+  const remplacer = (journal: NoteCible[]) => changer({ ...plan, cibles: plan.cibles.map((x) => (x.id === c.id ? { ...x, journal } : x)) }, true)
+  const enregistrer = async () => {
+    remplacer([...c.journal, { id: nouvelId(), texte: propre, par, le }].slice(-NOTES_MAX))
+    return 'Note ajoutée.'
+  }
+  const liste = notesRecentes(c)
+  return (
+    <Fenetre titre={`Notes sur ${c.nom}`} ouvert onFermer={onFermer} valide={!lecture && !!propre} enregistrer={enregistrer} sansRechargement>
+      {!lecture && <TextField label="Nouvelle note" value={texte} onChange={(e) => setTexte(e.target.value)} multiline minRows={3} autoFocus slotProps={{ htmlInput: { maxLength: 1000 } }} />}
+      {liste.length ? (
+        <Box component="ul" aria-label={`Historique des notes sur ${c.nom}`} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {liste.map((n) => (
+            <Box component="li" key={n.id} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" color="text.secondary">{[dateCourte(n.le), n.par].filter(Boolean).join(' · ')}</Typography>
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{n.texte}</Typography>
+              </Box>
+              {peutRetirer(n) && <IconButton onClick={() => remplacer(c.journal.filter((x) => x.id !== n.id))} aria-label={`Retirer la note du ${dateCourte(n.le)}`} sx={{ width: 48, height: 48 }}><DeleteOutline /></IconButton>}
+            </Box>
+          ))}
+        </Box>
+      ) : <Typography variant="body2" color="text.secondary">Aucune note pour l’instant : appels, rencontres et relances faits en dehors du plan se notent ici.</Typography>}
     </Fenetre>
   )
 }

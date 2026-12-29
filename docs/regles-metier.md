@@ -242,6 +242,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   tournois par an se saisissent (aucune source publique).
 - **Export de la prospection** (Joseph, 16/12/2026) : PDF en A4 paysage, la matrice qui situe chaque cible, puis le plan
   d'action et les communes prospectées ; fiche vierge pour noter les cibles à la main en visite.
+- **Cibles à lancer plus tard, notes des cibles** (Joseph, 29/12/2026) : une cible à fort potentiel qu'on ne contacte pas
+  maintenant reçoit le mois où l'on commence à la travailler ; elle reste dans le plan, à part, jusqu'à ce mois. Chaque
+  cible a ses notes datées (auteur, date), pour ce qui se fait hors des actions ; une note se retire par son auteur ou
+  par le Directeur. Même accès que le reste de la prospection (équipe et franchisé).
 - **Gros sites jamais oubliés, enseigne de la société** (Joseph, 28/12/2026, Leclerc d'Avranches absent) : l'Annuaire
   ne classe pas par effectif et la lecture s'arrête à 200 entreprises par recherche. Les entreprises se cherchent donc par
   paquets, les plus grosses d'abord (100 salariés et plus, 50 à 99, puis le reste). L'enseigne déclarée sur un site
