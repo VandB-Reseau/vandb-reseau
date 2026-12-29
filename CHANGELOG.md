@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **budget construit par le franchisé : la confirmation reste affichée**. Elle disparaissait aussitôt, au moment
+  d'ouvrir le budget. Sans migration.
 - Sprint 22 : **« Gamme et commande » devient « Gamme », en plus visuel**. Anneaux, chiffres clés à icône et barres (place
   et ventes) remplacent les phrases dans Ma gamme, Mon suivi et Ma commande ; les explications passent sous l'icône (i)
   ou dans des parties à ouvrir (Joseph, 29/12/2026). Sans migration.

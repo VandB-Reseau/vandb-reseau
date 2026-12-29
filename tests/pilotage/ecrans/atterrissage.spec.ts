@@ -185,6 +185,10 @@ test('le franchisé construit son budget à partir de l’atterrissage, sans att
   await expect(page).toHaveURL(/[?&]partie=atterrissage/)
   await page.getByRole('button', { name: `Construire mon budget ${B}` }).click()
   await expect(page.getByText(`Budget ${B} construit à partir de l’atterrissage ${N}. Ajuste-le, puis envoie-le au siège.`)).toBeVisible()
+  // La confirmation reste lisible une fois le budget ouvert
+  await expect(page).toHaveURL(/vue=budget/)
+  await expect(page.getByRole('button', { name: /Envoyer au siège/ }).first()).toBeVisible()
+  await expect(page.getByText(`Budget ${B} construit à partir de l’atterrissage ${N}.`)).toBeVisible()
   const envoi = ecritures.find((e) => e.table === 'budgets')?.corps as { store_name: string; annee: number; statut: string; base: { annee: number } }
   expect(envoi.store_name).toBe(MAGASINS[2])
   expect(envoi.annee).toBe(B)
