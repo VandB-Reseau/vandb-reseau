@@ -107,8 +107,8 @@ test('garder un événement relève son prévu ; avant la mise à jour 0056, pas
   const ecritures = await connecter(page, { simulations: [edition2026], sansBilan: true }, 'vue=chiffres&partie=simulateurs&sim=soiree')
   await expect(liste(page)).toContainText('Fête de la bière 2026')
   await expect(page.getByRole('link', { name: /dans le marché extérieur/ })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Garder', exact: true }).click()
-  await expect(page.getByText('Simulation gardée.')).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
   const ecrite = ecritures.find((e) => e.table === 'simulations' && e.methode === 'POST')!.corps as { donnees: { _prevu: Record<string, number> } }
   const pv = ecrite.donnees._prevu
   for (const k of ['ca', 'marge', 'couts', 'resultat']) expect(Number.isFinite(pv[k])).toBe(true)

@@ -49,8 +49,8 @@ test('183-184 : le meilleur levier en tête, puis une priorité mesurée en cais
   // Plus de tickets : la ligne change quand l'effort change
   await page.getByLabel('Tickets de plus par jour').fill('3')
   await expect(liste.getByRole('listitem', { name: /3 tickets de plus par jour en Cave$/ })).toBeVisible()
-  // Pas de « Garder » ici : la ligne se garde en priorité
-  await expect(page.getByRole('button', { name: 'Garder' })).toHaveCount(0)
+  // Pas d'« Enregistrer » ici : la ligne se garde en priorité
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0)
   expect(await textesTropPetits(page)).toEqual([])
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
   // 184 : la ligne « tickets en Cave » devient une priorité, avec ce que la caisse doit montrer (3 × 307 jours ÷ 12)

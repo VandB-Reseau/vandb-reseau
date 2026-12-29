@@ -8,6 +8,8 @@ import IconButton from '@mui/material/IconButton'
 import RemoveOutlined from '@mui/icons-material/RemoveOutlined'
 import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined'
 import SaveOutlined from '@mui/icons-material/SaveOutlined'
+import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined'
+import Grow from '@mui/material/Grow'
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined'
 import Chip from '@mui/material/Chip'
 import Autocomplete from '@mui/material/Autocomplete'
@@ -189,6 +191,8 @@ function Comparaison({ simulations }: { simulations: SimulationGardee[] }) {
 }
 
 // Saisies reprises d'un brouillon, d'une simulation gardée ou d'un lien : seulement les clés connues, du même type
+// Empreinte des saisies d'un simulateur : « Enregistrée » tant qu'elle n'a pas bougé depuis l'enregistrement
+const empreinte = (type: string, etat: unknown, nom: string) => `${type}:${nom.trim()}:${JSON.stringify(etat)}`
 function fusionner<T extends object>(base: T, ajout: unknown): T {
   if (!ajout || typeof ajout !== 'object') return base
   const r = { ...base } as Record<string, unknown>
@@ -689,6 +693,10 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
   const [nom, setNom] = useState('')
   // Simulation gardée rouverte (Joseph, 17/12/2026) : « Enregistrer » la met à jour, « Garder une copie » en crée une autre
   const [ouverte, setOuverte] = useState<SimulationGardee | null>(null)
+  // Bouton « Enregistrer » dans le bandeau du résultat, toujours en vue (Joseph, 29/12/2026) : il devient « Enregistrée »
+  // tant que les saisies n'ont pas bougé depuis l'enregistrement
+  const [enregistree, setEnregistree] = useState<string | null>(null)
+  const [erreurEnregistrement, setErreurEnregistrement] = useState<string | null>(null)
   // Le bandeau collant du téléphone s'efface dès que le bloc Résultat est à l'écran : il ne le recouvre plus (Joseph, 17/11/2026)
   const [blocResultat, setBlocResultat] = useState<HTMLElement | null>(null)
   const [resultatEnVue, setResultatEnVue] = useState(false)
@@ -721,7 +729,10 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const donnees = 'coutHoraire' in d && !('modeHeure' in d) ? { ...d, modeHeure: 'libre' } : d
     setEtats((e) => ({ ...e, [g.type]: fusionner(e[g.type], donnees) }))
     toucher(g.type)
-    setOuverte(g); setNom(g.nom); setMessage(null)
+    setOuverte(g); setNom(g.nom); setMessage(null); setErreurEnregistrement(null)
+    // « Enregistrée » seulement pour une simulation que l'on peut mettre à jour ; celle d'un autre s'enregistre à son nom
+    const aMoi = g.reenregistrable && !profil?.apercu && (g.auteur === profil?.id || profil?.role === 'directeur')
+    setEnregistree(aMoi ? empreinte(g.type, fusionner(etats[g.type], donnees), g.nom) : null)
   }
   // Joseph (11/12/2026) : un événement rouvert depuis l'onglet Événements arrive chargé dans son simulateur (« rouvrir »)
   const aRouvrir = Number(params.get('rouvrir')) || null
@@ -732,7 +743,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     setParams((x) => { const n = new URLSearchParams(x); n.delete('rouvrir'); if (g) n.set('sim', g.type); return n }, { replace: true })
   }, [aRouvrir, gardees]) // eslint-disable-line react-hooks/exhaustive-deps
   // Changer de simulateur referme la simulation rouverte (sauf si on vient de la rouvrir dans celui-ci)
-  useEffect(() => { setMessage(null); if (ouverte?.type !== choisi) { setOuverte(null); setNom('') } }, [choisi]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setMessage(null); setErreurEnregistrement(null); if (ouverte?.type !== choisi) { setOuverte(null); setNom(''); setEnregistree(null) } }, [choisi]) // eslint-disable-line react-hooks/exhaustive-deps
   const s = parametresSimulateurs(p)
   const simulateur = SIMULATEURS.find((x) => x.cle === choisi)!
   const annee = h?.annee ?? aujourdhui.getFullYear()
@@ -2945,24 +2956,34 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     if (!ouverte) return
     const nouveauNom = nom.trim() || ouverte.nom
     setOccupe(true); setMessage(null)
+    setErreurEnregistrement(null)
     try {
       await reenregistrerSimulation(ouverte.id, nouveauNom, aGarder(), phrase)
-      setOuverte({ ...ouverte, nom: nouveauNom }); setNom(nouveauNom); setMessage({ texte: `« ${nouveauNom} » est enregistrée.`, bon: true })
+      setOuverte({ ...ouverte, nom: nouveauNom }); setNom(nouveauNom); setEnregistree(empreinte(choisi, etats[choisi], nouveauNom))
       await recharger()
     } catch {
-      setMessage({ texte: 'La simulation n’a pas été enregistrée. Vérifie ta connexion, puis réessaie.', bon: false })
+      setErreurEnregistrement('La simulation n’a pas été enregistrée. Vérifie ta connexion, puis réessaie.')
     } finally { setOccupe(false) }
   }
-  const garder = async () => {
-    setOccupe(true); setMessage(null)
+  // Nouvelle simulation : elle reste ouverte après l'enregistrement, un 2e clic la met à jour au lieu de la doubler
+  const garder = async (copie = false) => {
+    setOccupe(true); setMessage(null); setErreurEnregistrement(null)
+    const nomGarde = nom.trim() || nomParDefaut
     try {
-      await garderSimulation(magasin, choisi, nom.trim() || nomParDefaut, aGarder(), phrase)
-      setNom(''); setOuverte(null); setMessage({ texte: peutReenregistrer ? 'Copie gardée.' : 'Simulation gardée.', bon: true })
-      await recharger()
+      await garderSimulation(magasin, choisi, nomGarde, aGarder(), phrase)
+      const liste = await chargerSimulations(magasin).catch(() => null)
+      if (liste) setGardees(liste)
+      const nouvelle = copie ? null : (liste ?? []).filter((g) => g.type === choisi && g.nom === nomGarde.slice(0, 80) && g.auteur === profil?.id).sort((x, y) => y.id - x.id)[0] ?? null
+      setOuverte(nouvelle); setNom(nouvelle ? nomGarde : '')
+      setEnregistree(empreinte(choisi, etats[choisi], nouvelle ? nomGarde : ''))
+      if (copie) setMessage({ texte: 'Copie gardée.', bon: true })
     } catch (e) {
-      setMessage({ texte: e instanceof SimulationPasEncoreGardable ? 'Ce simulateur se gardera après la prochaine mise à jour de la base par le siège. Le calcul reste juste.' : 'La simulation n’a pas été gardée. Vérifie ta connexion, puis réessaie.', bon: false })
+      setErreurEnregistrement(e instanceof SimulationPasEncoreGardable ? 'Ce simulateur s’enregistrera après la prochaine mise à jour de la base par le siège. Le calcul reste juste.' : 'La simulation n’a pas été enregistrée. Vérifie ta connexion, puis réessaie.')
     } finally { setOccupe(false) }
   }
+  const peutEnregistrer = peutGarder && gardees !== null && simulateur.gardable !== false
+  const estEnregistree = !!enregistree && enregistree === empreinte(choisi, etats[choisi], nom)
+  const enregistrer = () => void (peutReenregistrer ? reenregistrer() : garder())
   const versBudget = async () => {
     if (!mettreAuBudget || !ajout) return
     setOccupe(true); setMessage(null)
@@ -3066,23 +3087,34 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             {resultats && <Box ref={setBlocResultat} sx={{ minWidth: 0 }}><Bloc titre="Résultat">{resultats}</Bloc></Box>}
             {/* 189 : le résultat reste en vue pendant la saisie, en haut de la carte sur PC, en bas de l'écran sur téléphone */}
             {phrase && (
-              <Box role="status" sx={{
+              <Box sx={{
+                display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap',
                 order: { md: -1 }, position: { xs: resultatEnVue ? 'static' : 'sticky', md: 'sticky' }, zIndex: 2, mr: { xs: resultatEnVue ? 0 : 7, md: 0 }, top: { xs: 'auto', md: 'calc(var(--onglets, 0px) + 8px)' }, bottom: { xs: 'calc(var(--barre-basse, 0px) + 8px)', md: 'auto' },
                 bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderLeft: 4, borderLeftColor: 'secondary.main', borderRadius: '10px', boxShadow: 3, px: 2, py: 1.25,
                 '@media print': { position: 'static', boxShadow: 'none' },
               }}>
-                <Typography sx={{ fontWeight: 600, fontSize: { xs: '0.875rem', md: '1rem' }, maxWidth: '75ch' }}>{phrase}</Typography>
+                <Typography role="status" sx={{ flex: '1 1 280px', minWidth: 0, fontWeight: 600, fontSize: { xs: '0.875rem', md: '1rem' }, maxWidth: '75ch' }}>{phrase}</Typography>
+                {peutEnregistrer && (estEnregistree ? (
+                  <Grow in appear>
+                    <Box className="pas-a-l-impression" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minHeight: 48, px: 1.5, borderRadius: '24px', bgcolor: 'success.main', color: 'success.contrastText', fontWeight: 700, fontSize: '0.9375rem' }}>
+                      <CheckCircleOutlined fontSize="small" />Enregistrée
+                    </Box>
+                  </Grow>
+                ) : (
+                  <Button variant="contained" color="secondary" className="pas-a-l-impression" startIcon={<SaveOutlined />} onClick={enregistrer} aria-disabled={occupe}
+                    sx={{ minHeight: 48, borderRadius: '24px', px: 2.5, fontWeight: 700, boxShadow: 2, flexShrink: 0 }}>Enregistrer</Button>
+                ))}
+                {erreurEnregistrement && <Typography role="alert" sx={{ flexBasis: '100%', fontWeight: 600, color: 'error.main', fontSize: '0.875rem' }}>{erreurEnregistrement}</Typography>}
               </Box>
             )}
             {phrase && (
               <Box className="pas-a-l-impression" sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'flex-end', pt: 1, borderTop: 1, borderColor: 'divider' }}>
-                {peutGarder && gardees !== null && simulateur.gardable !== false && (
+                {peutEnregistrer && (
                   <>
                     <Champ libelle="Nom de la simulation">
                       <TextField size="small" value={nom} placeholder={nomParDefaut} onChange={(x) => setNom(x.target.value)} slotProps={{ htmlInput: { 'aria-label': 'Nom de la simulation', maxLength: 80 } }} sx={{ ...champ, width: { xs: '100%', sm: 320 } }} />
                     </Champ>
-                    {peutReenregistrer && <Button variant="contained" startIcon={<SaveOutlined />} onClick={() => void reenregistrer()} aria-disabled={occupe} sx={{ minHeight: 48 }}>Enregistrer</Button>}
-                    <Button variant="outlined" startIcon={<BookmarkAddOutlined />} onClick={() => void garder()} aria-disabled={occupe} sx={{ minHeight: 48 }}>{peutReenregistrer ? 'Garder une copie' : 'Garder'}</Button>
+                    {peutReenregistrer && <Button variant="outlined" startIcon={<BookmarkAddOutlined />} onClick={() => void garder(true)} aria-disabled={occupe} sx={{ minHeight: 48 }}>Garder une copie</Button>}
                   </>
                 )}
                 <Button variant="outlined" startIcon={<PictureAsPdfOutlined />} onClick={enPDF} sx={{ minHeight: 48 }}>PDF</Button>
@@ -3119,7 +3151,7 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
           {comparees.length >= 2 && <Comparaison simulations={comparees} />}
           {gardees.length === 0 ? (
             // 345 (18/11/2026) : une seule illustration par écran ; ici, une ligne
-            <Typography variant="body2" color="text.secondary">Aucune simulation gardée pour l’instant. Garde une simulation pour en reparler avec ton Coach ou ton franchisé.</Typography>
+            <Typography variant="body2" color="text.secondary">Aucune simulation gardée pour l’instant. Enregistre une simulation pour en reparler avec ton Coach ou ton franchisé.</Typography>
           ) : (
             <Card sx={{ borderRadius: '12px' }}>
               <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>

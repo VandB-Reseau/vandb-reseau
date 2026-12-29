@@ -96,8 +96,8 @@ test('138 et 141 : contrat extérieur rentable, don avec reçu Cerfa, gardé', a
   await expect(page.getByRole('navigation', { name: 'Choisir un simulateur' })).toBeHidden()
   await expect(page.locator('#carte-simulation')).toContainText(`Contrat extérieur · ${NOM}`)
   await page.emulateMedia({ media: 'screen' })
-  await page.getByRole('button', { name: 'Garder', exact: true }).click()
-  await expect(page.getByText('Simulation gardée.')).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Enregistrée', { exact: true })).toBeVisible()
   expect(ecritures.find((e) => e.table === 'simulations' && e.methode === 'POST')?.corps).toMatchObject({ type: 'exterieur', donnees: { prixVente: 69, don: 'argent', montantDon: 1_000, cerfa: false } })
 })
 
