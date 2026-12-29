@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Page, type Route } from '@playwright/test'
 import type { Hypotheses } from '../../src/pilotage/moteur/types'
 import { MAGASINS, magasinFictif } from './donnees-fictives'
 import { ouvrirOnglet } from '../supabase-simule'
@@ -78,8 +78,12 @@ export interface OptionsSimulation {
   // Préparation de la fusion (0028) ; absentes : fonctions pas encore créées
   concordance?: { store_name: string; mois: string; ca_caisse: number | null; tickets_caisse: number | null; ca_reseau: number | null; tickets_reseau: number | null }[]
   orphelins?: { store_name: string; lignes: number; nouveau_nom: string | null }[]
+  gammes?: GammeSimulee[]                     // liste partagée avec le test : une écriture d'ailleurs s'y simule
+  gammeReferentiel?: Record<string, unknown> | null
   annees?: { annee: number; etat: 'campagne' | 'suivi' | 'close'; campagne_le?: string | null; suivi_le?: string | null; close_le?: string | null }[]
 }
+// Gamme et commande (0065) ; gammeReferentiel null : migration pas encore passée
+export type GammeSimulee = { store_name: string; exports: Record<string, unknown>; suivi: Record<string, unknown>; version: number; maj_le: string; maj_nom: string | null }
 export type StockSimule = { store_name: string; annee: number; mois: number; cave: number | null; bar: number | null; exterieur?: number | null }
 export type JournalSimule = { id: number; annee: number; rubrique: string; avant: unknown; apres: unknown; par_email: string | null; le: string }
 
@@ -95,6 +99,32 @@ export const magasinsParDefaut: MagasinSimule[] = [
   { magasin: MAGASINS[1], statut: 'en_discussion', hypotheses: { ...magasinFictif, familles: magasinFictif.familles.map((f) => ({ ...f, evolution: 0 })) }, maj_le: '2026-10-22T16:05:00Z' },
   { magasin: MAGASINS[2], statut: null, hypotheses: null, maj_le: null },
 ]
+
+// Gamme et commande : version posée par la base, écriture refusée si la version lue n'est plus la bonne (aucune ligne touchée)
+function repondreGamme(route: Route, table: string, url: URL, options: OptionsSimulation, ecritures: Ecriture[]) {
+  const req = route.request(), un = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object')
+  if (!options.gammeReferentiel) return route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Could not find the table in the schema cache' } })
+  const ref = options.gammeReferentiel, gammes = (options.gammes ??= [])
+  const egal = (k: string) => url.searchParams.get(k)?.replace(/^eq\./, '')
+  if (req.method() === 'GET') {
+    const lignes = table === 'gammes' ? gammes.filter((g) => g.store_name === egal('store_name'))
+      : Object.entries(ref).map(([cle, valeur]) => ({ cle, valeur })).filter((l) => (url.searchParams.get('cle') ?? '').includes(l.cle))
+    return route.fulfill({ json: un ? lignes[0] ?? null : lignes })
+  }
+  const corps = req.postDataJSON()
+  ecritures.push({ table, methode: req.method(), corps, filtre: url.search })
+  if (options.panneEcriture) return route.fulfill({ status: 500, json: { message: 'indisponible' } })
+  if (table === 'gamme_referentiel') { for (const l of corps as { cle: string; valeur: unknown }[]) ref[l.cle] = l.valeur; return route.fulfill({ status: 201, body: '' }) }
+  if (req.method() === 'POST') {
+    if (gammes.some((g) => g.store_name === corps.store_name)) return route.fulfill({ status: 409, json: { code: '23505', message: 'duplicate key' } })
+    gammes.push({ exports: {}, suivi: {}, ...corps, version: 1, maj_le: '2026-10-27T09:00:00Z', maj_nom: null })
+    return route.fulfill({ status: 201, json: un ? { version: 1 } : [{ version: 1 }] })
+  }
+  const g = gammes.find((x) => x.store_name === egal('store_name') && String(x.version) === egal('version'))
+  if (!g) return route.fulfill({ json: [] })
+  Object.assign(g, corps, { version: g.version + 1 })
+  return route.fulfill({ json: [{ version: g.version }] })
+}
 
 // Simule l'authentification et les fonctions de la base partagée : seul COMPTE est accepté
 // Base du pilotage (schéma « pilotage ») : à appeler APRÈS simulerSupabase de l'app réseau, qui répond au reste
@@ -183,6 +213,7 @@ export async function simulerPilotage(page: Page, options: OptionsSimulation = {
       return route.fulfill({ json: { mois: [...lignes.values()], coachs: options.coachs ?? {}, rrs: options.rrs ?? {} } })
     }
     const table = url.pathname.replace('/rest/v1/', '')
+    if (table === 'gammes' || table === 'gamme_referentiel') return repondreGamme(route, table, url, options, ecritures)
     if (req.method() !== 'GET') {
       const corps = req.postDataJSON()
       const filtre = url.search

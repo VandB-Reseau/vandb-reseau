@@ -1509,7 +1509,7 @@ export const tablesSauvegardees = ['app_config', 'suivi_magasins', 'fiches_perso
 // Budgets (schéma pilotage, fusion du 03/11/2026) : rangés dans la même sauvegarde sous « pilotage.<table> »
 export const tablesPilotageSauvegardees = ['annees', 'budgets', 'versions_budget', 'versions_nommees', 'parametres_reseau', 'journal_parametres', 'cibles_reseau', 'cibles_groupe',
   'groupes', 'groupe_magasins', 'equipe', 'frais', 'frais_archives', 'emprunts', 'ouvertures', 'stocks', 'quadrimestres', 'parts_realisees', 'reel_mensuel', 'reel_tickets',
-  'codes_caisse', 'correspondances_fec', 'echanges_budget', 'actions', 'controle_gestion', 'journal_migrations'] as const
+  'codes_caisse', 'correspondances_fec', 'echanges_budget', 'actions', 'controle_gestion', 'gammes', 'gamme_referentiel', 'journal_migrations'] as const
 
 async function lireTable(lire: (de: number, a: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>): Promise<unknown[] | null> {
   const lignes: unknown[] = []

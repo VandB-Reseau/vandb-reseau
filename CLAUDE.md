@@ -60,6 +60,11 @@ React 19 + TypeScript + MUI 9 (thème `src/theme/theme.ts`), react-router (HashR
   Tests d'écran repris de l'ancien pilotage dans `tests/pilotage/ecrans/` : `seConnecter` (`ecrans/outils.ts`) branche les
   deux simulations, ajoute leurs magasins au réseau fictif et arrive sur « Budgets » ; `ouvrir`, `allerVers` suivent les onglets.
 
+## Gamme et commande (`src/gamme/`, 29/12/2026)
+- Moteur `src/gamme/moteur/moteur.js` repris de l'outil HTML : une règle changée là-bas se reporte ici, et l'inverse.
+- Cœur de gamme, prix, codes articles et magasin d'exemple : en base seulement (`pilotage.gamme_referentiel`), jamais dans
+  le dépôt. Le nom du magasin d'exemple n'apparaît nulle part. Tests avec `tests/pilotage/gamme-fictive.ts` (produits inventés).
+
 ## Documentation
 - `docs/architecture.md` (pile, dossiers, flux, rôles), `docs/regles-metier.md` (décisions métier), `docs/base-de-donnees.md`
   (schéma public), `docs/base-pilotage.md` (schéma pilotage), `supabase/README.md` (migrations), `docs/deploiement.md`
