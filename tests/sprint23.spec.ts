@@ -107,6 +107,7 @@ test('S5 : Messages et Tâches vides proposent d’écrire ou de créer', async 
   await expect(page.getByRole('dialog', { name: 'Message à une personne' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goto('./#/taches')
+  await expect(page.getByRole('tablist', { name: 'Liste de tâches' }).getByRole('tab', { name: /^Franchisés/, selected: true })).toBeVisible()
   await page.getByRole('tablist', { name: 'Liste de tâches' }).getByRole('tab', { name: /^Mes tâches/ }).click()
   await expect(page.getByText('Aucune tâche en cours')).toBeVisible()
   await page.getByRole('button', { name: 'Ajouter une tâche' }).click()
