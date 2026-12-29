@@ -12,6 +12,10 @@ const part = (x: number | null | undefined) => Math.min(1, pos(x))
 
 // Réduction d'impôt du mécénat des entreprises (article 238 bis du code général des impôts) : 60 % du don
 export const TAUX_MECENAT = 0.6
+// Plafond des dons retenus pour la réduction mécénat (article 238 bis du CGI) : 20 000 € ou 0,5 % du CA HT, le plus élevé.
+// Il porte sur les dons, pas sur la réduction : au plus 12 000 € de réduction tant que 0,5 % du CA reste sous 20 000 €.
+export const PLAFOND_MECENAT = 20_000, PART_CA_MECENAT = 0.005
+export const plafondMecenat = (caHT: number) => Math.max(PLAFOND_MECENAT, Math.max(0, caHT || 0) * PART_CA_MECENAT)
 // Heures d'un temps plein sur l'année (35 h, durée légale annuelle)
 export const HEURES_ETP = 1607
 
@@ -62,13 +66,16 @@ export interface ContratExterieur {
   // (HT par fût) est reversée en don à l'association, au montant TTC pour qu'elle ne perde rien ; reçu Cerfa, 60 % en
   // réduction d'impôt, dans la limite du plafond (20 000 € ou 0,5 % du CA HT du magasin, le plus élevé, art. 238 bis CGI)
   remiseEnDon?: { parFut: number; tva: number; plafond: number }
+  // Plafond du mécénat (Joseph, 29/12/2026) : porte sur les dons de l'année (bloc Don puis remise en don), pas sur la
+  // réduction ; ce qui le dépasse n'ouvre pas de réduction cette année (report sur 5 ans non simulé). Absent : sans plafond.
+  plafondMecenat?: number
 }
 export interface EffetExterieur {
   caParFut: number; redevanceParFut: number; netParFut: number; ca: number
   tireuseAn: number; coutLivraison: number; livraisonsAn: number; prixPlancherLivraison: number | null
   // Détail d'une livraison (Joseph, 14/11/2026) : indemnités kilométriques, temps passé, facturé, net de l'année
   kmLivraison: number; tempsLivraison: number; livraisonsFacturees: number; netLivraisons: number
-  don: { valeur: number; reduction: number; cout: number }
+  don: { valeur: number; reduction: number; cout: number; horsPlafond: number }
   sponsoring: number; materiel: number; astreinte: number; gobeletsAn: number; recettes: number; recettesNettes: number
   coutFixe: number; gain: number; equilibre: number | null; remiseMax: number | null
   // Compte de résultat du contrat (Joseph, 15/11/2026) : CA − fûts (achat, CO2, gobelets) − redevance et publicité
@@ -120,11 +127,14 @@ export function simulerExterieur(x: ContratExterieur, p: Redevances, donMecenat:
   const coutLivraison = kmLivraison + tempsLivraison
   const livraisonsAn = pos(x.livraisons) * coutLivraison
   const valeur = x.don.type === 'argent' ? pos(x.don.montant) : x.don.type === 'nature' ? pos(x.don.futs) * pos(x.prixAchat) : 0
-  const reduction = donMecenat && x.don.cerfa ? valeur * TAUX_MECENAT : 0
-  const don = { valeur, reduction, cout: valeur - reduction }
+  const plafond = pos(x.plafondMecenat) > 0 ? pos(x.plafondMecenat) : pos(rd?.plafond) > 0 ? pos(rd?.plafond) : Infinity
+  const avecCerfa = donMecenat && x.don.cerfa
+  const donHorsPlafond = avecCerfa ? Math.max(0, valeur - plafond) : 0
+  const reduction = avecCerfa ? (valeur - donHorsPlafond) * TAUX_MECENAT : 0
+  const don = { valeur, reduction, cout: valeur - reduction, horsPlafond: donHorsPlafond }
   const futsVendus = pos(x.futs), valeurDon = futsVendus * donParFut
-  const dejaDonne = reduction > 0 ? valeur : 0
-  const horsPlafond = rd && pos(rd.plafond) > 0 ? Math.min(valeurDon, Math.max(0, dejaDonne + valeurDon - pos(rd.plafond))) : 0
+  const dejaDonne = avecCerfa ? valeur : 0
+  const horsPlafond = rd ? Math.min(valeurDon, Math.max(0, dejaDonne + valeurDon - plafond)) : 0
   const reductionDon = (valeurDon - horsPlafond) * TAUX_MECENAT
   const coutRemise = futsVendus * remiseDonHT * (1 - rp)
   const remiseEnDon = {
@@ -797,9 +807,10 @@ export interface MarcheGros {
   livraisons?: { nombre: number; km: number; prixKm: number; heures: number }
   heuresSurPlace?: number; coutHoraire?: number
   consignes?: { fut: number; bouteille: number; bouteilles: number; facturees: boolean }
+  plafondMecenat?: number                                                  // dons retenus pour la réduction ; absent : sans plafond
 }
 export interface EffetMarcheGros {
-  annexes: number; billet: { valeur: number; reduction: number; cout: number }; coutsFixes: number
+  annexes: number; billet: { valeur: number; reduction: number; cout: number; horsPlafond: number }; coutsFixes: number
   tireusesAn: number; anneesTireuses: number; resteNonAmorti: number
   kilometres: number; heures: number; personnel: number; reversement: number
   prixHT: number | null; prixTTC: number | null; prixPlancher: number | null
@@ -815,8 +826,10 @@ export function prixFutMarche(x: MarcheGros, p: Redevances): EffetMarcheGros {
   const contrat = pos(x.dureeContrat), anneesContrat = contrat > 0 ? contrat : 1
   const annexes = somme(x.couts.map((c) => pos(c.montant) / (c.unique ? anneesContrat : 1)))
   const valeur = x.billet.type === 'aucun' ? 0 : pos(x.billet.montant)
-  const reduction = x.billet.type === 'don' && x.billet.cerfa ? valeur * TAUX_MECENAT : 0
-  const billet = { valeur, reduction, cout: valeur - reduction }
+  const avecCerfa = x.billet.type === 'don' && x.billet.cerfa
+  const horsPlafond = avecCerfa && pos(x.plafondMecenat) > 0 ? Math.max(0, valeur - pos(x.plafondMecenat)) : 0
+  const reduction = avecCerfa ? (valeur - horsPlafond) * TAUX_MECENAT : 0
+  const billet = { valeur, reduction, cout: valeur - reduction, horsPlafond }
   const t = x.tireuses, vie = pos(t?.dureeVie)
   const totalTireuses = pos(t?.nombre) * pos(t?.prix)
   const anneesTireuses = contrat > 0 && (vie <= 0 || contrat < vie) ? contrat : vie > 0 ? vie : 1

@@ -190,6 +190,9 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   fût facturé au plein prix, remise reversée en don à l'association au montant TTC, reçu Cerfa, 60 % de réduction
   d'impôt dans la limite de 20 000 € ou 0,5 % du CA HT ; comparée au coût de la même remise commerciale. Pas d'alerte ni
   de renvoi à l'expert-comptable à l'écran (choix de Joseph).
+- Plafond du mécénat (Joseph, 29/12/2026) : sur tous les dons des simulations (bloc Don, remise en don, billet en don),
+  la réduction de 60 % porte sur 20 000 € de dons au plus par an, ou 0,5 % du CA HT du budget si c'est plus (article
+  238 bis du CGI) ; dons d'un même contrat additionnés. Le report de l'excédent sur 5 ans n'est pas simulé.
 - Tableaux selon le volume (Joseph, 16/12/2026) : gain du contrat, masse de marge d'un gros marché et offre en lot vont
   par paliers réguliers jusqu'à 1,5 fois le plus grand du volume prévu et de l'équilibre (au plus 8 paliers ronds).
 
