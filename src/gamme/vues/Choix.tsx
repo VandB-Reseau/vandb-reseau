@@ -87,8 +87,8 @@ function pourquoi(b: Besoin): string {
   const vides = b.sortir.filter((p) => p.q <= 0).length + b.remplacer.filter((x) => x.p.q <= 0).length + b.liberer.length, faibles = produits(b) + b.liberer.length - vides, l: string[] = []
   if (!seul(b)) {
     if (b.sur) l.push(`${pc(b.ps)} du stock pour ${pc(b.pv)} des ventes${b.zone === MIXTE ? ' cave et bar' : ''} : ${eur(b.exces)} de stock en trop.`)
-    else if (b.change > 0) l.push(`${pc(b.pc)} des ventes${b.zone === MIXTE ? ' cave' : ''} pour ${pc(b.pr)} de la place : le rayon est trop petit.`)
-    else if (b.change < 0) l.push(`${pc(b.pr)} de la place pour ${pc(b.pc)} des ventes${b.zone === MIXTE ? ' cave' : ''} : le rayon est trop grand.`)
+    else if (b.change > 0) l.push(`${pc(b.pc)} des ventes${b.zone === MIXTE ? ' cave' : ''} pour ${pc(b.pr)} de la place${ou(b)} : le rayon est trop petit.`)
+    else if (b.change < 0) l.push(`${pc(b.pr)} de la place${ou(b)} pour ${pc(b.pc)} des ventes${b.zone === MIXTE ? ' cave' : ''} : le rayon est trop grand.`)
     else l.push('La place est bonne.')
   }
   const d = [vides && `${accorde(vides, 'produit')} sans aucune vente`, faibles && `${accorde(faibles, 'produit')} qui ${faibles > 1 ? 'se vendent' : 'se vend'} peu`].filter(Boolean).join(', ')
@@ -172,6 +172,8 @@ const Bloc = ({ titre, children }: { titre: string; children: ReactNode }) => <B
 function Fiche({ g, A, b, max }: { g: Gamme; A: Analyse; b: Besoin; max: number }) {
   const gagne = gains(b), ailleurs = new Set([...b.sortir, ...b.liberer].map((p) => p.key)), ubs = new Set(b.l.map((u) => u.ub)), etat = b.sur ? 'Surstock' : 'À ajuster'
   const enTrop = b.sur ? A.P.filter((p) => ubs.has(p.ub) && p.exces >= 1 && !ailleurs.has(p.key)).sort((x, y) => y.exces - x.exces) : []
+  // Bière : le sol se compare au sol, la crémaillère à la crémaillère
+  const place = b.zone === 'Bière au sol' ? 'Place au sol' : b.zone === 'Bière en crémaillère' ? 'Crémaillère' : 'Place', large = place !== 'Place'
   const resume = (
     <Box component="span" sx={{ display: 'grid', columnGap: 3, rowGap: 1, alignItems: 'center', py: 0.5, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 0.9fr)' } }}>
       <Box component="span" sx={{ minWidth: 0, display: 'flex', gap: 1.25, alignItems: 'baseline' }}>
@@ -179,7 +181,7 @@ function Fiche({ g, A, b, max }: { g: Gamme; A: Analyse; b: Besoin; max: number 
         <span>{b.nom}<Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>{accorde(b.refs, 'référence')}{ou(b)}</Typography></span>
       </Box>
       <Box component="span" sx={{ display: 'grid', gap: 0.25 }}>
-        {!seul(b) && (b.zone === MIXTE ? <><Mesure large nom="Place" part={b.pr} max={max} ton="text.disabled" /><Mesure large nom="Ventes cave" part={b.pc} max={max} ton="success.main" /><Mesure large nom="Stock" part={b.ps} max={max} ton={b.sur ? 'error.main' : 'text.secondary'} /><Mesure large nom="Ventes totales" part={b.pv} max={max} ton="success.main" /></> : <><Mesure nom="Place" part={b.pr} max={max} ton="text.disabled" /><Mesure nom="Stock" part={b.ps} max={max} ton={b.sur ? 'error.main' : 'text.secondary'} /><Mesure nom="Ventes" part={b.pc} max={max} ton="success.main" /></>)}
+        {!seul(b) && (b.zone === MIXTE ? <><Mesure large nom="Place" part={b.pr} max={max} ton="text.disabled" /><Mesure large nom="Ventes cave" part={b.pc} max={max} ton="success.main" /><Mesure large nom="Stock" part={b.ps} max={max} ton={b.sur ? 'error.main' : 'text.secondary'} /><Mesure large nom="Ventes totales" part={b.pv} max={max} ton="success.main" /></> : <><Mesure large={large} nom={place} part={b.pr} max={max} ton="text.disabled" /><Mesure large={large} nom="Stock" part={b.ps} max={max} ton={b.sur ? 'error.main' : 'text.secondary'} /><Mesure large={large} nom="Ventes" part={b.pc} max={max} ton="success.main" /></>)}
       </Box>
       <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: { md: 'flex-end' } }}>{actions(b).map(([t, ton]) => <Pastille key={t} ton={ton}>{t}</Pastille>)}</Box>
     </Box>
@@ -197,7 +199,7 @@ function Fiche({ g, A, b, max }: { g: Gamme; A: Analyse; b: Besoin; max: number 
         {b.signatures.length > 0 && <Partie icone={<FavoriteOutlined />} ton="vert" titre="On n’y touche pas"><Suite label={`Signatures : ${b.nom}`} lignes={b.signatures.map((p) => <Box component="li" key={p.key} sx={{ py: 1, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}><Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.nom}</Typography><Signature /><Petit>{rythme(A, p)}</Petit></Box>)} /></Partie>}
         {b.sur && enTrop.length > 0 && <Partie icone={<Inventory2Outlined />} ton="orange" titre="Trop de stock, à écouler avant d’en reprendre"><Suite label={`Trop de stock : ${b.nom}`} lignes={enTrop.map((p) => <Box component="li" key={p.key} sx={{ py: 1, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}><Box sx={{ flex: '1 1 220px', minWidth: 0 }}><Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.nom}</Typography><Petit>{rythme(A, p)}. {n0(p.stk)} en stock</Petit></Box><Pastille ton="orange">{`${eur(p.exces)} de trop`}</Pastille></Box>)} /></Partie>}
         {b.liberer.length > 0 && <Partie icone={<LogoutOutlined />} ton="orange" titre="À écouler pour faire de la place"><Suite label={`À écouler : ${b.nom}`} lignes={b.liberer.map((p) => <Box component="li" key={p.key} sx={{ py: 1 }}><Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.nom}</Typography><Petit>{rythme(A, p)}. {n0(p.stk)} en stock, {eur(p.val)}</Petit></Box>)} /></Partie>}
-        {b.attente.length > 0 && <Partie icone={<AddCircleOutlineOutlined />} ton="vert" titre="À faire entrer dès qu’une place se libère"><Suite label={`À faire entrer : ${b.nom}`} lignes={b.attente.map((x) => <Box component="li" key={x.c.code} sx={{ py: 1 }}><Typography sx={{ fontWeight: 600 }}>{nomRef(x.c)}</Typography><Petit>{n0(x.q)} à prendre, {eur(x.cout)}</Petit></Box>)} /></Partie>}
+        {b.attente.length > 0 && <Partie icone={<AddCircleOutlineOutlined />} ton="vert" titre={b.zone === 'Mini-fûts' ? 'À faire entrer' : 'À faire entrer dès qu’une place se libère'}><Suite label={`À faire entrer : ${b.nom}`} lignes={b.attente.map((x) => <Box component="li" key={x.c.code} sx={{ py: 1 }}><Typography sx={{ fontWeight: 600 }}>{nomRef(x.c)}</Typography><Petit>{n0(x.q)} à prendre, {eur(x.cout)}</Petit></Box>)} /></Partie>}
         {b.l.length > 1 && (
           <Repli titre={`Par unité de besoin (${n0(b.l.length)})`}>
             <Tableau label={`Unités de besoin : ${b.nom}`} colonnes={['Unité de besoin', 'Références', 'Place', 'Stock', b.zone === MIXTE ? 'Ventes cave' : 'Ventes', 'À changer']} lignes={b.l.map((u) => ({ cle: u.ub, cases: [<b key="u">{u.ub}</b>, n0(u.refs), pc(u.place?.pr ?? 0), pc((u.val * b.ps) / Math.max(1, b.val)), pc(u.place?.pc ?? 0),
@@ -245,7 +247,8 @@ export function Choix({ g, A, un }: { g: Gamme; A: Analyse; un: string }) {
   )
 }
 
-// ── Tout le magasin : une ligne par univers, les mêmes trois barres sur l'ensemble du magasin, puis l'avant / après global
+// ── Tout le magasin : une ligne par univers, part des références, du stock et des ventes (la place,
+// elle, se lit dans un univers : un emplacement au sol et une place en meuble ne se comparent pas, Joseph, 30/12/2026), puis l'avant / après global
 export function ChoixMagasin({ g, A, liste, ouvrir }: { g: Gamme; A: Analyse; liste: string[]; ouvrir: (u: string) => void }) {
   const U = liste.map((u) => {
     const l = besoins(g, A, u), revoir = l.filter(aRevoir), P = A.P.filter((p) => p.univ === u && p.r !== 'cof')
@@ -262,7 +265,7 @@ export function ChoixMagasin({ g, A, liste, ouvrir }: { g: Gamme; A: Analyse; li
             <Box component="span" role="img" aria-label={x.sur ? 'Surstock' : x.revoir.length ? 'À ajuster' : 'Équilibré'} sx={{ width: 12, height: 12, borderRadius: '50%', flexShrink: 0, bgcolor: x.sur ? 'error.main' : x.revoir.length ? 'warning.main' : 'success.main' }} />
             <span>{x.u}<Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>{accorde(x.refs, 'référence')}</Typography></span>
           </Box>
-          <Box component="span" sx={{ display: 'grid', gap: 0.25 }}><Mesure nom="Place" part={x.pr} max={max} ton="text.disabled" /><Mesure nom="Stock" part={x.ps} max={max} ton={x.sur ? 'error.main' : 'text.secondary'} /><Mesure nom="Ventes" part={x.pc} max={max} ton="success.main" /></Box>
+          <Box component="span" sx={{ display: 'grid', gap: 0.25 }}><Mesure large nom="Références" part={x.pr} max={max} ton="text.disabled" /><Mesure large nom="Stock" part={x.ps} max={max} ton={x.sur ? 'error.main' : 'text.secondary'} /><Mesure large nom="Ventes" part={x.pc} max={max} ton="success.main" /></Box>
           <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: { md: 'flex-end' } }}>
             <Pastille ton={x.revoir.length ? 'orange' : 'vert'}>{x.revoir.length ? `${accorde(x.revoir.length, 'besoin')} à revoir` : 'Équilibré'}</Pastille>
             {x.changer > 0 && <Pastille ton="gris">{`${accorde(x.changer, 'produit')} à changer`}</Pastille>}

@@ -235,6 +235,9 @@ export const optionsTheme: ThemeOptions = {
       },
       '.marque .MuiTypography-h1': { textTransform: 'uppercase', letterSpacing: '0.01em' },
     } },
+    // Listes de choix (magasins, personnes…) : hauteur en pixels. En « vh », la liste s'écrase à une bande de 16 px sur iPhone
+    // quand le clavier s'ouvre (Joseph, 30/12/2026). Sur téléphone, 4 lignes et demie tiennent au-dessus du clavier.
+    MuiAutocomplete: { styleOverrides: { listbox: ({ theme }) => ({ maxHeight: 360, [theme.breakpoints.down('md')]: { maxHeight: 232 } }) } },
     MuiBottomNavigationAction: {
       styleOverrides: { label: { fontSize: '0.75rem', '&.Mui-selected': { fontSize: '0.75rem' } } },
     },

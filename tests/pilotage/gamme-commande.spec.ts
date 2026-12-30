@@ -24,7 +24,7 @@ test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la r
   await seConnecter(page, o)
   // Sans fichier, l'accueil est le dépôt des fichiers (Joseph, 30/12/2026)
   await ouvrir(page)
-  await expect(page.getByRole('region', { name: /^Dépose les exports de caisse de / })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Dépose les exports de caisse d/ })).toBeVisible()
   await expect(page.getByText('Il manque le stock.')).toBeVisible()
   await expect(page.locator('main').getByRole('tab')).toHaveCount(0)
   await page.getByLabel('Stock du jour', { exact: true }).setInputFiles(fichierStock())
@@ -242,6 +242,10 @@ test('Tout le magasin : une ligne par univers avec ses besoins à revoir, et l�
   await ouvrir(page)
   const carte = page.getByRole('region', { name: 'Univers par univers' })
   await expect(carte.getByRole('button', { name: 'Vin', exact: true }).getByText(/besoins? à revoir$/)).toBeVisible()
+  // Pas de place entre univers : un emplacement au sol et une place en meuble ne se comparent pas (Joseph, 30/12/2026)
+  const vin = carte.getByRole('button', { name: 'Vin', exact: true })
+  for (const x of ['Références', 'Stock', 'Ventes']) await expect(vin.getByText(x, { exact: true })).toBeVisible()
+  await expect(carte.getByText('Place', { exact: true })).toHaveCount(0)
   await expect(carte.getByRole('region', { name: 'Si tu appliques tout' }).getByText('Références')).toBeVisible()
 })
 
@@ -274,6 +278,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   // Bière : la place se saisit directement ; en dessous d'aujourd'hui, ce qui dépasse sort
   await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=${encodeURIComponent('Bière')}`)
   const crem = place.getByLabel('Place disponible : Bière en crémaillère')
+  await expect(place.getByText('Mini-fûts')).toHaveCount(0) // à part : ni sol ni crémaillère (Joseph, 30/12/2026)
   await crem.fill('1')
   await crem.press('Enter')
   await expect(place.getByText(/^\d+ de trop$/)).toBeVisible()
@@ -285,7 +290,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
 test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort d’un geste', async ({ page, isMobile }, info) => {
   const o = pret({ gammes: [] }), ecritures = await seConnecter(page, o)
   await ouvrir(page)
-  await expect(page.getByRole('region', { name: /^Dépose les exports de caisse de / })).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Dépose les exports de caisse d/ })).toBeVisible()
   expect(await textesTropPetits(page)).toEqual([])
   // INPUT : le champ caché de la liste « Région », et ceux des fichiers
   if (isMobile) expect((await zonesTropPetites(page)).filter((z) => !/^(INPUT|Stock du jour|Ventes d)/.test(z))).toEqual([])
@@ -295,7 +300,7 @@ test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort 
   await page.getByRole('button', { name: 'C’est fait' }).first().click()
   await expect(page.getByRole('button', { name: 'Remettre à faire' })).toBeVisible()
   // La sortie reste à l'écran en bas de page et sur tous les onglets ; le bouton retour sort aussi
-  const quitter = page.getByRole('button', { name: 'Quitter l’exemple' }), depot = page.getByRole('region', { name: /^Dépose les exports de caisse de / })
+  const quitter = page.getByRole('button', { name: 'Quitter l’exemple' }), depot = page.getByRole('region', { name: /^Dépose les exports de caisse d/ })
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   await expect(quitter).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: `captures/gamme-exemple-${info.project.name}.png` })
@@ -364,4 +369,20 @@ test('Tous les écrans : rien ne déborde, textes lisibles, zones assez grandes 
     await page.screenshot({ path: `captures/gamme-${vue.replace(/&.*/, '-univers')}-${info.project.name}.png`, fullPage: true })
   }
   expect(erreurs).toEqual([])
+})
+
+// iPhone, clavier ouvert (Joseph, 30/12/2026) : la hauteur d'écran annoncée devient minuscule, la liste ne doit pas s'écraser
+test('Choisir le magasin : la liste reste lisible quand le clavier réduit l’écran', async ({ page }) => {
+  await seConnecter(page, { ...pret(), role: 'directeur' })
+  await page.goto('./#/gamme')
+  const champ = page.getByRole('combobox', { name: 'Magasin', exact: true })
+  await champ.click()
+  const liste = page.getByRole('listbox')
+  await expect(liste).toBeVisible()
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 60 })
+  expect(await liste.evaluate((l) => [l.clientHeight >= Math.min(200, l.scrollHeight), l.scrollHeight > 100])).toEqual([true, true])
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 859 })
+  const choix = liste.getByRole('option').nth(1), nom = await choix.innerText()
+  await choix.click()
+  await expect(champ).toHaveValue(nom)
 })

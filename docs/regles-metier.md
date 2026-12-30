@@ -267,6 +267,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   remplacer ni de déstocker.
 - **Stock du sans alcool et des softs** (30/12/2026, choix de Claude, à confirmer) : le même stock sert la cave et le bar ; il se compare
   aux ventes cave et bar (au prix d'achat), alors que la place en rayon suit les ventes cave.
+- **Place jamais comparée entre univers** (Joseph, 30/12/2026) : un emplacement au sol et une place en meuble ne se comparent pas. Pour
+  tout le magasin : part des références, du stock et des ventes ; dans la bière, le sol face au sol et la crémaillère face à la crémaillère.
+- **Mini-fûts à part** (Joseph, 30/12/2026) : ni au sol ni en crémaillère, on leur trouve toujours une place. Pas de place à saisir ni
+  de part de rayon : seulement le cœur de gamme et les références qui ne se vendent pas.
 - **Des meubles aux références** (Joseph, 30/12/2026) : le magasin compte ses meubles, l'outil en déduit les références possibles. Vin :
   5 niveaux, 2 à 4 références par niveau (2 ou 3 dans les anciens meubles ; 3 au départ). Sans alcool et softs : 5 niveaux de 5, plus
   les bières sans alcool posées au sol. Spiritueux : 4 niveaux, 8 à 10 (9 au départ). Bières sans alcool au sol : la caisse ne dit pas

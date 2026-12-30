@@ -1241,7 +1241,7 @@ const E = (() => {
     x.r === 'cof' ? 'cof' : x.univ !== 'Bière' ? x.univ : x.r === 'sol' ? 'Bière au sol' : x.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère'
   const place = (p, R) => (p.r === 'sol' ? Math.max(0, (R.empl || {})[p.key] === undefined ? 1 : +R.empl[p.key]) : 1)
   // place disponible dans une zone : celle fixée par le magasin, sinon celle d'aujourd'hui
-  const capDe = (A, z, n) => Math.round((A.R.places || {})[z] || 0) || n
+  const capDe = (A, z, n) => (z !== 'Mini-fûts' && Math.round((A.R.places || {})[z] || 0)) || n
   function zones(A) {
     const Z = {},
       pl = []

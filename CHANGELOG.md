@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **listes de choix lisibles sur iPhone**. Clavier ouvert, la liste des magasins (Gamme, simulateurs, tâches…) s'écrasait à
+  une bande vide ; sa hauteur ne dépend plus de l'écran (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : la place ne se compare plus entre univers**. Tout le magasin montre références, stock et ventes ; la bière dit si la part est
+  celle du sol ou de la crémaillère ; les mini-fûts sont à part, sans place à saisir (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : un produit qui se vend ne sort plus**. L'outil ramenait tout magasin à 1 300 références et coupait les
   plus petits chiffres d'affaires, sans alcool et spiritueux en tête. Désormais un produit ne sort que si une référence cœur de
   gamme absente prend sa place dans la même unité de besoin, les invendus d'abord, et la raison est écrite. Unités de besoin
