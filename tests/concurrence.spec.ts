@@ -143,7 +143,7 @@ test('Concurrence du réseau : magasins exposés, enseignes, repères réglés p
     [NOM]: { rayon: 5, concurrents: [k('siret/1', 'My Beers Annecy', 'reseau', 300, { enseigne: 'My Beers', notes: fortes }), k('siret/2', 'Cave Fictive', 'independante', 1500)] },
     'Lyon Test': { rayon: 5, concurrents: [k('siret/3', 'My Beers Lyon', 'reseau', 900, { enseigne: 'My Beers' })] },
   } } })
-  await page.goto('./#/concurrence')
+  await page.goto('./#/concurrence?vue=magasins')
   const magasins = page.getByRole('table', { name: 'Magasins exposés' })
   await expect(magasins.getByRole('row')).toHaveCount(3)
   await expect(magasins.getByRole('row').nth(1)).toContainText(NOM)
