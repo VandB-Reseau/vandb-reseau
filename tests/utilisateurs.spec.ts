@@ -112,6 +112,8 @@ test('franchisés à part, droits en tableau avec interrupteurs, journal des acc
   const tableau = page.getByRole('table', { name: 'Qui voit, qui modifie quoi' })
   const valider = tableau.getByRole('row', { name: /Valider un budget/ })
   await expect(valider.getByRole('cell').nth(3)).toHaveText('Non')
+  // Le franchisé voit la médiane du réseau sans nom de magasin : le tableau le dit
+  await expect(tableau.getByRole('row', { name: /Médianes et comparaisons du réseau/ }).getByRole('cell').nth(6)).toHaveText('Repères anonymes')
   // Le Coach qui valide se règle dans les process (0060)
   await page.getByRole('tab', { name: 'Process' }).click()
   await page.getByRole('region', { name: 'Budget annuel' }).getByRole('checkbox', { name: 'Coach (ses magasins)' }).check()
