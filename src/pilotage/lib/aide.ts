@@ -752,34 +752,30 @@ export const AIDE = {
     quoi: 'Ne recommande pas un produit épuisé : mets son équivalent à la même place. Ceux qui ont le bouton « Remplacer » attendent la commande suivante. Un produit épuisé laisse sa place à son équivalent, seulement si cet équivalent manque dans le magasin. L’objectif est d’avoir tout le cœur de gamme, pas de n’avoir que lui.',
     calcul: 'Équivalent : même unité de besoin, même style, prix proche. Le gain est annuel, avec les prix et les marges du magasin, si tous les clients passent au nouveau produit.',
   },
-  gammeEntrer: {
-    titre: 'À faire entrer',
-    quoi: 'Le cœur de gamme absent du magasin, du plus utile au moins utile. Quelques-uns à chaque commande suffisent.',
-    calcul: 'Classement : d’abord ce qui s’est déjà vendu ici, puis les unités de besoin qui vendent le plus. Quantité : le stock minimum du rayon.',
-  },
-  gammeSortir: {
-    titre: 'À sortir',
-    quoi: 'Vends ce qui reste, sans recommander. « À vendre ce mois-ci » : le produit est dans la liste de déstockage de Mon suivi.',
-    calcul: 'Produits remplacés par le cœur de gamme, jamais vendus ou les moins vendus, dans la limite de la place à faire. Les meilleures ventes ne sortent jamais.',
-  },
-  gammeDecider: {
-    titre: 'À toi de décider',
-    quoi: 'Un équivalent existe dans le cœur de gamme, mais pas tout à fait comparable. Sans réponse, l’ancien produit reste.',
-    calcul: 'Même unité de besoin, mais un prix ou un style un peu différent.',
+  gammeChoix: {
+    titre: 'Les besoins à revoir',
+    quoi: 'Seulement ce qui demande une action. Les unités de besoin proches sont regroupées. Pastille rouge : trop de stock pour ce que ça vend. Orange : un produit ou la place à ajuster. « Ta signature » marque un produit local que l’outil ne propose plus jamais de sortir. Sans réponse à « À toi de décider », l’ancien produit reste.',
+    calcul: 'Place, stock (en valeur) et ventes de la cave se lisent en part du rayon. Sans alcool et softs : le stock se compare aux ventes de la cave et du bar réunies, la place aux ventes de la cave. Trop de stock : la part du stock dépasse celle des ventes d’au moins 3 points et d’un quart, avec au moins 100 € et 20 % de stock au-dessus du maximum. Un produit sort si une référence cœur de gamme de la même unité de besoin prend sa place, ou si tu as plus de références que de place : d’abord ceux sans aucune vente sur 3 mois au moins, jamais ceux qui se vendent bien. Un échange se fait dans le même style, à un prix proche, et jamais à perte. Un besoin ne gagne de la place que si un autre en rend. La marge par an est une estimation.',
   },
   gammeGarder: {
     titre: 'À garder',
     quoi: 'Tout le reste est ton choix : recommande ce qui se vend. Les craft tournent, sans remplacement un pour un.',
-    calcul: 'Meilleures ventes : la moitié du chiffre d’affaires.',
+    calcul: 'Se vend bien : au moins autant que la moitié des produits de son unité de besoin, ou dans ceux qui font 80 % du chiffre d’affaires.',
+  },
+  gammePlace: {
+    titre: 'Ma place en magasin',
+    quoi: 'Combien de références, ou d’emplacements au sol, tes rayons et tes meubles peuvent recevoir. Tant qu’il reste de la place, faire entrer un produit n’en fait sortir aucun.',
+    remplir: 'Compte tes meubles : le nombre de références possibles s’en déduit. Vin : 5 niveaux, 2 à 4 références chacun. Spiritueux : 4 niveaux, 8 à 10 chacun. Sans alcool et softs : 5 niveaux de 5, plus les bières posées au sol. Pour la bière, mets le nombre d’emplacements au sol et de références en crémaillère. Mets 0 pour revenir à la place d’aujourd’hui.',
+    calcul: 'La place est partagée entre les unités de besoin selon les ventes de la cave, au moins une par unité vendue. Au-dessus de la place, les produits sans vente sortent d’abord, puis ceux qui se vendent le moins. Réduire est possible quand au moins 20 % des références ne se vendent pas. Ajouter est conseillé quand presque tout se vend et que 60 % des références partent en moins de 3 mois.',
   },
   gammePresence: {
     titre: 'La place de chaque unité de besoin',
     quoi: 'Une unité de besoin regroupe les produits équivalents pour le client. Elle a trop de place quand elle en prend plus qu’elle ne fait de ventes. Les vins de ta région ont droit à plus de place.',
-    calcul: 'Part de la place comparée à la part du chiffre d’affaires, dans le même univers ; pour la bière, le sol et la crémaillère se comptent à part. La place se compte en références, et en emplacements pour la bière au sol : une pile de caisses, quelle que soit sa hauteur. Une bière qui vend 3 fois plus qu’une bière au sol ordinaire, et dont 48 bouteilles partent en moins de 3 mois, mérite 2 emplacements.',
+    calcul: 'Part de la place comparée à la part du chiffre d’affaires de la cave, dans le même univers (les ventes du bar servent à la commande) ; pour la bière, le sol et la crémaillère se comptent à part. La place se compte en références, et en emplacements pour la bière au sol : une pile de caisses, quelle que soit sa hauteur. Une bière qui vend 3 fois plus qu’une bière au sol ordinaire, et dont 48 bouteilles partent en moins de 3 mois, mérite 2 emplacements.',
   },
   gammePlan: {
     titre: 'Mon plan sur un an',
-    quoi: 'Faire entrer tout le cœur de gamme et sortir les références les moins utiles. Tout le reste est ton choix. Repère : 1 000 à 1 300 références en stock, accessoires, snacking, fûts et coffrets compris.',
+    quoi: 'Faire entrer tout le cœur de gamme et lui laisser la place des produits qui ne se vendent pas. Tout le reste est ton choix. Repère : 1 500 références de bière, vin, spiritueux, sans alcool et softs, sans compter accessoires, alimentaire et fûts.',
     calcul: 'Équilibre du mix : 100 quand chaque unité de besoin a autant de place en rayon que de poids dans les ventes. Le cœur de gamme se compte sur les boissons, hors fûts et épicerie.',
   },
   gammeGains: {

@@ -1,5 +1,5 @@
 // Types publics du moteur « Gamme » (moteur.js)
-export interface LigneStock { code: string; nom: string; stk: number; val: number; pr: number; cat: string; sc: string }
+export interface LigneStock { code: string; nom: string; stk: number; val: number; pr: number; cat: string; sc: string; bar?: boolean }
 export interface LigneVente { code: string; nom: string; q: number; v: number; ca: number; mb: number }
 export type Lecture = { type: 'stock'; rows: LigneStock[]; lieu?: 'bar'; neg?: number } | { type: 'ventes'; rows: LigneVente[] } | { type: null }
 
@@ -23,12 +23,13 @@ export interface Bascule {
 export interface Produit {
   key: string; code: string; codes: string[]; nom: string; ub: string; univ: string; r: Rayon; g: string
   stk: number; val: number; cout: number; pvc: number; q: number; qc: number; ca: number; cac: number; marge: number; mu: number
-  cl: 'A' | 'B' | 'C' | '—'; p30: number; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
+  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
   tm0: number | null; tm1: number | null; promo?: boolean; neuf?: boolean; entre?: number
   cdg: RefCoeur | null; bas: Bascule | null; rep?: Produit[]; note?: ['garder' | 'arreter', string] | null
   prev: (depuis: number, jours: number) => number
 }
 export interface UniteBesoin {
+  exces: number // € de stock au-dessus du maximum
   ub: string; univ: string; r: Rayon; refs: number; jam: number; ca: number; marge: number; cj: number; pr: number; pc: number; ec: number
   st: 'trop' | 'peu' | 'ok'; local: boolean; vise?: number; zone?: string; L: Produit[]
 }
@@ -36,7 +37,10 @@ export interface Fut { key: string; nom: string; stk: number; L: number }
 export interface StyleFut { s: string; n: string; stk: number; lit: number; p30: number; tampon: number; L: Fut[] }
 export interface Entree { ub: string; univ: string; r: Rayon; c: RefCoeur; q: number; cu: number; cout: number }
 export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; aj: Entree[]; mix: number; mixG: number }
+// Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
+export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }
 export interface Analyse {
+  place: ZonePlace[]
   P: Produit[]; ubs: UniteBesoin[]; un: Record<string, { refs: number; ca: number; val: number }>; futs: StyleFut[]
   mega: { stk: number; L: number }; jours: number; auj: number; plan: Plan
   C: { L: Bascule[]; liste: RefCoeur[]; parUb: Record<string, RefCoeur[]>; ca: number; caC: number; refs: number; refsC: number; maj: string }
@@ -47,7 +51,7 @@ export interface Analyse {
 export type Photo = { deb: number; fin: number; q: Record<string, [number, number]> }
 export interface Suivi { d: number; ph: string; nom: string; ub: string; univ: string; eq: string; eqN: string }
 export interface Reglages {
-  region: string; deb: Date; fin: Date; auj: Date; phk: string; cibleD: number
+  region: string; deb: Date; fin: Date; auj: Date; phk: string
   [reglage: string]: unknown
 }
 export interface LigneBesoin { p: Produit; q: number; qt: number; cout: number; f: number; sec: number; lot: number; direct: boolean; tp?: number }
@@ -80,7 +84,9 @@ declare const E: {
   UNIV: Record<string, Rayon[]>
   VOL: Record<NiveauVolume, Record<Exclude<Rayon, 'cof'>, [number, number]>>
   VIE: Record<string, [string, number]>
-  classer: (p: { code: string; nom: string; cat?: string; sc?: string }, dico: Record<string, string>) => { ub: string | null }
+  classer: (p: { key?: string; code: string; nom: string; cat?: string; sc?: string }, dico: Record<string, string>, over?: Record<string, string>) => { ub: string | null }
+  universOf: (ub: string) => string
+  fine: (ub: string, nom: string) => string
   lire: (lignes: unknown[][]) => Lecture
   analyser: (d: { stock: LigneStock[]; cave: LigneVente[]; bar: LigneVente[]; dico: Record<string, string> }, r: Reglages) => Analyse
   coeur: (a: Analyse, ref: Coeur) => Analyse

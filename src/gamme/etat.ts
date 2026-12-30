@@ -15,7 +15,9 @@ export interface Etat {
   region: string; deb: string; fin: string; finVu?: string
   n: number; franco: number; delai: number; seuil: number; perte: number; tamponFut: number; sec: { A: number; B: number }; promoTx: number
   dry: boolean; lentSansTampon: boolean; toutTampon: boolean; bascule: boolean
-  maxBasc: number; report: number; tolPrix: number; cible: number; maxEntre: number; elast: number; objMx: number; destN: number; solTot: number
+  maxBasc: number; report: number; tolPrix: number; maxEntre: number; elast: number; objMx: number; destN: number
+  places: Record<string, number> // place par zone fixée par le magasin (absente : celle d'aujourd'hui)
+  meubles: Record<string, Meubles>; solSa: number // meubles du magasin par univers, bières sans alcool posées au sol
   volMagasin?: NiveauVolume // volume en rayon choisi par le magasin ; sinon, celui du réseau
   vol: string; rayons: Rayons; saisons: Record<string, number[]> | null; vie: Record<string, number>
   promo: Record<string, number>; sans: Record<string, boolean>; stop: Record<string, number>; over: Record<string, string>; lots: Record<string, number>
@@ -28,6 +30,18 @@ export interface Etat {
   plan: { d: number; n0: number | null } | null
   traj: { k: string; d: number; mix: number; refs: number; x: number }[]
 }
+// Un meuble, ses niveaux et ce qu'on y range (Joseph, 30/12/2026) : le nombre de meubles donne le nombre de références possibles.
+// Vin : 2 à 4 par niveau, plutôt 2 ou 3 dans les anciens meubles ; sans alcool et softs : 5 ; spiritueux : 8 à 10.
+export interface Meubles { n: number; par: number }
+export const MEUBLES: Record<string, { niveaux: number; choix: number[]; par: number }> = {
+  Vin: { niveaux: 5, choix: [2, 3, 4], par: 3 }, Spiritueux: { niveaux: 4, choix: [8, 9, 10], par: 9 }, 'Sans alcool et softs': { niveaux: 5, choix: [5], par: 5 },
+}
+export const capaciteMeubles = (z: string, m: Meubles) => m.n * MEUBLES[z].niveaux * m.par
+export function poserMeubles(e: Etat, z: string, m: Meubles, solSa = e.solSa) {
+  if (z === 'Sans alcool et softs') e.solSa = m.n > 0 ? solSa : 0
+  if (m.n > 0) { e.meubles[z] = m; e.places[z] = capaciteMeubles(z, m) + (z === 'Sans alcool et softs' ? e.solSa : 0) }
+  else { delete e.meubles[z]; delete e.places[z] }
+}
 export interface Referentiel { classement: Record<string, string>; coeur: Coeur; reglages?: Partial<ReglagesReseau> | null }
 export type Calcul = { A: Analyse | null; etat: Etat }
 
@@ -39,14 +53,14 @@ export const exportsVides = (): Exports => ({ stock: [], cave: [], bar: [] })
 export function etatNeuf(): Etat {
   const e: Etat = {
     region: '', deb: `${new Date().getFullYear()}-01-01`, fin: '', n: 21, franco: 3000, delai: 7, seuil: 5, perte: 7, tamponFut: 20, sec: { A: 30, B: 15 }, promoTx: 20,
-    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, cible: 0, maxEntre: 10, elast: 17, objMx: 90, destN: 0, solTot: 0,
+    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
     vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])),
     promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, plan: null, traj: [],
   }
   appliquerVolume(e, 'fort')
   return e
 }
-export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'cible', 'maxEntre', 'destN', 'objMx', 'elast', 'vie', 'vol'] as const
+export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'maxEntre', 'destN', 'objMx', 'elast', 'vie', 'vol'] as const
 // Réglages communs à tous les magasins (Joseph, 29/12/2026) : tenus par le Directeur dans les Réglages de l'app
 export type ReglagesReseau = Pick<Etat, (typeof REGLAGES)[number]>
 export function reglagesDuReseau(poses?: Partial<ReglagesReseau> | null): ReglagesReseau {
@@ -142,18 +156,42 @@ export function manque(e: Etat, x: Exports): string | null {
 // Toutes les lignes en stock de l'export comptent dans la taille du magasin, accessoires et snacking compris
 // (un produit à la cave et au bar compte une fois)
 export const referencesEnStock = (x: Exports) => new Set(x.stock.flatMap((f) => f.rows).filter((l) => l.stk > 0).map((l) => l.code)).size
-const cible = (e: Etat, refs: number) => (e.cible > 0 ? e.cible : Math.min(1300, Math.max(1000, refs)))
+
+// Combien de références en stock, par famille puis par unité de besoin (Joseph, 30/12/2026), dès que le stock est déposé.
+// Tout l'export compte, même ce que l'analyse laisse de côté : accessoires, snacking, fûts.
+export interface FamilleStock { nom: string; refs: number; sous: { nom: string; refs: number }[] }
+export function referencesParFamille(x: Exports, classement: Record<string, string>, over: Record<string, string> = {}): FamilleStock[] {
+  const P = new Map<string, LigneStock>()
+  for (const f of [...x.stock].sort((a, b) => Number(b.lieu === 'bar') - Number(a.lieu === 'bar'))) for (const l of f.rows) if (l.stk > 0) P.set(l.code, { ...l, cat: l.cat || (P.get(l.code)?.cat ?? ''), sc: l.sc || (P.get(l.code)?.sc ?? '') })
+  const T: Record<string, Record<string, number>> = {}
+  const mot = (s: string) => (s ? s[0] + s.slice(1).toLowerCase() : 'Autres')
+  for (const l of P.values()) {
+    const ub = E.classer({ ...l, key: l.code }, classement, over).ub, univ = ub && ub !== 'Fût' ? E.universOf(ub) : null
+    const [f, sf] = ub === 'Fût' ? ['Fûts', 'Fûts'] : univ === 'Épicerie' || (!ub && l.cat === 'ALIMENTAIRE') ? ['Épicerie et snacking', /^SNACKING/.test(l.sc) ? 'Snacking' : univ ? ub! : E.fine('Épicerie', l.nom)]
+      : univ ? [univ, ub!] : l.cat === 'ACCESSOIRE' || familleDe(l.code) === 'Accessoires' ? ['Accessoires', mot(l.sc)] : ['Autres', mot(l.cat)]
+    T[f] = T[f] ?? {}
+    T[f][sf] = (T[f][sf] ?? 0) + 1
+  }
+  return Object.entries(T).map(([nom, o]) => ({ nom, refs: Object.values(o).reduce((a, b) => a + b, 0), sous: Object.entries(o).map(([n, refs]) => ({ nom: n, refs })).sort((a, b) => b.refs - a.refs) }))
+    .sort((a, b) => Number(a.nom === 'Autres') - Number(b.nom === 'Autres') || b.refs - a.refs)
+}
+
+// Repère de taille (Joseph, 30/12/2026) : 1 500 boissons, bière, vin, spiritueux, sans alcool et softs. Accessoires,
+// alimentaire et fûts n'y comptent pas. Un plafond à surveiller, jamais un nombre à atteindre ni une raison de sortir un produit.
+export const REPERE_BOISSONS = 1500
+export const boissons = (l: FamilleStock[]) => l.filter((f) => f.nom !== 'Épicerie' && f.nom in E.UNIV).reduce((t, f) => t + f.refs, 0)
 
 export function calculer(depart: Etat, exports: Exports, ref: Referentiel, jour: Date, nouvelleListe = false): Calcul {
   const e = { ...structuredClone(depart), ...reglagesDuReseau(ref.reglages) }
+  const ancien = (depart as { solTot?: number }).solTot
+  if (ancien && !e.places['Bière au sol']) e.places['Bière au sol'] = ancien // nombre d'emplacements au sol saisi avant le 30/12/2026
   if (e.volMagasin) appliquerVolume(e, e.volMagasin)
   if (manque({ ...e, region: e.region || '-' }, exports)) return { A: null, etat: e }
   const auj = new Date(jour)
   auj.setHours(0, 0, 0, 0)
-  const refs = referencesEnStock(exports)
   // La cave passe après le bar : ses prix et ses catégories l'emportent, les quantités s'additionnent
-  const A = E.analyser({ stock: [...exports.stock].sort((a, b) => Number(b.lieu === 'bar') - Number(a.lieu === 'bar')).flatMap((f) => f.rows), cave: exports.cave.flatMap((f) => f.rows), bar: exports.bar.flatMap((f) => f.rows), dico: ref.classement },
-    { ...e, deb: deIso(e.deb), fin: deIso(e.fin), auj, phk: periode(e), cibleD: cible(e, refs) - refs })
+  const A = E.analyser({ stock: [...exports.stock].sort((a, b) => Number(b.lieu === 'bar') - Number(a.lieu === 'bar')).flatMap((f) => (f.lieu === 'bar' ? f.rows.map((l) => ({ ...l, bar: true })) : f.rows)), cave: exports.cave.flatMap((f) => f.rows), bar: exports.bar.flatMap((f) => f.rows), dico: ref.classement },
+    { ...e, deb: deIso(e.deb), fin: deIso(e.fin), auj, phk: periode(e) })
   E.coeur(A, ref.coeur)
   memoriser(A, e, nouvelleListe)
   return { A, etat: e }
@@ -230,9 +268,9 @@ export function bilan(A: Analyse, un: string | null): Bilan {
   const pris = new Set(remplacer.map((b) => b.p.key)), arrivent = new Set(remplacer.map((b) => b.e.code)), aSortir = new Set(A.plan.X.map((p) => p.key))
   const sortir = P.filter((p) => p.stk > 0 && !pris.has(p.key) && (aSortir.has(p.key) || p.bas?.st === 'ecoule')).sort((a, b) => Number(!!A.dst?.has(b.key)) - Number(!!A.dst?.has(a.key)) || b.val - a.val)
   const sort = new Set(sortir.map((p) => p.key)), manquants = A.plan.aj.filter((x) => ici(x.univ))
-  const coeur = A.C.liste.filter((c) => !c.hors && c.p && c.p.stk > 0 && ici(c.p.univ)).length, ca = P.reduce((t, p) => t + p.ca, 0)
+  const coeur = A.C.liste.filter((c) => !c.hors && c.p && c.p.stk > 0 && ici(c.p.univ)).length, ca = P.reduce((t, p) => t + p.cg, 0)
   return {
-    refs: P.filter((p) => p.stk > 0).length, coeur, coeurTotal: coeur + manquants.length, partCoeur: ca ? P.filter((p) => p.cdg).reduce((t, p) => t + p.ca, 0) / ca : 0,
+    refs: P.filter((p) => p.stk > 0).length, coeur, coeurTotal: coeur + manquants.length, partCoeur: ca ? P.filter((p) => p.cdg).reduce((t, p) => t + p.cg, 0) / ca : 0,
     entrer: manquants.filter((x) => !arrivent.has(x.c.code)), remplacer, sortir, decider: L.filter((b) => b.st === 'avis' && !sort.has(b.p.key)), valeurSortir: sortir.reduce((t, p) => t + p.val, 0),
   }
 }
@@ -251,6 +289,19 @@ export function passerCommande(A: Analyse, e: Etat) {
 export function garderAncien(A: Analyse, e: Etat, b: Bascule, motif: string) {
   e.refus[b.p.key] = { d: A.auj, n: b.p.nom, ub: b.p.ub, eq: b.e ? nomRef(b.e) : '', m: motif }
   e.garde[b.p.key] = 'garde'
+}
+// « Ta signature » (Joseph, 30/12/2026) : un produit local qui fait l'identité du magasin. L'outil n'y touche plus : ni sortie, ni
+// remplacement, ni déstockage, jusqu'à ce que le magasin la retire. Le motif « Produit local » vaut signature.
+const SIGNATURES = ['Ta signature', 'Produit local']
+export const estSignature = (e: Etat, cle: string) => SIGNATURES.includes(e.destNon[cle]?.m) || SIGNATURES.includes(e.refus[cle]?.m)
+export function signer(A: Analyse, e: Etat, p: { key: string }) {
+  e.destNon[p.key] = { m: SIGNATURES[0], d: A.auj }
+  e.garde[p.key] = 'garde'
+}
+export function retirerSignature(e: Etat, cle: string) {
+  delete e.destNon[cle]
+  delete e.garde[cle]
+  delete e.refus[cle]
 }
 export function remettreAncien(A: Analyse, e: Etat, cle: string) {
   const s = e.suivi[cle]

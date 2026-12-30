@@ -165,8 +165,8 @@ function Outil({ nom, referentiel, ecriture, changer, depart, recharger }: Props
       <ContenuOnglet>
         {nom && <Incomplet g={g} ouvrir={vue === 'fichiers' ? undefined : () => aller('fichiers')} />}
         {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
-        {vue === 'suivi' && A && <Suivi g={g} A={A} magasin={magasin} />}
-        {vue === 'fichiers' && <Fichiers g={g} aller={aller} accueil={pret ? null : magasin} exemple={() => { changer({ exemple: '1', vue: null, univers: null }); window.scrollTo({ top: 0 }) }} />}
+        {vue === 'suivi' && A && <Suivi g={g} A={A} magasin={magasin} classement={referentiel.classement} />}
+        {vue === 'fichiers' && <Fichiers g={g} classement={referentiel.classement} aller={aller} accueil={pret ? null : magasin} exemple={() => { changer({ exemple: '1', vue: null, univers: null }); window.scrollTo({ top: 0 }) }} />}
         {vue === 'commande' && A && verdict && <Commande g={g} A={A} verdict={verdict} aller={aller} magasin={magasin} />}
       </ContenuOnglet>
       {bandeau}
@@ -181,7 +181,7 @@ function Incomplet({ g, ouvrir }: { g: Gamme; ouvrir?: () => void }) {
   return (
     <Alert severity="warning" sx={{ mb: 2, alignItems: 'center' }} action={ouvrir && <Button color="inherit" onClick={ouvrir} sx={{ minHeight: 48 }}>Mes fichiers</Button>}>
       {m.stock.length > 0 && <>Il manque le stock : {l(m.stock)}. Ces produits passent pour épuisés. </>}
-      {m.ventes.length > 0 && <>Il manque les ventes : {l(m.ventes)}. Ces produits passent pour invendus.</>}
+      {m.ventes.length > 0 && <>Il manque les ventes : {l(m.ventes)}. Rien ne sort de ces familles en attendant.</>}
     </Alert>
   )
 }

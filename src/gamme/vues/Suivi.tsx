@@ -26,7 +26,7 @@ import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined'
 import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import { LigneVide } from '../../components/Section'
 import { Pastille } from '../../components/Social'
-import { deIso, libere, moisRestants, moteur as E, parCle, parSemaine, referencesEnStock, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
+import { boissons, deIso, estSignature, libere, moisRestants, moteur as E, parCle, parSemaine, referencesParFamille, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
 import { telechargerSuivi } from '../exportsExcel'
 import type { FamilleVolume, Mesure, NiveauVolume, Simulation, Tresorerie } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
@@ -36,13 +36,13 @@ const MOTIFS_RETRAIT = ['Vient d’arriver', 'Je veux le garder', 'Déjà en pro
 const NIVEAUX: [NiveauVolume, string, string][] = [['normal', 'Minimum', '24 par bière au sol'], ['fort', 'Plein', '48 par bonne bière'], ['plein', 'Très plein', '72 par bonne bière'], ['maxi', 'Maxi bière', '96 par bonne bière']]
 const dizaine = (x: number) => n0(Math.round(x / 10) * 10)
 
-export function Suivi({ g, A, magasin }: { g: Gamme; A: Analyse; magasin: string }) {
+export function Suivi({ g, A, magasin, classement }: { g: Gamme; A: Analyse; magasin: string; classement: Record<string, string> }) {
   const e = g.calcul.etat, M = E.mesure(A, e.suivi, e.photos), t = E.treso(A), r = E.simule(A, e.report / 100, e.elast / 100)
   const m6 = moisRestants(A, e, 182), m12 = moisRestants(A, e, 365), projection = E.projette(A, e.dest!.l.length, [...new Set([m6, m12])])
   return (
     <Stack spacing={2}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><Button startIcon={<DownloadOutlined />} variant="outlined" onClick={() => telechargerSuivi(A, e, M, magasin)} sx={{ minHeight: 48 }}>Télécharger le suivi en Excel</Button></Box>
-      <Plan g={g} A={A} mi={projection[m6]} fin={projection[m12]} />
+      <Plan g={g} A={A} classement={classement} mi={projection[m6]} fin={projection[m12]} />
       <Gains g={g} t={t} r={r} remise={projection[m12].rem} />
       <TresorerieStock g={g} t={t} />
       <Volume t={t} />
@@ -53,8 +53,8 @@ export function Suivi({ g, A, magasin }: { g: Gamme; A: Analyse; magasin: string
   )
 }
 
-function Plan({ g, A, mi, fin }: { g: Gamme; A: Analyse; mi: { mix: number }; fin: { reste: number; rem: number } }) {
-  const e = g.calcul.etat, PL = A.plan, coeur = A.C.liste.filter((c) => !c.hors), en = coeur.filter((c) => c.p && c.p.stk > 0).length, refs = referencesEnStock(g.exports)
+function Plan({ g, A, classement, mi, fin }: { g: Gamme; A: Analyse; classement: Record<string, string>; mi: { mix: number }; fin: { reste: number; rem: number } }) {
+  const e = g.calcul.etat, PL = A.plan, coeur = A.C.liste.filter((c) => !c.hors), en = coeur.filter((c) => c.p && c.p.stk > 0).length, refs = boissons(referencesParFamille(g.exports, classement, e.over))
   const depart = Math.max(1, e.plan!.n0 ?? 1), attendu = Math.round(depart * Math.max(0, 1 - (A.auj - e.plan!.d) / (365 * 864e5))), retard = PL.X.length - attendu, nb = e.dest!.l.length
   const libre = PL.V.filter((p) => !p.cdg && p.note?.[0] === 'garder').length
   return (
@@ -67,7 +67,7 @@ function Plan({ g, A, mi, fin }: { g: Gamme; A: Analyse; mi: { mix: number }; fi
         <Tuile icone={<AddCircleOutlineOutlined />} ton="vert" valeur={n0(PL.aj.length)} libelle="à faire entrer" />
         <Tuile icone={<LogoutOutlined />} ton="orange" valeur={n0(PL.X.length)} libelle="à sortir" />
         <Tuile icone={<SellOutlined />} valeur={`${nb} par mois`} libelle="rythme de sortie" />
-        <Tuile icone={<LiquorOutlined />} valeur={`${n0(refs)} → ${n0(refs - PL.X.length + PL.aj.length)}`} libelle="références en stock" />
+        <Tuile icone={<LiquorOutlined />} valeur={`${n0(refs)} → ${n0(refs - PL.X.length + PL.aj.length)}`} libelle="boissons en stock" />
       </Box>
       {Math.abs(retard) > 5 && <Box sx={{ mt: 1.5 }}>{retard > 0 ? <Pastille ton="orange">En retard de {retard} références</Pastille> : <Pastille ton="vert">En avance de {-retard} références</Pastille>}</Box>}
       <Repli titre="Le détail du plan">
@@ -187,7 +187,7 @@ function Destockage({ g, A }: { g: Gamme; A: Analyse }) {
       {g.ecriture && (
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
           <Button onClick={() => setConfirmer(true)} sx={{ minHeight: 48 }}>Faire une nouvelle liste</Button>
-          {retires > 0 && <Button onClick={() => g.agir((n) => { n.destNon = {} }, { message: 'Produits reproposés.' })} sx={{ minHeight: 48 }}>Reproposer {retires} produit{s(retires)} retiré{s(retires)}</Button>}
+          {retires > 0 && <Button onClick={() => g.agir((n) => { n.destNon = Object.fromEntries(Object.entries(n.destNon).filter(([k]) => estSignature(n, k))) }, { message: 'Produits reproposés.' })} sx={{ minHeight: 48 }}>Reproposer {retires} produit{s(retires)} retiré{s(retires)}</Button>}
         </Box>
       )}
       <Dialog open={confirmer} onClose={() => setConfirmer(false)} maxWidth="xs">

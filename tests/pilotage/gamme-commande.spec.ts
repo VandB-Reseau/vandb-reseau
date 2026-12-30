@@ -186,22 +186,100 @@ test('Ma gamme d’abord, la commande à la fin ; chaque univers a les mêmes bl
   for (const u of noms) {
     await univers.getByRole('tab', { name: u, exact: true }).click()
     await expect(page.getByRole('region', { name: 'Bilan' }).getByRole('heading', { name: u })).toBeVisible()
-    const titres = (await page.locator('main section h2').allInnerTexts()).slice(1).map((x) => x.replace(/ \(.*$/, ''))
-    expect(titres, u).toEqual(['Place de chaque unité de besoin', 'À faire entrer', 'À remplacer', 'À sortir', 'À toi de décider', 'À garder'])
+    const titres = (await page.locator('main section h2').allInnerTexts()).slice(1).map((x) => x.replace(/^[\d\s]+besoins? à revoir$/, 'Besoins à revoir'))
+    expect(titres, u).toEqual(['Besoins à revoir', 'Ma place en magasin', ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
   }
 })
 
-test('À sortir : garder un produit le retire de la liste, et on peut le remettre', async ({ page }) => {
+test('Mes références en stock : le compte par famille, dans Ma gamme et dans Mes fichiers', async ({ page }) => {
+  await seConnecter(page, pret())
+  for (const vue of [undefined, 'fichiers']) {
+    await ouvrir(page, vue)
+    const carte = page.getByRole('region', { name: 'Mes références en stock' })
+    await expect(carte.getByText(/^\d+ références$/)).toBeVisible()
+    await carte.getByRole('button', { name: /^Sans alcool et softs/ }).click()
+    await expect(carte.getByRole('list', { name: 'Références en stock : Sans alcool et softs' }).getByText('Limonades et sodas')).toBeVisible()
+  }
+})
+
+test('Besoins à revoir : place, stock, ventes et action sur une ligne, raison et échanges au clic', async ({ page }) => {
   await seConnecter(page, pret())
   await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
-  const sortir = page.getByRole('region', { name: /^À sortir/ }), garder = sortir.getByRole('button', { name: /^Garder : / }).first()
+  const choix = page.getByRole('region', { name: /besoins? à revoir$/ }), fiche = choix.locator('section').filter({ hasText: /\d+ à remplacer/ }).first()
+  // Fermée : une ligne, les trois mesures et l'action se lisent sans rien ouvrir
+  const besoin = (await fiche.getAttribute('aria-label'))!, tete = choix.getByRole('region', { name: besoin, exact: true }).getByRole('button').first()
+  for (const x of ['Place', 'Stock', 'Ventes']) await expect(tete.getByText(x, { exact: true })).toBeVisible()
+  await expect(choix.getByRole('heading', { level: 4 })).toHaveCount(0)
+  await tete.click()
+  await expect(choix.getByRole('heading', { name: 'Pourquoi' })).toBeVisible()
+  const echange = choix.getByRole('list', { name: `Échanges : ${besoin}` }).getByRole('listitem').first()
+  await expect(echange.getByText(/^(Aucune vente|Se vend peu)$/)).toBeVisible()
+  await expect(echange.getByText(/vendus? en \d+ mois/)).toBeVisible()
+  // L'avant / après suit
+  const apres = choix.getByRole('region', { name: 'Si tu appliques tout' })
+  await expect(apres.getByText('Stock sans aucune vente')).toBeVisible()
+  // Ta signature : le produit quitte les échanges et reste marqué ; on peut la retirer
+  const garder = echange.getByRole('button', { name: /^Garder : / })
   const nom = (await garder.getAttribute('aria-label'))!.replace('Garder : ', '')
   await garder.click()
-  await page.getByRole('menuitem', { name: 'Produit local' }).click()
-  await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toHaveCount(0)
-  await page.getByRole('region', { name: 'À garder' }).getByRole('button', { name: /^(Gardés à ta demande|Retirés de la liste à sortir)/ }).first().click()
-  await page.getByRole('button', { name: new RegExp(`^(Remettre à sortir : ${nom}|Reproposer un équivalent)`) }).first().click()
-  await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Ta signature' }).click()
+  await expect(choix.getByRole('button', { name: `Garder : ${nom}` })).toHaveCount(0)
+  const ouvrirFiche = async () => {
+    const bien = choix.getByRole('button', { name: /besoins? équilibrés?$/ })
+    if (!(await tete.isVisible())) await bien.click()
+    if ((await tete.getAttribute('aria-expanded')) === 'false') await tete.click()
+  }
+  await ouvrirFiche()
+  await expect(choix.getByRole('list', { name: `Signatures : ${besoin}` }).getByText(nom)).toBeVisible()
+  await choix.getByRole('button', { name: /^Tous les produits/ }).click()
+  await choix.getByRole('button', { name: `Retirer de mes signatures : ${nom}` }).click()
+  await ouvrirFiche()
+  await expect(choix.getByRole('button', { name: `Garder : ${nom}` })).toBeVisible()
+})
+
+test('Tout le magasin : une ligne par univers avec ses besoins à revoir, et l’avant / après global', async ({ page }) => {
+  await seConnecter(page, pret())
+  await ouvrir(page)
+  const carte = page.getByRole('region', { name: 'Univers par univers' })
+  await expect(carte.getByRole('button', { name: 'Vin', exact: true }).getByText(/besoins? à revoir$/)).toBeVisible()
+  await expect(carte.getByRole('region', { name: 'Si tu appliques tout' }).getByText('Références')).toBeVisible()
+})
+
+test('Ma place : le nombre de meubles donne les références possibles, et ce qui dépasse sort', async ({ page }) => {
+  await seConnecter(page, pret())
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Spiritueux`)
+  const place = page.getByRole('region', { name: 'Ma place en magasin' }), champ = place.getByLabel('Nombre de meubles : Meubles spiritueux')
+  await expect(champ).toHaveValue('0')
+  await expect(place.getByText(/^Tes \d+ références remplissent environ \d+ meubles$/)).toBeVisible()
+  await champ.fill('1')
+  await champ.press('Enter')
+  await expect(place.getByText('36 références possibles')).toBeVisible()
+  await expect(place.getByText(/^\d+ places libres$/)).toBeVisible()
+  await place.getByRole('combobox', { name: 'Références par niveau : Meubles spiritueux' }).click()
+  await page.getByRole('option', { name: '10' }).click()
+  await expect(place.getByText('40 références possibles')).toBeVisible()
+  await champ.fill('0')
+  await champ.press('Enter')
+  await expect(place.getByText(/^Tes \d+ références remplissent/)).toBeVisible()
+  // Sans alcool et softs : le stock se lit face aux ventes de la cave et du bar, les bières au sol s'ajoutent aux meubles
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=${encodeURIComponent('Sans alcool et softs')}`)
+  const sansAlcool = place.getByLabel('Nombre de meubles : Rayon sans alcool et softs'), sol = place.getByLabel('Bières sans alcool au sol')
+  await expect(sol).toBeDisabled()
+  await sansAlcool.fill('2')
+  await sansAlcool.press('Enter')
+  await expect(place.getByText('50 références possibles')).toBeVisible()
+  await sol.fill('3')
+  await sol.press('Enter')
+  await expect(place.getByText('53 références possibles')).toBeVisible()
+  // Bière : la place se saisit directement ; en dessous d'aujourd'hui, ce qui dépasse sort
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=${encodeURIComponent('Bière')}`)
+  const crem = place.getByLabel('Place disponible : Bière en crémaillère')
+  await crem.fill('1')
+  await crem.press('Enter')
+  await expect(place.getByText(/^\d+ de trop$/)).toBeVisible()
+  const fiches = page.getByRole('region', { name: /besoins? à revoir$/ }).locator('section').filter({ hasText: /\d+ à sortir/ })
+  await fiches.first().getByRole('button').first().click()
+  await expect(page.getByText('Plus de références que de place').first()).toBeVisible()
 })
 
 test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort d’un geste', async ({ page, isMobile }, info) => {

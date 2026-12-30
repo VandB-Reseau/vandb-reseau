@@ -7,7 +7,7 @@ import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined'
 import { Pastille } from '../../components/Social'
 import { garderAncien, nomRef, type Analyse, type Bascule } from '../etat'
 import type { Gamme } from '../useGamme'
-import { Motif, Petit, eur2, jourMois, n0, plusJours, signe } from '../ui'
+import { Motif, Petit, eur2, jourMois, n0, plusJours, rythmeVentes, signe } from '../ui'
 
 export const MOTIFS = ['Mes clients le demandent', 'Équivalent pas comparable', 'Ma marge ou mon prix est meilleur', 'Produit local', 'Autre raison']
 
@@ -21,6 +21,7 @@ export function Remplacement({ b, g, A, fin, proposer, garder }: { b: Bascule; g
       <Box sx={{ minWidth: 0 }}>
         <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{p.nom}</Typography>
         <Petit>{n0(p.stk)} en stock{p.pvc ? `, vendu ${eur2(p.pvc)}` : ''}{fin ? `, ${b.j >= 360 ? 'plus d’un an de stock' : `jusqu’au ${jourMois(plusJours(A.auj, b.j), true)}`}` : ''}{b.why ? `. ${b.why}` : ''}</Petit>
+        {['now', 'tour', 'avis'].includes(b.st) && !b.choisi && <Petit>Pourquoi : {p.q > 0 ? `se vend peu (${rythmeVentes(p.q, A.jours)})` : 'aucune vente'}, et son équivalent du cœur de gamme manque dans ton magasin</Petit>}
       </Box>
       {b.e ? (
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', minWidth: 0 }}>

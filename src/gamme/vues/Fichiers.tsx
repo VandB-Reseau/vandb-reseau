@@ -18,6 +18,7 @@ import type { Gamme } from '../useGamme'
 import { Pastille } from '../../components/Social'
 import { Carte, Petit, Rond, jourMois, n0, s } from '../ui'
 import type { Vue } from './AFaire'
+import { References } from './References'
 
 const ZONES: [ZoneExport, string, string][] = [['stock', 'Stock du jour', 'Cave et bar, un ou plusieurs fichiers'], ['cave', 'Ventes de la cave', 'Un fichier par catégorie, ou un seul'], ['bar', 'Ventes du bar', 'Un fichier par catégorie, ou un seul']]
 // Numéro de l'étape, ou coche une fois faite
@@ -32,7 +33,7 @@ function Jour({ label, valeur, desactive, onChange }: { label: string; valeur: s
 }
 
 // accueil : nom du magasin tant qu'il manque un fichier, la page est alors l'accueil de l'outil (Joseph, 30/12/2026)
-export function Fichiers({ g, aller, accueil, exemple }: { g: Gamme; aller: (v: Vue) => void; accueil: string | null; exemple: () => void }) {
+export function Fichiers({ g, aller, accueil, exemple, classement }: { g: Gamme; classement: Record<string, string>; aller: (v: Vue) => void; accueil: string | null; exemple: () => void }) {
   const [messages, setMessages] = useState<string[]>([])
   const [lecture, setLecture] = useState(false)
   const [survol, setSurvol] = useState<ZoneExport | null>(null)
@@ -92,6 +93,7 @@ export function Fichiers({ g, aller, accueil, exemple }: { g: Gamme; aller: (v: 
           {il ? <Typography color="text.secondary">Il manque {il}.</Typography> : <Button variant="contained" onClick={() => aller('gamme')} sx={{ minHeight: 48 }}>Voir ma gamme</Button>}
         </Box>
       </Carte>
+      <References g={g} classement={classement} />
     </Stack>
   )
 }

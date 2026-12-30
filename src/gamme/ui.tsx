@@ -93,6 +93,12 @@ export function Element({ titre, detail, fin, children }: { titre: ReactNode; de
   )
 }
 
+// « 13 vendus en 10 mois, 1,3 par mois » : le rythme, pas seulement un jugement (Joseph, 30/12/2026)
+export function rythmeVentes(q: number, jours: number) {
+  const n = Math.max(1, Math.round(q)), mois = jours / 30.4, m = q / Math.max(1, mois)
+  return `${n0(n)} vendu${s(n)} en ${mois < 1.5 ? `${n0(jours)} jours` : `${n0(Math.round(mois))} mois`}${mois < 1.5 ? '' : `, ${m < 0.1 ? 'moins de 0,1' : m.toLocaleString('fr-FR', { maximumFractionDigits: m < 10 ? 1 : 0 })} par mois`}`
+}
+
 // ── Visuels : la valeur est toujours écrite à côté de la forme, jamais portée par la couleur seule
 export type TonIcone = 'vert' | 'orange' | 'neutre'
 export function Rond({ icone, ton = 'neutre', taille = 40 }: { icone: ReactNode; ton?: TonIcone; taille?: number }) {
@@ -143,7 +149,7 @@ export function Suite({ label, lignes }: { label: string; lignes: ReactNode[] })
   const { vues, suite } = useDebut(lignes)
   return <><Liste label={label}>{vues}</Liste>{suite}</>
 }
-const AU_DESSOUS = ['Conseil', 'Place et ventes', 'Cœur de gamme', 'À changer', ''], SANS_TITRE = ['Unité de besoin', ...AU_DESSOUS]
+const AU_DESSOUS = ['Pourquoi', 'Place disponible', 'Conseil', 'Place et ventes', 'Cœur de gamme', 'À changer', ''], SANS_TITRE = ['Unité de besoin', ...AU_DESSOUS]
 // Tableau sur PC, lignes sur téléphone. La 1re case est le nom ; une case vide ne s'affiche pas sur téléphone
 export function Tableau({ label, colonnes, titres = {}, lignes }: { label: string; colonnes: string[]; titres?: Record<number, string>; lignes: { cle: string; cases: ReactNode[] }[] }) {
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
@@ -163,7 +169,7 @@ export function Tableau({ label, colonnes, titres = {}, lignes }: { label: strin
             <Box component="li" key={l.cle} sx={{ py: 1.25 }}>
               <Box sx={{ overflowWrap: 'anywhere' }}>{l.cases[0]}</Box>
               <Petit>{l.cases.map((c, i) => (chiffre(i) && c !== '' ? `${colonnes[i]} : ${c as string}` : colonnes[i] === 'Unité de besoin' && i > 0 ? c as string : null)).filter(Boolean).join(' · ')}</Petit>
-              {l.cases.some((c, i) => i > 0 && !!c && AU_DESSOUS.includes(colonnes[i])) && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>{l.cases.map((c, i) => (i > 0 && AU_DESSOUS.includes(colonnes[i]) ? <Box key={i} sx={{ flex: ['Place et ventes', 'Cœur de gamme'].includes(colonnes[i]) ? '1 1 100%' : undefined }}>{c}</Box> : null))}</Box>}
+              {l.cases.some((c, i) => i > 0 && !!c && AU_DESSOUS.includes(colonnes[i])) && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.5 }}>{l.cases.map((c, i) => (i > 0 && AU_DESSOUS.includes(colonnes[i]) ? <Box key={i} sx={{ flex: ['Pourquoi', 'Place et ventes', 'Cœur de gamme'].includes(colonnes[i]) ? '1 1 100%' : undefined }}>{c}</Box> : null))}</Box>}
             </Box>
           ))}
         </Liste>
@@ -195,7 +201,7 @@ export function Nombre({ valeur, onChange, label, largeur = 96, desactive, max, 
   }
   return (
     <TextField value={texte} disabled={desactive} label={visible ? label : undefined} onChange={(e) => setTexte(e.target.value)} onBlur={valider} onFocus={(e) => e.target.select()}
-      onKeyDown={(e) => { if (e.key === 'Enter') valider() }}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLElement).blur() }}
       slotProps={{ htmlInput: { inputMode: 'decimal', 'aria-label': label, style: { textAlign: visible ? 'left' : 'right' } } }}
       sx={{ width: largeur, '& .MuiInputBase-root': { minHeight: { xs: 48, md: visible ? 48 : 40 } }, '& input': { py: 0.75, px: 1.25, height: { xs: 48, md: visible ? 48 : 40 }, boxSizing: 'border-box' } }} />
   )

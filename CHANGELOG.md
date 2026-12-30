@@ -38,6 +38,16 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : un produit qui se vend ne sort plus**. L'outil ramenait tout magasin à 1 300 références et coupait les
+  plus petits chiffres d'affaires, sans alcool et spiritueux en tête. Désormais un produit ne sort que si une référence cœur de
+  gamme absente prend sa place dans la même unité de besoin, les invendus d'abord, et la raison est écrite. Unités de besoin
+  fines pour le sans alcool, les softs et l'épicerie ; nombre de références en stock par famille ; gamme et place choisies sur
+  les ventes de la cave, commande sur la cave et le bar ; spiritueux qui tournent à 6 bouteilles en rayon. Échanges
+  proposés dans le même style seulement, avec leur raison, et jamais à perte. Sans alcool et softs réunis en un seul univers. Les besoins à revoir, eux seuls :
+  place, stock et ventes, l'action, puis la raison au clic ; « Ta signature » sur un produit local ; avant / après par univers et
+  pour tout le magasin. Place par rayon (sol,
+  crémaillère, meubles) fixée par le magasin (nombre de meubles pour le vin, les spiritueux, le sans alcool et softs), avec un signal pour agrandir ou réduire ; repère de 1 500 boissons. Le réglage
+  « Taille visée des magasins » disparaît (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : le dépôt des fichiers en accueil**. Sans fichier, l'outil s'ouvre sur le dépôt des exports de caisse,
   en quatre étapes numérotées, plus sur l'exemple. L'exemple s'ouvre par « Voir un exemple » et se quitte par un bouton
   toujours à l'écran ou par le retour du téléphone (Joseph, 30/12/2026). Sans migration.
