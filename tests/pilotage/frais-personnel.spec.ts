@@ -76,7 +76,11 @@ test('magasins du franchisé additionnés, poste commun réparti au prorata du C
 
 test('équipe : arrivée au jour près', async ({ page }) => {
   const ecritures = await seConnecter(page, { role: 'franchise', magasins: [budget(A)], equipe })
-  await page.goto(`./#/magasins/${encodeURIComponent(A)}?vue=budget&partie=equipe`)
+  // Machine chargée : la navigation de la connexion peut finir après l'ouverture de la page, qui se redemande alors
+  await expect(async () => {
+    await page.goto(`./#/magasins/${encodeURIComponent(A)}?vue=budget&partie=equipe`)
+    await expect(page.getByRole('button', { name: 'Ajouter un poste' })).toBeVisible({ timeout: 5_000 })
+  }).toPass()
   await page.getByRole('button', { name: 'Ajouter un poste' }).click()
   const fiche = page.getByRole('region', { name: 'Nouveau poste' })
   await fiche.getByLabel('Brut mensuel').fill('1900')
@@ -85,7 +89,6 @@ test('équipe : arrivée au jour près', async ({ page }) => {
   await fiche.getByLabel('Jour d’arrivée').click()
   await page.getByRole('option', { name: '15', exact: true }).click()
   await page.getByRole('region', { name: 'Changements non enregistrés' }).getByRole('button', { name: /^Enregistrer/ }).click()
-  const ecrit = ecritures.find((e) => e.table === 'equipe' && e.methode === 'POST')?.corps as Record<string, unknown>
-  expect(ecrit).toMatchObject({ entree: '2027-03-15', sortie: null, dates_exactes: true })
+  await expect.poll(() => ecritures.find((e) => e.table === 'equipe' && e.methode === 'POST')?.corps).toMatchObject({ entree: '2027-03-15', sortie: null, dates_exactes: true })
   await expect(page.getByText('Depuis le 15 mars 2027')).toBeVisible()
 })
