@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import AddOutlined from '@mui/icons-material/AddOutlined'
 import { useCreer, type Choix } from './Creer'
 import { useAuth } from '../auth/AuthContext'
@@ -34,6 +34,7 @@ import SaveOutlined from '@mui/icons-material/SaveOutlined'
 import TravelExploreOutlined from '@mui/icons-material/TravelExploreOutlined'
 import { espaceFranchise } from '../navigation/destinations'
 import { resultatsFranchise, useSimulationsFranchise } from './rechercheFranchise'
+import { usePageVisible } from '../navigation/visibilite'
 
 export interface Resultat { type: 'Messages' | 'Actions' | 'Favoris' | 'Consultés récemment' | 'Magasins' | 'Coachs' | 'Responsables Régionaux' | 'Franchisés' | 'Direction' | 'Pages' | 'Simulateurs' | 'Tâches' | 'Comptes rendus' | 'Simulations enregistrées' | 'Prospection'; libelle: string; detail: string; cible: string; cle: string; faire?: { choix: Choix | 'message'; magasin?: string } }
 
@@ -102,7 +103,9 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
     document.addEventListener('keydown', raccourci)
     return () => document.removeEventListener('keydown', raccourci)
   }, [menu])
-  const options = useMemo<Resultat[]>(() => {
+  // Pages cachées par le Directeur (0069) : ni la page, ni ce qu'elle contient (simulateurs, tâches…) dans la recherche
+  const visible = usePageVisible(franchise)
+  const toutes = useMemo<Resultat[]>(() => {
     if (!reseau) return []
     if (franchise) {
       const seul = reseau.magasins.length === 1 ? reseau.magasins[0].nom : null
@@ -124,6 +127,8 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
       ...LISTE_SIMULATEURS.map((x) => ({ type: 'Simulateurs' as const, libelle: x.titre, detail: x.question, cible: `/simulateurs?sim=${x.cle}`, cle: `s-${x.cle}` })),
     ]
   }, [reseau, profil?.role, franchise])
+  const permis = useCallback((o: Resultat) => !o.cible || visible(o.cible.split('?')[0]), [visible])
+  const options = useMemo<Resultat[]>(() => toutes.filter(permis), [toutes, permis])
   // Champ vide : favoris puis dernières fiches ouvertes
   const suivis = useSuivis()
   const enTete = useMemo<Resultat[]>(() => {
@@ -173,7 +178,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
           { type: 'Actions' as const, libelle: `Carnet de ${premier.libelle}`, detail: '', cible: `${lienFiche(premier.libelle)}?vue=carnet`, cle: `a-carnet-${premier.libelle}` },
           { type: 'Actions' as const, libelle: `Simuler pour ${premier.libelle}`, detail: '', cible: lienSimulateurs(premier.libelle), cle: `a-simuler-${premier.libelle}` }] : []
         // Franchisé : ses tâches, comptes rendus, simulations enregistrées et cibles de prospection, retrouvés par leur texte
-        if (franchise) return [...tries, ...(reseau && t.length >= 3 ? resultatsFranchise(reseau, profil, simulations, t) : [])]
+        if (franchise) return [...tries, ...(reseau && t.length >= 3 ? resultatsFranchise(reseau, profil, simulations, t) : [])].filter(permis)
         const messages: Resultat[] = []
         if (reseau && messagerie && t.length >= 3) {
           for (const x of [...messagerie.messages].reverse()) {
@@ -187,7 +192,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
             if (messages.length >= 5) break
           }
         }
-        return [...tries, ...surMagasin, ...messages, ...actions]
+        return [...tries, ...surMagasin, ...messages, ...actions].filter(permis)
       }}
       noOptionsText="Aucun résultat"
       value={null}

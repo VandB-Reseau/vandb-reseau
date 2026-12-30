@@ -14,6 +14,7 @@ import { useAuth } from '../auth/AuthContext'
 import { perimetreDuProfil } from '../data/perimetre'
 import { useReseau } from '../data/ReseauContext'
 import { cartouche } from '../components/Social'
+import { filtrerRubriques, usePageVisible } from '../navigation/visibilite'
 
 export function Plus() {
   const naviguer = useNavigate()
@@ -21,6 +22,7 @@ export function Plus() {
   const sansParametres = !!perimetreDuProfil(profil)
   // Libellés seuls (Joseph, 21/10/2026), avec un compteur quand il est utile
   const { reseau } = useReseau()
+  const visible = usePageVisible()
   const aPourvoir = reseau ? reseau.equipe.filter((c) => c.fictif).length + reseau.magasins.filter((m) => m.franchise && m.statut !== 'avenir' && m.responsableARecruter).length : 0
   const compteurs: Record<string, string> = aPourvoir ? { '/equipe': `${aPourvoir} poste${aPourvoir > 1 ? 's' : ''} à pourvoir` } : {}
   const groupe = (titre: string | null, liste: Destination[]) => (
@@ -43,7 +45,7 @@ export function Plus() {
   return (
     <>
       <PageHeader titre="Plus" />
-      {menuTelephoneRubriques(profil?.role).map((r) => <Fragment key={r.titre}>{groupe(r.titre, r.destinations)}</Fragment>)}
+      {filtrerRubriques(menuTelephoneRubriques(profil?.role), visible).map((r) => <Fragment key={r.titre}>{groupe(r.titre, r.destinations)}</Fragment>)}
       {!sansParametres && groupe('Paramètres', parametres)}
     </>
   )

@@ -35,7 +35,7 @@ test('un franchisé arrive sur son accueil, limité à ses magasins', async ({ p
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil')
   await deplierPoint(page)
   const nav = page.getByRole('navigation', { name: 'Navigation principale' })
-  await expect(nav.getByRole('button')).toHaveText(isMobile ? ['Accueil', 'Magasin', /Tâches$/, /Plus$/] : ['Accueil', 'Mes magasins', 'Mon budget', 'Simulateurs', 'Gamme', 'Prospection', 'Pilotage', /Tâches/, /Mes demandes/, /Bonnes pratiques/])
+  await expect(nav.getByRole('button')).toHaveText(isMobile ? ['Accueil', 'Magasin', /Tâches$/, /Plus$/] : ['Accueil', 'Mes magasins', 'Mon budget', 'Simulateurs', 'Prospection', 'Pilotage', /Tâches/, /Mes demandes/, /Bonnes pratiques/])
   await expect(page.getByText('Paramètres')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Rechercher' })).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Magasins affichés' }).getByRole('button')).toHaveText(['Tous mes magasins', 'Annecy Test', 'Rennes Test'])
@@ -85,7 +85,8 @@ test('un franchisé arrive sur son accueil, limité à ses magasins', async ({ p
   }
   await page.screenshot({ path: `captures/${info.project.name}-franchise-magasin-choisi.png`, fullPage: true })
   // Le franchisé n'écrit rien et ne lit aucune table directement : seulement les fonctions de lecture qui lui sont dédiées
-  expect(ecritures.filter((e) => !/^rpc\/\w+_franchise$/.test(e.table))).toEqual([])
+  // menus_caches (0069) : les pages cachées par le Directeur, sans aucune donnée du réseau
+  expect(ecritures.filter((e) => !/^rpc\/(\w+_franchise|menus_caches)$/.test(e.table))).toEqual([])
   expect(ecritures.filter((e) => e.table === 'rpc/espace_franchise').map((e) => e.corps)).toEqual([{}])
 })
 

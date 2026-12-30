@@ -40,6 +40,9 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   (RR et Coach), nine box mise à jour quand le magasin change de case (Directeur et RR), alerte du budget (personne, le
   budget reste du pilotage ; franchisé proposé), alerte notée dans le carnet (Directeur, Direction, RR), commentaire sur
   un budget (tous, franchisé compris), rapport du mois (l'équipe), clôture du mois (le franchisé ; Coach et RR proposés).
+- **Pages cachées par rôle** (Joseph, 30/12/2026, migration 0069) : le Directeur (ou un Administrateur) cache ou montre
+  chaque page du menu, rôle par rôle, franchisé compris, dans Utilisateurs › Droits. Accueil, Magasins et Réglages restent
+  toujours visibles. La Gamme est retirée pour l'instant : cachée à tous sauf au Directeur de réseau.
 - **Compte rendu de visite et franchisé** (Joseph, 18/12/2026, migration 0064) : le compte rendu de visite officiel et
   son PDF sont accessibles au franchisé ; seuls les annotations et commentaires internes de l'équipe (carnet, notes)
   restent réservés à l'équipe. Le franchisé peut donc être prévenu d'un compte rendu de visite publié (coché par défaut).

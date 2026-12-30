@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { textesTropPetits } from '../supabase-simule'
-import { seConnecter, type GammeSimulee, type OptionsSimulation } from './ecrans/outils'
+import { seConnecter as connecter, type GammeSimulee, type OptionsSimulation } from './ecrans/outils'
+// La Gamme est cachée par défaut (Joseph, 30/12/2026, 0069) : ces tests la rouvrent à tous les rôles
+const seConnecter = (page: Parameters<typeof connecter>[0], o?: OptionsSimulation) => connecter(page, o, { config: { process: { menus: { '/gamme': [] } } } })
 import { zonesTropPetites } from './supabase-simule'
 import { MAGASINS } from './donnees-fictives'
 import { FIN_VENTES, coeurFictif, exempleFictif, fichierStock, fichierStockBar, fichierVentes, referentielFictif } from './gamme-fictive'
