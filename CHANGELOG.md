@@ -38,6 +38,21 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : niveau « Grands crus »**. Vins tranquilles à 35 € et plus, dans chaque couleur et région ; jamais remplacés par un vin
+  plus simple, et chaque région garde au moins le sien (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : 5 choses à faire, puis l'analyse un étage à la fois**. Même page pour le coach et le franchisé : les plus gros
+  arrêts, ajouts et remplacements en une phrase, à cocher ; dessous, univers, famille et prix, unité de besoin, produits, toujours avec
+  les barres références, stock et ventes. Remplace « Besoins à revoir » et « Univers par univers » (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : remplacements dans la même couleur et le même niveau de prix**, sinon le produit reste (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : saison et moyenne par mois**. Ventes ramenées à un mois moyen quelle que soit la période déposée, parts de ventes
+  corrigées de la saison, ajouts hors saison datés (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : rééquilibrer**. Les références à arrêter là où il y en a trop, celles à ajouter là où les clients
+  achètent, par besoin et niveau de prix ; chiffre d'affaires dans l'avant / après. Coffrets,
+  caissettes, valisettes et bourriches hors gamme, comptés à part (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **listes de choix lisibles sur iPhone**. Clavier ouvert, la liste des magasins (Gamme, simulateurs, tâches…) s'écrasait à
+  une bande vide ; sa hauteur ne dépend plus de l'écran (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : la place ne se compare plus entre univers**. Tout le magasin montre références, stock et ventes ; la bière dit si la part est
+  celle du sol ou de la crémaillère ; les mini-fûts sont à part, sans place à saisir (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **tableau des droits juste pour le franchisé**. La ligne « Médianes et comparaisons du réseau » indique
   « Repères anonymes » au lieu de « Non » : il voit déjà la médiane et le quart supérieur du réseau, sans nom de magasin.
   Affichage seulement, aucun accès ne change. Sans migration.

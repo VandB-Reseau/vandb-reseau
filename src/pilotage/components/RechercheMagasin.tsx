@@ -187,7 +187,7 @@ export function SelecteurMagasin({ magasin, sombre = false }: { magasin: string;
             onKeyDown={(e) => { if (e.key === 'Enter' && visibles[0]) choisir(visibles[0]) }}
             slotProps={{ htmlInput: { 'aria-label': 'Nom du magasin' }, input: { startAdornment: <InputAdornment position="start"><SearchOutlined /></InputAdornment> } }}
             sx={{ '& input': { height: 48, boxSizing: 'border-box' } }} />
-          <List aria-label="Mes magasins" sx={{ maxHeight: '50vh', overflowY: 'auto', mt: 1 }}>
+          <List aria-label="Mes magasins" sx={{ maxHeight: { xs: 232, md: 400 }, overflowY: 'auto', mt: 1 }}>
             {visibles.length === 0 && <ListItem><ListItemText primary="Aucun magasin ne correspond" /></ListItem>}
             {visibles.map((m) => (
               <ListItemButton key={m} onClick={() => choisir(m)} sx={{ minHeight: 48, borderRadius: 1 }}>

@@ -167,7 +167,7 @@ export function referencesParFamille(x: Exports, classement: Record<string, stri
   const mot = (s: string) => (s ? s[0] + s.slice(1).toLowerCase() : 'Autres')
   for (const l of P.values()) {
     const ub = E.classer({ ...l, key: l.code }, classement, over).ub, univ = ub && ub !== 'Fût' ? E.universOf(ub) : null
-    const [f, sf] = ub === 'Fût' ? ['Fûts', 'Fûts'] : univ === 'Épicerie' || (!ub && l.cat === 'ALIMENTAIRE') ? ['Épicerie et snacking', /^SNACKING/.test(l.sc) ? 'Snacking' : univ ? ub! : E.fine('Épicerie', l.nom)]
+    const [f, sf] = ub && /^Coffrets/.test(ub) ? ['Coffrets', ub] : ub === 'Fût' ? ['Fûts', 'Fûts'] : univ === 'Épicerie' || (!ub && l.cat === 'ALIMENTAIRE') ? ['Épicerie et snacking', /^SNACKING/.test(l.sc) ? 'Snacking' : univ ? ub! : E.fine('Épicerie', l.nom)]
       : univ ? [univ, ub!] : l.cat === 'ACCESSOIRE' || familleDe(l.code) === 'Accessoires' ? ['Accessoires', mot(l.sc)] : ['Autres', mot(l.cat)]
     T[f] = T[f] ?? {}
     T[f][sf] = (T[f][sf] ?? 0) + 1
@@ -177,7 +177,7 @@ export function referencesParFamille(x: Exports, classement: Record<string, stri
 }
 
 // Repère de taille (Joseph, 30/12/2026) : 1 500 boissons, bière, vin, spiritueux, sans alcool et softs. Accessoires,
-// alimentaire et fûts n'y comptent pas. Un plafond à surveiller, jamais un nombre à atteindre ni une raison de sortir un produit.
+// alimentaire, fûts et coffrets n'y comptent pas. Un plafond à surveiller, jamais un nombre à atteindre ni une raison de sortir un produit.
 export const REPERE_BOISSONS = 1500
 export const boissons = (l: FamilleStock[]) => l.filter((f) => f.nom !== 'Épicerie' && f.nom in E.UNIV).reduce((t, f) => t + f.refs, 0)
 

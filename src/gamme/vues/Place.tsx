@@ -11,7 +11,7 @@ import { Carte, Nombre, Petit, Rond, Tableau, eur, n0, s } from '../ui'
 
 // La place d'abord (Joseph, 30/12/2026) : le sol, la crémaillère et les meubles ne changent pas d'une semaine à l'autre. Le
 // magasin fixe combien il peut y mettre, l'outil y répartit la gamme et signale à part quand agrandir ou réduire.
-const ZONES: [string, string, string][] = [['Bière au sol', 'Bière', 'Bière au sol'], ['Bière en crémaillère', 'Bière', 'Bière en crémaillère'], ['Mini-fûts', 'Bière', 'Mini-fûts'], ['Vin', 'Vin', 'Meubles vin'],
+const ZONES: [string, string, string][] = [['Bière au sol', 'Bière', 'Bière au sol'], ['Bière en crémaillère', 'Bière', 'Bière en crémaillère'], ['Vin', 'Vin', 'Meubles vin'],
   ['Spiritueux', 'Spiritueux', 'Meubles spiritueux'], ['Sans alcool et softs', 'Sans alcool et softs', 'Rayon sans alcool et softs'], ['Épicerie', 'Épicerie', 'Rayon épicerie']]
 
 function Signal({ x }: { x: ZonePlace }) {

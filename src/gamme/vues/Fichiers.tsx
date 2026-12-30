@@ -58,7 +58,7 @@ export function Fichiers({ g, aller, accueil, exemple, classement }: { g: Gamme;
   return (
     <Stack spacing={2}>
       {messages.map((m) => <Alert key={m} severity="info" onClose={() => setMessages((l) => l.filter((y) => y !== m))}>{m}</Alert>)}
-      <Carte titre={accueil && g.ecriture ? `Dépose les exports de caisse de ${accueil}` : 'Mes exports de caisse'} aide="gammeFichiers"
+      <Carte titre={accueil && g.ecriture ? `Dépose les exports de caisse ${/^[aeiouyhâéèêîôû]/i.test(accueil) ? 'd’' : 'de '}${accueil}` : 'Mes exports de caisse'} aide="gammeFichiers"
         action={<Button variant="outlined" startIcon={<VisibilityOutlined />} onClick={exemple} sx={{ minHeight: 48 }}>Voir un exemple</Button>}>
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' } }}>
           {ZONES.map(([k, titre, detail], rang) => (
