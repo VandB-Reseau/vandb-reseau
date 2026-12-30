@@ -237,7 +237,9 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
   const carte = page.getByRole('region', { name: 'Ma gamme', exact: true }), titre = (nom: string) => carte.getByRole('heading', { level: 3, name: nom, exact: true })
   await expect(titre('Tout le magasin')).toBeVisible()
   const biere = carte.getByRole('button', { name: 'Bière', exact: true })
-  for (const x of ['Références', 'Stock', 'Ventes']) await expect(biere.getByText(x, { exact: true })).toBeVisible()
+  for (const x of ['Références', 'Stock (€)', 'Ventes (€)']) await expect(biere.getByText(x, { exact: true })).toBeVisible()
+  // Un gros écart entre références et ventes est coloré, et dit en toutes lettres
+  await expect(carte.getByText(/^Vend (plus|moins) que sa part de références$/).first()).toBeVisible()
   await biere.click()
   await expect(titre('Bière')).toBeVisible()
   // Ce qui change le plus est en haut, et se lit sans descendre

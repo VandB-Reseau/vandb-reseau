@@ -760,7 +760,7 @@ export const AIDE = {
   gammeAnalyse: {
     titre: 'Ma gamme',
     quoi: 'La même lecture à chaque étage : l’univers, la famille à un niveau de prix, l’unité de besoin, puis les produits. Le montant à côté d’un produit est la valeur de son stock.',
-    calcul: 'Références, stock (en valeur) et ventes de la cave se lisent en part de ce qui est ouvert ; dans la bière, le sol se compare au sol et la crémaillère à la crémaillère. Ventes : ramenées à un mois moyen de l’année, saison comprise (indices dans Réglages, Saisonnalité). Trop ou pas assez de références : un écart d’au moins 1,5 point et d’un quart avec les ventes. Entrée, milieu et haut de gamme : les seuils de prix des unités de besoin du réseau, pour le vin en 75 cl et les spiritueux. Un produit jamais vendu est rangé par un prix estimé. Coffrets hors gamme.',
+    calcul: 'Références, stock (en euros, au prix d’achat) et ventes de la cave (en euros, hors taxes) se lisent en part de ce qui est ouvert ; dans la bière, le sol se compare au sol et la crémaillère à la crémaillère. Ventes : ramenées à un mois moyen de l’année, saison comprise (indices dans Réglages, Saisonnalité). Orange : ça vend nettement moins que sa part de références ; vert : nettement plus. Il faut un quart d’écart, et 3 points (1,5 entre familles). Dans une même unité de besoin, les produits se comparent aussi en quantité. Entrée, milieu et haut de gamme : les seuils de prix des unités de besoin du réseau, pour le vin en 75 cl et les spiritueux. Un produit jamais vendu est rangé par un prix estimé. Coffrets hors gamme.',
   },
   gammeGarder: {
     titre: 'À garder',

@@ -292,6 +292,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   À chaque étage, les barres références, stock et ventes, et ce qui est à arrêter, à remplacer, à ajouter, sans descendre au bout. Écartés
   par Joseph : les étapes, l'équilibre des places, les blocs de couleur, les verres et bouteilles dessinés, décider produit par produit.
   « Suit bien la construction des UB » : l'ordre du « Diagnostic cœur de gamme ».
+- **Gros écarts en couleur, ventes en euros** (Joseph, 30/12/2026, 22 h 22) : barres colorées quand la part des références s'écarte nettement
+  de celle des ventes. Orange, ça vend moins que sa part de références ; vert, ça vend plus ; neutres ailleurs (choix de Claude : un quart d'écart et 3 points,
+  1,5 entre familles).
+  Parts de ventes en chiffre d'affaires HT pour la structure ; quantité et chiffre d'affaires pour juger un produit dans son unité de besoin.
 - **Même couleur, même niveau de prix** (30/12/2026, lancé par Joseph) : un produit n'est remplacé que par une référence cœur de gamme de la
   même unité de besoin, de la même couleur ou du même style, au même niveau de prix ; la plus proche en prix. Sinon il reste, sauf s'il y
   a trop de références. Un produit dont la couleur ou le style ne se lit pas n'a pas de remplaçant dans les unités qui les mêlent.

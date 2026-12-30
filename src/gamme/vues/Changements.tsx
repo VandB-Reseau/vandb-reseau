@@ -31,12 +31,21 @@ const accorde = (n: number, un: string) => `${n0(n)} ${un}${s(n)}`
 const Nom = ({ children }: { children: ReactNode }) => <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</Typography>
 const rang = { py: 1.25, display: 'flex', gap: 1.5, alignItems: 'center' } as const
 const plafond = (l: Parts[]) => Math.max(0.01, ...l.flatMap((x) => [x.pr, x.ps, x.pc]))
-const Barres = ({ x, max, cave }: { x: Parts; max: number; cave?: boolean }) => <Box component="span" sx={{ display: 'grid', gap: 0.5 }}><Mesure nom="Références" part={x.pr} max={max} ton="text.disabled" /><Mesure nom="Stock" part={x.ps} max={max} ton="text.primary" /><Mesure nom={cave ? 'Ventes cave' : 'Ventes'} part={x.pc} max={max} ton="success.main" /></Box>
+// Un gros écart entre les références et les ventes se voit à la couleur (Joseph, 30/12/2026) : orange, ça vend moins que sa part de
+// références ; vert, ça vend plus. Ailleurs les barres restent neutres. Une ou deux références ne font pas un écart.
+type Ecart = 'moins' | 'plus' | null
+const ecart = (x: Parts, refs: number, points = 0.03): Ecart => (refs < 3 || Math.abs(x.pr - x.pc) < points ? null : x.pr >= 1.25 * x.pc ? 'moins' : x.pc >= 1.25 * x.pr ? 'plus' : null)
+const Barres = ({ x, max, cave, e }: { x: Parts; max: number; cave?: boolean; e: Ecart }) => (
+  <Box component="span" sx={{ display: 'grid', gap: 0.5 }}>
+    <Mesure nom="Références" part={x.pr} max={max} ton={e === 'moins' ? 'warning.main' : 'text.disabled'} /><Mesure nom="Stock (€)" part={x.ps} max={max} ton="text.primary" /><Mesure nom={cave ? 'Ventes cave (€)' : 'Ventes (€)'} part={x.pc} max={max} ton={e === 'plus' ? 'success.main' : 'text.secondary'} />
+    {e && <Box component="span" sx={{ fontSize: '0.875rem', fontWeight: 700, color: e === 'moins' ? 'warning.dark' : 'success.dark' }}>{e === 'moins' ? 'Vend moins que sa part de références' : 'Vend plus que sa part de références'}</Box>}
+  </Box>
+)
 // Les changements s'écrivent, en une ligne
 const phrase = (n: (k: Geste) => number, empl = 0) => [...ORDRE.filter((k) => n(k)).map((k) => `${n0(n(k))} ${TITRES[k].toLowerCase()}`), ...(empl ? [`${empl > 0 ? '+' : '−'}${accorde(Math.abs(empl), 'emplacement')}`] : [])].join(', ')
 
 // Une ligne : le nom et ce qui change, puis les trois barres
-function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; detail?: string; change: string; x: Parts; max: number; cave?: boolean; onClick: () => void }) {
+function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; detail?: string; change: string; x: Rang; max: number; cave?: boolean; onClick: () => void }) {
   return (
     <ButtonBase onClick={onClick} aria-label={nom} sx={{ width: '100%', py: 2, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 24px', gap: 1, alignItems: 'center', textAlign: 'left', fontFamily: 'inherit', fontSize: '1rem' }}>
       <Box component="span" sx={{ display: 'grid', columnGap: 4, rowGap: 1, alignItems: 'center', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.2fr)' } }}>
@@ -45,7 +54,7 @@ function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; d
           {detail && <Box component="span" sx={{ display: 'block', fontSize: '0.875rem', color: 'text.secondary' }}>{detail}</Box>}
           {change && <Box component="span" sx={{ display: 'block', fontSize: '0.9375rem', fontWeight: 600 }}>{change}</Box>}
         </span>
-        {x.pr > 0 ? <Barres x={x} max={max} cave={cave} /> : <span />}
+        {x.pr > 0 ? <Barres x={x} max={max} cave={cave} e={x.e} /> : <span />}
       </Box>
       <ChevronRightOutlined aria-hidden sx={{ color: 'text.secondary' }} />
     </ButtonBase>
@@ -132,7 +141,7 @@ function AvantApres({ A, e, univers, l }: { A: Analyse; e: Etat; univers: string
 
 // L'analyse : un étage à la fois, toujours la même ligne (Joseph, 30/12/2026 : « simple pour naviguer dedans »). Univers, famille à un niveau
 // de prix, unité de besoin, produits. On touche une ligne pour entrer, le chemin en haut pour revenir ; ce qui change le plus d'abord.
-interface Rang extends Parts { cle: string; nom: string; detail: string; change: string; cave: boolean; poids: number }
+interface Rang extends Parts { cle: string; nom: string; detail: string; change: string; cave: boolean; poids: number; e: Ecart }
 function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[]; L: Ligne[] }) {
   const racine = univers.length === 1 ? univers[0] : null, [un, setUn] = useState(racine), [cle, setCle] = useState<string | null>(null), [ub, setUb] = useState<string | null>(null), [tout, setTout] = useState(false), haut = useRef<HTMLDivElement>(null)
   const c = L.find((x) => x.un === un && x.c.cle === cle)?.c
@@ -143,14 +152,14 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
   let rangs: Rang[] = [], entrer = (_: string) => {}
   if (!un) {
     const T = univers.map((u) => total(A.P.filter((p) => p.univ === u && p.r !== 'cof' && p.stk > 0))), q = parts(T)
-    rangs = univers.map((u, i) => { const C = L.filter((x) => x.un === u), n = (k: Geste) => C.reduce((t, x) => t + nombre(x.c, k), 0); return { ...q[i], cle: u, nom: u, detail: accorde(T[i].n, 'référence'), change: phrase(n), cave: u === MIXTE, poids: 0 } })
+    rangs = univers.map((u, i) => { const C = L.filter((x) => x.un === u), n = (k: Geste) => C.reduce((t, x) => t + nombre(x.c, k), 0); return { ...q[i], cle: u, nom: u, detail: accorde(T[i].n, 'référence'), change: phrase(n), cave: u === MIXTE, poids: 0, e: ecart(q[i], T[i].n) } })
     entrer = (k) => aller(k)
   } else if (!c) {
-    rangs = L.filter((x) => x.un === un).map(({ c: x }) => ({ cle: x.cle, nom: x.nom, detail: x.detail || accorde(x.produits.length, 'référence'), change: phrase((k) => nombre(x, k), x.empl), pr: x.pr, ps: x.ps, pc: x.pc, cave: un === MIXTE, poids: touche(x) + Math.abs(x.empl) })).sort((a, b) => b.poids - a.poids || b.pr - a.pr)
+    rangs = L.filter((x) => x.un === un).map(({ c: x }) => ({ cle: x.cle, nom: x.nom, detail: x.detail || accorde(x.produits.length, 'référence'), change: phrase((k) => nombre(x, k), x.empl), pr: x.pr, ps: x.ps, pc: x.pc, cave: un === MIXTE, poids: touche(x) + Math.abs(x.empl), e: ecart(x, x.produits.length, 0.015) })).sort((a, b) => b.poids - a.poids || b.pr - a.pr)
     entrer = (k) => aller(un, k)
   } else if (!ub) {
     const noms = [...new Set(tous.map(uniteDe))], G = noms.map((n) => tous.filter((p) => uniteDe(p) === n)), q = parts(G.map(total))
-    rangs = noms.map((nom, i) => { const n = (k: Geste) => G[i].filter((p) => quoi.get(p.key) === k).length; return { ...q[i], cle: nom, nom, detail: accorde(G[i].length, 'référence'), change: phrase(n), cave: un === MIXTE, poids: n('arreter') + n('remplacer') } }).sort((a, b) => b.poids - a.poids || b.pr - a.pr)
+    rangs = noms.map((nom, i) => { const n = (k: Geste) => G[i].filter((p) => quoi.get(p.key) === k).length; return { ...q[i], cle: nom, nom, detail: accorde(G[i].length, 'référence'), change: phrase(n), cave: un === MIXTE, poids: n('arreter') + n('remplacer'), e: ecart(q[i], G[i].length) } }).sort((a, b) => b.poids - a.poids || b.pr - a.pr)
     entrer = (k) => aller(un, cle, k)
   }
   const chemin: [string, () => void][] = [...(racine ? [] : [['Tout le magasin', () => aller(null)] as [string, () => void]]), ...(un ? [[un, () => aller(un)] as [string, () => void]] : []), ...(c ? [[c.nom, () => aller(un, cle)] as [string, () => void]] : []), ...(ub ? [[ub, () => undefined] as [string, () => void]] : [])]
