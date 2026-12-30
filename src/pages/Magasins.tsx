@@ -1,3 +1,4 @@
+import { associesEnPlace } from '../data/associes'
 import { Suspense, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DialogMagasin } from '../components/EditionMagasin'
@@ -135,7 +136,7 @@ export function Magasins({ vueInitiale = 'liste' }: { vueInitiale?: 'liste' | 'c
               <EmptyState icone={<SearchOff />} titre="Personne à cette adresse" texte="Essaie un autre nom ou retire un filtre." />
             ) : vue === 'carte' ? (
               <Suspense fallback={<Skeleton variant="rounded" height={600} />}>
-                <CarteMagasins magasins={resultats} rrs={reseau.rrs} equipe={reseau.equipe} personnes={reseau.personnes} restreindre={resultats.length !== total} margeBas={surPC ? 40 : 96} emplacementBoutons={emplacementBoutons} vusParMoi={vusParMoi}
+                <CarteMagasins associesDe={(m) => associesEnPlace(reseau, m).map((a) => a.nom)} magasins={resultats} rrs={reseau.rrs} equipe={reseau.equipe} personnes={reseau.personnes} restreindre={resultats.length !== total} margeBas={surPC ? 40 : 96} emplacementBoutons={emplacementBoutons} vusParMoi={vusParMoi}
                   ouvrables={restreint ? new Set(perimetre.magasins.map((m) => m.nom)) : undefined} />
               </Suspense>
             ) : (

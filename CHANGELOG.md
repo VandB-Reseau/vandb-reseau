@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Fil d'actualité du téléphone dans les marges**. Les publications de l'Accueil ne vont plus bord à bord :
+  mêmes marges à gauche et à droite que le champ Partager et les autres pages, coins arrondis (Joseph, 31/12/2026). PC
+  inchangé. Sur la carte des Magasins, la bulle d'un magasin donne aussi le nom du franchisé (ou des associés). Sans
+  migration.
 - Sprint 22 : **Mon journal** (menu Mon travail, Directeur seul). Les magasins où je suis passé, la date et un commentaire
   général, pour le souvenir ; les magasins pas encore vus ; sur la carte des Magasins, « Magasins que j'ai vus » colore
   les vus en vert et les autres en orange (Joseph, 30/12/2026). **Migration à passer : 0071_journal_perso.**

@@ -374,7 +374,7 @@ export function FilActivite({ elements, jour, sansMagasin = false, sansFiltre = 
       ) : (
         <CarteLignes><LigneCompacte avatar={<Initiales nom="fil" icone={<HistoryOutlined />} />} titre="Rien de nouveau" detail="Les comptes rendus et les communications des dernières semaines s’afficheront ici." /></CarteLignes>
       )) : (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, ...(telephone ? { gap: 0.75, mx: -2, '& > .MuiCard-root': { borderRadius: 0, borderLeft: 0, borderRight: 0 }, '& > [role="separator"]': { px: 2 } } : {}) }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, ...(telephone ? { gap: 1.5 } : {}) }}>
           {affiches.map(([e, ...reste], i) => {
             const carte = social && estPublication(e) ? (
               <CartePublication key={e.cle} e={e} jour={jour} sansMagasin={sansMagasin} nouveau={estNouveau(e)}

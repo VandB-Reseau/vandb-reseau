@@ -107,12 +107,14 @@ interface PersonneCarte { cle: string; type: TypePicto; nom: string; role: strin
 // Carte : un point par magasin ; zones des Coachs et des Responsables Régionaux, affichables séparément
 // restreindre : seuls les Coachs et RR des magasins affichés (liste filtrée) ;
 // ouvrables : magasins dont la fiche s'ouvre (par défaut tous)
-export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, restreindre = false, vue = vueDuJour, margeBas = 24, zonesInitiales = { coachs: true, rr: false }, emplacementBoutons = null, ouvrables, vusParMoi }: {
+export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, restreindre = false, vue = vueDuJour, margeBas = 24, zonesInitiales = { coachs: true, rr: false }, emplacementBoutons = null, ouvrables, vusParMoi, associesDe }: {
   // Mon journal du Directeur : dernier passage par magasin ; absent = pas de bouton « Mes passages »
   vusParMoi?: Map<string, string>
   // Où poser les boutons (ligne des filtres) ; à défaut, juste au-dessus de la carte
   emplacementBoutons?: HTMLElement | null
   magasins: Magasin[]; rrs: ResponsableRegional[]; equipe?: Coach[]; personnes?: Reseau['personnes']; restreindre?: boolean; vue?: VueCarte; margeBas?: number; zonesInitiales?: { coachs: boolean; rr: boolean }; ouvrables?: Set<string>
+  // Noms des associés en place (franchisés, ou associés d'un intégré), affichés dans la bulle du magasin
+  associesDe?: (m: Magasin) => string[]
 }) {
   const [zonesCoachs, setZonesCoachs] = useState(zonesInitiales.coachs)
   const [zoom, setZoom] = useState(6)
@@ -290,6 +292,10 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
                 <Popup>
                   <Typography variant="subtitle2" component="div">{m.nom}</Typography>
                   <Typography variant="body2" component="div">{statutLibelle[statut]} · {m.franchise ? 'Franchisé' : 'Intégré'}</Typography>
+                  {(() => {
+                    const noms = associesDe?.(m) ?? (m.franchise && m.responsable ? [m.responsable.nom] : [])
+                    return noms.length ? <Typography variant="body2" component="div" sx={{ fontWeight: 600 }}>{m.franchise ? (noms.length > 1 ? 'Franchisés' : 'Franchisé') : (noms.length > 1 ? 'Associés' : 'Associé')} : {noms.join(', ')}</Typography> : null
+                  })()}
                   <Typography variant="body2" component="div">{coach ? `Coach : ${coach}` : m.rrEnDirect && m.rr ? `Géré en direct · ${m.rr.nom}` : 'Coach : aucun'}</Typography>
                   {vus && <Typography variant="body2" component="div" sx={{ fontWeight: 700 }}>{vus.has(m.nom) ? `Vu le ${dateCourte(vus.get(m.nom)!)}` : 'Pas encore vu'}</Typography>}
                   {avant !== undefined && <Typography variant="body2" component="div">Proposé dans le plan, avant : {avant || 'aucun Coach'}</Typography>}
