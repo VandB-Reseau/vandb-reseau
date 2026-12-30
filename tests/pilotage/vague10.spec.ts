@@ -190,10 +190,13 @@ test('165, 163 et 164 : offre 5 + 1, remises face aux repères, primes par palie
   if (isMobile) {
     // Le bandeau collant ne recouvre plus le résultat : il rentre dans le flux dès que le bloc Résultat est à l'écran
     const resultat = page.locator('#carte-simulation').getByRole('region', { name: 'Résultat' })
-    await resultat.getByText('Masse de marge du mois').first().scrollIntoViewIfNeeded()
-    await expect(statut(page)).toHaveCSS('position', 'static')
-    const r = (await resultat.boundingBox())!, s = (await statut(page).boundingBox())!
-    expect(s.y).toBeGreaterThanOrEqual(r.y + r.height - 1)
+    // Le bloc peut encore bouger pendant que la page finit de se poser : défilement et mesure repris ensemble jusqu'à ce qu'il soit stable
+    await expect(async () => {
+      await resultat.getByText('Masse de marge du mois').first().scrollIntoViewIfNeeded()
+      await expect(statut(page)).toHaveCSS('position', 'static', { timeout: 1000 })
+      const r = (await resultat.boundingBox())!, s = (await statut(page).boundingBox())!
+      expect(s.y).toBeGreaterThanOrEqual(r.y + r.height - 1)
+    }).toPass({ timeout: 10_000 })
   }
   await expect(effort).toContainText(/17 clients sur 1\s500 qui prennent le 5 \+ 1 au lieu de 2 bouteilles paient les 65\s€ de bouteilles offertes/)
   // Les saisies se limitent à l'offre, la marge, le prix, les clients

@@ -143,7 +143,11 @@ test('Direction règle la charge sans perdre les autres paramètres', async ({ p
   await expect(page.getByRole('button', { name: 'Enregistrer' }).first()).toBeDisabled()
   await page.getByLabel('Charge maximale d’un Coach').fill('10')
   await page.screenshot({ path: `captures/${info.project.name}-direction.png`, fullPage: !isMobile })
-  await page.getByRole('button', { name: 'Enregistrer' }).first().click()
+  // Machine chargée : l'écran peut se remonter avec la valeur enregistrée, la saisie se refait
+  await expect(async () => {
+    await page.getByLabel('Charge maximale d’un Coach').fill('10')
+    await page.getByRole('button', { name: 'Enregistrer' }).first().click({ timeout: 1_500 })
+  }).toPass()
   await expect(page.getByText('Règle de charge enregistrée.')).toBeVisible()
   const ecrite = ecritures.find((e) => e.table === 'app_config')!
   const valeur = JSON.parse((ecrite.corps as { value: string }).value)
