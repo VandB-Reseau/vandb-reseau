@@ -57,7 +57,7 @@ import {
 } from '../data/utilisateurs'
 import { dateCourte, dateHeure } from '../lib/format'
 import { useReseau } from '../data/ReseauContext'
-import { EVENEMENTS_NOTIFICATION, PROCESS_DEFAUT, raisonNonPropose, reglerProcess, ROLES_NOTIFICATION, type ReglagesProcess, type RoleDeploiement, type RoleNotification, type RoleOuverture } from '../data/process'
+import { EVENEMENTS_NOTIFICATION, MENUS_DEFAUT, PAGES_MASQUABLES, ROLES_MENU, type ReglagesMenus, type RoleMenu, PROCESS_DEFAUT, raisonNonPropose, reglerProcess, ROLES_NOTIFICATION, type ReglagesProcess, type RoleDeploiement, type RoleNotification, type RoleOuverture } from '../data/process'
 
 // Utilisateurs (Joseph, 11/12/2026) : tous les comptes et leurs droits se gèrent dans l'app, plus jamais dans Supabase.
 // Collaborateurs et franchisés séparés (choix de Joseph), droits du réseau en tableau lisible avec deux interrupteurs
@@ -114,6 +114,7 @@ function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) 
         {liste && vue === 'collaborateurs' && <EquipeSansAcces personnes={sansAcces(reseau, liste)} ouvrir={setAOuvrir} />}
         {liste && vue === 'franchises' && <ListeComptes reseau={reseau} directeur={directeur} comptes={franchisesListe} genre="franchises" relire={lire} signaler={signaler} />}
         {vue === 'droits' && <Droits signaler={signaler} />}
+        {vue === 'droits' && <PagesVisibles reseau={reseau} signaler={signaler} />}
         {vue === 'process' && <Process reseau={reseau} signaler={signaler} />}
         {vue === 'journal' && <JournalAcces />}
       </Box>
@@ -450,6 +451,50 @@ function Droits({ signaler }: { signaler: (m: string) => void }) {
               <TableRow key={l.sujet}>
                 <TableCell sx={{ fontWeight: 600 }}>{l.sujet}</TableCell>
                 {l.niveaux.map((n, k) => <TableCell key={COLONNES_DROITS[k]}><Pastille ton={TON_NIVEAU[n]}>{LIBELLE_NIVEAU[n]}</Pastille></TableCell>)}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Box>
+  )
+}
+
+// ── Accès aux modules par rôle (Joseph, 30/12/2026, 0069) : cocher = ce rôle a accès au module (menu, recherche, adresse)
+const LIBELLE_ROLE_MENU: Record<RoleMenu, string> = { directeur: 'Directeur de réseau', direction: 'Direction', rr: 'Responsable Régional', coach: 'Coach', franchise: 'Franchisé' }
+function PagesVisibles({ reseau, signaler }: { reseau: Reseau; signaler: (m: string) => void }) {
+  const { recharger } = useReseau()
+  const [menus, setMenus] = useState<ReglagesMenus>(reseau.process?.menus ?? MENUS_DEFAUT)
+  const [erreur, setErreur] = useState('')
+  const changer = async (chemin: string, role: RoleMenu, voit: boolean) => {
+    setErreur('')
+    const avant = menus
+    const caches = (menus[chemin] ?? []).filter((r) => r !== role)
+    const suivant: ReglagesMenus = { ...menus, [chemin]: voit ? caches : [...caches, role] }
+    setMenus(suivant)
+    // Toutes les pages envoyées : une page décochée puis recochée reste visible, même la Gamme cachée par défaut
+    const complet = Object.fromEntries(PAGES_MASQUABLES.map((p) => [p.chemin, suivant[p.chemin] ?? []])) as ReglagesMenus
+    try { await reglerProcess('menus', complet); await recharger(); signaler(voit ? 'Accès au module ouvert.' : 'Accès au module retiré.') } catch (e) { setMenus(avant); setErreur(messageUtilisateurs(e)) }
+  }
+  return (
+    <Box sx={{ display: 'grid', gap: 1, mt: 2 }}>
+      <Typography variant="h3" sx={{ fontSize: '1rem', fontWeight: 700 }}>Accès aux modules</Typography>
+      {erreur && <Alert severity="error">{erreur}</Alert>}
+      <TableContainer component={Paper} variant="outlined">
+        <Table size="small" aria-label="Accès aux modules par rôle">
+          <TableHead><TableRow><TableCell>Module</TableCell>{ROLES_MENU.map((r) => <TableCell key={r} align="center">{LIBELLE_ROLE_MENU[r]}</TableCell>)}</TableRow></TableHead>
+          <TableBody>
+            {PAGES_MASQUABLES.map((p) => (
+              <TableRow key={p.chemin}>
+                <TableCell sx={{ fontWeight: 600 }}>{p.libelle}{p.franchise && p.franchise !== p.libelle ? <Typography component="span" variant="body2" color="text.secondary">{` · « ${p.franchise} » chez le franchisé`}</Typography> : null}</TableCell>
+                {ROLES_MENU.map((r) => (
+                  <TableCell key={r} align="center" padding="none">
+                    {r === 'franchise' && !p.franchise
+                      ? <Tooltip title="Module réservé à l’équipe : le franchisé n’y a jamais accès." describeChild enterTouchDelay={0}><span><Checkbox disabled checked={false} slotProps={{ input: { 'aria-label': `${p.libelle} · ${LIBELLE_ROLE_MENU[r]}` } }} /></span></Tooltip>
+                      : <Checkbox checked={!(menus[p.chemin] ?? []).includes(r)} onChange={(e) => void changer(p.chemin, r, e.target.checked)}
+                          slotProps={{ input: { 'aria-label': `${p.libelle} · ${LIBELLE_ROLE_MENU[r]}` } }} sx={{ width: 48, height: 48 }} />}
+                  </TableCell>
+                ))}
               </TableRow>
             ))}
           </TableBody>

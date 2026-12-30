@@ -46,13 +46,60 @@ export function raisonNonPropose(e: EvenementProcess, role: RoleNotification): s
 }
 export type ReglagesNotifications = Record<EvenementNotification, RoleNotification[]>
 
+// Pages du menu cachées par rôle (Joseph, 30/12/2026, migration 0069) : « cacher ou non un onglet, sur les franchisés,
+// les collaborateurs, n'importe qui ». Mêmes listes que regler_process (0069). Accueil, Magasins et Réglages restent
+// toujours visibles. Cacher une page la retire du menu, de la barre du bas et de la recherche, et ferme son adresse.
+export type RoleMenu = 'directeur' | 'direction' | 'rr' | 'coach' | 'franchise'
+export const ROLES_MENU: RoleMenu[] = ['directeur', 'direction', 'rr', 'coach', 'franchise']
+export interface PageMasquable { chemin: string; libelle: string; franchise?: string } // franchise : son libellé chez le franchisé
+export const PAGES_MASQUABLES: PageMasquable[] = [
+  { chemin: '/taches', libelle: 'Tâches', franchise: 'Tâches' },
+  { chemin: '/plus/agenda', libelle: 'Agenda' },
+  { chemin: '/plus/sante', libelle: 'Santé du parc' },
+  { chemin: '/visites', libelle: 'Visites' },
+  { chemin: '/carnet', libelle: 'Carnet' },
+  { chemin: '/performance', libelle: 'Chiffres' },
+  { chemin: '/pilotage', libelle: 'Pilotage', franchise: 'Pilotage' },
+  { chemin: '/budgets', libelle: 'Budget prévisionnel', franchise: 'Mon budget' },
+  { chemin: '/simulateurs', libelle: 'Simulateurs', franchise: 'Simulateurs' },
+  { chemin: '/gamme', libelle: 'Gamme', franchise: 'Gamme' },
+  { chemin: '/marche-exterieur', libelle: 'Prospection', franchise: 'Prospection' },
+  { chemin: '/concurrence', libelle: 'Concurrence' },
+  { chemin: '/infos', libelle: 'Animation', franchise: 'Bonnes pratiques' },
+  { chemin: '/demandes', libelle: 'Demandes', franchise: 'Mes demandes' },
+]
+export type ReglagesMenus = Record<string, RoleMenu[]> // chemin → rôles qui ne voient pas la page
+// Joseph (30/12/2026) : la Gamme retirée pour l'instant, sauf pour le Directeur de réseau qui la prépare
+export const MENUS_DEFAUT: ReglagesMenus = { '/gamme': ['direction', 'rr', 'coach', 'franchise'] }
+const permisMenu = (p: PageMasquable): RoleMenu[] => (p.franchise ? ROLES_MENU : ROLES_MENU.filter((r) => r !== 'franchise'))
+export function normaliserMenus(v: unknown): ReglagesMenus {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return MENUS_DEFAUT
+  const o = v as Record<string, unknown>
+  return Object.fromEntries(PAGES_MASQUABLES.map((p) => [p.chemin, parmi(o[p.chemin], permisMenu(p)) ?? MENUS_DEFAUT[p.chemin] ?? []])
+    .filter(([, roles]) => roles.length)) as ReglagesMenus
+}
+// La page est-elle cachée pour ce rôle ? (une sous-adresse suit sa page : /budgets/... comme /budgets)
+export function pageCachee(menus: ReglagesMenus | undefined, chemin: string, role: string | undefined): boolean {
+  if (!role) return false
+  const m = menus ?? MENUS_DEFAUT
+  return Object.entries(m).some(([c, roles]) => (chemin === c || chemin.startsWith(`${c}/`) || chemin.startsWith(`${c}?`)) && (roles as string[]).includes(role))
+}
+// Tout compte lit les pages cachées par la base (0069), le franchisé compris ; avant la mise à jour, les réglages par défaut
+export async function lireMenusCaches(): Promise<ReglagesMenus> {
+  try {
+    const { data, error } = await supabase.rpc('menus_caches')
+    return normaliserMenus(error ? null : data)
+  } catch { return MENUS_DEFAUT }
+}
+
 export interface ReglagesProcess {
+  menus: ReglagesMenus
   ouvertures: { prevenus: RoleOuverture[] } // prévenus d'une étape d'ouverture ou de reprise en retard
   deploiements: { porteur: 'coach' | 'rr'; prevenus: RoleDeploiement[] } // porteur par défaut ; il est toujours prévenu
   notifications: ReglagesNotifications
 }
 const NOTIFICATIONS_DEFAUT = Object.fromEntries(EVENEMENTS_NOTIFICATION.map((e) => [e.cle, e.defaut])) as ReglagesNotifications
-export const PROCESS_DEFAUT: ReglagesProcess = { ouvertures: { prevenus: ['rr', 'directeur'] }, deploiements: { porteur: 'coach', prevenus: [] }, notifications: NOTIFICATIONS_DEFAUT }
+export const PROCESS_DEFAUT: ReglagesProcess = { menus: MENUS_DEFAUT, ouvertures: { prevenus: ['rr', 'directeur'] }, deploiements: { porteur: 'coach', prevenus: [] }, notifications: NOTIFICATIONS_DEFAUT }
 
 // Le compte est-il prévenu de cet événement ? Par son rôle, ou parce qu'il est Administrateur (0063)
 export const prevenu = (process: ReglagesProcess | undefined, evenement: EvenementNotification, role: string | undefined, administrateur?: boolean) => {
@@ -66,6 +113,7 @@ const parmi = <T extends string>(v: unknown, permis: readonly T[]): T[] | null =
 export function normaliserProcess(v: unknown): ReglagesProcess {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, Record<string, unknown> | undefined>
   return {
+    menus: normaliserMenus(o.menus),
     ouvertures: { prevenus: parmi(o.ouvertures?.prevenus, ['directeur', 'rr', 'coach'] as const) ?? PROCESS_DEFAUT.ouvertures.prevenus },
     deploiements: {
       porteur: o.deploiements?.porteur === 'rr' ? 'rr' : 'coach',
@@ -90,7 +138,8 @@ export async function reglerProcess<P extends keyof ReglagesProcess>(process: P,
   if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) throw new ErreurUtilisateurs('Les process se règlent dès que la mise à jour 0060 de la base est passée.')
   // Avant 0063, la base refuse l'Administrateur ; avant 0061, elle ne connaît pas encore les notifications
   if (process === 'notifications' && error.message?.includes('format') && JSON.stringify(reglage).includes('administrateur')) throw new ErreurUtilisateurs('L’Administrateur se coche dès que la mise à jour 0063 de la base est passée.')
+  if (process === 'menus' && error.message?.includes('format')) throw new ErreurUtilisateurs('L’accès aux modules se règle dès que la mise à jour 0069 de la base est passée.')
   if (process === 'notifications' && error.message?.includes('format')) throw new ErreurUtilisateurs('Les notifications se règlent dès que la mise à jour 0061 de la base est passée.')
-  if (error.message?.includes('acces_refuse')) throw new ErreurUtilisateurs('Seul le Directeur de réseau ou un Administrateur règle les process.')
+  if (error.message?.includes('acces_refuse')) throw new ErreurUtilisateurs(process === 'menus' ? 'Seul le Directeur de réseau ou un Administrateur règle l’accès aux modules.' : 'Seul le Directeur de réseau ou un Administrateur règle les process.')
   throw new ErreurUtilisateurs('Enregistrement impossible pour le moment. Réessaie dans un instant.')
 }

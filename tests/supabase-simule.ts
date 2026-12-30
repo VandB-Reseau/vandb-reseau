@@ -756,6 +756,11 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         }
         return route.fulfill({ status: 200, json: null })
       }
+      // Pages cachées (0069) : lues par tout compte ; null tant que le Directeur ne les a pas réglées
+      if (fn === 'menus_caches') {
+        const p = configEcrite.has('process') ? JSON.parse(configEcrite.get('process')!) as Record<string, unknown> : {}
+        return route.fulfill({ json: p.menus ?? null })
+      }
       // Utilisateurs et droits (0059) : absents tant que le test ne les donne pas (les anciennes fonctions prennent le relais).
       // Administrateur et process (0060) : un Administrateur gère comme le Directeur, sauf Directeurs et Administrateurs.
       if (['liste_utilisateurs', 'definir_role', 'couper_acces', 'rouvrir_acces', 'definir_fin_acces', 'droits_du_reseau', 'regler_droit', 'designer_administrateur', 'regler_process'].includes(fn)) {
