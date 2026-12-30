@@ -338,3 +338,10 @@ test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite u
   expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Vin|Vins rouges|Bordeaux|4', 'Spiritueux|Whiskies|France|1'])
   expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB, toutes régions'), dire('Blondes de caractère', '75 cl'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
 })
+
+test('Un même vin sous deux codes ne compte qu’une fois, rangé avec le nom qui dit la région', () => {
+  const vin = (code: string, nom: string, stk: number, pr = 6) => ({ code, nom, stk, val: stk * pr, pr, cat: 'VIN', sc: 'BLANC' })
+  const s = [{ ...exports.stock[0], rows: [...exports.stock[0].rows, vin('VBX1', 'Edelzwicker Blanc 2023 - Domaine Alouette', 5), vin('VBX2', 'Alsace Edelzwicker Blanc 2024 - Domaine Alouette', 7), vin('VBX3', 'Edelzwicker Blanc 2022 - Domaine Brume', 4), vin('VBX4', 'Edelzwicker Blanc 2024 Vieilles Vignes - Domaine Alouette', 3)] }] as unknown as Exports['stock']
+  const l = calculer(depart(), { ...exports, stock: s }, referentielFictif(), jour).A!.P.filter((p) => /Edelzwicker/.test(p.nom))
+  expect(l.map((p) => [p.ub, p.stk]).sort()).toEqual([['Blanc Alsace, Jura et Savoie', 12], ['Blanc Vin de France', 3], ['Blanc Vin de France', 4]])
+})

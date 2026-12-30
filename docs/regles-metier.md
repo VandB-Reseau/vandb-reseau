@@ -295,6 +295,14 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
 - **Gros écarts en couleur, ventes en euros** (Joseph, 30/12/2026, 22 h 22) : barres colorées quand la part des références s'écarte nettement
   de celle des ventes. Orange, ça vend moins que sa part de références ; vert, ça vend plus ; neutres ailleurs (choix de Claude : un quart d'écart et 3 points).
   Parts de ventes en chiffre d'affaires HT pour la structure ; quantité et chiffre d'affaires pour juger un produit dans son unité de besoin.
+- **Priorités dans « Ma gamme »** (Joseph, 30/12/2026, 23 h 31 et 23 h 34) : plus de partie « 5 choses à faire » ni de case à cocher ; les
+  priorités se lisent directement dans la liste, cinq au plus « à chaque niveau » (23 h 35), sans devoir descendre à l'unité de besoin ;
+  dès la région ou le type, les produits sont nommés. Deux arrêts, deux ajouts, un remplacement d'abord, les plus gros en euros (dosage de Claude).
+  Titres « À arrêter », « À remplacer », « À ajouter » grands, comptés et soulignés de couleur ; « À garder » sur une ligne repliée.
+- **Un vin, une référence** (Joseph, 30/12/2026, 23 h 40) : le même vin sous deux codes ou deux millésimes ne se propose qu'une fois ; si un
+  des noms ne dit pas la région, il suit celui qui la dit. Mêmes mots, même couleur, prix d'achat proches (critères de Claude).
+- **Emplacements** (Joseph, 30/12/2026, 23 h 40) : plus de « − 1 emplacement » dans « Ma gamme », la demande n'était pas claire. Les bières à
+  doubler au sol restent dans « Emplacements au sol ».
 - **D'abord un bordeaux, ensuite un prix** (Joseph, 30/12/2026, 22 h 50) : « c'est d'abord un bordeaux avant d'être haut ou bas de gamme » ;
   « idem pour les spi », d'abord un whisky français. Navigation, calcul et choses à faire suivent l'ordre univers, famille, région ou type,
   niveau de prix, produits. Rééquilibrage par unité de besoin : un quart d'écart et au moins 2 références, moitié plus de références au

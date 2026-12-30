@@ -2,23 +2,19 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
-import Checkbox from '@mui/material/Checkbox'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined'
-import RadioButtonUncheckedOutlined from '@mui/icons-material/RadioButtonUncheckedOutlined'
 import FavoriteOutlined from '@mui/icons-material/FavoriteOutlined'
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
 import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined'
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
-import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
 import { Pastille } from '../../components/Social'
 import { MIXTE, cartesDe, type CarteBesoin } from '../detail'
-import { bilan, estSignature, garderAncien, nomRef, periode, retirerSignature, signer, type Analyse, type Etat, type Produit } from '../etat'
+import { bilan, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Etat, type Produit } from '../etat'
 import { reequilibre } from '../reequilibre'
 import { NIVEAUX, dire } from '../ub'
 import type { Gamme } from '../useGamme'
-import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, pc, rythmeVentes, s, signe } from '../ui'
+import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, s, signe } from '../ui'
 
 // Ce qui change dans la gamme, en une page (Joseph, 30/12/2026) : les barres références, stock et ventes à chaque étage, du magasin à
 // l'unité de besoin, les changements écrits à côté, puis la liste des références. Ni étapes, ni dessins, ni blocs de couleur.
@@ -42,7 +38,7 @@ const Barres = ({ x, max, cave, e }: { x: Parts; max: number; cave?: boolean; e:
   </Box>
 )
 // Les changements s'écrivent, en une ligne
-const phrase = (n: (k: Geste) => number, empl = 0) => [...ORDRE.filter((k) => n(k)).map((k) => `${n0(n(k))} ${TITRES[k].toLowerCase()}`), ...(empl ? [`${empl > 0 ? '+' : '−'}${accorde(Math.abs(empl), 'emplacement')}`] : [])].join(', ')
+const phrase = (n: (k: Geste) => number) => ORDRE.filter((k) => n(k)).map((k) => `${n0(n(k))} ${TITRES[k].toLowerCase()}`).join(', ')
 
 // Une ligne : le nom et ce qui change, puis les trois barres
 function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; detail?: string; change: string; x: Rang; max: number; cave?: boolean; onClick: () => void }) {
@@ -52,9 +48,20 @@ function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; d
         <span>
           <Box component="span" sx={{ display: 'block', fontWeight: 700, fontSize: '1.0625rem' }}>{nom}</Box>
           {detail && <Box component="span" sx={{ display: 'block', fontSize: '0.875rem', color: 'text.secondary' }}>{detail}</Box>}
-          {change && <Box component="span" sx={{ display: 'block', fontSize: '0.9375rem', fontWeight: 600 }}>{change}</Box>}
+          {!x.priorites.length && change && <Box component="span" sx={{ display: 'block', fontSize: '0.9375rem', fontWeight: 600 }}>{change}</Box>}
         </span>
         {x.pr > 0 ? <Barres x={x} max={max} cave={cave} e={x.e} /> : <span />}
+        {x.priorites.length > 0 && (
+          <Box component="span" sx={{ gridColumn: '1 / -1' }}>
+            <Box component="span" sx={{ display: 'block', fontWeight: 700 }}>{accorde(x.priorites.length, 'priorité')}</Box>
+            {ORDRE.filter((k) => x.priorites.some((p) => p.k === k)).map((k) => (
+              <Box component="span" key={k} sx={{ display: 'grid', gridTemplateColumns: '88px minmax(0, 1fr)', columnGap: 1, mt: 0.75, lineHeight: 1.5 }}>
+                <Box component="span" sx={{ color: 'text.secondary' }}>{VERBES[k]}</Box>
+                <span>{x.priorites.filter((p) => p.k === k).map((p, i) => <Box component="span" key={i} sx={{ display: 'block', overflowWrap: 'anywhere' }}>{p.texte}{p.par && <Box component="span" sx={{ ...uneLigne, fontSize: '0.875rem', color: 'text.secondary' }}>→ {p.par}</Box>}</Box>)}</span>
+              </Box>
+            ))}
+          </Box>
+        )}
       </Box>
       <ChevronRightOutlined aria-hidden sx={{ color: 'text.secondary' }} />
     </ButtonBase>
@@ -62,65 +69,48 @@ function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; d
 }
 const liste = { listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: '1px solid', borderColor: 'divider' } } as const
 
-// Ce que le franchisé a à faire (Joseph, 30/12/2026 : « trop compliqué pour expliquer au franchisé ») : cinq actions au plus, une phrase
-// chacune, le pourquoi et le gain. Les deux plus gros arrêts, les deux plus gros ajouts, le plus gros remplacement, dits par région ou
-// type : « c'est d'abord un bordeaux avant d'être haut ou bas de gamme ». Le prix suit quand tout est au même niveau.
-const VERBES: Record<Geste, string> = { arreter: 'Arrête', remplacer: 'Remplace', ajouter: 'Ajoute' }
+// Les priorités (Joseph, 30/12/2026 : « directement là-dedans, pas de partie supplémentaire ») : cinq au plus à chaque étage, pour ne pas
+// avoir à descendre. Dites par région ou type ; dès qu'il n'y en a plus qu'un, les produits sont nommés. Deux arrêts, deux ajouts, un
+// remplacement, puis la suite s'il en manque.
+const VERBES: Record<Geste, string> = { arreter: 'Arrêter', remplacer: 'Remplacer', ajouter: 'Ajouter' }
+const combien = (prix: string) => (/^Moins de/.test(prix) ? ` à ${prix[0].toLowerCase()}${prix.slice(1)}` : /et plus$/.test(prix) ? ` à ${prix}` : /^De /.test(prix) ? ` ${prix.replace(/^De (\d+) à/, 'entre $1 et')}` : '')
 function quoiFaire(C: CarteBesoin[], k: Geste) {
-  const c = C[0], n = C.reduce((t, x) => t + nombre(x, k), 0), prix = C.length > 1 ? '' : c.prix, quoi = dire(c.famille, c.besoin)
-  const combien = /^Moins de/.test(prix) ? ` à ${prix[0].toLowerCase()}${prix.slice(1)}` : /et plus$/.test(prix) ? ` à ${prix}` : /^De /.test(prix) ? ` ${prix.replace(/^De (\d+) à/, 'entre $1 et')}` : ''
-  return n === 1 ? `${VERBES[k]} 1 référence : ${quoi}${combien}` : `${VERBES[k]} ${n0(n)} ${quoi}${combien}`
+  const c = C[0], n = C.reduce((t, x) => t + nombre(x, k), 0), quoi = `${dire(c.famille, c.besoin)}${C.length > 1 ? '' : combien(c.prix)}`
+  return n === 1 ? `1 référence : ${quoi}` : `${n0(n)} ${quoi}`
 }
-const MOT: Record<string, string> = { Bière: 'bière', Vin: 'vin', Spiritueux: 'spiritueux', 'Sans alcool et softs': 'sans alcool' }
-interface Action extends Parts { cle: string; k: Geste; un: string; C: CarteBesoin[]; gain: number; n: number }
-function AFaire({ g, A, l, seul }: { g: Gamme; A: Analyse; l: Ligne[]; seul: boolean }) {
-  const e = g.calcul.etat, [ouvert, setOuvert] = useState<string | null>(null)
-  const actions = useMemo(() => {
-    // Une action par région ou type ; un ajout garde son niveau de prix, il dit quoi acheter
-    const de = (k: Geste, max: number) => {
-      const G = new Map<string, Ligne[]>()
-      for (const x of l) if (nombre(x.c, k)) { const cle = k === 'ajouter' ? x.c.cle : [x.c.zone, x.c.famille, x.c.besoin].join('|'); G.set(cle, [...(G.get(cle) ?? []), x]) }
-      return [...G].map(([cle, L]): Action => {
-        const C = L.map((x) => x.c), ici = C.flatMap((c) => c.produits), zone = l.filter((x) => x.c.zone === C[0].zone).flatMap((x) => x.c.produits), [p] = parts([total(ici), total(zone)], total(zone))
-        return { ...p, cle: `gamme|${k}|${cle}`, k, un: L[0].un, C, n: C.reduce((t, c) => t + nombre(c, k), 0), gain: k === 'ajouter' ? C[0].gain : C.flatMap((c) => (k === 'arreter' ? c.arreter : c.remplacer.map((r) => r.p))).reduce((t, p) => t + p.val, 0) }
-      }).sort((a, b) => b.gain - a.gain).slice(0, max)
+type Chemin = (string | null)[]
+interface Priorite { k: Geste; n: number; valeur: number; texte: string; par?: string }
+// Le nom d'un produit en une ligne : ni degré, ni étui
+const nomBref = (nom: string) => nomCourt(nomCourt(nom).replace(/\s*\+\s*(é|e)?(tui|tube)\b/gi, '').replace(/\s*\d+([.,]\d+)?\s?%/g, ''))
+function priorites(C: CarteBesoin[]): Priorite[] {
+  const max = 5, n = (G: CarteBesoin[], k: Geste) => G.reduce((t, c) => t + nombre(c, k), 0), R = new Map<string, CarteBesoin[]>(), P: Priorite[] = []
+  for (const c of C) { const k = [c.zone, c.famille, c.besoin].join('|'); R.set(k, [...(R.get(k) ?? []), c]) }
+  const nommer = (c: CarteBesoin, k: Geste) => {
+    if (k === 'arreter') for (const p of c.arreter) P.push({ k, n: 1, valeur: p.val, texte: nomBref(p.nom) })
+    else if (k === 'remplacer') for (const x of c.remplacer) P.push({ k, n: 1, valeur: x.p.val, texte: nomBref(x.p.nom), par: nomBref(x.par) })
+    else {
+      for (const x of c.idees) P.push({ k, n: 1, valeur: c.gain / (c.ajouter || 1), texte: nomBref(nomRef(x.c)) })
+      const libres = c.ajouter - c.idees.length
+      if (libres > 0) P.push({ k, n: 1, valeur: (c.gain * libres) / c.ajouter, texte: `${accorde(libres, 'référence')}${combien(c.prix)}, à ton choix` })
     }
-    const tout = [...de('arreter', 2), ...de('ajouter', 2), ...de('remplacer', 1)].sort((a, b) => b.gain - a.gain), gros = tout.filter((a) => a.n > 1)
-    return gros.length ? gros : tout // une référence isolée ne fait pas une action, sauf s'il n'y a que ça
-  }, [l])
-  const cleFait = periode(e), faites = actions.filter((a) => e.fait[a.cle] === cleFait).length
-  if (!actions.length) return <Carte titre="À faire"><Typography>Ta gamme est bien dosée. Rien à changer.</Typography></Carte>
-  return (
-    <Carte titre={`${n0(actions.length)} chose${s(actions.length)} à faire`} aide="gammeAFaire" action={faites > 0 && <Typography sx={{ fontWeight: 700 }}>{n0(faites)} sur {n0(actions.length)}</Typography>}>
-      <Box component="ol" aria-label="À faire" sx={liste}>
-        {actions.map(({ cle, k, un, C, gain, pr, pc: ventes }) => {
-          const fait = e.fait[cle] === cleFait, titre = quoiFaire(C, k), P = C.flatMap((c) => (k === 'remplacer' ? c.remplacer.map((r) => r.p) : c.arreter)), muets = P.filter((p) => p.q <= 0).length, quand = C[0].quand
-          const rayon = `${pc(pr)} des références${seul ? '' : ` ${MOT[un] ?? un.toLowerCase()}`}`, sansVente = `aucune vente en ${n0(Math.round(A.jours / 30.4))} mois`
-          const invendus = muets === P.length ? `${sansVente[0].toUpperCase()}${sansVente.slice(1)}.` : muets ? `${n0(muets)} sans ${sansVente}.` : P.length > 1 ? 'Se vendent peu.' : 'Se vend peu.'
-          const pourquoi = k === 'ajouter' ? `${pc(ventes)} des ventes, avec seulement ${rayon}.` : k === 'arreter' && pr >= 1.25 * ventes ? `${rayon}, ${ventes < 0.005 ? 'et presque aucune vente' : `mais seulement ${pc(ventes)} des ventes`}.` : invendus
-          return (
-            <Box component="li" key={cle} sx={{ py: 1.5, display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr)', columnGap: 1 }}>
-              <Checkbox checked={fait} disabled={!g.ecriture} onChange={() => g.agir((n) => { if (fait) delete n.fait[cle]; else n.fait[cle] = cleFait })} icon={<RadioButtonUncheckedOutlined />} checkedIcon={<CheckCircleOutlined />} slotProps={{ input: { 'aria-label': `Fait : ${titre}` } }} sx={{ p: 1.5, width: 48, height: 48, '& svg': { fontSize: 28 } }} />
-              <Box sx={{ minWidth: 0, opacity: fait ? 0.6 : 1 }}>
-                <Typography component="h3" sx={{ fontWeight: 800, fontSize: '1.125rem', lineHeight: 1.3, pt: 1.25, textDecoration: fait ? 'line-through' : 'none' }}>{titre}</Typography>
-                <Typography sx={{ mt: 0.25 }}>{pourquoi}</Typography>
-                <Typography sx={{ mt: 0.25, fontWeight: 700, color: 'success.main' }}>{k === 'ajouter' ? `Environ ${eur(gain)} de ventes en plus par an${quand ? `, à faire en ${quand}` : ''}` : `${eur(gain)} de stock à récupérer`}</Typography>
-                <ButtonBase onClick={() => setOuvert(ouvert === cle ? null : cle)} aria-expanded={ouvert === cle} sx={{ minHeight: 48, gap: 0.5, fontFamily: 'inherit', fontSize: '1rem', fontWeight: 600 }}>{ouvert === cle ? 'Fermer' : 'Voir les produits'}<ExpandMoreOutlined aria-hidden sx={{ transform: ouvert === cle ? 'rotate(180deg)' : 'none' }} /></ButtonBase>
-                {ouvert === cle && <References g={g} A={A} C={C} k={k} />}
-              </Box>
-            </Box>
-          )
-        })}
-      </Box>
-    </Carte>
-  )
+  }
+  if (R.size === 1) for (const c of C) ORDRE.forEach((k) => nommer(c, k))
+  else for (const G of R.values()) for (const k of ORDRE) {
+    // Une région où l'on arrête et ajoute à la fois se dit par niveau de prix
+    const parPrix = k !== 'remplacer' && n(G, 'arreter') > 0 && n(G, 'ajouter') > 0
+    for (const l of parPrix ? G.map((c) => [c]) : [G.filter((c) => nombre(c, k))]) if (n(l, k) === 1 && (k !== 'ajouter' || l.some((c) => c.idees.length))) l.forEach((c) => nommer(c, k)) // une seule : autant la nommer
+    else if (n(l, k)) P.push({ k, n: n(l, k), texte: quoiFaire(l, k), valeur: l.reduce((t, c) => t + (k === 'ajouter' ? c.gain : (k === 'arreter' ? c.arreter : c.remplacer.map((x) => x.p)).reduce((u, p) => u + p.val, 0)), 0) })
+  }
+  const de = (k: Geste) => P.filter((p) => p.k === k).sort((a, b) => Number(b.n > 1) - Number(a.n > 1) || b.valeur - a.valeur), part: Record<Geste, number> = { arreter: 2, remplacer: 1, ajouter: 2 }
+  const choisis = ORDRE.flatMap((k) => de(k).slice(0, part[k])), reste = ORDRE.flatMap((k) => de(k).slice(part[k])).sort((a, b) => Number(b.n > 1) - Number(a.n > 1) || b.valeur - a.valeur)
+  const gardes = new Set([...choisis, ...reste].slice(0, max))
+  return ORDRE.flatMap((k) => de(k).filter((p) => gardes.has(p)))
 }
 
 export function Changements({ g, A, univers, suite }: { g: Gamme; A: Analyse; univers: string[]; suite: ReactNode }) {
   const e = g.calcul.etat, L = useMemo(() => univers.flatMap((un) => cartesDe(A, e, un).map((c): Ligne => ({ un, c }))), [A, e, univers])
   return (
     <>
-      <AFaire g={g} A={A} l={L} seul={univers.length === 1} />
       <Explorer g={g} A={A} univers={univers} L={L} />
       <Repli carte titre="Avant et après, place, réglages"><Stack spacing={2}><AvantApres A={A} e={e} univers={univers} l={L} />{suite}</Stack></Repli>
     </>
@@ -151,11 +141,12 @@ function AvantApres({ A, e, univers, l }: { A: Analyse; e: Etat; univers: string
 // besoin : univers, famille, région ou type, niveau de prix, produits. Un étage où il n'y a qu'un choix se passe. Ce qui change le plus d'abord.
 const total = (P: Produit[]) => ({ n: P.length, stock: P.reduce((t, p) => t + p.val, 0), ca: P.reduce((t, p) => t + p.cg, 0) })
 const parts = (l: { n: number; stock: number; ca: number }[], T = { n: l.reduce((t, x) => t + x.n, 0), stock: l.reduce((t, x) => t + x.stock, 0), ca: l.reduce((t, x) => t + x.ca, 0) }): Parts[] => l.map((x) => ({ pr: x.n / (T.n || 1), ps: x.stock / (T.stock || 1), pc: x.ca / (T.ca || 1) }))
-interface Rang extends Parts { cle: string; nom: string; detail: string; change: string; cave: boolean; poids: number; e: Ecart }
+interface Rang extends Parts { cle: string; nom: string; detail: string; change: string; priorites: Priorite[]; cave: boolean; poids: number; e: Ecart }
 const ETAGES: ((x: Ligne) => string)[] = [(x) => x.un, (x) => `${x.c.zone}|${x.c.famille}`, (x) => x.c.besoin, (x) => String(x.c.niveau)]
 const nomEtage = (i: number, cle: string) => (i === 1 ? cle.split('|')[1] : i === 3 ? NIVEAUX[Number(cle)] : cle)
 function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[]; L: Ligne[] }) {
-  const [chemin, setChemin] = useState<(string | null)[]>(univers.length === 1 ? [univers[0]] : []), [tout, setTout] = useState(false), haut = useRef<HTMLDivElement>(null)
+  const [chemin, setChemin] = useState<Chemin>(univers.length === 1 ? [univers[0]] : []), [tout, setTout] = useState(false), haut = useRef<HTMLDivElement>(null)
+  const aller = (n: Chemin) => { setChemin(n); setTout(false); requestAnimationFrame(() => { haut.current?.scrollIntoView({ block: 'start' }); haut.current?.focus({ preventScroll: true }) }) }
   // Un choix qui n'existe plus (produit gardé, fichier remplacé) ramène à l'étage d'au-dessus
   const suivre = (l: Ligne[], de: number, voulu: (string | null)[]): [number, Ligne[], [number, string][]] => {
     const pas: [number, string][] = []
@@ -167,7 +158,6 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
     return [i, ici, pas]
   }
   const [etage, ici, pas] = suivre(L, 0, chemin)
-  const aller = (n: (string | null)[]) => { setChemin(n); setTout(false); requestAnimationFrame(() => { haut.current?.scrollIntoView({ block: 'start' }); haut.current?.focus({ preventScroll: true }) }) }
   const jusqua = (i: number, v?: string) => { const n: (string | null)[] = Array(i).fill(null); for (const [k, x] of pas) if (k < i) n[k] = x; return v === undefined ? n : [...n, v] }
   const un = pas.find(([i]) => i === 0)?.[1], cave = (u?: string) => u === MIXTE
   let rangs: Rang[] = []
@@ -176,8 +166,8 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
     // Bière : le sol se compare au sol, la crémaillère à la crémaillère
     const zone = (i: number) => (etage === 1 ? total(ici.filter((x) => x.c.zone === G[i][0].c.zone).flatMap((x) => x.c.produits)) : undefined), q = parts(T)
     rangs = cles.map((cle, i) => {
-      const n = (k: Geste) => G[i].reduce((t, x) => t + nombre(x.c, k), 0), empl = G[i].reduce((t, x) => t + x.c.empl, 0), x = etage === 1 ? parts([T[i]], zone(i))[0] : q[i], c = G[i][0].c
-      return { ...x, cle, nom: nomEtage(etage, cle), detail: [etage === 1 && un === 'Bière' && c.zone !== c.famille && c.zone, etage === 3 && c.prix, accorde(T[i].n, 'référence')].filter(Boolean).join(', '), change: phrase(n, empl), cave: cave(un ?? cle), poids: ORDRE.reduce((t, k) => t + n(k), 0) + Math.abs(empl), e: ecart(x, T[i].n) }
+      const n = (k: Geste) => G[i].reduce((t, x) => t + nombre(x.c, k), 0), x = etage === 1 ? parts([T[i]], zone(i))[0] : q[i], c = G[i][0].c
+      return { ...x, cle, nom: nomEtage(etage, cle), detail: [etage === 1 && un === 'Bière' && c.zone !== c.famille && c.zone, etage === 3 && c.prix, accorde(T[i].n, 'référence')].filter(Boolean).join(', '), change: phrase(n), priorites: priorites(G[i].map((x) => x.c)), cave: cave(un ?? cle), poids: ORDRE.reduce((t, k) => t + n(k), 0), e: ecart(x, T[i].n) }
     })
     if (etage === 3) rangs.sort((a, b) => ORDRE_PRIX.indexOf(Number(a.cle)) - ORDRE_PRIX.indexOf(Number(b.cle)))
     else if (etage) rangs.sort((a, b) => b.poids - a.poids || b.pr - a.pr)
@@ -192,26 +182,34 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
         <Typography component="h3" sx={{ fontWeight: 800, fontSize: '1.375rem', lineHeight: 1.25 }}>{titre}</Typography>
         {noms.length > 2 && <Petit>{noms.slice(1, -1).join(', ')}</Petit>}
         {feuille && C[0]?.prix && <Petit>{C[0].prix}</Petit>}
+        {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || 'Ta gamme est bien dosée. Rien à changer.'}</Typography>}
         {rangs.length > 0 && <Box component="ul" aria-label={titre} sx={liste}>{vus.map((x) => <li key={x.cle}><Rangee nom={x.nom} detail={x.detail} change={x.change} x={x} max={max} cave={x.cave} onClick={() => aller(jusqua(etage, x.cle))} /></li>)}</Box>}
         {rangs.length > 7 && <ButtonBase onClick={() => setTout((t) => !t)} sx={{ minHeight: 48, fontWeight: 700, fontFamily: 'inherit', fontSize: '1rem' }}>{tout ? 'Voir moins' : `Voir les ${n0(rangs.length - 6)} autres`}</ButtonBase>}
-        {feuille && ([['À arrêter', (p) => arretes.has(p.key)], ['À remplacer', (p) => remplaces.has(p.key)], ['Restent', (p) => !arretes.has(p.key) && !remplaces.has(p.key)]] as [string, (p: Produit) => boolean][]).map(([nom, est]) => {
-          const l = produits.filter(est)
-          return l.length > 0 && <Box key={nom} sx={{ pt: 2 }}><Typography component="h4" sx={{ fontWeight: 700 }}>{nom}</Typography><Suite label={`${nom} : ${titre}`} lignes={l.map((p) => <Reference key={p.key} g={g} A={A} p={p} par={remplaces.get(p.key)} />)} /></Box>
+        {feuille && ([['À arrêter', 'warning.main', (p) => arretes.has(p.key)], ['À remplacer', 'primary.main', (p) => remplaces.has(p.key)], ['À ajouter', 'success.main', null], ['À garder', '', (p) => !arretes.has(p.key) && !remplaces.has(p.key)]] as [string, string, ((p: Produit) => boolean) | null][]).map(([nom, ton, est]) => {
+          const l = est ? produits.filter(est) : [], n = est ? l.length : C.reduce((t, c) => t + c.ajouter, 0)
+          const L = est && <Suite label={`${nom} : ${titre}`} lignes={l.map((p) => <Reference key={p.key} g={g} A={A} p={p} par={remplaces.get(p.key)} />)} />
+          // Ce qui reste ne demande rien : une ligne repliée, le détail si besoin (Joseph, 30/12/2026)
+          if (nom === 'À garder') return n > 0 && <Box key={nom} sx={{ pt: 3 }}><Repli titre={`${nom} (${n0(n)})`}>{L}</Repli></Box>
+          return n > 0 && <Box key={nom} sx={{ pt: 3 }}><Section nom={nom} n={n} ton={ton} />{L || <Ajouts C={C} />}</Box>
         })}
-        {feuille && C.some((c) => c.ajouter) && <Box sx={{ pt: 2 }}><Typography component="h4" sx={{ fontWeight: 700 }}>À ajouter</Typography><References g={g} A={A} C={C} k="ajouter" /></Box>}
       </Carte>
     </Box>
   )
 }
 const ORDRE_PRIX = [0, 1, 2, 4, 3] // de l'entrée de gamme aux grands crus
 
-function References({ g, A, C, k }: { g: Gamme; A: Analyse; C: CarteBesoin[]; k: Geste }) {
-  const nom = dire(C[0].famille, C[0].besoin), libres = C.reduce((t, c) => t + c.ajouter - c.idees.length, 0), quand = C[0].quand
-  if (k !== 'ajouter') return <Suite label={`${TITRES[k]} : ${nom}`} lignes={k === 'arreter' ? C.flatMap((c) => c.arreter).map((p) => <Reference key={p.key} g={g} A={A} p={p} />) : C.flatMap((c) => c.remplacer).map((x) => <Reference key={x.p.key} g={g} A={A} p={x.p} par={x.par} />)} />
+// Le titre d'une liste de produits, qui se voit en faisant défiler : grand, compté, souligné de la couleur du geste
+const Section = ({ nom, n, ton }: { nom: string; n: number; ton: string }) => (
+  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', pb: 0.75, borderBottom: '4px solid', borderColor: ton }}>
+    <Typography component="h4" sx={{ fontWeight: 800, fontSize: '1.25rem', lineHeight: 1.3 }}>{nom}</Typography><Box component="span" sx={{ fontWeight: 800, fontSize: '1.25rem' }}>{n0(n)}</Box>
+  </Box>
+)
+function Ajouts({ C }: { C: CarteBesoin[] }) {
+  const libres = C.reduce((t, c) => t + c.ajouter - c.idees.length, 0), quand = C[0].quand
   return (
     <>
       {quand && <Box sx={{ pt: 1 }}><Pastille ton="gris">{`À faire en ${quand}`}</Pastille></Box>}
-      <Suite label={`À ajouter : ${nom}`} lignes={[...C.flatMap((c) => c.idees).map((x) => <Box component="li" key={x.c.code} sx={rang}><Box><Nom>{nomCourt(nomRef(x.c))}</Nom><Petit>Cœur de gamme, {eur(x.c.pvc)}</Petit></Box></Box>), ...(libres > 0 ? [<Box component="li" key="libres" sx={rang}><Nom>{accorde(libres, 'référence')} à ton choix</Nom></Box>] : [])]} />
+      <Suite label={`À ajouter : ${dire(C[0].famille, C[0].besoin)}`} lignes={[...C.flatMap((c) => c.idees).map((x) => <Box component="li" key={x.c.code} sx={rang}><Box><Nom>{nomCourt(nomRef(x.c))}</Nom><Petit>Cœur de gamme, {eur(x.c.pvc)}</Petit></Box></Box>), ...(libres > 0 ? [<Box component="li" key="libres" sx={rang}><Nom>{accorde(libres, 'référence')} à ton choix</Nom></Box>] : [])]} />
     </>
   )
 }

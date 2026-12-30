@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : un même vin ne se propose plus deux fois** (deux codes ou millésimes, dont un sans sa région), et plus de
+  « − 1 emplacement » (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : les priorités à chaque étage**. Cinq au plus à chaque étage, produits nommés dès la région ou le type ; plus de partie
+  à part ni de case à cocher ; titres des listes de produits plus visibles (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : l'ordre des unités de besoin**. D'abord la famille, puis la région ou le type, puis le niveau de prix, dans la
   navigation, le calcul et les choses à faire (« Arrête 7 whiskies d'Écosse ») (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : niveau « Grands crus »**. Vins tranquilles à 35 € et plus, dans chaque couleur et région ; jamais remplacés par un vin
