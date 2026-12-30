@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { cartesDe, gestesDe, uniteDe } from '../../../src/gamme/detail'
-import { niveauDe, reequilibre } from '../../../src/gamme/reequilibre'
+import { cartesDe, gestesDe } from '../../../src/gamme/detail'
+import { reequilibre } from '../../../src/gamme/reequilibre'
+import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
 import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, referencesParFamille, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
@@ -320,7 +321,7 @@ test('Saison : une période d’hiver ne condamne pas le rosé, ni ne gonfle le 
   expect(de(hiver, 'SWH1001').fs).toBeLessThan(1)
 })
 
-test('Ma gamme : chaque changement est dans une famille et une seule, les parts font 100 % de l’univers', () => {
+test('Ma gamme : chaque changement est dans une unité de besoin et une seule, famille puis région puis prix', () => {
   const { A, etat } = passe()
   for (const un of ['Vin', 'Spiritueux', 'Bière', 'Sans alcool et softs']) {
     const g = gestesDe(A, etat, un), c = cartesDe(A, etat, un)
@@ -328,7 +329,12 @@ test('Ma gamme : chaque changement est dans une famille et une seule, les parts 
     expect(c.flatMap((x) => x.remplacer.map((y) => y.p.key)).sort(), un).toEqual(g.remplacer.map((x) => x.p.key).sort())
     expect(c.reduce((t, x) => t + x.ajouter, 0), un).toBe(g.ajouter.reduce((t, x) => t + x.ajouter, 0))
     expect(new Set(c.map((x) => x.cle)).size, un).toBe(c.length)
-    for (const zone of new Set(c.filter((x) => x.pr > 0).map((x) => x.zone))) for (const k of ['pr', 'ps', 'pc'] as const) expect(c.filter((x) => x.zone === zone).reduce((t, x) => t + x[k], 0), `${zone} ${k}`).toBeCloseTo(1, 5)
-    expect(c.every((x) => x.produits.every((p) => uniteDe(p))), un).toBe(true)
+    for (const x of c) for (const p of x.produits) expect(cleUb(p, A.prix(p))).toBe(x.cle)
   }
+})
+
+test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite un prix ; dite en une phrase', () => {
+  const p = (ub: string, univ = 'Vin', nom = '') => ({ ub, univ, nom, r: 'vin' })
+  expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Vin|Vins rouges|Bordeaux|4', 'Spiritueux|Whiskies|France|1'])
+  expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB, toutes régions'), dire('Blondes de caractère', '75 cl'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
 })

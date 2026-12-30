@@ -232,7 +232,9 @@ test('À faire : cinq actions au plus, une phrase, le pourquoi, le gain ; coché
 })
 
 test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arrière', async ({ page }, info) => {
-  await seConnecter(page, pret())
+  // Un whisky sur deux vient de France
+  const ref = referentielFictif(), classement = Object.fromEntries(Object.entries(ref.classement).map(([code, ub], i) => [code, ub === 'Whisky Écosse' && i % 2 ? 'Whisky France' : ub]))
+  await seConnecter(page, pret({ gammeReferentiel: { ...ref, classement } }))
   await ouvrir(page)
   const carte = page.getByRole('region', { name: 'Ma gamme', exact: true }), titre = (nom: string) => carte.getByRole('heading', { level: 3, name: nom, exact: true })
   await expect(titre('Tout le magasin')).toBeVisible()
@@ -243,18 +245,25 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
   await biere.click()
   await expect(titre('Bière')).toBeVisible()
   // Ce qui change le plus est en haut, et se lit sans descendre
-  const famille = carte.getByRole('list', { name: 'Bière' }).getByRole('button').first(), nom = (await famille.getAttribute('aria-label'))!
-  await expect(famille.getByText(/à (arrêter|remplacer|ajouter)/)).toBeVisible()
-  await famille.click()
-  await expect(titre(nom)).toBeVisible()
-  await expect(titre('Bière')).toHaveCount(0)
-  const unite = carte.getByRole('list', { name: nom, exact: true }).getByRole('button').first(), ub = (await unite.getAttribute('aria-label'))!
-  await unite.click()
-  await expect(titre(ub)).toBeVisible()
+  await expect(carte.getByRole('list', { name: 'Bière' }).getByRole('button').first().getByText(/à (arrêter|remplacer|ajouter)/)).toBeVisible()
+  await carte.getByRole('button', { name: 'Revenir à Tout le magasin' }).click()
+  // Dans l'ordre des unités de besoin : la famille, la région ou le type, puis le prix ; un choix unique se passe
+  const descendu = ['Tout le magasin', 'Spiritueux'], etage = () => carte.getByRole('list', { name: descendu.at(-1)!, exact: true })
+  await carte.getByRole('button', { name: 'Spiritueux', exact: true }).click()
+  await expect(etage().getByRole('button', { name: 'Whiskies', exact: true })).toBeVisible()
+  await expect(etage().getByRole('button', { name: /gamme$/ })).toHaveCount(0)
+  for (let suivant = 'Whiskies'; suivant; ) {
+    await etage().getByRole('button', { name: suivant, exact: true }).click()
+    await expect(titre(suivant)).toBeVisible()
+    await expect(titre(descendu.at(-1)!)).toHaveCount(0)
+    descendu.push(suivant)
+    suivant = (await etage().count()) ? (await etage().getByRole('button').first().getAttribute('aria-label'))! : ''
+  }
+  expect(descendu[3]).toMatch(/^(Écosse|France)$/)
   await expect(carte.getByRole('heading', { level: 4 }).first()).toHaveText(/^(À arrêter|À remplacer|Restent)$/)
   expect(await textesTropPetits(page)).toEqual([])
   if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
-  for (const x of [nom, 'Bière', 'Tout le magasin']) {
+  for (const x of descendu.slice(0, -1).reverse()) {
     await carte.getByRole('button', { name: `Revenir à ${x}`, exact: true }).click()
     await expect(titre(x)).toBeVisible()
   }

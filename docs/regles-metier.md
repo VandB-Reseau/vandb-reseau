@@ -293,9 +293,12 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   par Joseph : les étapes, l'équilibre des places, les blocs de couleur, les verres et bouteilles dessinés, décider produit par produit.
   « Suit bien la construction des UB » : l'ordre du « Diagnostic cœur de gamme ».
 - **Gros écarts en couleur, ventes en euros** (Joseph, 30/12/2026, 22 h 22) : barres colorées quand la part des références s'écarte nettement
-  de celle des ventes. Orange, ça vend moins que sa part de références ; vert, ça vend plus ; neutres ailleurs (choix de Claude : un quart d'écart et 3 points,
-  1,5 entre familles).
+  de celle des ventes. Orange, ça vend moins que sa part de références ; vert, ça vend plus ; neutres ailleurs (choix de Claude : un quart d'écart et 3 points).
   Parts de ventes en chiffre d'affaires HT pour la structure ; quantité et chiffre d'affaires pour juger un produit dans son unité de besoin.
+- **D'abord un bordeaux, ensuite un prix** (Joseph, 30/12/2026, 22 h 50) : « c'est d'abord un bordeaux avant d'être haut ou bas de gamme » ;
+  « idem pour les spi », d'abord un whisky français. Navigation, calcul et choses à faire suivent l'ordre univers, famille, région ou type,
+  niveau de prix, produits. Rééquilibrage par unité de besoin : un quart d'écart et au moins 2 références, moitié plus de références au
+  maximum (choix de Claude). Couleur ou style illisible dans le nom : aucun avis.
 - **Grands crus** (Joseph, 30/12/2026, 22 h 29 à 22 h 33) : les vins tranquilles en 75 cl à 35 € et plus, « une UB dans chaque famille et
   région ». Un quatrième niveau de prix, au-dessus du haut de gamme, qui s'arrête donc à 35 €. Champagnes à part. Choix de Claude, à
   confirmer : le rééquilibrage laisse au moins un grand cru par couleur et région, celui qui rapporte le plus.
