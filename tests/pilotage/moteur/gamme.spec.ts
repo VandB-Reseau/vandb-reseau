@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { bilan, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, moteur as E, passerCommande, ranger, type Exports } from '../../../src/gamme/etat'
+import { bilan, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
-import { MANQUANT, coeurFictif, exempleFictif, referentielFictif } from '../gamme-fictive'
+import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
 
 // Règles de « Gamme », sur un magasin inventé
 const x = exempleFictif()
@@ -104,4 +104,43 @@ test('Fichiers par catégorie : ils s’ajoutent, et un export plus récent ne r
   const sans = (l: typeof y.stock) => l.map((f) => ({ ...f, rows: f.rows.filter((r) => !r.code.startsWith('V')) }))
   expect(categoriesManquantes({ ...y, stock: sans(y.stock) }).stock).toEqual(['Vins'])
   expect(categoriesManquantes({ ...y, cave: y.cave.map((f) => ({ ...f, rows: f.rows.filter((r) => !r.code.startsWith('V')) })), bar: [] }).ventes).toEqual(['Vins'])
+})
+
+test('Stock du bar : son format est lu, et il s’additionne à la cave dans les deux ordres', () => {
+  const bar = E.lire(lignesBar()), cave = { type: 'stock' as const, rows: exports.stock[0].rows }
+  if (bar.type !== 'stock') throw new Error('stock du bar non reconnu')
+  const [negatif, normal] = bar.rows, fut = bar.rows.at(-1)!
+  // Une quantité négative (sorties de cave non saisies) compte pour zéro ; un fût se compte d'après ses litres
+  expect([bar.lieu, bar.neg, negatif.stk, negatif.val, normal.stk]).toEqual(['bar', 1, 0, 0, 2])
+  expect([fut.stk, fut.val, fut.pr, fut.cat]).toEqual([1.5, 90, 60, 'FUT'])
+
+  const depot = (...l: (typeof cave | typeof bar)[]) => { const y = exportsVides(); for (const lu of l) ranger(etatNeuf(), y, 'stock', 'f', lu); return { ...exports, stock: y.stock } }
+  const seule = calculer(depart(), exports, referentielFictif(), jour).A!, total = seule.P.reduce((t, p) => t + p.stk, 0)
+  const ajout = bar.rows.slice(0, -1).reduce((t, l) => t + l.stk, 0)
+  for (const y of [depot(cave, bar), depot(bar, cave), depot(cave, bar, bar, cave)]) {
+    expect(y.stock.map((s) => s.rows.length).sort((a, b) => a - b)).toEqual([bar.rows.length, cave.rows.length].sort((a, b) => a - b))
+    const { A } = calculer(depart(), y, referentielFictif(), jour)
+    expect(A!.P.reduce((t, p) => t + p.stk, 0)).toBe(total + ajout)
+    const avant = seule.P.find((p) => p.key === normal.code)!, apres = A!.P.find((p) => p.key === normal.code)!
+    expect([apres.stk, apres.r, apres.univ, apres.cout]).toEqual([avant.stk + 2, avant.r, avant.univ, avant.cout])
+  }
+  // Un produit à la cave et au bar est une seule référence ; le bar seul ne fait pas un stock
+  const deux = depot(cave, bar), codes = new Set([...cave.rows, ...bar.rows].filter((l) => l.stk > 0).map((l) => l.code))
+  expect(referencesEnStock(deux)).toBe(codes.size)
+  expect(manque(depart(), depot(bar))).toBe('le stock de la cave')
+  // Le bar déposé avant ce format n'avait que des zéros : le nouveau dépôt le retire
+  const y = exportsVides()
+  ranger(etatNeuf(), y, 'stock', 'ancien', { type: 'stock', rows: bar.rows.map((l) => ({ ...l, stk: 0, val: 0 })) })
+  ranger(etatNeuf(), y, 'stock', 'cave', cave)
+  ranger(etatNeuf(), y, 'stock', 'bar', bar)
+  expect(y.stock.map((s) => s.lieu)).toEqual([undefined, 'bar'])
+})
+
+test('Stock négatif : compté à zéro, à la lecture comme dans un fichier déjà déposé', () => {
+  const lu = E.lire([['Code', 'Libellé', 'Stock', 'Valeur', 'PR DI', 'Catégorie', 'Sous catégorie'], ['BBO999001', 'BIERE ESSAI 33CL', -4, -8, 2, 'BIERE', 'SOL'], ['BBO999002', 'AUTRE ESSAI 33CL', 6, 12, 2, 'BIERE', 'SOL']])
+  if (lu.type !== 'stock') throw new Error('stock non reconnu')
+  expect([lu.neg, ...lu.rows.map((l) => [l.stk, l.val])]).toEqual([1, [0, 0], [6, 12]])
+  const total = (rows: typeof lu.rows) => calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'x', fam: 'x', sig: 'x', n: 1, rows }] }, referentielFictif(), jour).A!.P.reduce((t, p) => t + p.stk, 0)
+  const un = { ...lu.rows[0], code: exports.stock[0].rows[0].code }
+  expect(total([{ ...un, stk: -4, val: -8 }])).toBe(total([un]))
 })

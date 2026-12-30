@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : le stock du bar est lu et s'ajoute à celui de la cave**. Son format (unités, litres, valorisation)
+  était reconnu avec des quantités à zéro, et l'un des deux fichiers retirait les produits de l'autre. Fûts comptés d'après
+  leurs litres, quantités négatives (cave et bar) comptées à zéro et signalées (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **budget construit par le franchisé : la confirmation reste affichée**. Elle disparaissait aussitôt, au moment
   d'ouvrir le budget. Sans migration.
 - Sprint 22 : **« Gamme et commande » devient « Gamme », en plus visuel**. Anneaux, chiffres clés à icône et barres (place

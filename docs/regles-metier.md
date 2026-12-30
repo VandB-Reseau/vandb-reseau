@@ -234,6 +234,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
 - **Plusieurs fichiers** (Joseph, 29/12/2026) : la caisse n'extrait que par catégorie. Stock, ventes de la cave et du bar se
   déposent en autant de fichiers qu'il y a de catégories ; ils s'ajoutent, et un export plus récent ne remplace que sa
   catégorie. Une catégorie vendue sans son stock, ou en stock sans ses ventes, est signalée sur tous les onglets.
+- **Stock cave et stock du bar** (Joseph, 30/12/2026) : « C'est bien 2 stocks différents ». Ils se déposent tous les deux et
+  s'additionnent, produit par produit ; les prix et les catégories viennent de la cave. Une quantité négative,
+  à la cave comme au bar, compte pour zéro (« Stock négatif, je considère à 0 ») et leur nombre se voit sur le fichier. Un fût
+  du bar, donné en litres par la caisse, est ramené en nombre de fûts (hypothèse, à confirmer). L'outil HTML ne lit pas ce format.
 - **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Tant qu'un magasin n'a pas déposé ses fichiers,
   l'outil s'ouvre dessus, comme les simulateurs (Joseph, 29/12/2026). Elles vivent en base, jamais dans le dépôt public.
 - Une partie à part, à côté des Simulateurs (lecture faite de la demande du 29/12/2026, à confirmer).

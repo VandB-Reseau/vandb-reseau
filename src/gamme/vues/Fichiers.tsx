@@ -17,7 +17,7 @@ import { Pastille } from '../../components/Social'
 import { Carte, Petit, jourMois, n0, s } from '../ui'
 import type { Vue } from './AFaire'
 
-const ZONES: [ZoneExport, string, string][] = [['stock', 'Stock du jour', 'Un fichier par catégorie, ou un seul'], ['cave', 'Ventes de la cave', 'Un fichier par catégorie, ou un seul'], ['bar', 'Ventes du bar', 'Un fichier par catégorie, ou un seul']]
+const ZONES: [ZoneExport, string, string][] = [['stock', 'Stock du jour', 'Cave et bar, un ou plusieurs fichiers'], ['cave', 'Ventes de la cave', 'Un fichier par catégorie, ou un seul'], ['bar', 'Ventes du bar', 'Un fichier par catégorie, ou un seul']]
 const cache = { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' } as const
 
 // Une date au clavier passe par des années comme 0002 : elle n'est prise en compte qu'une fois entière
@@ -67,7 +67,7 @@ export function Fichiers({ g, aller, exemple }: { g: Gamme; aller: (v: Vue) => v
               {x[k].map((f, i) => (
                 <Box key={f.sig} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48 }}>
                   <CheckCircleOutlined color="success" fontSize="small" />
-                  <Typography variant="body2" sx={{ flex: 1 }}><b>{f.fam}</b>, {n0(f.n)} produit{s(f.n)}{f.le ? `, le ${jourMois(deIso(f.le))}` : ''} {f.le && f.le < dernier ? <Pastille ton="orange">Plus ancien</Pastille> : null}</Typography>
+                  <Typography variant="body2" sx={{ flex: 1 }}><b>{f.fam}</b>, {n0(f.n)} produit{s(f.n)}{f.le ? `, le ${jourMois(deIso(f.le))}` : ''} {f.le && f.le < dernier ? <Pastille ton="orange">Plus ancien</Pastille> : null}{f.neg ? <Petit>{n0(f.neg)} quantité{s(f.neg)} négative{s(f.neg)} comptée{s(f.neg)} à zéro</Petit> : null}</Typography>
                   {g.ecriture && <Button size="small" aria-label={`Retirer ${f.fam}, ${titre}`} onClick={() => g.agir((_n, exports) => { exports[k].splice(i, 1) }, { fichiers: true, message: `${f.fam} retiré.` })} sx={{ minHeight: 48 }}>Retirer</Button>}
                 </Box>
               ))}

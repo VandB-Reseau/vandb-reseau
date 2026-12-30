@@ -39,4 +39,9 @@ export const referentielFictif = () => ({ classement: classementFictif(), coeur:
 const csv = (lignes: (string | number)[][]) => Buffer.from(lignes.map((l) => l.map((c) => String(c).replace('.', ',')).join(';')).join('\r\n'), 'utf8')
 const fichier = (name: string, lignes: (string | number)[][]) => ({ name, mimeType: 'text/csv', buffer: csv(lignes) })
 export const fichierStock = () => fichier('stock.csv', [['Code', 'Libellé', 'Stock', 'Valeur', 'PR DI', 'Catégorie', 'Sous catégorie'], ...stock()])
+// Stock du bar, au format de la caisse : unités et litres, ni prix ni catégorie
+export const lignesBar = (): (string | number)[][] => [['Code', 'Libellé', 'Stock (unitaire)', 'Stock (en litre)', 'Valorisation', 'Détails'],
+  ...produits.filter((p) => /^B/.test(p.code)).map((p, i) => [p.code, p.nom, i ? 2 : -9, i ? '0,660' : '-2,970', i ? 2 * p.cout : -9 * p.cout, '']),
+  ['BFU999001', 'FUT ESSAI BLONDE 20L', 0, '30,000', 90, '']]
+export const fichierStockBar = () => fichier('stock bar.csv', lignesBar())
 export const fichierVentes = (k: 'cave' | 'bar') => fichier(`ventes ${k}.csv`, [['Code', 'Nom commercial', 'Quantité', 'Volume', 'Chiffre d’affaires', 'Marge brute'], ...ventes(k)])

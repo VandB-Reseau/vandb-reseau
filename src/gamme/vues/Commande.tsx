@@ -162,7 +162,7 @@ export function Commande({ g, A, verdict, aller, magasin }: { g: Gamme; A: Analy
                 <Box component="li" key={l.k} sx={{ py: 1.25, display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                   <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
                     <Typography sx={{ fontWeight: 600 }}>{l.n}</Typography>
-                    <Petit>{reserve.length ? `En réserve : ${reserve.map((f) => `${f.stk} × ${sansConsigne(f.nom)}`).join(', ')}` : 'Aucun fût en réserve'}</Petit>
+                    <Petit>{reserve.length ? `En réserve : ${reserve.map((f) => `${f.stk.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} × ${sansConsigne(f.nom)}`).join(', ')}` : 'Aucun fût en réserve'}</Petit>
                     <Petit>{n0(o.stk)} L en réserve, besoin de {n0(l.fut!.f + o.tampon)} L</Petit>
                   </Box>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>{saisie(l)}<Petit>fûts de 20 L</Petit></Box>

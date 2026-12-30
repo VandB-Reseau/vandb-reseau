@@ -3,7 +3,7 @@ import type { Analyse, Coeur, Destock, Entree, LigneBesoin, Lecture, LigneStock,
 
 // État de l'outil pour un magasin et calcul de l'analyse. Repris de l'outil HTML, mêmes noms. Les exports de la caisse sont rangés à part (lourds, changés seulement au dépôt d'un fichier).
 
-export interface Fichier<L> { nom: string; fam: string; sig: string; n: number; le?: string; rows: L[] }
+export interface Fichier<L> { nom: string; fam: string; sig: string; n: number; le?: string; lieu?: 'bar'; neg?: number; rows: L[] }
 export interface Exports { stock: Fichier<LigneStock>[]; cave: Fichier<LigneVente>[]; bar: Fichier<LigneVente>[] }
 export type ZoneExport = keyof Exports
 
@@ -96,8 +96,16 @@ export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: stri
   if (!lu.type || !lu.rows.length) return `« ${nom} » n’est pas un export reconnu. Il faut l’export du stock ou celui du chiffre d’affaires des produits.`
   const signature = (rows: { code: string }[], total: number) => `${rows.length}|${total.toFixed(2)}|${rows[0].code}`
   if (lu.type === 'stock') {
+    // Le stock du bar s'ajoute à celui de la cave : les deux fichiers ont les mêmes codes, l'un ne remplace pas l'autre.
+    // Un fichier du bar déposé avant que son format soit reconnu n'a que des zéros : il s'en va.
+    const autres = exports.stock.filter((f) => f.lieu !== lu.lieu && f.rows.some((l) => l.stk || l.val)), memes = exports.stock.filter((f) => f.lieu === lu.lieu)
+    if (lu.lieu === 'bar') {
+      const { gardes } = remplacer(memes, lu.rows, (l) => familleDe(l.code) ?? l.code)
+      exports.stock = [...autres, ...gardes, { nom, fam: 'Bar', sig: `bar|${signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0))}`, n: lu.rows.length, le, lieu: 'bar', ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
+      return zone === 'stock' ? null : 'Le stock du bar a été rangé dans le stock.'
+    }
     const c = compter(lu.rows), fam = c.length && c[0][1] >= 0.8 * lu.rows.length ? c[0][0] : 'Tout le stock'
-    exports.stock = [...remplacer(exports.stock, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, rows: lu.rows }]
+    exports.stock = [...autres, ...remplacer(memes, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
     return zone === 'stock' ? null : 'Le fichier du stock a été rangé dans le stock.'
   }
   const fam = famille(lu.rows, 'Ventes')
@@ -118,19 +126,22 @@ export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: stri
 // pour invendue. On le dit au lieu de donner de faux conseils.
 export function categoriesManquantes(x: Exports): { stock: string[]; ventes: string[] } {
   const n = (rows: { code: string }[]) => Object.fromEntries(compter(rows)) as Record<string, number | undefined>
-  const stock = n(x.stock.flatMap((f) => f.rows)), enStock = n(x.stock.flatMap((f) => f.rows).filter((l) => l.stk > 0)), ventes = n([...x.cave, ...x.bar].flatMap((f) => f.rows))
+  const cave = stockCave(x).flatMap((f) => f.rows) // le bar a de tout en petite quantité : il ne remplace pas une catégorie
+  const stock = n(cave), enStock = n(cave.filter((l) => l.stk > 0)), ventes = n([...x.cave, ...x.bar].flatMap((f) => f.rows))
   const l = ['Fûts', 'Bières', 'Vins', 'Spiritueux', 'Sans alcool', 'Softs']
   if (!x.stock.length || !(x.cave.length + x.bar.length)) return { stock: [], ventes: [] }
   return { stock: l.filter((f) => (ventes[f] ?? 0) >= 5 && !stock[f]), ventes: l.filter((f) => (enStock[f] ?? 0) >= 5 && !ventes[f]) }
 }
 
+const stockCave = (x: Exports) => x.stock.filter((f) => f.lieu !== 'bar')
 export function manque(e: Etat, x: Exports): string | null {
-  return !x.stock.length ? 'le stock' : !x.cave.length && !x.bar.length ? 'les ventes' : !e.region ? 'la région du magasin' : !e.fin ? 'la date de fin des ventes' : e.deb > e.fin ? 'des dates dans le bon ordre' : null
+  return !x.stock.length ? 'le stock' : !stockCave(x).length ? 'le stock de la cave' : !x.cave.length && !x.bar.length ? 'les ventes' : !e.region ? 'la région du magasin' : !e.fin ? 'la date de fin des ventes' : e.deb > e.fin ? 'des dates dans le bon ordre' : null
 }
 
 // ── Calcul complet : l'analyse et l'état mis à jour (photos des ventes, plan, liste de déstockage du mois)
 // Toutes les lignes en stock de l'export comptent dans la taille du magasin, accessoires et snacking compris
-export const referencesEnStock = (x: Exports) => x.stock.flatMap((f) => f.rows).filter((l) => l.stk > 0).length
+// (un produit à la cave et au bar compte une fois)
+export const referencesEnStock = (x: Exports) => new Set(x.stock.flatMap((f) => f.rows).filter((l) => l.stk > 0).map((l) => l.code)).size
 const cible = (e: Etat, refs: number) => (e.cible > 0 ? e.cible : Math.min(1300, Math.max(1000, refs)))
 
 export function calculer(depart: Etat, exports: Exports, ref: Referentiel, jour: Date, nouvelleListe = false): Calcul {
@@ -140,7 +151,8 @@ export function calculer(depart: Etat, exports: Exports, ref: Referentiel, jour:
   const auj = new Date(jour)
   auj.setHours(0, 0, 0, 0)
   const refs = referencesEnStock(exports)
-  const A = E.analyser({ stock: exports.stock.flatMap((f) => f.rows), cave: exports.cave.flatMap((f) => f.rows), bar: exports.bar.flatMap((f) => f.rows), dico: ref.classement },
+  // La cave passe après le bar : ses prix et ses catégories l'emportent, les quantités s'additionnent
+  const A = E.analyser({ stock: [...exports.stock].sort((a, b) => Number(b.lieu === 'bar') - Number(a.lieu === 'bar')).flatMap((f) => f.rows), cave: exports.cave.flatMap((f) => f.rows), bar: exports.bar.flatMap((f) => f.rows), dico: ref.classement },
     { ...e, deb: deIso(e.deb), fin: deIso(e.fin), auj, phk: periode(e), cibleD: cible(e, refs) - refs })
   E.coeur(A, ref.coeur)
   memoriser(A, e, nouvelleListe)
