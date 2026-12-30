@@ -84,6 +84,9 @@ test('Mon journal : la carte montre les magasins vus et pas encore vus', async (
   await expect(legende).toContainText(/Pas encore vus · \d+/)
   await page.getByRole('button', { name: 'Lyon Test' }).first().click()
   await expect(page.locator('.leaflet-popup')).toContainText('Vu le 12 sept. 2026')
+  // Nom du franchisé (ou des associés) dans la bulle (Joseph 31/12/2026)
+  await page.getByRole('button', { name: 'Nice Test' }).first().click()
+  await expect(page.locator('.leaflet-popup').last()).toContainText('Franchisé : Responsable surchargé')
   // Pastilles de la carte : petites par nature (comme sur la carte des Magasins), seuls les textes se contrôlent
   expect(await textesTropPetits(page)).toEqual([])
 })
