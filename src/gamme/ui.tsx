@@ -231,3 +231,14 @@ export function Motif({ libelle, nom, motifs, onChoisir }: { libelle: string; no
     </>
   )
 }
+
+// Une part : son nom, sa barre, son pourcentage
+export function Mesure({ nom, part, max, ton }: { nom: string; part: number; max: number; ton: string }) {
+  return (
+    <Box component="span" sx={{ display: 'grid', gridTemplateColumns: '96px minmax(0, 1fr) 44px', gap: 1, alignItems: 'center', fontSize: '0.8125rem', lineHeight: 1.4, fontWeight: 400 }}>
+      <span>{nom}</span>
+      <Box component="span" aria-hidden sx={{ display: 'block', height: 8, borderRadius: 1, bgcolor: 'action.hover' }}><Box component="span" sx={{ display: 'block', height: 8, minWidth: 2, borderRadius: 1, bgcolor: ton, width: `${Math.min(100, (part / max) * 100)}%` }} /></Box>
+      <Box component="span" sx={{ textAlign: 'right', fontWeight: 600 }}>{pc(part)}</Box>
+    </Box>
+  )
+}

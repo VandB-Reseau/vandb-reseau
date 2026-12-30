@@ -88,7 +88,7 @@ export function Actions({ g, A, pour, aller }: { g: Gamme; A: Analyse; pour: 'ga
     )
   }
   return (
-    <Carte titre={pour === 'gamme' ? 'À faire en premier' : 'À ne pas oublier dans la commande'}>
+    <Carte titre={pour === 'gamme' ? 'Autres actions' : 'À ne pas oublier dans la commande'}>
       <Liste label="Actions">{actions.slice(0, 5).map(ligne)}</Liste>
       {actions.length > 5 && <Repli titre={`Plus tard (${actions.length - 5})`}><Liste label="Actions pour plus tard">{actions.slice(5).map(ligne)}</Liste></Repli>}
     </Carte>

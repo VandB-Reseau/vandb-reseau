@@ -752,10 +752,15 @@ export const AIDE = {
     quoi: 'Ne recommande pas un produit épuisé : mets son équivalent à la même place. Ceux qui ont le bouton « Remplacer » attendent la commande suivante. Un produit épuisé laisse sa place à son équivalent, seulement si cet équivalent manque dans le magasin. L’objectif est d’avoir tout le cœur de gamme, pas de n’avoir que lui.',
     calcul: 'Équivalent : même unité de besoin, même style, prix proche. Le gain est annuel, avec les prix et les marges du magasin, si tous les clients passent au nouveau produit.',
   },
-  gammeChoix: {
-    titre: 'Les besoins à revoir',
-    quoi: 'Seulement ce qui demande une action. Les unités de besoin proches sont regroupées. Pastille rouge : trop de stock pour ce que ça vend. Orange : un produit ou la place à ajuster. « Ta signature » marque un produit local que l’outil ne propose plus jamais de sortir. Sans réponse à « À toi de décider », l’ancien produit reste.',
-    calcul: 'Place, stock (en valeur) et ventes de la cave se lisent en part du rayon : le sol face au sol, la crémaillère face à la crémaillère, un meuble face à son meuble. Pour tout le magasin : part des références, du stock et des ventes, sans parler de place. Sans alcool et softs : le stock se compare aux ventes de la cave et du bar réunies, la place aux ventes de la cave. Trop de stock : la part du stock dépasse celle des ventes d’au moins 3 points et d’un quart, avec au moins 100 € et 20 % de stock au-dessus du maximum. Un produit sort si une référence cœur de gamme de la même unité de besoin prend sa place, ou si tu as plus de références que de place : d’abord ceux sans aucune vente sur 3 mois au moins, jamais ceux qui se vendent bien. Un échange se fait dans le même style, à un prix proche, et jamais à perte. Un besoin ne gagne de la place que si un autre en rend. La marge par an est une estimation.',
+  gammeAFaire: {
+    titre: 'À faire',
+    quoi: 'Les plus gros changements de ta gamme : au plus deux arrêts, deux ajouts et un remplacement. Coche ce qui est fait : la liste repart à zéro à la prochaine période déposée.',
+    calcul: 'À arrêter : là où tu as trop de références pour ce que les clients achètent, d’abord celles qui ne se vendent pas, puis celles qui se vendent très peu ; ou quand tu as plus de références que de place. Jamais le cœur de gamme, ce qui se vend bien ni « Ta signature ». À remplacer : une référence cœur de gamme de la même unité de besoin prend la place, même couleur ou même style, même niveau de prix. À ajouter : là où les ventes dépassent la part des références. Stock à récupérer : la valeur en stock des produits concernés. Ventes en plus : estimation prudente, 10 % de références en plus donne environ 1,6 % de ventes en plus.',
+  },
+  gammeAnalyse: {
+    titre: 'Ma gamme',
+    quoi: 'La même lecture à chaque étage : l’univers, la famille à un niveau de prix, l’unité de besoin, puis les produits. Le montant à côté d’un produit est la valeur de son stock.',
+    calcul: 'Références, stock (en valeur) et ventes de la cave se lisent en part de ce qui est ouvert ; dans la bière, le sol se compare au sol et la crémaillère à la crémaillère. Ventes : ramenées à un mois moyen de l’année, saison comprise (indices dans Réglages, Saisonnalité). Trop ou pas assez de références : un écart d’au moins 1,5 point et d’un quart avec les ventes. Entrée, milieu et haut de gamme : les seuils de prix des unités de besoin du réseau, pour le vin en 75 cl et les spiritueux. Un produit jamais vendu est rangé par un prix estimé. Coffrets hors gamme.',
   },
   gammeGarder: {
     titre: 'À garder',

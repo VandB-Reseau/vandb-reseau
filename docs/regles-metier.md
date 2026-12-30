@@ -256,7 +256,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   partage entre les unités de besoin selon les ventes de la cave. Place libre : rien ne sort. Place dépassée : les invendus sortent,
   puis ce qui se vend le moins, jamais ce qui se vend bien. À part, un signal : réduire quand 20 % des références ne se vendent
   pas, agrandir quand 5 % au plus dorment et que 60 % partent en moins de 3 mois (seuils proposés par Claude, à confirmer).
-- **Seulement les besoins à revoir** (Joseph, 30/12/2026) : « je ne veux pas voir toutes les UB, ça ferait trop ». Les unités de besoin
+- **Seulement les besoins à revoir** (Joseph, 30/12/2026 ; présentation remplacée le soir même par « Les choses à faire d'abord ») : « je ne veux pas voir toutes les UB, ça ferait trop ». Les unités de besoin
   proches sont regroupées (whiskies, rhums, vins rouges, blondes…) ; une ligne par besoin : place, stock et ventes de la cave en part
   du rayon, et l'action. Au clic : pourquoi, ce qu'on y gagne, chaque échange avec sa raison, le détail par unité de besoin et tous
   les produits. Les besoins équilibrés sont repliés. En bas, l'avant / après ; même lecture par univers pour tout le magasin.
@@ -271,6 +271,31 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   tout le magasin : part des références, du stock et des ventes ; dans la bière, le sol face au sol et la crémaillère face à la crémaillère.
 - **Mini-fûts à part** (Joseph, 30/12/2026) : ni au sol ni en crémaillère, on leur trouve toujours une place. Pas de place à saisir ni
   de part de rayon : seulement le cœur de gamme et les références qui ne se vendent pas.
+- **Coffrets, caissettes, valisettes et bourriches hors gamme** (Joseph, 30/12/2026) : souvent composés par les équipes, ils doublent une bouteille déjà en rayon. Ni place, ni sortie, ni compte des
+  références de la gamme : une famille à part dans le stock. Une bouteille livrée dans son coffret reste une bouteille.
+- **Rééquilibrer** (Joseph, 30/12/2026) : arrêter des références là où il y en a trop pour ce que les clients achètent, en ajouter là où
+  il en manque, par besoin et niveau de prix, dans le même rayon. Complète l'échange dans une même unité de besoin. Jamais le cœur de
+  gamme, ce qui se vend bien ni une signature. Le prix fait partie des unités de besoin du vin
+  et des spiritueux (Joseph) : entrée, milieu et haut de gamme, aux seuils de son « Diagnostic cœur de gamme » du 23/11/2026. Choix de
+  Claude, à confirmer : ventes des produits arrêtés comptées perdues en entier ; un besoin double au plus ; arrêt dès que la marge baisserait.
+- **« % de références partout »** (Joseph, 30/12/2026, 21 h 08) : références, stock et ventes en parts, au global comme dans un univers. La place
+  ne reste que dans « Ma place en magasin » (meubles, emplacements).
+- **Moyenne par mois et saison** (Joseph, 30/12/2026) : « ventes par an, ça dépend de la période importée ; ramener à la moyenne par mois ;
+  prendre en compte la saisonnalité pour le travail de la gamme ». Les ventes se lisent en mois moyen ; chaque produit est corrigé des
+  mois contenus dans la période (indices de Réglages, Saisonnalité ; correction du simple au double au plus). Un produit n'est jugé
+  « sans vente » que si la période contient au moins 60 jours de vente ordinaires pour lui. Un ajout hors saison dit quand le faire :
+  le mois avant la reprise. Seuils de Claude, à confirmer. Les gains restent par an, sur une année complète.
+- **Les choses à faire d'abord** (Joseph, 30/12/2026, 22 h 05) : l'analyse seule est « trop compliquée pour expliquer au franchisé, et lui
+  présenter les choses à faire ». Une seule façon de faire pour le coach et le franchisé. En tête, cinq actions au plus : une phrase, le
+  pourquoi, le gain, une case à cocher. Deux arrêts, deux ajouts, un remplacement au plus, les plus gros (dosage de Claude).
+- **Une analyse simple à parcourir** (Joseph, 30/12/2026, 22 h 07) : un étage à la fois, du magasin à l'unité de besoin puis aux produits.
+  À chaque étage, les barres références, stock et ventes, et ce qui est à arrêter, à remplacer, à ajouter, sans descendre au bout. Écartés
+  par Joseph : les étapes, l'équilibre des places, les blocs de couleur, les verres et bouteilles dessinés, décider produit par produit.
+  « Suit bien la construction des UB » : l'ordre du « Diagnostic cœur de gamme ».
+- **Même couleur, même niveau de prix** (30/12/2026, lancé par Joseph) : un produit n'est remplacé que par une référence cœur de gamme de la
+  même unité de besoin, de la même couleur ou du même style, au même niveau de prix ; la plus proche en prix. Sinon il reste, sauf s'il y
+  a trop de références. Un produit dont la couleur ou le style ne se lit pas n'a pas de remplaçant dans les unités qui les mêlent.
+  Choix de Claude, à confirmer : jamais du simple au double en prix.
 - **Des meubles aux références** (Joseph, 30/12/2026) : le magasin compte ses meubles, l'outil en déduit les références possibles. Vin :
   5 niveaux, 2 à 4 références par niveau (2 ou 3 dans les anciens meubles ; 3 au départ). Sans alcool et softs : 5 niveaux de 5, plus
   les bières sans alcool posées au sol. Spiritueux : 4 niveaux, 8 à 10 (9 au départ). Bières sans alcool au sol : la caisse ne dit pas

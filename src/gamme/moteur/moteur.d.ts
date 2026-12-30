@@ -23,7 +23,7 @@ export interface Bascule {
 export interface Produit {
   key: string; code: string; codes: string[]; nom: string; ub: string; univ: string; r: Rayon; g: string
   stk: number; val: number; cout: number; pvc: number; q: number; qc: number; ca: number; cac: number; marge: number; mu: number
-  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
+  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
   tm0: number | null; tm1: number | null; promo?: boolean; neuf?: boolean; entre?: number
   cdg: RefCoeur | null; bas: Bascule | null; rep?: Produit[]; note?: ['garder' | 'arreter', string] | null
   prev: (depuis: number, jours: number) => number
@@ -40,9 +40,11 @@ export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; aj: Entree[]; 
 // Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
 export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }
 export interface Analyse {
+  juge: (p: Produit) => boolean // assez de ventes déposées pour juger ce produit
   place: ZonePlace[]
+  prix: (p: Produit) => number // prix de vente, estimé pour un produit jamais vendu
   P: Produit[]; ubs: UniteBesoin[]; un: Record<string, { refs: number; ca: number; val: number }>; futs: StyleFut[]
-  mega: { stk: number; L: number }; jours: number; auj: number; plan: Plan
+  mega: { stk: number; L: number }; jours: number; auj: number; sais: Record<string, number[]>; plan: Plan
   C: { L: Bascule[]; liste: RefCoeur[]; parUb: Record<string, RefCoeur[]>; ca: number; caC: number; refs: number; refsC: number; maj: string }
   // Déstockage du mois, posé par l'app avant les actions et la commande
   dst?: Set<string>
@@ -81,6 +83,11 @@ declare const E: {
   RAYONS: Rayons
   SAISONS: Record<string, [string, number[]]>
   REGIONS: Record<string, RegExp | null>
+  detail: (ub: string, nom: string) => string
+  seuils: (ub: string, nom: string) => number[] // vide : tous prix
+  niveau: (ub: string, nom: string, prix: number) => number // 0 entrée, 1 milieu, 2 haut de gamme, 3 tous prix
+  prixDe: (P: Produit[]) => (p: Produit) => number
+  enRayon: (a: Analyse, un: string) => Produit[]
   UNIV: Record<string, Rayon[]>
   VOL: Record<NiveauVolume, Record<Exclude<Rayon, 'cof'>, [number, number]>>
   VIE: Record<string, [string, number]>

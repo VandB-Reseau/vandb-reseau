@@ -261,7 +261,7 @@ const E = (() => {
   }
   function biere(s, sc, code) {
     if (has(s, 'CIDRE|CIDER|POIRE\\b|MAGNERS')) return 'Cidres'
-    if (/^(BIE-BOI|BIE-CAD|BCO)/.test(code) || /BOIS|CADEAU/.test(sc) || has(s, 'COFFRET|VALISETTE|BOURRICHE|CALENDRIER|\\bBOIS\\b|DEMI METRE'))
+    if (/^(BIE-BOI|BIE-CAD|BCO)/.test(code) || /BOIS|CADEAU/.test(sc) || has(s, 'COFFRET|VALISETTE|BOURRICHE|CALENDRIER|CAISSETTE|CAISSE (BOIS|OUTIL)|^BOIS\\b|DEMI METRE'))
       return 'Coffrets et compositions bière'
     if (/^BMI/.test(code) || sc === 'MINI FUT' || has(s, 'MINI ?FUT')) return 'Mini-fûts'
     if (has(s, '1[.,]5 ?L|150 ?CL|MAGNUM|\\b3 ?L\\b|JEROBOAM')) return 'Magnums 1,5 L et plus'
@@ -325,7 +325,15 @@ const E = (() => {
     return styleB(s) || 'ipa'
   }
   function classer(p, dico, over) {
-    const c = famille(p, dico, over)
+    const c = famille(p, dico, over),
+      s = nz(p.nom)
+    // Coffrets, caissettes, valisettes et bourriches sont hors gamme (Joseph, 30/12/2026), même rangés en rayon par la caisse ;
+    // une bouteille livrée dans son coffret reste
+    if (c.ub && c.src !== 'corrigé' && (has(s, 'COFFRET|CALENDRIER|BOURRICHE|CAISSETTE|VALISETTE') || /\+ ?[1-9] VERRES?\b/i.test(p.nom)) && !/\+ ?COFFRET/i.test(p.nom)) {
+      const u = universOf(c.ub),
+        k = { Bière: 'Coffrets et compositions bière', Vin: 'Coffrets vin', Spiritueux: 'Coffrets spiritueux', 'Sans alcool et softs': 'Coffrets et compositions sans alcool' }[u]
+      if (k) return { ...c, ub: k }
+    }
     return c.ub ? { ...c, ub: fine(c.ub, p.nom) } : c
   }
   function famille(p, dico, over) {
@@ -660,6 +668,10 @@ const E = (() => {
       p.pvc = p.qc ? (p.cac / p.qc) * TVA(p.univ) : 0
       p.direct = /^(SPI-|ALI-|BIE-|VIN-|D\d)/.test(p.code)
       const sd = SJ(+R.deb, jours, p.g, '')
+      // Saison (Joseph, 30/12/2026) : les ventes de la période deviennent celles d'une période moyenne, du rosé compté l'hiver comme du
+      // whisky compté en décembre. Correction du simple au double au plus. sd : jours de vente ordinaires contenus dans la période.
+      p.sd = sd
+      p.fs = Math.min(2, Math.max(0.5, jours / sd))
       p.bc = p.qc / sd
       p.bb = p.eqb / sd
       const sa = p.r === 'sa' || p.r === 'soft'
@@ -682,8 +694,8 @@ const E = (() => {
     // 30/12/2026). cg, qg, clg : chiffre d'affaires, ventes et classe de la cave (tout, si seules les ventes du bar sont là)
     const cave = prods.some((p) => p.cac > 0)
     for (const p of prods) {
-      p.cg = cave ? p.cac : p.ca
-      p.qg = cave ? p.qc : p.q
+      p.cg = (cave ? p.cac : p.ca) * p.fs
+      p.qg = (cave ? p.qc : p.q) * p.fs
     }
     classe('ca', 'cl')
     classe('cg', 'clg')
@@ -873,6 +885,45 @@ const E = (() => {
     if (/^Rhum Arr/.test(ub)) return has(s, 'PUNCH|PLANTEUR') ? 'punch' : 'arrange'
     return ''
   }
+  // Niveaux de prix des unités de besoin, sur le prix de vente TTC : sous le premier seuil, entrée de gamme ; à partir du second, haut de
+  // gamme. Seuils de Joseph, repris du référentiel « Diagnostic cœur de gamme » (V7, 23/11/2026). Seuls le vin en 75 cl et les
+  // spiritueux sont découpés par prix ; ailleurs l'unité de besoin est « tous prix » (niveau 3).
+  const SEUILS = [
+    [/^Rouge /, 10, 20],
+    [/^Blanc /, 10, 18],
+    [/^Rosé /, 8, 13],
+    [/^Champagne/, 32, 45],
+    [/^(Crémants|Bulles)/, 10, 15],
+    [/^Moelleux/, 10, 17],
+    [/^Whisky /, 40, 60],
+    [/^Rhum Arrangés/, 25, 35],
+    [/^Rhum Épicés/, 30, 40],
+    [/^Rhum /, 35, 50],
+    [/^Gin$/, 35, 45],
+    [/^Cognac/, 40, 60],
+    [/^(Liqueurs|Crèmes)$/, 22, 32],
+    [/^Anisés/, 20, 35],
+  ]
+  const seuils = (ub, nom) => (/^Vodka/.test(ub) ? (/VODKA/i.test(nom) ? [30, 45] : [35, 50]) : (SEUILS.find(([r]) => r.test(ub)) || []).slice(1))
+  function niveau(ub, nom, prix) {
+    const t = seuils(ub, nom)
+    return t.length ? (prix < t[0] ? 0 : prix < t[1] ? 1 : 2) : 3
+  }
+  // Un produit jamais vendu n'a pas de prix de vente dans les exports : on l'estime depuis son prix d'achat, au coefficient de l'univers
+  function prixDe(P) {
+    const l = P.filter((p) => p.pvc > 0 && p.cout > 0).map((p) => p.pvc / p.cout).sort((a, b) => a - b),
+      coef = l[Math.floor(l.length / 2)] || 1.8
+    return (p) => p.pvc || p.cout * coef
+  }
+  // En rayon à la cave ; ni coffrets, hors gamme, ni mini-fûts, à part (Joseph, 30/12/2026)
+  const enRayon = (A, un) => A.P.filter((p) => p.univ === un && p.r !== 'cof' && p.r !== 'mini' && p.stk > p.stb)
+  // Un remplaçant a la même couleur ou le même style, et le même niveau de prix (Joseph, 30/12/2026)
+  const ROBES = ['ROUGE|RED\\b', 'ROUSSE|AMBR', 'BRUNE|DONKER|BRUIN', 'BLANCHE|WEISS|WIT\\b'],
+    robe = (nom) => ROBES.filter((z) => has(nz(nom), z)).join()
+  const memeStyle = (p, c) => {
+    if (BIERES_MELEES.test(p.ub) && robe(p.nom) !== robe(c.nom)) return false // une bière rouge ne laisse pas sa place à une blonde
+    return MELEES.test(p.ub) ? !!p.d && p.d === c.d : !p.d || !c.d || p.d === c.d
+  }
   const TVA = (u) => (/^(Sans alcool et softs|Épicerie)$/.test(u) ? 1.055 : 1.2) // boissons sans alcool et épicerie à emporter : 5,5 %
   const FETE = /NOEL|CHRISTMAS|OKTOBER|CALENDRIER|WINTER|NOUVEAU/
   // gain annuel d'un remplacement, à prix et marges du magasin : t = part des ventes reprises par le nouveau
@@ -884,7 +935,7 @@ const E = (() => {
       m = M[p.r] || [1, 0.35],
       co = q ? q.cout : pv * (1 - m[1] / m[0]),
       bar = p.cout ? Math.max(0, p.cab - p.mb) / p.cout : 0,
-      an = 365 / A.jours,
+      an = (365 / A.jours) * (p.fs || 1),
       brut = p.qc * (pv - co) + p.cab - bar * co
     return { ca: (t * (p.qc * pv + p.cab) - p.ca) * an, m: (t * brut - p.marge) * an, seuil: brut > 0 ? Math.max(0, p.marge / brut) : 9 }
   }
@@ -979,7 +1030,7 @@ const E = (() => {
       const l = []
       if (!p.pvc) return l
       for (const c of parUb[p.ub] || []) {
-        if (MELEES.test(p.ub) ? !p.d || p.d !== c.d : p.d && c.d && p.d !== c.d) continue
+        if (!memeStyle(p, c) || niveau(p.ub, p.nom, p.pvc) !== niveau(c.ub, c.nom, c.pvc)) continue
         const ec = Math.abs(Math.log(c.pvc / p.pvc))
         if (ec > 2 * tol) continue
         const q = c.p,
@@ -1063,16 +1114,19 @@ const E = (() => {
     // le cœur de gamme n'est pas toute la gamme : un remplacement ne sert qu'à faire entrer une référence cœur de gamme absente. Le reste est au choix du magasin
     const enR = (c) => !!(c.p && c.p.stk > 0),
       pris = new Set(L.filter((b) => b.choisi && b.e).map((b) => b.e.code)),
-      places = {}
-    // Places à prendre par unité de besoin : une par référence cœur de gamme absente. Les produits sans aucune vente les
+      places = {},
+      prix = {},
+      rang = (p, x) => p.ub + '|' + niveau(p.ub, p.nom, x)
+    A.prix = (p) => (prix[p.univ] = prix[p.univ] || prixDe(enRayon(A, p.univ)))(p)
+    // Places à prendre par unité de besoin et niveau de prix : une par référence cœur de gamme absente. Les produits sans aucune vente les
     // cèdent d'abord ; un produit qui se vend, même peu, n'est remplacé que s'il en reste. Moins de 3 mois de ventes, ou un
     // univers sans fichier de ventes : rien à en conclure.
     // Sans alcool et softs : un seul univers, mais deux catégories de la caisse, donc deux fichiers possibles
     const fichier = (p) => (p.r === 'sa' || p.r === 'soft' ? p.r : p.univ),
       vend = new Set(A.P.filter((p) => p.q > 0).map(fichier))
-    A.juge = (p) => A.jours >= 90 && vend.has(fichier(p))
-    C.forEach((c) => !enR(c) && (places[c.ub] = (places[c.ub] || 0) + 1))
-    L.forEach((b) => (b.choisi || (b.st === 'dort' && b.p.stk > b.p.stb && A.juge(b.p))) && places[b.p.ub]--)
+    A.juge = (p) => A.jours >= 90 && p.sd >= 60 && vend.has(fichier(p))
+    C.forEach((c) => !enR(c) && (places[rang(c, c.pvc)] = (places[rang(c, c.pvc)] || 0) + 1))
+    L.forEach((b) => (b.choisi || (b.st === 'dort' && b.p.stk > b.p.stb && A.juge(b.p))) && places[rang(b.p, A.prix(b.p))]--)
     // Place fixée par le magasin (Joseph, 30/12/2026) : tant qu'il reste de la place, faire entrer ne fait rien sortir
     const Z0 = zones(A),
       room = (A.room = {})
@@ -1086,7 +1140,7 @@ const E = (() => {
             .filter((c) => !enR(c) && !pris.has(c.code) && (b.st === 'avis' || Math.abs(Math.log(c.pvc / b.p.pvc)) <= tol))
             .filter((c) => gainB(A, b.p, c, ta).m > (b.st === 'avis' ? 5 : -5))
             .sort((x, y) => gainB(A, b.p, y, ta).m - gainB(A, b.p, x, ta).m)[0]
-        if (!x || places[b.p.ub] <= 0) {
+        if (!x || !(places[rang(b.p, b.p.pvc)] > 0)) {
           b.st = 'libre'
           return
         }
@@ -1095,7 +1149,7 @@ const E = (() => {
           b.st = 'libre'
           return
         }
-        places[b.p.ub]--
+        places[rang(b.p, b.p.pvc)]--
         pris.add(x.code)
         b.autres = l.filter((c) => c !== x && !enR(c))
         b.e = x
@@ -1420,7 +1474,7 @@ const E = (() => {
       const g = gainB(A, b.p, b.e, t)
       sw.add(b.p)
       if (b.st === 'fait') return
-      R.swap.base = (R.swap.base || 0) + b.p.ca * an
+      R.swap.base = (R.swap.base || 0) + b.p.ca * b.p.fs * an
       R.swap.ca += g.ca
       R.swap.m += g.m
       R.swap.n++
@@ -1430,8 +1484,8 @@ const E = (() => {
       if (sw.has(p)) return
       R.stop.n++
       if (p.q > 0) {
-        R.stop.ca -= p.ca * (1 - t) * an
-        R.stop.m -= Math.max(0, p.marge) * (1 - t) * an
+        R.stop.ca -= p.ca * p.fs * (1 - t) * an
+        R.stop.m -= Math.max(0, p.marge) * p.fs * (1 - t) * an
       }
     })
     for (const k in A.Z) {
@@ -1459,7 +1513,7 @@ const E = (() => {
     }
     const T = ['swap', 'place', 'stop']
     R.tot = { ca: T.reduce((s, k) => s + R[k].ca, 0), m: T.reduce((s, k) => s + R[k].m, 0) }
-    R.an = { ca: A.P.reduce((s, p) => s + p.ca, 0) * an, m: A.P.reduce((s, p) => s + p.marge, 0) * an }
+    R.an = { ca: A.P.reduce((s, p) => s + p.ca * p.fs, 0) * an, m: A.P.reduce((s, p) => s + p.marge * p.fs, 0) * an }
     return R
   }
   const VOL = {
@@ -1498,12 +1552,21 @@ const E = (() => {
       libre = {}
     const pris = new Set(V.filter((p) => p.note && p.note[0] === 'arreter' && p.bas.e).map((p) => p.bas.e.code))
     man.forEach((c) => !pris.has(c.code) && (libre[c.ub] = libre[c.ub] || []).push(c))
+    // Au prix le plus proche, parmi les références de même couleur ou style et de même niveau de prix ; jamais
+    // du simple au double (choix de Claude, à confirmer) : le haut de gamme n'a pas de plafond
+    const releve = (p) => {
+      const x = A.prix(p),
+        ec = (c) => Math.abs(Math.log(c.pvc / x))
+      return (libre[p.ub] || []).filter((c) => c.pvc > 0 && ec(c) < Math.LN2 && memeStyle(p, c) && niveau(p.ub, p.nom, x) === niveau(c.ub, c.nom, c.pvc)).sort((a, b) => ec(a) - ec(b))[0]
+    }
     V.filter((p) => !p.note)
       .sort((a, b) => b.val - a.val)
       .forEach((p) => {
+        const c = p.q > 0 || !A.juge(p) ? null : releve(p)
         if (p.q > 0) p.note = ['garder', p.qg > 0 ? 'Ton choix' : 'Se vend au bar']
-        else if (A.juge(p) && (libre[p.ub] || []).length && !(A.room[zoneDe(p)] > 0 && A.room[zoneDe(p)]--)) {
-          p.laisse = libre[p.ub].shift() // la référence qui prend sa place
+        else if (c && !(A.room[zoneDe(p)] > 0 && A.room[zoneDe(p)]--)) {
+          p.laisse = c // la référence qui prend sa place
+          libre[p.ub] = libre[p.ub].filter((x) => x !== c)
           p.note = ['arreter', 'Jamais vendu']
         } else p.note = ['garder', A.juge(p) ? 'Jamais vendu' : 'Ton choix']
       })
@@ -2301,6 +2364,10 @@ const E = (() => {
     coeur,
     bascule,
     detail,
+    seuils,
+    niveau,
+    prixDe,
+    enRayon,
     VOL,
     doubler,
     gainB,
