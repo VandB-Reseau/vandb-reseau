@@ -105,7 +105,7 @@ export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: stri
       return zone === 'stock' ? null : 'Le stock du bar a été rangé dans le stock.'
     }
     const c = compter(lu.rows), fam = c.length && c[0][1] >= 0.8 * lu.rows.length ? c[0][0] : 'Tout le stock'
-    exports.stock = [...autres, ...remplacer(memes, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, rows: lu.rows }]
+    exports.stock = [...autres, ...remplacer(memes, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
     return zone === 'stock' ? null : 'Le fichier du stock a été rangé dans le stock.'
   }
   const fam = famille(lu.rows, 'Ventes')

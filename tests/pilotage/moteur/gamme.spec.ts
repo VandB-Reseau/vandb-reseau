@@ -135,3 +135,12 @@ test('Stock du bar : son format est lu, et il s’additionne à la cave dans les
   ranger(etatNeuf(), y, 'stock', 'bar', bar)
   expect(y.stock.map((s) => s.lieu)).toEqual([undefined, 'bar'])
 })
+
+test('Stock négatif : compté à zéro, à la lecture comme dans un fichier déjà déposé', () => {
+  const lu = E.lire([['Code', 'Libellé', 'Stock', 'Valeur', 'PR DI', 'Catégorie', 'Sous catégorie'], ['BBO999001', 'BIERE ESSAI 33CL', -4, -8, 2, 'BIERE', 'SOL'], ['BBO999002', 'AUTRE ESSAI 33CL', 6, 12, 2, 'BIERE', 'SOL']])
+  if (lu.type !== 'stock') throw new Error('stock non reconnu')
+  expect([lu.neg, ...lu.rows.map((l) => [l.stk, l.val])]).toEqual([1, [0, 0], [6, 12]])
+  const total = (rows: typeof lu.rows) => calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'x', fam: 'x', sig: 'x', n: 1, rows }] }, referentielFictif(), jour).A!.P.reduce((t, p) => t + p.stk, 0)
+  const un = { ...lu.rows[0], code: exports.stock[0].rows[0].code }
+  expect(total([{ ...un, stk: -4, val: -8 }])).toBe(total([un]))
+})

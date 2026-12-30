@@ -356,16 +356,19 @@ const E = (() => {
         v = ix('VALEUR'),
         a = h.indexOf('CATEGORIE'),
         b = ix('SOUS')
-      return {
-        type: 'stock',
-        rows: rows
+      let neg = 0
+      const L = rows
           .slice(1)
           .filter((r) => r[c] && r[l])
-          .map((r) => ({
+          .map((r) => {
+            // Une quantité négative compte pour zéro (Joseph, 30/12/2026)
+            const q = num(r[s])
+            if (q < 0) neg++
+            return {
             code: String(r[c]).trim().toUpperCase(),
             nom: String(r[l]).trim(),
-            stk: num(r[s]),
-            val: v >= 0 ? num(r[v]) : num(r[s]) * num(r[p]),
+            stk: Math.max(0, q),
+            val: q < 0 ? 0 : v >= 0 ? num(r[v]) : q * num(r[p]),
             pr: num(r[p]),
             cat: String(r[a] || '')
               .trim()
@@ -373,8 +376,9 @@ const E = (() => {
             sc: String(r[b] || '')
               .trim()
               .toUpperCase(),
-          })),
-      }
+            }
+          })
+      return { type: 'stock', neg, rows: L }
     }
     if (ix('NOM COMMERCIAL') >= 0) {
       const c = ix('CODE'),
@@ -435,8 +439,10 @@ const E = (() => {
     d.stock.forEach((r) => {
       const p = get(r.code, r.nom)
       p.nom = r.nom
-      p.stk += r.stk
-      p.val += r.val
+      if (r.stk >= 0) {
+        p.stk += r.stk
+        p.val += r.val
+      }
       p.pr = r.pr || p.pr
       p.cat = r.cat || p.cat
       p.sc = r.sc || p.sc
