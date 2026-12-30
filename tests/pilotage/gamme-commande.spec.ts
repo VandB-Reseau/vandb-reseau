@@ -3,7 +3,7 @@ import { textesTropPetits } from '../supabase-simule'
 import { seConnecter, type GammeSimulee, type OptionsSimulation } from './ecrans/outils'
 import { zonesTropPetites } from './supabase-simule'
 import { MAGASINS } from './donnees-fictives'
-import { FIN_VENTES, coeurFictif, exempleFictif, fichierStock, fichierVentes, referentielFictif } from './gamme-fictive'
+import { FIN_VENTES, coeurFictif, exempleFictif, fichierStock, fichierStockBar, fichierVentes, referentielFictif } from './gamme-fictive'
 
 // « Gamme » (Joseph, 29/12/2026) : produits, ventes et cœur de gamme inventés, dépôt public
 const NOM = MAGASINS[0]
@@ -67,6 +67,20 @@ test('Le stock en plusieurs fichiers, un par catégorie : tout s’ajoute, une c
   await expect(page.getByRole('button', { name: /^Retirer .*, Stock du jour$/ })).toHaveCount(4)
   await expect(page.getByText(/^Il manque le stock/)).toHaveCount(0)
   await expect.poll(() => (o.gammes![0].exports.stock as unknown[]).length).toBe(4)
+})
+
+test('Stock de la cave et stock du bar déposés ensemble : les deux restent, les négatifs sont dits', async ({ page }) => {
+  const o = pret({ gammes: [{ ...enBase(), exports: { ...enBase().exports, stock: [] } }] })
+  await seConnecter(page, o)
+  await ouvrir(page, 'fichiers')
+  await page.getByLabel('Stock du jour', { exact: true }).setInputFiles([fichierStock(), fichierStockBar()])
+  await expect(page.getByRole('button', { name: /^Retirer .*, Stock du jour$/ })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Retirer Bar, Stock du jour' })).toBeVisible()
+  await expect(page.getByText('1 quantité négative comptée à zéro')).toBeVisible()
+  await expect.poll(() => (o.gammes![0].exports.stock as { lieu?: string }[]).map((f) => f.lieu ?? 'cave')).toEqual(['cave', 'bar'])
+  expect(await textesTropPetits(page)).toEqual([])
+  await page.getByRole('button', { name: 'Voir ma gamme' }).click()
+  await expect(page.getByRole('heading', { name: 'Tout le magasin' })).toBeVisible()
 })
 
 test('Ma commande : quantité modifiable, Excel, commande passée et annulée', async ({ page }) => {

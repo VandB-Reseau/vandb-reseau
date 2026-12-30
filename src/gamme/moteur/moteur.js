@@ -317,10 +317,37 @@ const E = (() => {
     )
     return isNaN(x) ? 0 : x
   }
+  // Stock du bar : pas de catégorie ni de prix, des unités et des litres. Les bouteilles se comptent en unités ; un fût
+  // branché n'est qu'en litres, ramenés en fûts par sa contenance. Une quantité négative vient de sorties de cave non
+  // saisies : elle compte pour zéro, sans rien retirer à la cave.
+  function lireBar(rows, h) {
+    const c = h.findIndex((x) => x.startsWith('CODE')),
+      l = h.findIndex((x) => x.startsWith('LIBELLE')),
+      s = h.findIndex((x) => /^STOCK.*UNIT/.test(x)),
+      t = h.findIndex((x) => /^STOCK.*LITRE/.test(x)),
+      v = h.findIndex((x) => /^VALOR|^VALEUR/.test(x))
+    let neg = 0
+    const L = rows
+      .slice(1)
+      .filter((r) => r[c] && r[l])
+      .map((r) => {
+        const code = String(r[c]).trim().toUpperCase(),
+          nom = String(r[l]).trim(),
+          m = nz(nom).match(/(\d+) ?L\b/),
+          fut = m && +m[1] >= 15 ? +m[1] : /^(BFU|FUT)/.test(code) ? 20 : 0,
+          q = fut ? Math.round((num(r[t]) / fut) * 100) / 100 || num(r[s]) : num(r[s])
+        if (q < 0) neg++
+        const stk = Math.max(0, q),
+          val = stk ? Math.max(0, num(r[v])) : 0
+        return { code, nom, stk, val, pr: stk ? val / stk : 0, cat: fut ? 'FUT' : '', sc: '' }
+      })
+    return { type: 'stock', lieu: 'bar', neg, rows: L }
+  }
   function lire(rows) {
     const h = (rows[0] || []).map(nz),
       ix = (...n) => h.findIndex((x) => n.some((y) => x === y || x.startsWith(y)))
     if (ix('CODE') < 0) return { type: null }
+    if (ix('LIBELLE') >= 0 && h.some((x) => /^STOCK.*UNIT/.test(x)) && h.some((x) => /^STOCK.*LITRE/.test(x))) return lireBar(rows, h)
     if (ix('LIBELLE') >= 0 && ix('STOCK') >= 0) {
       const c = ix('CODE'),
         l = ix('LIBELLE'),
@@ -407,11 +434,12 @@ const E = (() => {
       }
     d.stock.forEach((r) => {
       const p = get(r.code, r.nom)
+      p.nom = r.nom
       p.stk += r.stk
       p.val += r.val
       p.pr = r.pr || p.pr
-      p.cat = r.cat
-      p.sc = r.sc
+      p.cat = r.cat || p.cat
+      p.sc = r.sc || p.sc
       p.inS = true
     })
     d.cave.forEach((r) => {

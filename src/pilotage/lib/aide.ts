@@ -738,8 +738,8 @@ export const AIDE = {
   gammeFichiers: {
     titre: 'Mes exports de caisse',
     quoi: 'L’export du stock du jour et ceux du chiffre d’affaires des produits, pour la cave et pour le bar. Ils sont enregistrés dans l’app : ton Coach, ton Responsable Régional et la direction du réseau les voient aussi, jamais les autres franchisés.',
-    remplir: 'Dépose un fichier par catégorie, tous en même temps si tu veux, ou un seul avec tout. Un fichier plus récent remplace l’ancien de la même catégorie. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début.',
-    calcul: 'Un produit absent de l’export du stock est compté comme épuisé.',
+    remplir: 'Dépose un fichier par catégorie, tous en même temps si tu veux, ou un seul avec tout. Un fichier plus récent remplace l’ancien de la même catégorie. Le stock du bar se dépose avec celui de la cave : les deux s’additionnent. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début.',
+    calcul: 'Un produit absent de l’export du stock est compté comme épuisé. Au bar, un fût est compté d’après ses litres, et une quantité négative compte pour zéro : ce sont des sorties de cave non saisies.',
   },
   gammeCommande: {
     titre: 'Quantités proposées',

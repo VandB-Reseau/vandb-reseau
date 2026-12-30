@@ -1,7 +1,7 @@
 // Types publics du moteur « Gamme » (moteur.js)
 export interface LigneStock { code: string; nom: string; stk: number; val: number; pr: number; cat: string; sc: string }
 export interface LigneVente { code: string; nom: string; q: number; v: number; ca: number; mb: number }
-export type Lecture = { type: 'stock'; rows: LigneStock[] } | { type: 'ventes'; rows: LigneVente[] } | { type: null }
+export type Lecture = { type: 'stock'; rows: LigneStock[]; lieu?: 'bar'; neg?: number } | { type: 'ventes'; rows: LigneVente[] } | { type: null }
 
 export type Rayon = 'sol' | 'crem' | 'b75' | 'mini' | 'vin' | 'vinf' | 'spi' | 'sa' | 'soft' | 'epi' | 'cof'
 export interface RegleRayon { n: string; t: [number, number]; lot: number; max: number }
