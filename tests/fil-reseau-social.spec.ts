@@ -129,7 +129,7 @@ test('Accueil PC (17/11) : fil et colonne de droite alignés sous le titre, sans
   expect(cote.width).toBeGreaterThan(500)
 })
 
-test('278 corrigé (17/11) : sur téléphone, ni titre visible, périmètre en puce, Partager en un champ, filtres derrière un picto, fil bord à bord, nombre rouge = urgences', async ({ page, isMobile }) => {
+test('278 corrigé (17/11) : sur téléphone, ni titre visible, périmètre en puce, Partager en un champ, filtres derrière un picto, fil dans les marges, nombre rouge = urgences', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'Disposition du téléphone')
   await seConnecter(page, { communications: communications().map((c) => ({ ...c, a_la_une: null })) })
   await page.goto('./#/')
@@ -163,13 +163,15 @@ test('278 corrigé (17/11) : sur téléphone, ni titre visible, périmètre en p
   await expect(fil.getByRole('article', { name: /^Compte rendu de / }).first()).toBeVisible()
   await fil.getByRole('button', { name: 'Retirer le filtre Visites' }).click()
   await expect(fil.getByRole('button', { name: /^Retirer le filtre/ })).toHaveCount(0)
-  // Publications bord à bord, séparées par un fin espace
+  // Publications alignées sur les marges de la page (Joseph 31/12/2026 : plus de bord à bord), comme le champ Partager
   const largeur = page.viewportSize()!.width
   const [a, b] = await fil.getByRole('article').all()
   const [ba, bb] = [(await a.boundingBox())!, (await b.boundingBox())!]
-  expect(ba.x).toBeLessThanOrEqual(1)
-  expect(ba.width).toBeGreaterThanOrEqual(largeur - 2)
-  expect(bb.y - (ba.y + ba.height)).toBeLessThanOrEqual(8)
+  const champ = (await main.getByRole('region', { name: 'Partager' }).first().boundingBox())!
+  expect(Math.abs(ba.x - champ.x)).toBeLessThanOrEqual(1)
+  expect(ba.x).toBeGreaterThanOrEqual(12)
+  expect(Math.abs(ba.x + ba.width - (largeur - ba.x))).toBeLessThanOrEqual(1)
+  expect(bb.y - (ba.y + ba.height)).toBeLessThanOrEqual(16)
   // Le nombre rouge ne compte que les urgences (pastilles rouges), pas tout ce qui est à traiter
   const picto = page.getByRole('banner').getByRole('button', { name: /^Mon point du jour/ })
   const libelle = (await picto.getAttribute('aria-label'))!
