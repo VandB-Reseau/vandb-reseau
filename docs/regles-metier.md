@@ -40,6 +40,10 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   (RR et Coach), nine box mise à jour quand le magasin change de case (Directeur et RR), alerte du budget (personne, le
   budget reste du pilotage ; franchisé proposé), alerte notée dans le carnet (Directeur, Direction, RR), commentaire sur
   un budget (tous, franchisé compris), rapport du mois (l'équipe), clôture du mois (le franchisé ; Coach et RR proposés).
+- **Mon journal** (Joseph, 30/12/2026, migration 0071) : un suivi personnel des magasins vus (date, commentaire général),
+  « juste pour le souvenir » et pour voir ceux pas encore vus, sur la liste comme sur la carte. Lisible par son seul
+  auteur, le Directeur : ni l'équipe, ni la Direction, ni le franchisé, ni « Voir comme ». Ce n'est pas une visite
+  (aucun compte rendu, aucune notification, aucun effet sur le rythme de visite).
 - **Accès aux modules par rôle** (Joseph, 30/12/2026, migration 0069) : on parle d'« accès au module », pas de page
   cachée. Le Directeur (ou un Administrateur) ouvre ou retire l'accès à chaque module, rôle par rôle, franchisé compris,
   dans Utilisateurs › Droits. Accueil, Magasins et Réglages restent toujours ouverts. La Gamme est retirée pour l'instant :

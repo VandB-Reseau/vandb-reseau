@@ -54,6 +54,7 @@ const chargeurs = {
   personnes: () => import('./pages/FichePersonne'),
   visites: () => import('./pages/Visites').then((m) => ({ default: m.Visites })),
   carnet: () => import('./pages/CarnetReseau').then((m) => ({ default: m.CarnetReseau })),
+  journal: () => import('./pages/JournalPerso').then((m) => ({ default: m.JournalPerso })),
   deploiements: () => import('./pages/Deploiements').then((m) => ({ default: m.Deploiements })),
   agenda: () => import('./pages/Agenda').then((m) => ({ default: m.Agenda })),
   sante: () => import('./pages/SanteParc').then((m) => ({ default: m.SanteParc })),
@@ -95,6 +96,7 @@ const FicheDirecteur = chargementDiffere(() => chargeurs.personnes().then((m) =>
 const FicheFranchise = chargementDiffere(() => chargeurs.personnes().then((m) => ({ default: m.FicheFranchise })))
 const Visites = chargementDiffere(chargeurs.visites)
 const CarnetReseau = chargementDiffere(chargeurs.carnet)
+const JournalPerso = chargementDiffere(chargeurs.journal)
 const Deploiements = chargementDiffere(chargeurs.deploiements)
 const Agenda = chargementDiffere(chargeurs.agenda)
 const SanteParc = chargementDiffere(chargeurs.sante)
@@ -191,6 +193,7 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
         <Route path="/parametres/franchises" element={<Navigate to="/equipe?vue=franchises" replace />} />
         <Route path="/visites" element={<Visites />} />
         <Route path="/carnet" element={<CarnetReseau />} />
+        <Route path="/journal" element={<JournalPerso />} />
         <Route path="/deploiements" element={<Deploiements />} />
         <Route path="/echanges" element={<Echanges />} />
         <Route path="/taches" element={<PageTaches />} />

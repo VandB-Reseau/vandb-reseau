@@ -19,7 +19,8 @@ import FullscreenOutlined from '@mui/icons-material/FullscreenOutlined'
 import FullscreenExitOutlined from '@mui/icons-material/FullscreenExitOutlined'
 import HubOutlined from '@mui/icons-material/HubOutlined'
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined'
-import { lienCoach, lienFiche, lienRR } from '../lib/format'
+import AutoStoriesOutlined from '@mui/icons-material/AutoStoriesOutlined'
+import { dateCourte, lienCoach, lienFiche, lienRR } from '../lib/format'
 import { contourZone, couleurAuto, grappes, type Point } from '../data/zones'
 import { statutLibelle, type Coach, type Magasin, type Reseau, type ResponsableRegional, type Statut } from '../data/modele'
 import { cleCommune, centreCommune, normaliserVille } from '../data/geocodage'
@@ -45,6 +46,9 @@ const vueDuJour: VueCarte = { coachDe: (m) => m.coach, rrDe: (m) => m.rr, statut
 interface Zone { cle: string; nom: string; couleur: string; magasins: (Magasin & Point)[]; rr: boolean }
 
 const GRIS = '#6b6b73'
+// Mon journal (0071) : magasins vus par le Directeur en vert, pas encore vus en orange V and B
+const VU = '#2e7d32'
+const PAS_VU = '#c24119'
 
 // Pictos des personnes (tracés des icônes Material Person et SupervisorAccount)
 const TRACE_COACH = 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4m0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4'
@@ -103,7 +107,9 @@ interface PersonneCarte { cle: string; type: TypePicto; nom: string; role: strin
 // Carte : un point par magasin ; zones des Coachs et des Responsables Régionaux, affichables séparément
 // restreindre : seuls les Coachs et RR des magasins affichés (liste filtrée) ;
 // ouvrables : magasins dont la fiche s'ouvre (par défaut tous)
-export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, restreindre = false, vue = vueDuJour, margeBas = 24, zonesInitiales = { coachs: true, rr: false }, emplacementBoutons = null, ouvrables }: {
+export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, restreindre = false, vue = vueDuJour, margeBas = 24, zonesInitiales = { coachs: true, rr: false }, emplacementBoutons = null, ouvrables, vusParMoi }: {
+  // Mon journal du Directeur : dernier passage par magasin ; absent = pas de bouton « Mes passages »
+  vusParMoi?: Map<string, string>
   // Où poser les boutons (ligne des filtres) ; à défaut, juste au-dessus de la carte
   emplacementBoutons?: HTMLElement | null
   magasins: Magasin[]; rrs: ResponsableRegional[]; equipe?: Coach[]; personnes?: Reseau['personnes']; restreindre?: boolean; vue?: VueCarte; margeBas?: number; zonesInitiales?: { coachs: boolean; rr: boolean }; ouvrables?: Set<string>
@@ -112,6 +118,8 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
   const [zoom, setZoom] = useState(6)
   const [zonesRR, setZonesRR] = useState(zonesInitiales.rr)
   const [voirPersonnes, setVoirPersonnes] = useState(true)
+  const [voirVus, setVoirVus] = useState(false)
+  const vus = voirVus ? vusParMoi : undefined
   const places = useMemo(() => magasins.filter((m): m is Magasin & Point => m.lat !== null && m.lon !== null), [magasins])
   const nonPlaces = magasins.length - places.length
   const couleurCoach = useMemo(() => new Map(equipe.map((c) => [c.nom, c.couleur])), [equipe])
@@ -194,7 +202,7 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
     calculer()
     window.addEventListener('resize', calculer)
     return () => window.removeEventListener('resize', calculer)
-  }, [margeBas, legende.length, nonPlaces, zonesCoachs, pleinEcran, voirPersonnes, personnesPlacees.length, personnesSansVille])
+  }, [margeBas, legende.length, nonPlaces, zonesCoachs, pleinEcran, voirPersonnes, voirVus, personnesPlacees.length, personnesSansVille])
   useEffect(() => {
     if (!pleinEcran) return
     const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') setPleinEcran(false) }
@@ -203,6 +211,7 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
   }, [pleinEcran])
 
   const couleurPoint = (m: Magasin) => {
+    if (vus) return vus.has(m.nom) ? VU : PAS_VU
     const coach = vue.coachDe(m)
     if (zonesCoachs) return coach ? couleurDe(coach) : vue.rrDe(m)?.couleur ?? GRIS
     return vue.rrDe(m)?.couleur ?? GRIS
@@ -224,6 +233,7 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
     { cle: 'coachs', actif: zonesCoachs, basculer: () => setZonesCoachs((v) => !v), icone: <PersonPinCircleOutlined />, long: 'Zones des Coachs' },
     { cle: 'rr', actif: zonesRR, basculer: () => setZonesRR((v) => !v), icone: <HubOutlined />, long: 'Zones des Responsables Régionaux' },
     { cle: 'personnes', actif: voirPersonnes, basculer: () => setVoirPersonnes((v) => !v), icone: <BadgeOutlined />, long: 'Coachs et Responsables Régionaux' },
+    ...(vusParMoi ? [{ cle: 'vus', actif: voirVus, basculer: () => setVoirVus((v) => !v), icone: <AutoStoriesOutlined />, long: 'Magasins que j’ai vus' }] : []),
   ]
   // Boutons hors de la carte : dans la ligne des filtres, ou au-dessus de la carte en plein écran.
   // Sur téléphone, les trois affichages tiennent dans un seul bouton pour laisser la place à la recherche.
@@ -281,6 +291,7 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
                   <Typography variant="subtitle2" component="div">{m.nom}</Typography>
                   <Typography variant="body2" component="div">{statutLibelle[statut]} · {m.franchise ? 'Franchisé' : 'Intégré'}</Typography>
                   <Typography variant="body2" component="div">{coach ? `Coach : ${coach}` : m.rrEnDirect && m.rr ? `Géré en direct · ${m.rr.nom}` : 'Coach : aucun'}</Typography>
+                  {vus && <Typography variant="body2" component="div" sx={{ fontWeight: 700 }}>{vus.has(m.nom) ? `Vu le ${dateCourte(vus.get(m.nom)!)}` : 'Pas encore vu'}</Typography>}
                   {avant !== undefined && <Typography variant="body2" component="div">Proposé dans le plan, avant : {avant || 'aucun Coach'}</Typography>}
                   {(!ouvrables || ouvrables.has(m.nom)) && <Link component={RouterLink} to={lienFiche(m.nom)} variant="body2" sx={{ color: 'text.primary', fontWeight: 700, textDecoration: 'underline' }}>Ouvrir la fiche</Link>}
                 </Popup>
@@ -301,7 +312,13 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
         </Box>
       </Box>
       <Box ref={legendeRef} sx={{ display: 'flex', flexWrap: { xs: 'nowrap', sm: 'wrap' }, overflowX: { xs: 'auto', sm: 'visible' }, columnGap: 2, rowGap: 1, mt: 1.5, pb: { xs: 0.5, sm: 0 }, alignItems: 'center', '& > *': { flexShrink: 0, whiteSpace: 'nowrap' } }} aria-label="Légende de la carte">
-        {legende.map((l) => (
+        {vus && [{ cle: 'vu', nom: `Vus · ${places.filter((m) => vus.has(m.nom)).length}`, couleur: VU }, { cle: 'pasvu', nom: `Pas encore vus · ${places.filter((m) => !vus.has(m.nom)).length}`, couleur: PAS_VU }].map((l) => (
+          <Box key={l.cle} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: l.couleur, flexShrink: 0 }} />
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{l.nom}</Typography>
+          </Box>
+        ))}
+        {!vus && legende.map((l) => (
           <Box key={l.cle} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: l.couleur, flexShrink: 0 }} />
             <Typography variant="body2">{l.nom}</Typography>

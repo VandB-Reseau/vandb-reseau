@@ -42,6 +42,8 @@ import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
 import Liquor from '@mui/icons-material/Liquor'
 import RocketLaunchOutlined from '@mui/icons-material/RocketLaunchOutlined'
 import RocketLaunch from '@mui/icons-material/RocketLaunch'
+import AutoStoriesOutlined from '@mui/icons-material/AutoStoriesOutlined'
+import AutoStories from '@mui/icons-material/AutoStories'
 
 export interface Destination {
   chemin: string
@@ -100,7 +102,9 @@ export const marcheExterieur: Destination = { chemin: '/marche-exterieur', libel
 export const pilotageRapports: Destination = { chemin: '/pilotage', libelle: 'Pilotage', court: 'Pilotage', description: 'Rapports, graphes et tableaux croisés sur tous les indicateurs', icone: <InsightsOutlined />, iconeActive: <Insights />, sprint: 'Pilotage' }
 // Concurrence (Joseph, 08/12/2026) : magasins exposés, enseignes concurrentes, repères des estimations de CA
 export const concurrence: Destination = { chemin: '/concurrence', libelle: 'Concurrence', description: 'Concurrents suivis autour des magasins : menaces, enseignes, CA estimé', icone: <StoreMallDirectoryOutlined />, iconeActive: <StoreMallDirectory />, sprint: 'Sprint 22' }
-export const secondaires: Destination[] = [demandes, chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence, agenda]
+// Mon journal (Joseph, 30/12/2026) : les magasins où le Directeur est passé, pour le souvenir ; à lui seul (0071)
+export const journalPerso: Destination = { chemin: '/journal', libelle: 'Mon journal', court: 'Journal', description: 'Les magasins où je suis passé, quand, ce que j’en retiens, et ceux pas encore vus', icone: <AutoStoriesOutlined />, iconeActive: <AutoStories />, sprint: 'Sprint 22', roles: ['directeur'] }
+export const secondaires: Destination[] = [journalPerso, demandes, chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence, agenda]
 export const pourRole = (liste: Destination[], role: string | undefined) => liste.filter((d) => !d.roles || (!!role && d.roles.includes(role)))
 
 // Évolution du parc (Joseph, 23/11/2026) : quitte les onglets de Chiffres pour la rubrique Réseau, sous Visites.
@@ -120,9 +124,9 @@ export const parametres: Destination[] = [
 export interface Rubrique { titre: string; destinations: Destination[] }
 // Administrateur (0060) : un RR, un Coach ou la Direction qui gère aussi les utilisateurs ; Réglages réduit à Utilisateurs
 export const reglagesAdministrateur: Rubrique = { titre: 'Réglages', destinations: parametres.filter((d) => d.chemin === '/parametres/utilisateurs') }
-export function rubriquesMenu(sansParametres?: boolean, administrateur?: boolean): Rubrique[] {
+export function rubriquesMenu(sansParametres?: boolean, administrateur?: boolean, role?: string): Rubrique[] {
   return [
-    { titre: 'Mon travail', destinations: [accueil, taches, agenda] },
+    { titre: 'Mon travail', destinations: [accueil, taches, agenda, ...pourRole([journalPerso], role)] },
     // Joseph (17/11/2026) : Réseau = Magasins, Santé du parc, Visites ; les chiffres et outils passent sous Performance
     // Joseph (29/12/2026) : Déploiements dans la Santé du parc, Évolution du parc dans Magasins (onglets), hors du menu
     { titre: 'Réseau', destinations: [magasins, sante, visites, carnetReseau] },
@@ -140,7 +144,7 @@ export const menuTelephone = (role: string | undefined) => menuTelephoneRubrique
 // 308 (18/11/2026) : sans Magasins (déjà dans la barre du bas), Siège remonté avant Performance
 // 25/11/2026 : sans Visites ni Carnet (dans la barre du bas) ; l'Agenda y arrive, sous « Mon travail »
 export const menuTelephoneRubriques = (role: string | undefined, _sansEvolution = false): Rubrique[] => [
-  { titre: 'Mon travail', destinations: pourRole([agenda], role) },
+  { titre: 'Mon travail', destinations: pourRole([agenda, journalPerso], role) },
   { titre: 'Réseau', destinations: pourRole([sante], role) },
   { titre: 'Siège', destinations: pourRole([infosReseau, demandes], role) },
   { titre: 'Performance', destinations: pourRole([chiffres, pilotageRapports, budgetPrevisionnel, simulateursEquipe, gammeCommande, marcheExterieur, concurrence], role) },
