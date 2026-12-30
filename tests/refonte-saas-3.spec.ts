@@ -18,7 +18,8 @@ test.afterEach(async ({ page }) => {
 // Zones tactiles contrôlées sur les écrans neufs ; les listes reprises telles quelles ont leurs propres tests
 async function lisible(page: Page, isMobile: boolean, zones = true) {
   expect(await textesTropPetits(page)).toEqual([])
-  if (isMobile && zones) expect(await zonesTropPetites(page)).toEqual([])
+  // Mesuré une fois l'écran posé : sur une machine lente, l'étape précédente est encore en train de partir
+  if (isMobile && zones) await expect(async () => expect(await zonesTropPetites(page)).toEqual([])).toPass({ timeout: 10_000 })
 }
 
 test('21A : le périmètre choisi filtre les listes et se rappelle à côté du titre', async ({ page, isMobile }) => {

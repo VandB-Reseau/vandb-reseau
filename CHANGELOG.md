@@ -44,6 +44,9 @@ rangée sous son sprint quand le sprint se termine.
   chaque enseigne connue dans la région du magasin et en France, face au prix V and B, sans nom de magasin. La page
   se ferme au franchisé dans Utilisateurs › Droits (Joseph, 30/12/2026). Migration **0070_concurrence_franchise.sql à
   passer** (sans elle, l'onglet du franchisé reste vide et ne s'enregistre pas, le bloc des enseignes n'apparaît pas).
+- Sprint 22 : **Gamme : le dépôt des fichiers en accueil**. Sans fichier, l'outil s'ouvre sur le dépôt des exports de caisse,
+  en quatre étapes numérotées, plus sur l'exemple. L'exemple s'ouvre par « Voir un exemple » et se quitte par un bouton
+  toujours à l'écran ou par le retour du téléphone (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **accès aux modules par rôle**. Dans Réglages › Utilisateurs › Droits, un tableau « Accès aux modules » :
   une case par module et par rôle (Directeur, Direction, RR, Coach, Franchisé). Sans accès, le module quitte le menu,
   la barre du bas, la recherche, et son adresse mène à l'Accueil. La Gamme est fermée par défaut à tous sauf au Directeur
