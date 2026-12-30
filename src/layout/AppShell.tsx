@@ -280,7 +280,7 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
       {!franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurPerimetre /></Box>}
       {franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurMonMagasin /></Box>}
       <Box component="nav" aria-label="Navigation principale" sx={{ px: 1, flex: 1, overflowY: 'auto' }}>
-        {filtrerRubriques(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres, !!profil?.administrateur), visible).map(rubrique)}
+        {filtrerRubriques(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres, !!profil?.administrateur, profil?.role), visible).map(rubrique)}
       </Box>
       <Box sx={{ px: 1, pb: 1.5, pt: 1, borderTop: '1px solid', borderColor: 'divider', display: 'grid', gap: 0.5 }}>
         <MenuCompte ligne liens={[]} />
