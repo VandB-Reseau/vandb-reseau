@@ -8,7 +8,7 @@ const GROUPES: [RegExp, string][] = [[/^Whisky /, 'Whiskies'], [/^Rhum /, 'Rhums
   [/^(BIB|Magnums de vin)$/, 'BIB et magnums'], [/^Bières sans alcool/, 'Bières sans alcool'], [/^Vins sans alcool/, 'Vins sans alcool'], [/sans alcool$/, 'Spiritueux et apéritifs sans alcool'], [/^(Colas|Limonades|Tonics)/, 'Colas, limonades et tonics'], [/^(Eaux|Jus)/, 'Eaux et jus'], [/^(Thés|Kombuchas)/, 'Thés, matés et kombuchas'], [/^Blondes /, 'Blondes'], [/^Blanches /, 'Blanches'], [/^Ambrées /, 'Ambrées et rousses'], [/^Brunes/, 'Brunes, stouts et porters'], [/^Fruitées /, 'Fruitées et sours'], [/^IPA /, 'IPA et pale ales']]
 export const groupeDe = (ub: string) => GROUPES.find(([r]) => r.test(ub))?.[1] ?? ub
 
-export const NIVEAUX = ['Entrée de gamme', 'Milieu de gamme', 'Haut de gamme', 'Tous prix']
+export const NIVEAUX = ['Entrée de gamme', 'Milieu de gamme', 'Haut de gamme', 'Tous prix', 'Grands crus']
 export const niveauDe = E.niveau, prixDe = E.prixDe, enRayon = E.enRayon
 export const seuils = (ub: string, nom: string) => { const t = E.seuils(ub, nom); return t.length ? (t as [number, number]) : undefined }
 
@@ -37,7 +37,7 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
   const cases = new Map<string, Case>(), zones: Record<string, { n: number; ca: number }> = {}
   const caseDe = (zone: string, ub: string, t: number) => {
     const groupe = groupeDe(ub), cle = `${zone}|${groupe}|${t}`
-    if (!cases.has(cle)) cases.set(cle, { cle, zone, groupe, tranche: t < 3 ? NIVEAUX[t] : '', n: 0, ca: 0, marge: 0, pr: 0, pc: 0, sans: 0, produits: [], arreter: [], ajouter: 0, idees: [], quand: '', gca: 0, gm: 0 })
+    if (!cases.has(cle)) cases.set(cle, { cle, zone, groupe, tranche: t !== 3 ? NIVEAUX[t] : '', n: 0, ca: 0, marge: 0, pr: 0, pc: 0, sans: 0, produits: [], arreter: [], ajouter: 0, idees: [], quand: '', gca: 0, gm: 0 })
     return cases.get(cle)!
   }
   for (const p of P) {
@@ -57,8 +57,11 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     const trop = Z.filter((c) => c.pr >= 1.25 * c.pc && c.pr - c.pc >= 0.015), peu = Z.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && c.pc - c.pr >= 0.015)
     // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé ou qui a déjà son échange
     const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an
+    // Grands crus : chaque région garde au moins le sien, celui qui rapporte le plus
+    const garde = new Map<string, Produit>()
+    for (const p of P) if (rang(p) === 4) { const x = garde.get(p.ub); if (!x || gain(p) > gain(x) || (gain(p) === gain(x) && p.val < x.val)) garde.set(p.ub, p) }
     const quitte = trop.flatMap((c) => P.filter((p) => zoneDe(p) === zone && groupeDe(p.ub) === c.groupe && c.cle.endsWith(`|${rang(p)}`)
-      && !p.cdg && !p.fort && !p.trop && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison', 'craft'].includes(p.bas?.st ?? ''))
+      && !p.cdg && !p.fort && garde.get(p.ub) !== p && !p.trop && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison', 'craft'].includes(p.bas?.st ?? ''))
       .sort((a, b) => gain(a) - gain(b) || b.val - a.val).slice(0, Math.max(0, c.n - Math.max(1, vise.get(c.cle)!))).map((p) => ({ c, p }))).sort((a, b) => gain(a.p) - gain(b.p) || b.p.val - a.p.val)
     // La part des ventes gagnée par une place de plus : prudente, elle décroît à chaque ajout ; un besoin double au plus
     const plus = (c: Case, x: number) => x * (Math.pow((c.n + c.ajouter + 1) / c.n, el) - Math.pow((c.n + c.ajouter) / c.n, el))
@@ -78,7 +81,10 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
   }
   // Idées pour les places gagnées : le cœur de gamme absent, dans le même besoin et le même niveau de prix
   const pris = new Set(P.filter((p) => sortants.has(p.key)).map((p) => (p.laisse ?? p.bas?.e)?.code))
-  for (const x of A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) cases.get(`${zoneDe(x)}|${groupeDe(x.ub)}|${niveauDe(x.ub, x.c.nom, x.c.pvc)}`)?.idees.push(x)
+  for (const x of A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) {
+    const t = niveauDe(x.ub, x.c.nom, x.c.pvc)
+    cases.get(`${zoneDe(x)}|${groupeDe(x.ub)}|${t}`)?.idees.push(x)
+  }
   const L = [...cases.values()]
   for (const c of L) if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
   return {

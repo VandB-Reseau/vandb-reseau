@@ -30,7 +30,7 @@ export function placeUb(p: { ub: string; nom: string; univ: string }): [famille:
   }
   return [groupeDe(ub), maj(ub.replace(/^(Rouge|Blanc|Rosé|Rhum|Whisky) (?=\S)/, ''))]
 }
-const seuil = ([bas, haut]: [number, number], i: number) => (i === 0 ? `Moins de ${bas}\u00a0€` : i === 1 ? `De ${bas} à ${haut}\u00a0€` : `${haut}\u00a0€ et plus`)
+const seuil = ([bas, haut]: [number, number], i: number, plafond?: number) => (i === 0 ? `Moins de ${bas}\u00a0€` : i === 1 ? `De ${bas} à ${haut}\u00a0€` : plafond ? `De ${haut} à ${plafond}\u00a0€` : `${haut}\u00a0€ et plus`)
 
 // Ce qui change dans un univers. Un ajout vaut pour une famille à un niveau de prix, tous les autres gestes pour un produit.
 export interface Gestes { arreter: Produit[]; remplacer: { p: Produit; par: string }[]; ajouter: Case[] }
@@ -49,7 +49,7 @@ export interface CarteBesoin {
   arreter: Produit[]; remplacer: { p: Produit; par: string }[]; ajouter: number; idees: Case['idees']; quand: string; gain: number; empl: number
 }
 export function cartesDe(A: Analyse, e: Etat, un: string): CarteBesoin[] {
-  const g = gestesDe(A, e, un), P = enRayon(A, un), prix = prixDe(P), cleDe = (p: Produit) => `${zoneDe(p)}|${groupeDe(p.ub)}|${niveauDe(p.ub, p.nom, prix(p))}`
+  const g = gestesDe(A, e, un), P = enRayon(A, un), prix = prixDe(P), cleDe = (p: Produit) => { const t = niveauDe(p.ub, p.nom, prix(p)); return `${zoneDe(p)}|${groupeDe(p.ub)}|${t}` }
   // Au sol, une bière occupe un emplacement ou plusieurs : un besoin en gagne ou en rend
   const sol = un === 'Bière' ? (E.sol(A, e.places['Bière au sol'] ?? 0)?.l ?? []).filter((u) => Math.abs(u.d) >= 2) : []
   const cles = new Set([...P.map(cleDe), ...g.arreter.map(cleDe), ...g.remplacer.map((x) => cleDe(x.p)), ...g.ajouter.map((c) => c.cle)])
@@ -60,7 +60,7 @@ export function cartesDe(A: Analyse, e: Etat, un: string): CarteBesoin[] {
     const arreter = g.arreter.filter((p) => cleDe(p) === cle), remplacer = g.remplacer.filter((x) => cleDe(x.p) === cle), ajouter = c?.ajouter ?? 0
     const empl = zone === 'Bière au sol' ? sol.filter((u) => groupeDe(u.ub) === groupe).reduce((x, u) => x + u.d, 0) : 0
     return {
-      cle, zone, nom: `${groupe}${i < 3 ? `, ${NIVEAUX[i][0].toLowerCase()}${NIVEAUX[i].slice(1)}` : ''}`, detail: [un === 'Bière' && zone !== groupe && zone, memes && seuil(S[0]!, i)].filter(Boolean).join(', '), produits: l,
+      cle, zone, nom: `${groupe}${i !== 3 ? `, ${NIVEAUX[i][0].toLowerCase()}${NIVEAUX[i].slice(1)}` : ''}`, detail: [un === 'Bière' && zone !== groupe && zone, memes && seuil(S[0]!, i, l.every((p) => /^(Rouge|Blanc|Rosé|Moelleux)/.test(p.ub)) ? E.GRAND_CRU : undefined), i === 4 && `${E.GRAND_CRU}\u00a0€ et plus`].filter(Boolean).join(', '), produits: l,
       pr: T.n ? t.n / T.n : 0, pc: T.ca ? t.ca / T.ca : 0, ps: T.stock ? t.stock / T.stock : 0,
       arreter, remplacer, ajouter, idees: c?.idees.slice(0, ajouter) ?? [], quand: c?.quand ?? '', gain: c?.gca ?? 0, empl,
     }

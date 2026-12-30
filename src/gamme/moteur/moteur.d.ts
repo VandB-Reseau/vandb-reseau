@@ -85,7 +85,8 @@ declare const E: {
   REGIONS: Record<string, RegExp | null>
   detail: (ub: string, nom: string) => string
   seuils: (ub: string, nom: string) => number[] // vide : tous prix
-  niveau: (ub: string, nom: string, prix: number) => number // 0 entrée, 1 milieu, 2 haut de gamme, 3 tous prix
+  niveau: (ub: string, nom: string, prix: number) => number // 0 entrée, 1 milieu, 2 haut de gamme, 3 tous prix, 4 grands crus
+  GRAND_CRU: number
   prixDe: (P: Produit[]) => (p: Produit) => number
   enRayon: (a: Analyse, un: string) => Produit[]
   UNIV: Record<string, Rayon[]>

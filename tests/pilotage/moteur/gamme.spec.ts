@@ -260,10 +260,13 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   const plein = { ...exports, stock: [...exports.stock, ...f('s2', chers)], cave: [...exports.cave, ...f('c2', [vendu])] } as unknown as Exports
   const { A, etat } = calculer(depart(), plein, referentielFictif(), jour), r = reequilibre(A!, etat, 'Vin')
   expect(r.arreter.length).toBeGreaterThan(0)
-  expect(r.arreter.every((c) => c.tranche === 'Haut de gamme')).toBe(true)
+  expect(r.arreter.every((c) => c.tranche === 'Grands crus')).toBe(true) // 35 € et plus
+  // Chaque couleur et région garde au moins un grand cru
+  const crus = A!.plan.V.filter((p) => niveauDe(p.ub, p.nom, A!.prix(p)) === 4), partis = new Set(r.arreter.flatMap((c) => c.arreter.map((p) => p.key)))
+  for (const u of new Set(crus.map((p) => p.ub))) expect(crus.some((p) => p.ub === u && !partis.has(p.key)), u).toBe(true)
   const arretes = r.arreter.flatMap((c) => c.arreter)
   expect(arretes.some((p) => p.cdg || p.fort)).toBe(false)
-  expect(r.renforcer.every((c) => c.tranche !== 'Haut de gamme' && c.ajouter <= Math.max(2, c.n))).toBe(true)
+  expect(r.renforcer.every((c) => c.tranche !== 'Grands crus' && c.ajouter <= Math.max(2, c.n))).toBe(true)
   // Meubles pleins : autant de références ajoutées que d'arrêtées
   expect(r.renforcer.reduce((t, c) => t + c.ajouter, 0)).toBe(arretes.length)
   expect(r.margeGagnee).toBeGreaterThan(r.margePerdue)
@@ -287,6 +290,8 @@ test('Niveau de prix : les seuils des unités de besoin du réseau, tous prix ho
   expect([9.9, 10, 20].map((x) => niveauDe('Rouge Bordeaux', '', x))).toEqual([0, 1, 2])
   expect([niveauDe('Champagne', '', 30), niveauDe('Rhum Arrangés et punchs', '', 30), niveauDe('Rhum Traditionnel', '', 30)]).toEqual([0, 1, 0])
   expect([niveauDe('Vodka, tequila, mezcal', 'VODKA ESSAI', 32), niveauDe('Vodka, tequila, mezcal', 'MEZCAL ESSAI', 32)]).toEqual([1, 0])
+  // Grands crus : les vins tranquilles à 35 € et plus, à part ; ni champagne, ni magnum, ni spiritueux
+  expect([['Rouge Bordeaux', 34.9], ['Rouge Bordeaux', 35], ['Blanc Bourgogne', 60], ['Champagne', 60], ['Magnums de vin', 60], ['Whisky Écosse', 80]].map(([u, x]) => niveauDe(u as string, '', x as number))).toEqual([2, 4, 4, 2, 3, 2])
   expect([niveauDe('BIB', '', 25), niveauDe('Blondes légères 50 cl', '', 2)]).toEqual([3, 3])
 })
 

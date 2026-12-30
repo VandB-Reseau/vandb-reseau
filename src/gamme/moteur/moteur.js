@@ -905,7 +905,11 @@ const E = (() => {
     [/^Anisés/, 20, 35],
   ]
   const seuils = (ub, nom) => (/^Vodka/.test(ub) ? (/VODKA/i.test(nom) ? [30, 45] : [35, 50]) : (SEUILS.find(([r]) => r.test(ub)) || []).slice(1))
+  // Au-dessus, les grands crus (Joseph, 30/12/2026) : niveau 4 des vins tranquilles, « une UB dans chaque famille et région ». Seuil de
+  // 35 € validé par Joseph. Les champagnes gardent leur propre échelle.
+  const GRAND_CRU = 35
   function niveau(ub, nom, prix) {
+    if (prix >= GRAND_CRU && /^(Rouge|Blanc|Rosé|Moelleux)/.test(ub)) return 4
     const t = seuils(ub, nom)
     return t.length ? (prix < t[0] ? 0 : prix < t[1] ? 1 : 2) : 3
   }
@@ -2366,6 +2370,7 @@ const E = (() => {
     detail,
     seuils,
     niveau,
+    GRAND_CRU,
     prixDe,
     enRayon,
     VOL,

@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : niveau « Grands crus »**. Vins tranquilles à 35 € et plus, dans chaque couleur et région ; jamais remplacés par un vin
+  plus simple, et chaque région garde au moins le sien (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : 5 choses à faire, puis l'analyse un étage à la fois**. Même page pour le coach et le franchisé : les plus gros
   arrêts, ajouts et remplacements en une phrase, à cocher ; dessous, univers, famille et prix, unité de besoin, produits, toujours avec
   les barres références, stock et ventes. Remplace « Besoins à revoir » et « Univers par univers » (Joseph, 30/12/2026). Sans migration.

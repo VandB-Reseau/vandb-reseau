@@ -296,6 +296,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   de celle des ventes. Orange, ça vend moins que sa part de références ; vert, ça vend plus ; neutres ailleurs (choix de Claude : un quart d'écart et 3 points,
   1,5 entre familles).
   Parts de ventes en chiffre d'affaires HT pour la structure ; quantité et chiffre d'affaires pour juger un produit dans son unité de besoin.
+- **Grands crus** (Joseph, 30/12/2026, 22 h 29 à 22 h 33) : les vins tranquilles en 75 cl à 35 € et plus, « une UB dans chaque famille et
+  région ». Un quatrième niveau de prix, au-dessus du haut de gamme, qui s'arrête donc à 35 €. Champagnes à part. Choix de Claude, à
+  confirmer : le rééquilibrage laisse au moins un grand cru par couleur et région, celui qui rapporte le plus.
 - **Même couleur, même niveau de prix** (30/12/2026, lancé par Joseph) : un produit n'est remplacé que par une référence cœur de gamme de la
   même unité de besoin, de la même couleur ou du même style, au même niveau de prix ; la plus proche en prix. Sinon il reste, sauf s'il y
   a trop de références. Un produit dont la couleur ou le style ne se lit pas n'a pas de remplaçant dans les unités qui les mêlent.

@@ -67,7 +67,7 @@ const liste = { listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: '1px 
 const PLURIELS: Record<string, string> = { Gin: 'gins', 'Cognac, armagnac, calvados': 'cognacs, armagnacs ou calvados', 'Vodka, tequila, mezcal': 'vodkas, tequilas ou mezcals', 'Anisés, vermouths, portos': 'anisés, vermouths ou portos', 'BIB et magnums': 'BIB ou magnums' }
 const VERBES: Record<Geste, string> = { arreter: 'Arrête', remplacer: 'Remplace', ajouter: 'Ajoute' }
 function quoiFaire(c: CarteBesoin, k: Geste) {
-  const [groupe, niveau] = c.nom.split(/, (?=entrée|milieu|haut)/), prix = c.detail.split(', ').at(-1) ?? ''
+  const [groupe, niveau] = c.nom.split(/, (?=entrée|milieu|haut|grands)/), prix = c.detail.split(', ').at(-1) ?? ''
   const quoi = PLURIELS[groupe] ?? `${groupe[0].toLowerCase()}${groupe.slice(1)}`.replace(/ et /, ' ou ').replace(/ et /g, ' ou ')
   const combien = !niveau ? '' : /^Moins de/.test(prix) ? ` à ${prix[0].toLowerCase()}${prix.slice(1)}` : /et plus$/.test(prix) ? ` à ${prix}` : /^De /.test(prix) ? ` ${prix.replace(/^De (\d+) à/, 'entre $1 et')}` : ` ${niveau.startsWith('entrée') ? 'd’' : niveau.startsWith('milieu') ? 'de ' : ''}${niveau}`
   return nombre(c, k) === 1 ? `${VERBES[k]} 1 référence : ${quoi}${combien}` : `${VERBES[k]} ${n0(nombre(c, k))} ${quoi}${combien}`
