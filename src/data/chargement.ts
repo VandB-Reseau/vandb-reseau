@@ -14,7 +14,7 @@ import { construireReseau, type DonneesBrutes, type Parametres } from './constru
 import { avecPoint, definirGrille, delaisVisiteParDefaut, normaliserGrille, notesAu, sansPoint, thematiquesParDefaut, type GrilleNineBox, type Deploiements, type DatesEtape, type AdhesionChantier, type Ton, type Evaluation, type Evaluations, type IdCritere, type Note, type Thematique } from './sante'
 import { regrouperChantiers } from './deploiements'
 import type { ActionLibre, ActionPlan, Coach, ResponsableRegional, StatutTache, Evenement, Situation, Figure, NoteMagasin, PreparationVisite, Reseau, SuiviOuverture, Topographie, Visite } from './modele'
-import { normaliserConcurrence, normaliserReperes, type AnalyseConcurrence, type Reperes as ReperesConcurrence } from './concurrence'
+import { normaliserConcurrence, normaliserReperes, normaliserRelevesEnseignes, type AnalyseConcurrence, type ReleveEnseigne, type Reperes as ReperesConcurrence } from './concurrence'
 import { normaliserObjectifs, type Objectif } from './objectifs'
 import { normaliserPlans, type Priorite } from './planAction'
 import { normaliserMots } from './motFranchise'
@@ -1357,7 +1357,7 @@ export function enregistrerOuverture(magasin: string, suivi: SuiviOuverture | nu
   })
 }
 
-// Analyse de la concurrence d'un magasin (08/12/2026), rubrique « concurrence » (0038, équipe seule) : objet entier réécrit
+// Analyse de la concurrence d'un magasin (08/12/2026), rubrique « concurrence » (0038) : objet entier réécrit
 export function enregistrerConcurrence(magasin: string, analyse: AnalyseConcurrence) {
   return enFile(async () => {
     const lu = await lireSuivi<Record<string, unknown>>('concurrents_magasins', {})
@@ -1366,6 +1366,16 @@ export function enregistrerConcurrence(magasin: string, analyse: AnalyseConcurre
     else delete valeur[magasin]
     await ecrireSuivi('concurrents_magasins', valeur, lu)
   })
+}
+// Le franchisé tient l'analyse de ses magasins par la fonction ecrire_concurrence (0070)
+export async function enregistrerConcurrenceFranchise(magasin: string, analyse: AnalyseConcurrence) {
+  const { error } = await supabase.rpc('ecrire_concurrence', { p_store: magasin, p_analyse: analyse })
+  if (error) throw new ErreurEnregistrement(error.message)
+}
+// Relevés de prix des enseignes connues dans tout le réseau, sans magasin (0070) ; base d'avant 0070 : aucun, sans erreur
+export async function chargerRelevesEnseignes(): Promise<ReleveEnseigne[]> {
+  const { data, error } = await supabase.rpc('releves_enseignes')
+  return error ? [] : normaliserRelevesEnseignes(data)
 }
 // Repères de la concurrence (CA par salarié, enseignes et leur CA moyen par boutique), réglés par le Directeur
 export async function enregistrerReperesConcurrence(r: ReperesConcurrence) {

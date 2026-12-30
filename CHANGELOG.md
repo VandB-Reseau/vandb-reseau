@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **la concurrence ouverte au franchisé**. Onglet Concurrence dans la fiche de son magasin et entrée
+  « Concurrence » de son menu : concurrents suivis, notes de menace, relevés de prix, repérage autour du magasin,
+  ripostes dans ses tâches. Nouveau bloc « Prix des enseignes dans le réseau » (équipe et franchisé) : prix médian de
+  chaque enseigne connue dans la région du magasin et en France, face au prix V and B, sans nom de magasin. La page
+  se ferme au franchisé dans Utilisateurs › Droits (Joseph, 30/12/2026). Migration **0070_concurrence_franchise.sql à
+  passer** (sans elle, l'onglet du franchisé reste vide et ne s'enregistre pas, le bloc des enseignes n'apparaît pas).
 - Sprint 22 : **Gamme : le dépôt des fichiers en accueil**. Sans fichier, l'outil s'ouvre sur le dépôt des exports de caisse,
   en quatre étapes numérotées, plus sur l'exemple. L'exemple s'ouvre par « Voir un exemple » et se quitte par un bouton
   toujours à l'écran ou par le retour du téléphone (Joseph, 30/12/2026). Sans migration.

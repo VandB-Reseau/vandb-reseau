@@ -75,6 +75,7 @@ const PageConcurrence = chargementDiffere(() => import('./pages/Concurrence').th
 const PageGamme = chargementDiffere(() => import('./gamme/PageGamme').then((m) => ({ default: m.PageGamme })))
 const PageMarcheExterieur = chargementDiffere(() => import('./pages/MarcheExterieurEquipe').then((m) => ({ default: m.PageMarcheExterieur })))
 const ExterieurFranchise = chargementDiffere(() => espace().then((m) => ({ default: m.ExterieurFranchise })))
+const ConcurrenceFranchise = chargementDiffere(() => espace().then((m) => ({ default: m.ConcurrenceFranchise })))
 const SelonControleGestion = chargementDiffere(() => import('./pilotage/ControleGestion').then((m) => ({ default: m.SelonControleGestion })))
 const Direction = chargementDiffere(chargeurs.direction)
 const ChargeCoachs = chargementDiffere(chargeurs.charge)
@@ -251,6 +252,7 @@ function RoutesFranchise({ apercu }: { apercu: boolean }) {
         <Route path="/simulateurs" element={<SimulateursFranchise />} />
         <Route path="/gamme" element={<PageGamme />} />
         <Route path="/marche-exterieur" element={<ExterieurFranchise />} />
+        <Route path="/concurrence" element={<ConcurrenceFranchise />} />
         <Route path="/pilotage" element={<PagePilotage />} />
         <Route path="/echanges/reseau" element={<Vers cible={(_p, r) => (r.get('c') ? avec('/infos', r) : '/')} />} />
         <Route path="/echanges/:genre/:valeur" element={<Echanges lectureSeule={apercu} />} />

@@ -33,18 +33,22 @@ import { useMessageAnnulable } from './Annulable'
 import { useAuth } from '../auth/AuthContext'
 import { useApercu } from '../auth/Apercu'
 import { useReseau } from '../data/ReseauContext'
-import { enregistrerActionLibre, enregistrerConcurrence } from '../data/chargement'
+import { chargerRelevesEnseignes, enregistrerActionLibre, enregistrerConcurrence, enregistrerConcurrenceFranchise } from '../data/chargement'
+import { ajouterActionFranchise } from '../data/espaceFranchise'
 import {
   CRITERES, FAMILLES, LIBELLES_NATURE, NIVEAUX, RAYONS, REPERES_DEFAUT, analyseVide, aRefaire, caConcurrent, chercherConcurrents, cleProduit, concurrentDepuis,
-  derniersReleves, dernierPrixVandB, ecartReleve, panierParUnivers, prixVandBPropose, indicePrix, libelleDistance, libelleEcart, libelleFamille, libelleMontant, libellePrix, niveau, noteDepuisEcart,
+  derniersReleves, dernierPrixVandB, ecartReleve, enseignesRelevees, prixEnseigne, regionDe, panierParUnivers, prixVandBPropose, indicePrix, libelleDistance, libelleEcart, libelleFamille, libelleMontant, libellePrix, niveau, noteDepuisEcart,
   nouvelId, ordreMenace, tonEcart,
-  type AnalyseConcurrence as Analyse, type Concurrent, type Critere, type Famille, type Releve, type Repere, type Reperes,
+  type AnalyseConcurrence as Analyse, type Concurrent, type Critere, type Famille, type Releve, type ReleveEnseigne, type Repere, type Reperes,
 } from '../data/concurrence'
 import { TRANCHES } from '../data/marcheExterieur'
 import type { Magasin, Reseau } from '../data/modele'
 
 // Analyse de la concurrence d'un magasin (Joseph, 08/12/2026) : concurrents suivis (grande distribution, caves
 // indépendantes, caves en réseau, bars), distance, CA marqué selon son origine, menace notée, riposte en tâche du magasin.
+// Joseph (30/12/2026) : le franchisé la tient aussi sur ses magasins (ecrire_concurrence, 0070) et voit les prix relevés
+// chez les enseignes connues dans sa région et en France (releves_enseignes, sans nom de magasin).
+type Ecrire = (magasin: string, a: Analyse) => Promise<void>
 const CLE_CACHE = 'vandb-reperage-concurrence-1'
 const GARDE = 7 * 86400000
 function lireCache(cle: string): Repere[] | null {
@@ -85,7 +89,8 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
   const { profil } = useAuth()
   const { apercu } = useApercu()
   const { recharger } = useReseau()
-  const lecture = !!apercu || profil?.role === 'direction' || profil?.role === 'franchise'
+  const lecture = !!apercu || profil?.role === 'direction'
+  const ecrire: Ecrire = profil?.role === 'franchise' ? enregistrerConcurrenceFranchise : enregistrerConcurrence
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const lu = reseau.concurrence[m.nom]
   const [analyse, setAnalyse] = useState<Analyse>(() => lu ?? analyseVide())
@@ -96,7 +101,7 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
   const enregistrer = async (a: Analyse, message: string) => {
     const avant = analyse
     setAnalyse(a)
-    try { await enregistrerConcurrence(m.nom, a); signaler(message); void recharger() } catch { setAnalyse(avant); signaler('La liste n’a pas pu être enregistrée. Vérifie ta connexion et réessaie.') }
+    try { await ecrire(m.nom, a); signaler(message); void recharger() } catch { setAnalyse(avant); signaler('La liste n’a pas pu être enregistrée. Vérifie ta connexion et réessaie.') }
   }
   const jour = reseau.jour
   const suivis = ordreMenace(analyse.concurrents, jour)
@@ -160,10 +165,12 @@ export function AnalyseConcurrence({ reseau, m }: { reseau: Reseau; m: Magasin }
 
       <RelevesPrix analyse={analyse} reperes={reperes} jour={jour} lecture={lecture} surPC={surPC} ouvrir={(c, r) => setReleve({ c, r })} />
 
+      <PrixEnseignes reseau={reseau} m={m} analyse={analyse} reperes={reperes} surPC={surPC} />
+
       {!lecture && <Reperage m={m} analyse={analyse} reperes={reperes} enregistrer={enregistrer} par={profil?.nom ?? ''} le={reseau.jour} />}
 
-      {edition !== undefined && <FenetreConcurrent reseau={reseau} analyse={analyse} c={edition} par={profil?.nom ?? ''} le={reseau.jour} m={m} onFermer={(msg) => { setEdition(undefined); if (msg) signaler(msg) }} />}
-      {releve && <FenetreReleve analyse={analyse} reperes={reperes} c={releve.c} r={releve.r} par={profil?.nom ?? ''} jour={jour} m={m} onFermer={(msg) => { setReleve(null); if (msg) signaler(msg) }} />}
+      {edition !== undefined && <FenetreConcurrent ecrire={ecrire} reseau={reseau} analyse={analyse} c={edition} par={profil?.nom ?? ''} le={reseau.jour} m={m} onFermer={(msg) => { setEdition(undefined); if (msg) signaler(msg) }} />}
+      {releve && <FenetreReleve ecrire={ecrire} analyse={analyse} reperes={reperes} c={releve.c} r={releve.r} par={profil?.nom ?? ''} jour={jour} m={m} onFermer={(msg) => { setReleve(null); if (msg) signaler(msg) }} />}
       {riposte && <FenetreRiposte reseau={reseau} magasin={m.nom} c={riposte} onFermer={(msg) => { setRiposte(null); if (msg) signaler(msg) }} />}
       {bandeau}
     </Box>
@@ -239,7 +246,7 @@ function Reperage({ m, analyse, reperes, enregistrer, par, le }: { m: Magasin; a
 
 // ── Fiche d'un concurrent ───────────────────────────────────────────
 const entier = (v: string) => (v.trim() && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : null)
-function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { reseau: Reseau; analyse: Analyse; c: Concurrent | null; par: string; le: string; m: Magasin; onFermer: (msg?: string) => void }) {
+function FenetreConcurrent({ ecrire, reseau, analyse, c, par, le, m, onFermer }: { ecrire: Ecrire; reseau: Reseau; analyse: Analyse; c: Concurrent | null; par: string; le: string; m: Magasin; onFermer: (msg?: string) => void }) {
   const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT
   const [nom, setNom] = useState(c?.nom ?? '')
   const [famille, setFamille] = useState<Famille>(c?.famille ?? 'independante')
@@ -260,10 +267,10 @@ function FenetreConcurrent({ reseau, analyse, c, par, le, m, onFermer }: { resea
       distance: base.source === 'annuaire' ? base.distance : distanceSaisie === null ? null : Math.round(distanceSaisie * 1000),
       caSaisi: entier(caSaisi), complementaire: famille === 'bar' && complementaire, notes, remarque: remarque.trim().slice(0, 500),
     }
-    await enregistrerConcurrence(m.nom, { ...analyse, concurrents: c ? analyse.concurrents.map((x) => (x.id === c.id ? ligne : x)) : [...analyse.concurrents, ligne] })
+    await ecrire(m.nom, { ...analyse, concurrents: c ? analyse.concurrents.map((x) => (x.id === c.id ? ligne : x)) : [...analyse.concurrents, ligne] })
     return c ? 'Concurrent enregistré.' : 'Concurrent ajouté.'
   }
-  const retirer = c ? async () => { await enregistrerConcurrence(m.nom, { ...analyse, concurrents: analyse.concurrents.filter((x) => x.id !== c.id) }); return `${c.nom} n’est plus suivi.` } : undefined
+  const retirer = c ? async () => { await ecrire(m.nom, { ...analyse, concurrents: analyse.concurrents.filter((x) => x.id !== c.id) }); return `${c.nom} n’est plus suivi.` } : undefined
   const estime = c ? caConcurrent({ ...c, caSaisi: null }, reperes) : null
   const indice = c ? indicePrix(c, le) : null
   return (
@@ -409,7 +416,7 @@ function RelevesPrix({ analyse, reperes, jour, lecture, surPC, ouvrir }: { analy
 const LIBRE = '__libre'
 const montant = (v: string) => { const n = Number(v.replace(/\s/g, '').replace(',', '.')); return v.trim() && Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n * 100) / 100 : null }
 const texteMontant = (n: number | null) => (n === null ? '' : String(n).replace('.', ','))
-function FenetreReleve({ analyse, reperes, c, r, par, jour, m, onFermer }: { analyse: Analyse; reperes: Reperes; c: Concurrent | null; r: Releve | null; par: string; jour: string; m: Magasin; onFermer: (msg?: string) => void }) {
+function FenetreReleve({ ecrire: ecrireAnalyse, analyse, reperes, c, r, par, jour, m, onFermer }: { ecrire: Ecrire; analyse: Analyse; reperes: Reperes; c: Concurrent | null; r: Releve | null; par: string; jour: string; m: Magasin; onFermer: (msg?: string) => void }) {
   const [concurrent, setConcurrent] = useState(c?.id ?? (analyse.concurrents.length === 1 ? analyse.concurrents[0].id : ''))
   const [produit, setProduit] = useState(r ? (r.ref && reperes.panier.some((p) => p.id === r.ref) ? r.ref : LIBRE) : '')
   const [libre, setLibre] = useState(r && !(r.ref && reperes.panier.some((p) => p.id === r.ref)) ? r.produit : '')
@@ -427,7 +434,7 @@ function FenetreReleve({ analyse, reperes, c, r, par, jour, m, onFermer }: { ana
   const e = p !== null && pv !== null ? ecartReleve({ prix: p, prixVandB: pv }) : null
   const valide = !!concurrent && !!libelle && p !== null && (!prixVandB.trim() || pv !== null) && /^\d{4}-\d{2}-\d{2}$/.test(le) && le <= jour
   const cible = analyse.concurrents.find((x) => x.id === concurrent)
-  const ecrire = (releves: (x: Concurrent) => Releve[]) => enregistrerConcurrence(m.nom, { ...analyse, concurrents: analyse.concurrents.map((x) => (x.id === concurrent ? { ...x, releves: releves(x) } : x)) })
+  const ecrire = (releves: (x: Concurrent) => Releve[]) => ecrireAnalyse(m.nom, { ...analyse, concurrents: analyse.concurrents.map((x) => (x.id === concurrent ? { ...x, releves: releves(x) } : x)) })
   const enregistrer = async () => {
     const ligne: Releve = { id: r?.id ?? nouvelId(), ref: produit === LIBRE ? '' : produit, produit: libelle, prix: p!, prixVandB: pv, promo, le, par: r?.par || par }
     await ecrire((x) => (r ? x.releves.map((y) => (y.id === r.id ? ligne : y)) : [...x.releves, ligne]))
@@ -465,7 +472,9 @@ function FenetreRiposte({ reseau, magasin, c, onFermer }: { reseau: Reseau; maga
   const [echeance, setEcheance] = useState('')
   const propre = texte.trim().replace(/\s+/g, ' ').slice(0, 900)
   const enregistrer = async () => {
-    await enregistrerActionLibre(magasin, { action: `Riposte à ${c.nom} : ${propre}`, porteur: porteur.trim(), echeance, creeLe: reseau.jour, ...(profil?.nom ? { auteur: profil.nom } : {}) })
+    const action = `Riposte à ${c.nom} : ${propre}`
+    if (profil?.role === 'franchise') await ajouterActionFranchise(magasin, action, porteur.trim(), echeance)
+    else await enregistrerActionLibre(magasin, { action, porteur: porteur.trim(), echeance, creeLe: reseau.jour, ...(profil?.nom ? { auteur: profil.nom } : {}) })
     return 'Riposte ajoutée aux tâches du magasin.'
   }
   return (
@@ -475,5 +484,78 @@ function FenetreRiposte({ reseau, magasin, c, onFermer }: { reseau: Reseau; maga
       <ChampPorteur reseau={reseau} magasin={magasin} valeur={porteur} changer={setPorteur} />
       <ChampDate label="Échéance" value={echeance} onChange={(e) => setEcheance(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
     </Fenetre>
+  )
+}
+
+// ── Prix des enseignes dans le réseau (Joseph, 30/12/2026) ─────────
+// Relevés faits chez une enseigne connue par tous les magasins, sans nom de magasin : médiane dans la région du magasin
+// et en France, face au prix V and B relevé au magasin
+function PrixEnseignes({ reseau, m, analyse, reperes, surPC }: { reseau: Reseau; m: Magasin; analyse: Analyse; reperes: Reperes; surPC: boolean }) {
+  const [releves, setReleves] = useState<ReleveEnseigne[] | null>(null)
+  useEffect(() => { let actif = true; void chargerRelevesEnseignes().then((l) => { if (actif) setReleves(l) }); return () => { actif = false } }, [])
+  const suivies = useMemo(() => analyse.concurrents.map((c) => c.enseigne).filter(Boolean), [analyse])
+  const enseignes = useMemo(() => enseignesRelevees(releves ?? [], suivies), [releves, suivies])
+  const [choix, setChoix] = useState('')
+  const enseigne = enseignes.some((e) => e.nom === choix) ? choix : enseignes[0]?.nom ?? ''
+  const region = regionDe(m.departement)
+  const lignes = enseigne && releves ? prixEnseigne(releves, enseigne, region, reseau.jour, reperes, analyse) : []
+  const mesure = (x: { mediane: number; n: number } | null) => (!x ? <Typography component="span" color="text.secondary">—</Typography> : (
+    <Box component="span" sx={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+      <span style={{ fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{libellePrix(x.mediane)}</span>
+      <Typography component="span" variant="body2" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{`${x.n} relevé${x.n > 1 ? 's' : ''}`}</Typography>
+    </Box>
+  ))
+  // Écart du prix de référence (région, sinon France) avec V and B : négatif = l'enseigne est moins chère que nous
+  const ecart = (l: { region: { mediane: number } | null; france: { mediane: number }; vandb: number | null }) => {
+    if (!l.vandb) return <Typography component="span" color="text.secondary">—</Typography>
+    const e = (((l.region ?? l.france).mediane - l.vandb) / l.vandb) * 100
+    return <Pastille ton={tonEcart(e)}>{libelleEcart(e)}</Pastille>
+  }
+  if (releves === null) return null
+  return (
+    <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 } }} component="section" aria-label="Prix des enseignes dans le réseau">
+      <Titre>Prix des enseignes dans le réseau</Titre>
+      {!enseignes.length ? (
+        <Typography color="text.secondary">Aucun relevé de prix chez une enseigne connue pour le moment, ni ici ni ailleurs dans le réseau. Chaque relevé fait chez une enseigne (Nicolas, Cavavin, My Beers…) profite à tous les magasins.</Typography>
+      ) : (
+        <>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1.5 }} role="group" aria-label="Enseignes relevées">
+            {enseignes.map((e) => <Button key={e.nom} variant={e.nom === enseigne ? 'contained' : 'outlined'} onClick={() => setChoix(e.nom)} sx={{ minHeight: 48, borderRadius: 999 }}>{`${e.nom} · ${e.n}`}</Button>)}
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{`Prix médians TTC des 6 derniers mois, hors promotions${region ? ` : ${region} et France entière` : ' : France entière'}.`}</Typography>
+          {!lignes.length ? (
+            <Typography color="text.secondary">{`Les relevés chez ${enseigne} ont plus de 6 mois ou sont des promotions : à refaire.`}</Typography>
+          ) : surPC ? (
+            <TableContainer>
+              <Table size="small" aria-label={`Prix ${enseigne} dans le réseau`}>
+                <TableHead><TableRow><TableCell>Produit</TableCell><TableCell align="right">V and B</TableCell>{region && <TableCell align="right">{region}</TableCell>}<TableCell align="right">France</TableCell><TableCell>Face à V and B</TableCell></TableRow></TableHead>
+                <TableBody>
+                  {lignes.map((l) => (
+                    <TableRow key={l.cle} hover>
+                      <TableCell sx={{ fontWeight: 600 }}>{l.libelle}</TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{l.vandb !== null ? libellePrix(l.vandb) : <Typography component="span" color="text.secondary">—</Typography>}</TableCell>
+                      {region && <TableCell align="right">{mesure(l.region)}</TableCell>}
+                      <TableCell align="right">{mesure(l.france)}</TableCell>
+                      <TableCell>{ecart(l)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          ) : (
+            <Box component="ul" aria-label={`Prix ${enseigne} dans le réseau`} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {lignes.map((l) => (
+                <Box component="li" key={l.cle} sx={{ py: 1, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><Typography sx={{ fontWeight: 600, flex: 1 }}>{l.libelle}</Typography>{ecart(l)}</Box>
+                  <Typography variant="body2" color="text.secondary">
+                    {[l.vandb !== null ? `V and B ${libellePrix(l.vandb)}` : '', region && l.region ? `${region} ${libellePrix(l.region.mediane)} (${l.region.n})` : '', `France ${libellePrix(l.france.mediane)} (${l.france.n})`].filter(Boolean).join(' · ')}
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
+          )}
+        </>
+      )}
+    </Paper>
   )
 }

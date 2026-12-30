@@ -288,6 +288,14 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   ou moins, 4 à −5 %, 3 sous 0, 2 sous +5 %, 1 au-delà. Panier de référence commun (10 à 15 produits, marque et format
   précisés par le Directeur) pour comparer les magasins ; proposition de départ de 12 produits à préciser. Équipe seule.
   Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+- **Concurrence ouverte au franchisé** (Joseph, 30/12/2026) : le franchisé a l'onglet Concurrence de son magasin, comme
+  l'équipe : il suit ses concurrents, les note, relève leurs prix, garde l'historique et ajoute ses ripostes à ses
+  tâches. Les relevés faits chez une **enseigne connue** (caves et bars en réseau de la liste du Directeur) profitent à
+  tout le réseau : chacun, franchisé compris, voit le prix médian de l'enseigne dans la région de son magasin et en
+  France (relevés de 6 mois au plus, hors promotions), face à son propre prix V and B. Ce partage ne dit jamais quel
+  magasin a relevé, ni son prix V and B, ni le nom ou l'adresse du point de vente relevé. Les caves indépendantes, la
+  grande distribution et les bars sans enseigne restent au magasin qui les suit. Le Directeur peut fermer la page au
+  franchisé dans Utilisateurs › Droits (l'onglet de sa fiche part avec).
 - **Repères de la concurrence dans les Paramètres** (Joseph, 11/12/2026) : l'onglet « Repères » de la page Concurrence
   disparaît. Le CA moyen par salarié, le CA moyen des enseignes et le panier de référence se règlent dans Paramètres ›
   Réglages › Concurrence (Directeur), chacun avec son propre enregistrement ; une enseigne sans CA moyen y est signalée
