@@ -116,6 +116,7 @@ Ordre pour reconstruire une base vide : app 0001 à 0038, pilotage 0001 à 0038,
 | `0061_process_notifications.sql` | Process › Notifications : qui est prévenu de chaque événement de la cloche, franchisé compris | Les cases ne s'enregistrent pas (message clair) ; la cloche garde les réglages par défaut |
 | `0065_gamme_commande.sql` (dans sa version hors dépôt, avec les données du réseau) | Gamme : exports et suivi par magasin, cœur de gamme, magasin d'exemple | La page dit « Bientôt disponible » |
 | `0068_gamme_reglages_reseau.sql` | Règles de commande du réseau, dans Paramètres › Gamme | Les valeurs de départ s'appliquent ; l'enregistrement est refusé avec un message clair |
+| `0069_pages_cachees.sql` | Utilisateurs › Droits : accès aux modules par rôle, franchisé compris | La Gamme reste fermée à tous sauf au Directeur ; les cases ne s'enregistrent pas (message clair) |
 
 ### Réglages à faire dans Paramètres (Directeur)
 

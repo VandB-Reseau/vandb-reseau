@@ -1,7 +1,7 @@
 // Espace d'un franchisé : la base ne lui renvoie que ses magasins (fonction espace_franchise),
 // dans le format des tables ; l'app le lit comme le réseau complet.
 import { normaliserPlans, type Priorite } from './planAction'
-import { lireProcessNotifications } from './process'
+import { lireMenusCaches, lireProcessNotifications } from './process'
 import { supabase } from '../lib/supabase'
 import { couperSelonBase } from './accesEquipe'
 import { assemblerReseau, ErreurChargement, type Tables } from './chargement'
@@ -36,7 +36,9 @@ export async function chargerEspaceFranchise(apercu: Apercu | null, jour = new D
   reseau.actionsLibres = Object.fromEntries(Object.entries(reseau.actionsLibres).map(([m, l]) => [m, l.filter((a) => a.fil !== 'equipe')]))
   reseau.plans = await chargerPlansFranchise(apercu)
   // Ses notifications suivent les process du réseau (0061) ; sans la mise à jour, les réglages par défaut
-  reseau.process = await lireProcessNotifications()
+  // Pages cachées par le Directeur (0069) : lues par une fonction, le franchisé ne lit pas app_config
+  const [process, menus] = await Promise.all([lireProcessNotifications(), lireMenusCaches()])
+  reseau.process = { ...process, menus }
   return reseau
 }
 

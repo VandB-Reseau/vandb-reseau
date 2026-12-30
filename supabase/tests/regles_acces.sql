@@ -1509,6 +1509,7 @@ DELETE FROM public.acces_temporaires;
 \ir ../migrations/0061_process_notifications.sql
 \ir ../migrations/0063_notifications_administrateur.sql
 \ir ../migrations/0064_notifications_visite_franchise.sql
+\ir ../migrations/0069_pages_cachees.sql
 INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES
   ('00000000-0000-0000-0000-0000000000ad', 'assistante@exemple.fr', '{}'),
   ('00000000-0000-0000-0000-0000000000a2', 'admin2@exemple.fr', '{}')
@@ -1560,9 +1561,20 @@ SELECT pg_temp.attendre('Notifications : nine box jamais au franchisé', pg_temp
 SELECT pg_temp.attendre('Notifications : Administrateur jamais à la clôture', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"clotureMois":["administrateur"]}'')'), 1);
 SELECT pg_temp.attendre('Notifications : événement inconnu refusé', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"medianes":["rr"]}'')'), 1);
 SELECT pg_temp.attendre('Notifications : les autres process restent', (SELECT (public.json_sur(value) ? 'deploiements')::int FROM public.app_config WHERE key = 'process'), 1);
+-- 0069 : pages du menu cachées par rôle ; le franchisé seulement pour les pages de son espace
+SELECT public.regler_process('menus', '{"/gamme":["franchise","coach","coach"],"/carnet":[]}');
+SELECT pg_temp.attendre('Pages cachées : réglage rangé et nettoyé',
+  (SELECT (public.json_sur(value)->'menus' = '{"/gamme":["coach","franchise"],"/carnet":[]}'::jsonb)::int FROM public.app_config WHERE key = 'process'), 1);
+SELECT pg_temp.attendre('Pages cachées : page inconnue refusée', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/parametres/utilisateurs":["rr"]}'')'), 1);
+SELECT pg_temp.attendre('Pages cachées : Accueil jamais caché', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/":["coach"]}'')'), 1);
+SELECT pg_temp.attendre('Pages cachées : franchisé seulement pour son espace', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/carnet":["franchise"]}'')'), 1);
+SELECT pg_temp.attendre('Pages cachées : les notifications restent', (SELECT (public.json_sur(value) ? 'notifications')::int FROM public.app_config WHERE key = 'process'), 1);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
 SELECT pg_temp.attendre('Notifications : le franchisé lit ses réglages', (public.notifications_franchise() ? 'alerteBudget')::int, 1);
 SELECT pg_temp.attendre('Notifications : le franchisé ne les règle pas', pg_temp.refuse('SELECT public.regler_process(''notifications'', ''{"alerteBudget":[]}'')'), 1);
+SELECT pg_temp.attendre('Pages cachées : le franchisé les lit', (public.menus_caches() ? '/gamme')::int, 1);
+SELECT pg_temp.attendre('Pages cachées : le franchisé ne les règle pas', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/gamme":[]}'')'), 1);
+SELECT pg_temp.attendre('Pages cachées : rien d''autre que les pages', (SELECT (public.menus_caches() ? 'notifications')::int), 0);
 SELECT pg_temp.attendre('Notifications : le franchisé ne lit toujours pas app_config', (SELECT count(*) FROM public.app_config WHERE key = 'process'), 0);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000ad';
 -- Coupé ou arrivé à sa fin d'accès : il ne gère plus rien

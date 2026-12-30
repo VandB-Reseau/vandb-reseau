@@ -42,6 +42,7 @@ import { useInstallation } from '../lib/installation'
 import { brandStripe } from '../theme/theme'
 import { barreFranchise, barreTelephone, reglagesAdministrateur, rubriquesFranchise, menuTelephoneRubriques, parametres, plusFranchise, rubriquesMenu, type Destination, type Rubrique } from '../navigation/destinations'
 import { CreerProvider } from '../components/Creer'
+import { filtrerDestinations, filtrerRubriques, usePageVisible } from '../navigation/visibilite'
 import { SelecteurPerimetre } from '../components/SelecteurPerimetre'
 import { SelecteurMonMagasin } from '../components/SelecteurMonMagasin'
 import { useCompteurTaches } from '../data/tachesVues'
@@ -215,6 +216,7 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
   const naviguer = useNavigate()
   const c = useCompteurs(sansCompteur)
   const { profil } = useAuth()
+  const visible = usePageVisible(!!franchise)
   const [depliees, setDepliees] = useState<string[]>(lireDepliees)
   const basculer = (titre: string) => setDepliees((l) => {
     const n = l.includes(titre) ? l.filter((x) => x !== titre) : [...l, titre]
@@ -278,7 +280,7 @@ function MenuLateral({ franchise, sansParametres, sansCompteur }: { franchise?: 
       {!franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurPerimetre /></Box>}
       {franchise && <Box sx={{ px: 1.5, pb: 1 }}><SelecteurMonMagasin /></Box>}
       <Box component="nav" aria-label="Navigation principale" sx={{ px: 1, flex: 1, overflowY: 'auto' }}>
-        {(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres, !!profil?.administrateur)).map(rubrique)}
+        {filtrerRubriques(franchise ? rubriquesFranchise(franchise) : rubriquesMenu(!!sansParametres, !!profil?.administrateur), visible).map(rubrique)}
       </Box>
       <Box sx={{ px: 1, pb: 1.5, pt: 1, borderTop: '1px solid', borderColor: 'divider', display: 'grid', gap: 0.5 }}>
         <MenuCompte ligne liens={[]} />
@@ -319,6 +321,7 @@ function BoutonPlusFranchise({ liste, sansCompteur }: { liste: Destination[]; sa
 
 function BarreBasse({ franchise, sansCompteur }: { franchise?: Destination[]; sansCompteur?: boolean }) {
   const { pathname } = useLocation()
+  const visible = usePageVisible(!!franchise)
   const naviguer = useNavigate()
   const c = useCompteurs(sansCompteur)
   const item = (d: Destination) => {
@@ -351,8 +354,8 @@ function BarreBasse({ franchise, sansCompteur }: { franchise?: Destination[]; sa
         }),
       })}>
       <Box sx={{ display: 'flex', height: HAUTEUR_BARRE }}>
-        {(franchise ? barreFranchise(franchise) : barreTelephone).map(item)}
-        {franchise && <BoutonPlusFranchise liste={plusFranchise(franchise)} sansCompteur={sansCompteur} />}
+        {filtrerDestinations(franchise ? barreFranchise(franchise) : barreTelephone, visible).map(item)}
+        {franchise && <BoutonPlusFranchise liste={filtrerDestinations(plusFranchise(franchise), visible)} sansCompteur={sansCompteur} />}
       </Box>
     </Paper>
   )
@@ -365,6 +368,7 @@ export function AppShell({ children, franchise, bandeau, sansParametres = false,
   const surPC = useMediaQuery(theme.breakpoints.up('md'), { noSsr: true })
   const { pathname, search } = useLocation()
   const { profil } = useAuth()
+  const visible = usePageVisible(!!franchise)
   useReprise(profil?.id) // 234 : rouvrir là où on s'est arrêté
   // Téléphone : la barre du bas s'efface dans une conversation et pendant la saisie d'un message, pour laisser la place au clavier
   const [saisie, setSaisie] = useState(false)
@@ -403,7 +407,7 @@ export function AppShell({ children, franchise, bandeau, sansParametres = false,
             <Box id="entete-actions-page" sx={{ display: 'flex', flexShrink: 0, '&:empty': { display: 'none' } }} />
             <EnvoisEnAttente court />
             <Cloche />
-            <MenuCompte liens={franchise ? [] : [...menuTelephoneRubriques(profil?.role, sansParametres), ...(sansParametres ? (profil?.administrateur ? [reglagesAdministrateur] : []) : [{ titre: 'Réglages', destinations: parametres }])]} />
+            <MenuCompte liens={franchise ? [] : [...filtrerRubriques(menuTelephoneRubriques(profil?.role, sansParametres), visible), ...(sansParametres ? (profil?.administrateur ? [reglagesAdministrateur] : []) : [{ titre: 'Réglages', destinations: parametres }])]} />
           </Toolbar>
           {/* Filet de la charte sous la barre (60 + 4 = 64 px) */}
           <Box aria-hidden data-filet="" sx={{ height: 4, background: brandStripe }} />

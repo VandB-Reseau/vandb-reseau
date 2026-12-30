@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **accès aux modules par rôle**. Dans Réglages › Utilisateurs › Droits, un tableau « Accès aux modules » :
+  une case par module et par rôle (Directeur, Direction, RR, Coach, Franchisé). Sans accès, le module quitte le menu,
+  la barre du bas, la recherche, et son adresse mène à l'Accueil. La Gamme est fermée par défaut à tous sauf au Directeur
+  (Joseph, 30/12/2026). Migration **0069_pages_cachees.sql à passer** (sans elle, la Gamme reste fermée et les cases ne
+  s'enregistrent pas, avec un message clair).
 - Sprint 22 : **Gamme : le stock du bar est lu et s'ajoute à celui de la cave**. Son format (unités, litres, valorisation)
   était reconnu avec des quantités à zéro, et l'un des deux fichiers retirait les produits de l'autre. Fûts comptés d'après
   leurs litres, quantités négatives (cave et bar) comptées à zéro et signalées (Joseph, 30/12/2026). Sans migration.

@@ -26,6 +26,7 @@ import Skeleton from '@mui/material/Skeleton'
 import { chargementDiffere } from './lib/chargementDiffere'
 import { chargerEspaceFranchise } from './data/espaceFranchise'
 import { espaceFranchise } from './navigation/destinations'
+import { usePageFermee } from './navigation/visibilite'
 import { dateCourte } from './lib/format'
 
 // Compte rendu de visite : style de la charte, cartouches et capitales (refonte, Joseph 09/11/2026, choix 8C).
@@ -156,7 +157,10 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
   usePrechargement()
   // Administrateur (0060) : seule page des Réglages ouverte à un RR, un Coach ou la Direction
   const utilisateurs = !!profil?.administrateur && pathname === '/parametres/utilisateurs'
+  const fermee = usePageFermee(pathname)
   if (equipeSeule && !utilisateurs && (pathname === '/equipe' || pathname.startsWith('/parametres') || pathname === '/plus/direction' || pathname.startsWith('/plus/evolution') || pathname === '/evolution' || pathname === '/plus/charge')) return <Navigate to="/" replace />
+  // Page cachée pour ce rôle (Réglages › Utilisateurs › Droits, 0069) : son adresse mène à l'Accueil
+  if (fermee) return <Navigate to="/" replace />
   return (
     <AppShell sansParametres={equipeSeule} bandeau={bandeau}>
       <RetourEnHaut />
@@ -226,6 +230,8 @@ function Routes_({ equipeSeule = false, bandeau }: { equipeSeule?: boolean; band
 // Espace d'un franchisé (ou son aperçu par le Directeur de réseau) : ses magasins seulement
 function RoutesFranchise({ apercu }: { apercu: boolean }) {
   const { pathname } = useLocation()
+  const fermee = usePageFermee(pathname, true)
+  if (fermee) return <Navigate to="/" replace />
   return (
     <AppShell franchise={espaceFranchise} bandeau={apercu ? <Suspense fallback={null}><BandeauApercu /></Suspense> : undefined} sansCompteur={apercu}>
       <RetourEnHaut />
