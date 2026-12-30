@@ -155,6 +155,7 @@ export const espaceFranchise: Destination[] = [
   { chemin: '/simulateurs', libelle: 'Simulateurs', court: 'Simuler', description: 'Embauche, promo, trésorerie, vente additionnelle, soirée, achat, investissement', icone: <CalculateOutlined />, iconeActive: <Calculate />, sprint: 'Choix 125' },
   { ...gammeCommande, description: 'Ma gamme par univers, mon cœur de gamme, mon déstockage et ma commande' },
   { ...marcheExterieur, description: 'Repérer les entreprises et prescripteurs autour de mon magasin, bâtir mon plan d’action' },
+  { ...concurrence, description: 'Mes concurrents, leurs prix, les prix des enseignes dans la région et en France' },
   { ...pilotageRapports, description: 'Rapports, graphes et tableaux de mon magasin' },
   taches,
   demandesFranchise,
@@ -164,8 +165,8 @@ export const espaceFranchise: Destination[] = [
 // (Mon budget, Mes demandes, Bonnes pratiques)
 // Vague 8 (109A) : le menu du franchisé en deux rubriques, comme celui de l'équipe
 export const rubriquesFranchise = (liste: Destination[]): Rubrique[] => [
-  { titre: 'Mon magasin', destinations: liste.filter((d) => ['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/gamme', '/marche-exterieur', '/taches'].includes(d.chemin)) },
-  { titre: 'Échanger', destinations: liste.filter((d) => !['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/gamme', '/marche-exterieur', '/taches'].includes(d.chemin)) },
+  { titre: 'Mon magasin', destinations: liste.filter((d) => ['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/gamme', '/marche-exterieur', '/concurrence', '/taches'].includes(d.chemin)) },
+  { titre: 'Échanger', destinations: liste.filter((d) => !['/', '/magasins', '/budgets', '/pilotage', '/simulateurs', '/gamme', '/marche-exterieur', '/concurrence', '/taches'].includes(d.chemin)) },
 ].filter((r) => r.destinations.length)
 export const barreFranchise = (liste: Destination[]) => liste.filter((d) => ['/', '/magasins', '/taches'].includes(d.chemin))
 export const plusFranchise = (liste: Destination[]) => liste.filter((d) => !['/', '/magasins', '/taches'].includes(d.chemin))

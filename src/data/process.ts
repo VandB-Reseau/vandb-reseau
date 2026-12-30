@@ -64,7 +64,7 @@ export const PAGES_MASQUABLES: PageMasquable[] = [
   { chemin: '/simulateurs', libelle: 'Simulateurs', franchise: 'Simulateurs' },
   { chemin: '/gamme', libelle: 'Gamme', franchise: 'Gamme' },
   { chemin: '/marche-exterieur', libelle: 'Prospection', franchise: 'Prospection' },
-  { chemin: '/concurrence', libelle: 'Concurrence' },
+  { chemin: '/concurrence', libelle: 'Concurrence', franchise: 'Concurrence' },
   { chemin: '/infos', libelle: 'Animation', franchise: 'Bonnes pratiques' },
   { chemin: '/demandes', libelle: 'Demandes', franchise: 'Mes demandes' },
 ]

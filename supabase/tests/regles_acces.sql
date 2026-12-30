@@ -1593,3 +1593,45 @@ RESET ROLE;
 RESET request.jwt.claim.sub;
 DELETE FROM public.administrateurs;
 UPDATE auth.users SET raw_app_meta_data = '{}' WHERE id IN ('00000000-0000-0000-0000-0000000000ad', '00000000-0000-0000-0000-0000000000a2');
+
+-- ── 0070 : la concurrence ouverte au franchisé ; relevés des enseignes connues partagés sans magasin
+\ir ../migrations/0070_concurrence_franchise.sql
+\ir ../migrations/0070_concurrence_franchise.sql
+SELECT pg_temp.attendre('Journal : 0070 notée', (SELECT count(*) FROM public.journal_migrations WHERE numero = '0070'), 1);
+INSERT INTO public.store_overrides (store_name, dept) VALUES ('Nice', '06') ON CONFLICT (store_name) DO UPDATE SET dept = excluded.dept;
+INSERT INTO public.suivi_magasins (store_name, cle, valeur) VALUES
+  ('Lille', 'concurrence', ('{"rayon":5,"concurrents":[{"id":"k1","nom":"Nicolas Lille Fictif","famille":"reseau","enseigne":"Nicolas","adresse":"1 rue Fictive 59000 Lille","releves":[{"id":"r1","ref":"champagne","produit":"Champagne","prix":36,"prixVandB":40,"le":"' || to_char(current_date - 10, 'YYYY-MM-DD') || '","par":"Coach Nord"}]}]}')::jsonb),
+  ('Nice', 'concurrence', ('{"rayon":5,"concurrents":[{"id":"k2","nom":"Nicolas Nice Fictif","famille":"reseau","enseigne":"Nicolas","adresse":"","releves":[{"id":"r2","ref":"champagne","produit":"Champagne","prix":38,"prixVandB":41,"le":"' || to_char(current_date - 20, 'YYYY-MM-DD') || '","par":"Coach Sud"},{"id":"r3","ref":"gin","produit":"Gin","prix":25,"le":"2020-01-01"}]},{"id":"k3","nom":"Cave Indépendante Fictive","famille":"independante","enseigne":"","releves":[{"id":"r4","ref":"gin","produit":"Gin","prix":22,"le":"' || to_char(current_date - 5, 'YYYY-MM-DD') || '"}]}]}')::jsonb)
+ON CONFLICT (store_name, cle) DO UPDATE SET valeur = excluded.valeur;
+INSERT INTO public.app_config (key, value) VALUES ('concurrence_reperes', '{"panier":[{"id":"champagne","libelle":"Champagne","univers":"cave"}]}')
+ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Concurrence : le franchisé lit l''analyse de son magasin', (SELECT count(*) FROM jsonb_object_keys(public.concurrence_franchise()->'analyses') k WHERE k = 'Lille'), 1);
+SELECT pg_temp.attendre('Concurrence : jamais celle d''un autre magasin', (SELECT count(*) FROM jsonb_object_keys(public.concurrence_franchise()->'analyses') k WHERE k = 'Nice'), 0);
+SELECT pg_temp.attendre('Concurrence : le franchisé lit les repères du réseau', jsonb_array_length(public.concurrence_franchise()->'reperes'->'panier'), 1);
+SELECT pg_temp.attendre('Concurrence : toujours pas de lecture directe', (SELECT count(*) FROM public.suivi_magasins WHERE cle = 'concurrence'), 0);
+SELECT pg_temp.attendre('Concurrence : pas d''écriture directe par le franchisé',
+  pg_temp.refuse('INSERT INTO public.suivi_magasins (store_name, cle, valeur) VALUES (''Lille'', ''concurrence'', ''{}'') ON CONFLICT (store_name, cle) DO UPDATE SET valeur = excluded.valeur'), 1);
+SELECT pg_temp.attendre('Relevés des enseignes : lus par le franchisé, autres magasins compris', jsonb_array_length(public.releves_enseignes()), 2);
+SELECT pg_temp.attendre('Relevés des enseignes : ni magasin, ni prix V and B, ni auteur, ni nom du concurrent',
+  (SELECT count(*) FROM jsonb_array_elements(public.releves_enseignes()) x, jsonb_object_keys(x) k WHERE k IN ('store_name', 'magasin', 'prixVandB', 'par', 'nom', 'adresse', 'id')), 0);
+SELECT pg_temp.attendre('Relevés des enseignes : département du magasin à défaut d''adresse', (SELECT count(*) FROM jsonb_array_elements(public.releves_enseignes()) x WHERE x->>'dep' = '06' AND (x->>'prix')::numeric = 38), 1);
+SELECT pg_temp.attendre('Relevés des enseignes : département de l''adresse relevée', (SELECT count(*) FROM jsonb_array_elements(public.releves_enseignes()) x WHERE x->>'dep' = '59'), 1);
+SELECT pg_temp.attendre('Relevés des enseignes : ni cave indépendante, ni relevé de plus d''un an', (SELECT count(*) FROM jsonb_array_elements(public.releves_enseignes()) x WHERE x->>'ref' = 'gin'), 0);
+SELECT pg_temp.attendre('Concurrence : le franchisé tient l''analyse de son magasin',
+  pg_temp.refuse('SELECT public.ecrire_concurrence(''Lille'', ''{"rayon":2,"concurrents":[{"id":"k9","nom":"Bar Fictif","famille":"bar","releves":[]}]}'')'), 0);
+SELECT pg_temp.attendre('Concurrence : sa saisie est lue', (SELECT (public.concurrence_franchise()->'analyses'->'Lille'->>'rayon')::int), 2);
+SELECT pg_temp.attendre('Concurrence : jamais sur un autre magasin', pg_temp.refuse('SELECT public.ecrire_concurrence(''Nice'', ''{"concurrents":[]}'')'), 1);
+SELECT pg_temp.attendre('Concurrence : analyse mal formée refusée', pg_temp.refuse('SELECT public.ecrire_concurrence(''Lille'', ''{"concurrents":[1]}'')'), 1);
+SELECT pg_temp.attendre('Concurrence : ecrire_concurrence vide retire la ligne', pg_temp.refuse('SELECT public.ecrire_concurrence(''Lille'', ''{"rayon":5,"concurrents":[]}'')'), 0);
+SELECT pg_temp.attendre('Concurrence : plus rien pour son magasin', (SELECT count(*) FROM jsonb_object_keys(public.concurrence_franchise()->'analyses')), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Concurrence : ecrire_concurrence refusée à l''équipe', pg_temp.refuse('SELECT public.ecrire_concurrence(''Lille'', ''{}'')'), 1);
+SELECT pg_temp.attendre('Concurrence : concurrence_franchise refusée à l''équipe', pg_temp.refuse('SELECT public.concurrence_franchise()'), 1);
+SELECT pg_temp.attendre('Relevés des enseignes : le Coach lit aussi ceux des magasins d''un autre Coach', (SELECT count(*) FROM jsonb_array_elements(public.releves_enseignes()) x WHERE x->>'dep' = '06'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT pg_temp.attendre('Pages cachées : Concurrence se cache aussi au franchisé', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/concurrence":["franchise"]}'')'), 0);
+SELECT pg_temp.attendre('Pages cachées : toujours rien sur le Carnet pour le franchisé', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/carnet":["franchise"]}'')'), 1);
+RESET ROLE;
+RESET request.jwt.claim.sub;

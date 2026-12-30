@@ -28,7 +28,7 @@ export async function chargerEspaceFranchise(apercu: Apercu | null, jour = new D
   if (error || !data || typeof data !== 'object') throw new ErreurChargement(error?.message ?? 'espace vide')
   const d = data as Reponse
   const reseau = assemblerReseau({
-    config: [...(d.app_config ?? []), ...(await chargerAnimationFranchise(apercu))], surcharges: d.store_overrides ?? [], affectations: d.reassigns ?? [], coachs: d.cs_overrides ?? [],
+    config: [...(d.app_config ?? []), ...(await chargerAnimationFranchise(apercu)), ...(await chargerConcurrenceFranchise(apercu))], surcharges: d.store_overrides ?? [], affectations: d.reassigns ?? [], coachs: d.cs_overrides ?? [],
     recrues: [], visites: d.visits ?? [], evenements: [], finances: d.store_finance ?? [],
   }, jour)
   reseau.espace = { franchise: d.franchise ?? apercu?.franchise ?? '', reperes: d.reperes && typeof d.reperes === 'object' ? d.reperes : null }
@@ -73,6 +73,28 @@ async function chargerAnimationFranchise(apercu: Apercu | null): Promise<Tables[
   }
   const { data, error } = await supabase.rpc('animation_franchise')
   return error || !data || typeof data !== 'object' ? [] : lignes(data as Record<string, unknown>)
+}
+
+// Concurrence de ses magasins et repères du réseau (0070), au format des clés d'app_config. En aperçu, le Directeur lit
+// la rubrique et la clé lui-même. Base d'avant 0070 : rien, sans erreur.
+async function chargerConcurrenceFranchise(apercu: Apercu | null): Promise<Tables['config']> {
+  const lignes = (analyses: unknown, reperes: unknown) => [
+    { key: 'concurrents_magasins', value: JSON.stringify(analyses ?? {}) },
+    ...(reperes ? [{ key: 'concurrence_reperes', value: JSON.stringify(reperes) }] : []),
+  ]
+  if (apercu) {
+    const [suivi, config] = await Promise.all([
+      supabase.from('suivi_magasins').select('store_name,valeur').eq('cle', 'concurrence').in('store_name', apercu.magasins),
+      supabase.from('app_config').select('key,value').eq('key', 'concurrence_reperes'),
+    ])
+    let reperes: unknown
+    try { const l = (config.data ?? [])[0]; reperes = l ? JSON.parse(String(l.value)) : undefined } catch { reperes = undefined }
+    return lignes(suivi.error ? {} : Object.fromEntries((suivi.data ?? []).map((l) => [l.store_name, l.valeur])), config.error ? undefined : reperes)
+  }
+  const { data, error } = await supabase.rpc('concurrence_franchise')
+  if (error || !data || typeof data !== 'object') return []
+  const d = data as { analyses?: unknown; reperes?: unknown }
+  return lignes(d.analyses, d.reperes)
 }
 
 // Déploiements partagés avec le franchisé (0057) : chantiers marqués « franchise » qui concernent l'un de ses magasins,

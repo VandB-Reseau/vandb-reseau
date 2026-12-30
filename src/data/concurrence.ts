@@ -16,8 +16,9 @@
 //   - estimé : effectif du site (milieu de la tranche INSEE) × CA moyen par salarié de la famille (repère réglable).
 // Les événements des concurrents ne sont pas suivis : aucune source automatique fiable (choix de Joseph, 08/12/2026).
 //
-// Rangement : rubrique « concurrence » de suivi_magasins (0038, équipe seule, jamais renvoyée au franchisé), un objet
-// { rayon, concurrents } par magasin ; l'ancienne forme (ajoutes, masques, notes, lus) est reprise à la lecture.
+// Rangement : rubrique « concurrence » de suivi_magasins (0038), un objet { rayon, concurrents } par magasin ; l'ancienne
+// forme (ajoutes, masques, notes, lus) est reprise à la lecture. Depuis 0070 (Joseph, 30/12/2026), le franchisé la lit
+// par concurrence_franchise() et la tient par ecrire_concurrence(), sur ses magasins seulement.
 // Repères du réseau : clé « concurrence_reperes » d'app_config, écrite par le Directeur.
 
 import { API, TRANCHES, codesPostauxAutour, distance, lire } from './marcheExterieur'
@@ -245,7 +246,7 @@ export type NatureCA = 'saisi' | 'enseigne' | 'publie' | 'estime'
 export const LIBELLES_NATURE: Record<NatureCA, string> = { saisi: 'Saisi', enseigne: 'Moyenne de l’enseigne', publie: 'Publié', estime: 'Estimé' }
 export const enseigneDe = (c: Pick<Concurrent, 'enseigne'>, r: Reperes) => (c.enseigne ? r.enseignes.find((e) => e.nom.toLowerCase() === c.enseigne.toLowerCase()) : undefined)
 export function caConcurrent(c: Concurrent, r: Reperes): { montant: number; nature: NatureCA; detail: string } | null {
-  if (c.caSaisi !== null) return { montant: c.caSaisi, nature: 'saisi', detail: 'corrigé par l’équipe' }
+  if (c.caSaisi !== null) return { montant: c.caSaisi, nature: 'saisi', detail: 'corrigé à la main' }
   const e = enseigneDe(c, r)
   if (e?.caMoyen) return { montant: e.caMoyen, nature: 'enseigne', detail: `CA moyen d’une boutique ${e.nom}, pas celui du groupe` }
   if (c.caPublie) return { montant: c.caPublie.montant, nature: 'publie', detail: `comptes ${c.caPublie.annee}, un seul établissement` }
@@ -504,5 +505,74 @@ export function suiviPanier(analyses: Record<string, AnalyseConcurrence>, magasi
     }
     const e = l.map((r) => ecartReleve(r)!)
     return { id: p.id, libelle: p.libelle, univers: p.univers, prixConseille: p.prixConseille, releves: l.length, plusCher: e.filter((x) => x < 0).length, ecart: e.length ? e.reduce((s, x) => s + x, 0) / e.length : null, magasins: ou.size, dernier }
+  })
+}
+
+// ── Prix des enseignes dans le réseau (Joseph, 30/12/2026) ─────────
+// Relevés faits chez une enseigne connue (cave ou bar en réseau) par tous les magasins, renvoyés par releves_enseignes()
+// (0070) sans rien qui désigne un magasin V and B : enseigne, famille, département du point de vente relevé, produit,
+// prix TTC, promotion, date. Médiane des prix à jour (6 mois au plus), hors promotions, dans la région du magasin et en
+// France. Les caves indépendantes et la grande distribution restent au magasin qui les suit.
+export interface ReleveEnseigne { enseigne: string; famille: Famille; dep: string; ref: string; produit: string; prix: number; promo: boolean; le: string }
+export function normaliserRelevesEnseignes(v: unknown): ReleveEnseigne[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((x) => {
+    if (!x || typeof x !== 'object') return []
+    const o = x as Record<string, unknown>
+    const prix = Number(o.prix), le = String(o.le ?? ''), enseigne = String(o.enseigne ?? '').trim()
+    if (!enseigne || !Number.isFinite(prix) || prix <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(le)) return []
+    const famille = FAMILLES.some((f) => f.cle === o.famille) ? o.famille as Famille : 'reseau'
+    return [{ enseigne, famille, dep: String(o.dep ?? '').trim().toUpperCase(), ref: String(o.ref ?? ''), produit: String(o.produit ?? '').slice(0, 120), prix, promo: o.promo === true, le }]
+  })
+}
+// Régions administratives (2016), par département
+const REGIONS: [string, string[]][] = [
+  ['Auvergne-Rhône-Alpes', ['01', '03', '07', '15', '26', '38', '42', '43', '63', '69', '73', '74']],
+  ['Bourgogne-Franche-Comté', ['21', '25', '39', '58', '70', '71', '89', '90']],
+  ['Bretagne', ['22', '29', '35', '56']],
+  ['Centre-Val de Loire', ['18', '28', '36', '37', '41', '45']],
+  ['Corse', ['20', '2A', '2B']],
+  ['Grand Est', ['08', '10', '51', '52', '54', '55', '57', '67', '68', '88']],
+  ['Hauts-de-France', ['02', '59', '60', '62', '80']],
+  ['Île-de-France', ['75', '77', '78', '91', '92', '93', '94', '95']],
+  ['Normandie', ['14', '27', '50', '61', '76']],
+  ['Nouvelle-Aquitaine', ['16', '17', '19', '23', '24', '33', '40', '47', '64', '79', '86', '87']],
+  ['Occitanie', ['09', '11', '12', '30', '31', '32', '34', '46', '48', '65', '66', '81', '82']],
+  ['Pays de la Loire', ['44', '49', '53', '72', '85']],
+  ['Provence-Alpes-Côte d’Azur', ['04', '05', '06', '13', '83', '84']],
+  ['Guadeloupe', ['971']], ['Martinique', ['972']], ['Guyane', ['973']], ['La Réunion', ['974']], ['Mayotte', ['976']],
+]
+const REGION_DU_DEPARTEMENT = new Map(REGIONS.flatMap(([r, ds]) => ds.map((d) => [d, r] as const)))
+export const regionDe = (dep: string) => REGION_DU_DEPARTEMENT.get(dep.trim().toUpperCase().padStart(2, '0')) ?? ''
+
+const mediane = (l: number[]) => { const s = [...l].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
+export interface Mesure { mediane: number; n: number }
+export interface LignePrixEnseigne { cle: string; libelle: string; region: Mesure | null; france: Mesure; vandb: number | null }
+// Enseignes relevées dans le réseau, les plus relevées d'abord ; celles que le magasin suit en tête
+export function enseignesRelevees(releves: ReleveEnseigne[], suivies: string[]): { nom: string; n: number; suivie: boolean }[] {
+  const n = new Map<string, number>()
+  for (const r of releves) n.set(r.enseigne, (n.get(r.enseigne) ?? 0) + 1)
+  const s = new Set(suivies.map((x) => x.toLowerCase()))
+  return [...n.entries()].map(([nom, k]) => ({ nom, n: k, suivie: s.has(nom.toLowerCase()) }))
+    .sort((a, b) => Number(b.suivie) - Number(a.suivie) || b.n - a.n || a.nom.localeCompare(b.nom, 'fr'))
+}
+// Une ligne par produit relevé chez l'enseigne : panier de référence d'abord, dans son ordre, puis les autres produits
+export function prixEnseigne(releves: ReleveEnseigne[], enseigne: string, region: string, jour: string, reperes: Reperes, analyse: AnalyseConcurrence | null): LignePrixEnseigne[] {
+  const lus = releves.filter((r) => r.enseigne.toLowerCase() === enseigne.toLowerCase() && !r.promo && !aRefaire(r, jour))
+  const groupes = new Map<string, ReleveEnseigne[]>()
+  for (const r of lus) { const k = cleProduit(r); groupes.set(k, [...(groupes.get(k) ?? []), r]) }
+  const ordre = reperes.panier.map((p) => p.id)
+  return [...groupes.entries()].map(([cle, l]) => {
+    const ref = reperes.panier.find((p) => p.id === cle)
+    const dansRegion = region ? l.filter((r) => regionDe(r.dep) === region).map((r) => r.prix) : []
+    return {
+      cle, libelle: ref?.libelle ?? [...l].sort((a, b) => b.le.localeCompare(a.le))[0].produit,
+      region: dansRegion.length ? { mediane: mediane(dansRegion), n: dansRegion.length } : null,
+      france: { mediane: mediane(l.map((r) => r.prix)), n: l.length },
+      vandb: analyse ? dernierPrixVandB(analyse, cle) : null,
+    }
+  }).sort((a, b) => {
+    const ia = ordre.indexOf(a.cle), ib = ordre.indexOf(b.cle)
+    return (ia < 0 ? 1e6 : ia) - (ib < 0 ? 1e6 : ib) || a.libelle.localeCompare(b.libelle, 'fr')
   })
 }
