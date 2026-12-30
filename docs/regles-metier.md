@@ -301,6 +301,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   Titres « À arrêter », « À remplacer », « À ajouter » grands, comptés et soulignés de couleur ; « À garder » sur une ligne repliée.
 - **Un vin, une référence** (Joseph, 30/12/2026, 23 h 40) : le même vin sous deux codes ou deux millésimes ne se propose qu'une fois ; si un
   des noms ne dit pas la région, il suit celui qui la dit. Mêmes mots, même couleur, prix d'achat proches (critères de Claude).
+- **Crémaillère sans style** (Joseph, 30/12/2026, 23 h 48) : si le nom ne dit pas le style des deux bières, aucun remplacement proposé.
 - **Emplacements** (Joseph, 30/12/2026, 23 h 40) : plus de « − 1 emplacement » dans « Ma gamme », la demande n'était pas claire. Les bières à
   doubler au sol restent dans « Emplacements au sol ».
 - **D'abord un bordeaux, ensuite un prix** (Joseph, 30/12/2026, 22 h 50) : « c'est d'abord un bordeaux avant d'être haut ou bas de gamme » ;

@@ -978,7 +978,7 @@ const E = (() => {
   // Unités de besoin qui mêlent plusieurs styles : sans style reconnu des deux côtés, pas d'équivalent (Joseph, 30/12/2026).
   // Pour les bières, le nom passe avant le détail du référentiel, qui range une blonde de 75 cl en IPA.
   const BIERES_MELEES = /^(Bouteilles 75|Magnums 1,5|Mini-f)/,
-    MELEES = /^(Bouteilles 75|Magnums|Mini-f|Vodka|Anis|Cognac|BIB|Liqueurs)/
+    MELEES = /^(Bouteilles 75|Magnums|Mini-f|Craft|Vodka|Anis|Cognac|BIB|Liqueurs)/
   function coeur(A, ref) {
     const R = A.R,
       over = R.cdg || {},

@@ -345,3 +345,14 @@ test('Un même vin sous deux codes ne compte qu’une fois, rangé avec le nom q
   const l = calculer(depart(), { ...exports, stock: s }, referentielFictif(), jour).A!.P.filter((p) => /Edelzwicker/.test(p.nom))
   expect(l.map((p) => [p.ub, p.stk]).sort()).toEqual([['Blanc Alsace, Jura et Savoie', 12], ['Blanc Vin de France', 3], ['Blanc Vin de France', 4]])
 })
+
+// BBO4012 : du stock, aucune vente
+test('Crémaillère : sans style lisible dans le nom, aucun remplacement ; le même style, si', () => {
+  const r = referentielFictif(), renomme = (n: string, style: string) => n.replace(/^Mousse /, `Mousse ${style}`), avec = (style: string) => {
+    const l = (rows: unknown[]) => (rows as { nom: string; code: string; stk?: number }[]).map((y) => ({ ...y, nom: renomme(y.nom, style), ...(y.code === 'BBO4012' && 'stk' in y ? { stk: 48 } : {}) })), y = Object.fromEntries(Object.entries(exports).map(([k, F]) => [k, (F as { rows: unknown[] }[]).map((z) => ({ ...z, rows: l(z.rows) }))])) as unknown as Exports
+    const e = depart(), c = calculer(e, y, { ...r, coeur: { ...r.coeur, l: r.coeur.l.map((z) => [z[0], renomme(z[1], style), ...z.slice(2)]) } } as typeof r, jour)
+    return gestesDe(c.A!, c.etat, 'Bière').remplacer.filter((z) => /^Craft/.test(z.p.ub)).length
+  }
+  expect(avec('')).toBe(0)
+  expect(avec('IPA ')).toBeGreaterThan(0)
+})
