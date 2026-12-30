@@ -16,12 +16,12 @@ test('le Directeur cache ou montre une page par rôle, la Gamme cachée par déf
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures, utilisateurs: comptes(), comptes: {} })
   await page.goto('./#/parametres/utilisateurs?vue=droits')
-  const tableau = page.getByRole('table', { name: 'Pages visibles par rôle' })
+  const tableau = page.getByRole('table', { name: 'Accès aux modules par rôle' })
   await expect(tableau.getByRole('checkbox', { name: 'Gamme · Directeur de réseau' })).toBeChecked()
   for (const r of ['Direction', 'Responsable Régional', 'Coach', 'Franchisé']) await expect(tableau.getByRole('checkbox', { name: `Gamme · ${r}` })).not.toBeChecked()
   await expect(tableau.getByRole('checkbox', { name: 'Carnet · Franchisé' })).toBeDisabled()
   await tableau.getByRole('checkbox', { name: 'Simulateurs · Coach' }).click()
-  await expect(page.getByText('Page cachée.')).toBeVisible()
+  await expect(page.getByText('Accès au module retiré.')).toBeVisible()
   const corps = ecritures.filter((e) => e.table === 'rpc/regler_process').at(-1)?.corps as { p_process: string; p_reglage: Record<string, string[]> }
   expect(corps.p_process).toBe('menus')
   expect(corps.p_reglage['/simulateurs']).toEqual(['coach'])

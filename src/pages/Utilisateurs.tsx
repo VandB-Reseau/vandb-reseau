@@ -460,7 +460,7 @@ function Droits({ signaler }: { signaler: (m: string) => void }) {
   )
 }
 
-// ── Pages visibles par rôle (Joseph, 30/12/2026, 0069) : cocher = la page est dans le menu de ce rôle
+// ── Accès aux modules par rôle (Joseph, 30/12/2026, 0069) : cocher = ce rôle a accès au module (menu, recherche, adresse)
 const LIBELLE_ROLE_MENU: Record<RoleMenu, string> = { directeur: 'Directeur de réseau', direction: 'Direction', rr: 'Responsable Régional', coach: 'Coach', franchise: 'Franchisé' }
 function PagesVisibles({ reseau, signaler }: { reseau: Reseau; signaler: (m: string) => void }) {
   const { recharger } = useReseau()
@@ -474,15 +474,15 @@ function PagesVisibles({ reseau, signaler }: { reseau: Reseau; signaler: (m: str
     setMenus(suivant)
     // Toutes les pages envoyées : une page décochée puis recochée reste visible, même la Gamme cachée par défaut
     const complet = Object.fromEntries(PAGES_MASQUABLES.map((p) => [p.chemin, suivant[p.chemin] ?? []])) as ReglagesMenus
-    try { await reglerProcess('menus', complet); await recharger(); signaler(voit ? 'Page affichée.' : 'Page cachée.') } catch (e) { setMenus(avant); setErreur(messageUtilisateurs(e)) }
+    try { await reglerProcess('menus', complet); await recharger(); signaler(voit ? 'Accès au module ouvert.' : 'Accès au module retiré.') } catch (e) { setMenus(avant); setErreur(messageUtilisateurs(e)) }
   }
   return (
     <Box sx={{ display: 'grid', gap: 1, mt: 2 }}>
-      <Typography variant="h3" sx={{ fontSize: '1rem', fontWeight: 700 }}>Pages visibles dans le menu</Typography>
+      <Typography variant="h3" sx={{ fontSize: '1rem', fontWeight: 700 }}>Accès aux modules</Typography>
       {erreur && <Alert severity="error">{erreur}</Alert>}
       <TableContainer component={Paper} variant="outlined">
-        <Table size="small" aria-label="Pages visibles par rôle">
-          <TableHead><TableRow><TableCell>Page</TableCell>{ROLES_MENU.map((r) => <TableCell key={r} align="center">{LIBELLE_ROLE_MENU[r]}</TableCell>)}</TableRow></TableHead>
+        <Table size="small" aria-label="Accès aux modules par rôle">
+          <TableHead><TableRow><TableCell>Module</TableCell>{ROLES_MENU.map((r) => <TableCell key={r} align="center">{LIBELLE_ROLE_MENU[r]}</TableCell>)}</TableRow></TableHead>
           <TableBody>
             {PAGES_MASQUABLES.map((p) => (
               <TableRow key={p.chemin}>
@@ -490,7 +490,7 @@ function PagesVisibles({ reseau, signaler }: { reseau: Reseau; signaler: (m: str
                 {ROLES_MENU.map((r) => (
                   <TableCell key={r} align="center" padding="none">
                     {r === 'franchise' && !p.franchise
-                      ? <Tooltip title="Page réservée à l’équipe : le franchisé ne l’a jamais." describeChild enterTouchDelay={0}><span><Checkbox disabled checked={false} slotProps={{ input: { 'aria-label': `${p.libelle} · ${LIBELLE_ROLE_MENU[r]}` } }} /></span></Tooltip>
+                      ? <Tooltip title="Module réservé à l’équipe : le franchisé n’y a jamais accès." describeChild enterTouchDelay={0}><span><Checkbox disabled checked={false} slotProps={{ input: { 'aria-label': `${p.libelle} · ${LIBELLE_ROLE_MENU[r]}` } }} /></span></Tooltip>
                       : <Checkbox checked={!(menus[p.chemin] ?? []).includes(r)} onChange={(e) => void changer(p.chemin, r, e.target.checked)}
                           slotProps={{ input: { 'aria-label': `${p.libelle} · ${LIBELLE_ROLE_MENU[r]}` } }} sx={{ width: 48, height: 48 }} />}
                   </TableCell>

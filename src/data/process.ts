@@ -138,8 +138,8 @@ export async function reglerProcess<P extends keyof ReglagesProcess>(process: P,
   if (error.code === 'PGRST202' || error.message?.includes('Could not find the function')) throw new ErreurUtilisateurs('Les process se règlent dès que la mise à jour 0060 de la base est passée.')
   // Avant 0063, la base refuse l'Administrateur ; avant 0061, elle ne connaît pas encore les notifications
   if (process === 'notifications' && error.message?.includes('format') && JSON.stringify(reglage).includes('administrateur')) throw new ErreurUtilisateurs('L’Administrateur se coche dès que la mise à jour 0063 de la base est passée.')
-  if (process === 'menus' && error.message?.includes('format')) throw new ErreurUtilisateurs('Les pages se cachent dès que la mise à jour 0069 de la base est passée.')
+  if (process === 'menus' && error.message?.includes('format')) throw new ErreurUtilisateurs('L’accès aux modules se règle dès que la mise à jour 0069 de la base est passée.')
   if (process === 'notifications' && error.message?.includes('format')) throw new ErreurUtilisateurs('Les notifications se règlent dès que la mise à jour 0061 de la base est passée.')
-  if (error.message?.includes('acces_refuse')) throw new ErreurUtilisateurs(process === 'menus' ? 'Seul le Directeur de réseau ou un Administrateur cache des pages.' : 'Seul le Directeur de réseau ou un Administrateur règle les process.')
+  if (error.message?.includes('acces_refuse')) throw new ErreurUtilisateurs(process === 'menus' ? 'Seul le Directeur de réseau ou un Administrateur règle l’accès aux modules.' : 'Seul le Directeur de réseau ou un Administrateur règle les process.')
   throw new ErreurUtilisateurs('Enregistrement impossible pour le moment. Réessaie dans un instant.')
 }
