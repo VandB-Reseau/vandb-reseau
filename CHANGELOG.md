@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : le dépôt des fichiers en accueil**. Sans fichier, l'outil s'ouvre sur le dépôt des exports de caisse,
+  en quatre étapes numérotées, plus sur l'exemple. L'exemple s'ouvre par « Voir un exemple » et se quitte par un bouton
+  toujours à l'écran ou par le retour du téléphone (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : le stock du bar est lu et s'ajoute à celui de la cave**. Son format (unités, litres, valorisation)
   était reconnu avec des quantités à zéro, et l'un des deux fichiers retirait les produits de l'autre. Fûts comptés d'après
   leurs litres, quantités négatives (cave et bar) comptées à zéro et signalées (Joseph, 30/12/2026). Sans migration.

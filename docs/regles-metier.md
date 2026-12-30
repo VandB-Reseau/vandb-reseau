@@ -238,8 +238,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   s'additionnent, produit par produit ; les prix et les catégories viennent de la cave. Une quantité négative,
   à la cave comme au bar, compte pour zéro (« Stock négatif, je considère à 0 ») et leur nombre se voit sur le fichier. Un fût
   du bar, donné en litres par la caisse, est ramené en nombre de fûts (hypothèse, à confirmer). L'outil HTML ne lit pas ce format.
-- **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Tant qu'un magasin n'a pas déposé ses fichiers,
-  l'outil s'ouvre dessus, comme les simulateurs (Joseph, 29/12/2026). Elles vivent en base, jamais dans le dépôt public.
+- **Accueil** (Joseph, 30/12/2026) : tant qu'il manque un fichier, l'outil s'ouvre sur le dépôt des exports de caisse, plus sur
+  l'exemple. Une fois les fichiers déposés, il s'ouvre sur Ma gamme ; « Mes fichiers » est le premier onglet.
+- **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Il s'ouvre par « Voir un exemple » et se
+  quitte par un bouton toujours à l'écran (Joseph, 30/12/2026). Elles vivent en base, jamais dans le dépôt public.
 - Une partie à part, à côté des Simulateurs (lecture faite de la demande du 29/12/2026, à confirmer).
 
 ## Marché extérieur et concurrence

@@ -20,13 +20,11 @@ const passer = (page: Page) => page.getByRole('button', { name: 'Commande passé
 test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la réouverture', async ({ page }) => {
   const o: OptionsSimulation = { role: 'franchise', gammeReferentiel: referentielFictif(), gammes: [] }
   await seConnecter(page, o)
-  // Sans fichier, l'outil s'ouvre sur l'exemple, comme les simulateurs
+  // Sans fichier, l'accueil est le dépôt des fichiers (Joseph, 30/12/2026)
   await ouvrir(page)
-  await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Bilan' })).toBeVisible()
-  await page.getByRole('button', { name: 'Choisir un magasin' }).click()
+  await expect(page.getByRole('region', { name: /^Dépose les exports de caisse de / })).toBeVisible()
   await expect(page.getByText('Il manque le stock.')).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(1)
+  await expect(page.locator('main').getByRole('tab')).toHaveCount(0)
   await page.getByLabel('Stock du jour', { exact: true }).setInputFiles(fichierStock())
   await expect(page.getByText('Il manque les ventes.')).toBeVisible()
   await page.getByLabel('Ventes de la cave', { exact: true }).setInputFiles(fichierVentes('cave'))
@@ -172,8 +170,8 @@ test('Ma gamme d’abord, la commande à la fin ; chaque univers a les mêmes bl
   await seConnecter(page, pret())
   await ouvrir(page)
   const onglets = page.getByRole('tablist', { name: 'Gamme' })
-  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Ma gamme', 'Mon suivi', 'Mes fichiers', 'Ma commande'])
-  await expect(onglets.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true')
+  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Ma gamme', 'Mon suivi', 'Ma commande'])
+  await expect(onglets.getByRole('tab', { name: 'Ma gamme' })).toHaveAttribute('aria-selected', 'true')
   // Rien sur la commande dans la vue d'ensemble : ruptures et fûts sont dans « Ma commande »
   await expect(page.getByText('À faire en premier')).toBeVisible()
   await expect(page.getByText(/^Recommande tes/)).toHaveCount(0)
@@ -204,16 +202,30 @@ test('À sortir : garder un produit le retire de la liste, et on peut le remettr
   await expect(sortir.getByRole('button', { name: `Garder : ${nom}` })).toBeVisible()
 })
 
-test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre', async ({ page }) => {
+test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort d’un geste', async ({ page, isMobile }, info) => {
   const o = pret({ gammes: [] }), ecritures = await seConnecter(page, o)
   await ouvrir(page)
+  await expect(page.getByRole('region', { name: /^Dépose les exports de caisse de / })).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
+  // INPUT : le champ caché de la liste « Région », et ceux des fichiers
+  if (isMobile) expect((await zonesTropPetites(page)).filter((z) => !/^(INPUT|Stock du jour|Ventes d)/.test(z))).toEqual([])
+  await page.screenshot({ path: `captures/gamme-accueil-${info.project.name}.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Voir un exemple' }).click()
   await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
   await page.getByRole('button', { name: 'C’est fait' }).first().click()
   await expect(page.getByRole('button', { name: 'Remettre à faire' })).toBeVisible()
-  await page.getByRole('button', { name: 'Choisir un magasin' }).click()
-  await expect(page.getByText('Il manque le stock.')).toBeVisible()
-  await page.getByRole('button', { name: 'Voir l’exemple d’un magasin' }).click()
-  await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
+  // La sortie reste à l'écran en bas de page et sur tous les onglets ; le bouton retour sort aussi
+  const quitter = page.getByRole('button', { name: 'Quitter l’exemple' }), depot = page.getByRole('region', { name: /^Dépose les exports de caisse de / })
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(quitter).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: `captures/gamme-exemple-${info.project.name}.png` })
+  await page.getByRole('tab', { name: 'Ma commande' }).click()
+  await quitter.click()
+  await expect(depot).toBeVisible()
+  await page.getByRole('button', { name: 'Voir un exemple' }).click()
+  await expect(quitter).toBeVisible()
+  await page.goBack()
+  await expect(depot).toBeVisible()
   expect(ecritures.filter((e) => e.table === 'gammes')).toEqual([])
 })
 

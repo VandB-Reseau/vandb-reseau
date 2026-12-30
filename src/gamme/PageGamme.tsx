@@ -9,6 +9,7 @@ import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import CloseOutlined from '@mui/icons-material/CloseOutlined'
 import CloudDoneOutlined from '@mui/icons-material/CloudDoneOutlined'
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined'
 import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
@@ -16,6 +17,7 @@ import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined'
 import { useAuth } from '../auth/AuthContext'
+import { BandeCollante } from '../components/Collant'
 import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
 import { ContenuOnglet, Onglets, type Rubrique } from '../components/Onglets'
@@ -34,10 +36,11 @@ import { Suivi } from './vues/Suivi'
 // tout se calcule sur l'appareil ; le suivi s'enregistre seul en base (migration 0065). Les réglages et la liste du cœur de
 // gamme sont communs au réseau, dans les Réglages de l'app (0068).
 // Joseph (29/12/2026) : le travail de la gamme d'abord, la commande à la fin
+// et (30/12/2026) le dépôt des fichiers en tête : c'est l'accueil tant qu'il en manque un
 const RUBRIQUES: Rubrique<Vue>[] = [
+  { vue: 'fichiers', libelle: 'Mes fichiers', court: 'Fichiers', icone: <FolderOpenOutlined /> },
   { vue: 'gamme', libelle: 'Ma gamme', court: 'Gamme', icone: <LiquorOutlined /> },
   { vue: 'suivi', libelle: 'Mon suivi', court: 'Suivi', icone: <TrendingUpOutlined /> },
-  { vue: 'fichiers', libelle: 'Mes fichiers', court: 'Fichiers', icone: <FolderOpenOutlined /> },
   { vue: 'commande', libelle: 'Ma commande', court: 'Commande', icone: <ShoppingCartOutlined /> },
 ]
 const CLE = 'vandb-gamme-magasin'
@@ -90,9 +93,10 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
     return directeur ? <EmptyState titre="Pas encore de cœur de gamme" texte="La liste du cœur de gamme n’est pas encore chargée." action={<Button component={Link} to="/parametres/reglages?rubrique=coeur" variant="contained" sx={{ minHeight: 48 }}>Déposer la liste</Button>} /> : <EmptyState titre="Bientôt disponible" texte="Le Directeur de réseau doit d’abord charger la liste du cœur de gamme." />
   }
   const exemple = params.get('exemple') === '1'
-  const changer = (m: Record<string, string | null>) => setParams((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(m)) { if (v === null) n.delete(k); else n.set(k, v) } return n }, { replace: true })
-  if (exemple) return <Magasin key="exemple" nom={null} referentiel={referentiel} ecriture changer={changer} sortie={!noms.length ? undefined : noms.length > 1 ? 'Choisir un magasin' : ecriture ? 'Déposer mes fichiers' : 'Mon magasin'} />
-  if (!noms.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="La direction du réseau peut rattacher des magasins à ton accès." action={<Button variant="outlined" onClick={() => changer({ exemple: '1', vue: null })} sx={{ minHeight: 48 }}>Voir l’exemple d’un magasin</Button>} />
+  // L'exemple s'ouvre comme une page : le bouton retour du téléphone en sort aussi
+  const changer = (m: Record<string, string | null>) => setParams((p) => { const n = new URLSearchParams(p); for (const [k, v] of Object.entries(m)) { if (v === null) n.delete(k); else n.set(k, v) } return n }, { replace: m.exemple !== '1' })
+  if (exemple) return <Magasin key="exemple" nom={null} referentiel={referentiel} ecriture changer={changer} />
+  if (!noms.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="La direction du réseau peut rattacher des magasins à ton accès." action={<Button variant="outlined" onClick={() => changer({ exemple: '1', vue: null })} sx={{ minHeight: 48 }}>Voir un exemple</Button>} />
   const nom = [params.get('magasin'), dernier()].find((n) => n && noms.includes(n)) ?? noms[0]
   const choisir = (n: string) => { retenir(n); changer({ magasin: n, vue: null }) }
   return (
@@ -107,7 +111,7 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
   )
 }
 
-interface PropsMagasin { nom: string | null; referentiel: Referentiel; ecriture: boolean; changer: (m: Record<string, string | null>) => void; sortie?: string }
+interface PropsMagasin { nom: string | null; referentiel: Referentiel; ecriture: boolean; changer: (m: Record<string, string | null>) => void }
 
 function depuisExemple(x: Exemple): Depart {
   const ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map((k, i) => [k, l[i]]))
@@ -127,19 +131,13 @@ function Magasin(p: PropsMagasin) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nom, tour])
   const r = useLecture(lire), recharger = () => setTour((t) => t + 1)
-  // Comme les simulateurs (Joseph, 29/12/2026) : sans fichier déposé, l'outil s'ouvre sur l'exemple
-  const [params] = useSearchParams()
-  const vide = !!nom && !!r.v && !params.get('vue') && !r.v.exports.stock.length && !r.v.exports.cave.length && !r.v.exports.bar.length
-  const { changer } = p
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (vide) changer({ exemple: '1' }) }, [vide])
   if (r.erreur) return <Panne erreur={r.erreur} reessayer={recharger} />
-  if (vide || r.v === undefined) return <Silhouette />
+  if (r.v === undefined) return <Silhouette />
   if (!r.v) return <EmptyState titre="Pas encore d’exemple" texte="Le Directeur de réseau n’a pas encore chargé le magasin d’exemple." action={<Button variant="outlined" onClick={() => p.changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>Revenir à mon magasin</Button>} />
   return <Outil {...p} depart={r.v} recharger={recharger} />
 }
 
-function Outil({ nom, referentiel, ecriture, changer, sortie, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
+function Outil({ nom, referentiel, ecriture, changer, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
   const [params] = useSearchParams()
   const { g, bandeau } = useGamme(nom, depart, referentiel, ecriture, recharger)
   const { A, etat } = g.calcul
@@ -155,15 +153,20 @@ function Outil({ nom, referentiel, ecriture, changer, sortie, depart, recharger 
   const rubriques = RUBRIQUES.filter((r) => (nom || r.vue !== 'fichiers') && (pret || r.vue === 'fichiers'))
   return (
     <>
-      {!nom && <Alert severity="info" className="pas-a-l-impression" sx={{ mb: 2, alignItems: 'center' }} action={sortie && <Button color="inherit" onClick={() => changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>{sortie}</Button>}>Exemple. Rien n’est enregistré.</Alert>}
       <Etat g={g} nom={nom} />
       <Typography component="p" className="impression-seule" sx={{ fontWeight: 700 }}>{magasin}</Typography>
-      <Onglets libelle="Gamme" rubriques={rubriques} valeur={vue} onChange={aller} />
+      {rubriques.length > 1 && <Onglets libelle="Gamme" rubriques={rubriques} valeur={vue} onChange={aller} />}
+      {!nom && (
+        <BandeCollante sx={{ '@media print': { display: 'none' } }}>
+          <Alert severity="info" sx={{ py: 0, alignItems: 'center', '& .MuiAlert-action': { pt: 0, alignItems: 'center' } }}
+            action={<Button variant="contained" startIcon={<CloseOutlined />} onClick={() => { changer({ exemple: null, vue: null, univers: null }); window.scrollTo({ top: 0 }) }} sx={{ minHeight: 48, whiteSpace: 'nowrap' }}>Quitter l’exemple</Button>}>Exemple. Rien n’est enregistré.</Alert>
+        </BandeCollante>
+      )}
       <ContenuOnglet>
         {nom && <Incomplet g={g} ouvrir={vue === 'fichiers' ? undefined : () => aller('fichiers')} />}
         {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
         {vue === 'suivi' && A && <Suivi g={g} A={A} magasin={magasin} />}
-        {vue === 'fichiers' && <Fichiers g={g} aller={aller} exemple={() => changer({ exemple: '1', vue: null })} />}
+        {vue === 'fichiers' && <Fichiers g={g} aller={aller} accueil={pret ? null : magasin} exemple={() => { changer({ exemple: '1', vue: null, univers: null }); window.scrollTo({ top: 0 }) }} />}
         {vue === 'commande' && A && verdict && <Commande g={g} A={A} verdict={verdict} aller={aller} magasin={magasin} />}
       </ContenuOnglet>
       {bandeau}
