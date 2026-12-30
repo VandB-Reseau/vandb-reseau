@@ -41,6 +41,10 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Mon journal** (menu Mon travail, Directeur seul). Les magasins où je suis passé, la date et un commentaire
   général, pour le souvenir ; les magasins pas encore vus ; sur la carte des Magasins, « Magasins que j'ai vus » colore
   les vus en vert et les autres en orange (Joseph, 30/12/2026). **Migration à passer : 0071_journal_perso.**
+- Sprint 22 : **Concurrence, un magasin au choix depuis le menu**. La page Concurrence s'ouvre, comme la Prospection, sur
+  l'onglet « Un magasin » : on choisit le magasin et on y suit ses concurrents, ses notes et ses relevés de prix. Les
+  rapports (Magasins exposés, Enseignes, Prix) deviennent les onglets suivants ; un magasin cliqué s'y ouvre dans la page
+  (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : niveau « Grands crus »**. Vins tranquilles à 35 € et plus, dans chaque couleur et région ; jamais remplacés par un vin
   plus simple, et chaque région garde au moins le sien (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Gamme : 5 choses à faire, puis l'analyse un étage à la fois**. Même page pour le coach et le franchisé : les plus gros

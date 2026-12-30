@@ -129,6 +129,35 @@ test('Relevés de prix du réseau : écart par enseigne, panier par univers, pan
   await expect(d.getByLabel('Prix V and B (€ TTC)')).toHaveValue('89,9')
 })
 
+// Joseph (30/12/2026) : la page Concurrence du menu s'ouvre, comme la Prospection, sur un magasin choisi, avec sa saisie
+test('Concurrence du menu : choisir un magasin et y ajouter un relevé de prix', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  await seConnecter(page, { ecritures, persister: true, config })
+  await page.goto('./#/concurrence')
+  await expect(page.getByRole('tab', { name: 'Un magasin' })).toHaveAttribute('aria-selected', 'true')
+  const choix = page.getByRole('combobox', { name: 'Magasin' })
+  await choix.click()
+  await page.getByRole('option', { name: 'Lyon Test' }).click()
+  await expect(page).toHaveURL(/magasin=Lyon(%20|\+)Test/)
+  await expect(page.getByText('Hyper Fictif').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Ajouter un relevé' }).click()
+  const d = page.getByRole('dialog', { name: 'Ajouter un relevé de prix' })
+  await d.getByRole('combobox', { name: 'Concurrent' }).click()
+  await page.getByRole('option', { name: 'Hyper Fictif' }).click()
+  await d.getByRole('combobox', { name: 'Produit' }).click()
+  await page.getByRole('option', { name: 'Champagne brut de grande marque 75 cl' }).click()
+  await d.getByLabel('Prix chez Hyper Fictif (€ TTC)').fill('35')
+  await d.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('Relevé ajouté chez Hyper Fictif.')).toBeVisible()
+  await expect.poll(() => suiviEcrit(ecritures, 'concurrents_magasins')?.['Lyon Test']?.concurrents?.find((c: { id: string }) => c.id === 'k4')?.releves?.length).toBe(2)
+  if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
+  // Depuis le rapport des prix, un magasin s'ouvre dans l'onglet du magasin de la même page
+  await page.goto('./#/concurrence?vue=prix')
+  await page.getByRole('table', { name: 'Écart de prix par enseigne' }).getByRole('link', { name: 'Annecy Test' }).first().click()
+  await expect(page).toHaveURL(/#\/concurrence\?magasin=Annecy%20Test/)
+  await expect(choix).toHaveValue('Annecy Test')
+})
+
 test('Relevés de prix : à faire dans la fiche avant visite, avec la tâche', async ({ page }) => {
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures, persister: true, config })
