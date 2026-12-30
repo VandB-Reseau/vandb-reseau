@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { bilan, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, type Exports } from '../../../src/gamme/etat'
+import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, referencesParFamille, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
 
@@ -9,6 +9,7 @@ const ligne = (cles: string[]) => (l: unknown[]) => Object.fromEntries(cles.map(
 const f = (sig: string, rows: unknown[]) => [{ nom: sig, fam: sig, sig, n: rows.length, rows }]
 const v = ['code', 'nom', 'q', 'v', 'ca', 'mb']
 const exports = { stock: f('s', x.stock.map(ligne(['code', 'nom', 'stk', 'val', 'pr', 'cat', 'sc']))), cave: f('c', x.cave.map(ligne(v))), bar: f('b', x.bar.map(ligne(v))) } as unknown as Exports
+const PRENOM = ['Alba', 'Boréal', 'Cobalt', 'Delta', 'Ébène', 'Fjord', 'Granit', 'Havre']
 const jour = new Date(2026, 9, 27), depart = () => ({ ...etatNeuf(), region: 'Bretagne', deb: x.deb, fin: x.fin })
 const passe = (etat = depart(), j = jour) => { const c = calculer(etat, exports, referentielFictif(), j); return { A: c.A!, etat: c.etat } }
 
@@ -38,6 +39,77 @@ test('Une commande passée se retient : les remplacements partent dans le suivi,
   expect(Object.keys(etat.suivi)).toHaveLength(attendus)
   const apres = passe(etat)
   expect(apres.A.C.L.filter((b) => b.frais)).toHaveLength(attendus)
+})
+
+test('Sorties : un produit qui se vend bien reste, et rien ne sort sans une référence cœur de gamme pour prendre sa place', () => {
+  const { A } = passe(), ubs = [...new Set(A.plan.V.map((p) => p.ub))]
+  expect(A.plan.X.length).toBeGreaterThan(0)
+  expect(A.plan.X.filter((p) => p.fort).map((p) => p.nom)).toEqual([])
+  for (const u of ubs) {
+    const sortent = A.plan.X.filter((p) => p.ub === u), dorment = A.plan.V.filter((p) => p.ub === u && !p.cdg && p.q <= 0)
+    expect(sortent.length, u).toBeLessThanOrEqual(A.plan.aj.filter((x) => x.ub === u).length)
+    // Tant qu'un produit sans aucune vente reste en rayon, aucun produit qui se vend ne sort
+    if (sortent.some((p) => p.q > 0)) expect(dorment.every((p) => sortent.includes(p)), u).toBe(true)
+  }
+  // Un grand magasin n'est jamais ramené à une taille : mêmes règles avec 3 000 références de plus
+  const plus = Array.from({ length: 3000 }, (_, i) => ({ code: `SWH9${String(i).padStart(4, '0')}`, nom: `Whisky essai ${i} 70 cl`, stk: 1, val: 30, pr: 30, cat: 'SPIRITUEUX', sc: 'WHISKIES' }))
+  const grand = calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'x', fam: 'x', sig: 'x', n: 1, rows: plus }] }, referentielFictif(), jour).A!
+  expect(grand.plan.X.length).toBeLessThanOrEqual(grand.plan.aj.length)
+})
+
+test('Sans cœur de gamme, sans ventes déposées ou sur une période trop courte : rien ne sort', () => {
+  const ref = referentielFictif(), sans = { ...ref, coeur: { ...ref.coeur, l: ref.coeur.l.filter((l) => l[2] !== 'Softs et mixers') } }
+  const X = (e = depart(), y = exports, r: typeof ref = ref) => calculer(e, y, r, jour).A!.plan.X
+  expect(X().some((p) => p.r === 'soft')).toBe(true)
+  expect(X(depart(), exports, sans).filter((p) => p.r === 'soft')).toEqual([])
+  const ote = (l: Exports['cave']) => l.map((y) => ({ ...y, rows: y.rows.filter((r) => !r.code.startsWith('S')) }))
+  expect(X(depart(), { ...exports, cave: ote(exports.cave), bar: ote(exports.bar) }).filter((p) => p.univ === 'Spiritueux')).toEqual([])
+  expect(X({ ...depart(), deb: '2026-09-01' }).filter((p) => p.q <= 0)).toEqual([])
+})
+
+test('La gamme se choisit sur les ventes de la cave, la commande compte aussi le bar', () => {
+  const cible = passe().A.plan.X.find((p) => p.q <= 0)!, vente = { code: cible.code, nom: cible.nom, q: 400, v: 0, ca: 900, mb: 400 }
+  const avecBar = calculer(depart(), { ...exports, bar: [{ ...exports.bar[0], rows: [...exports.bar[0].rows, vente] }] }, referentielFictif(), jour).A!
+  const p = avecBar.P.find((y) => y.key === cible.key)!, place = (a: typeof avecBar) => a.ubs.find((u) => u.ub === cible.ub)!.pc
+  // Vendu au bar seulement : il reste, sans peser dans la place de la cave, et ses ventes comptent dans les besoins
+  expect([p.note?.[0], p.qg]).toEqual(['garder', 0])
+  expect(place(avecBar)).toBe(place(passe().A))
+  expect(p.p30).toBeGreaterThan(0)
+})
+
+test('Unités de besoin fines : un cola n’est pas l’équivalent d’un kombucha', () => {
+  const ub = (nom: string, cat = 'SOFT', sc = 'AUTRES') => E.classer({ key: 'x', code: 'ZXX000001', nom, cat, sc }, {}).ub
+  expect([ub('Essai Cola 33 cl'), ub('Essai Kombucha citron 33 cl'), ub('Essai Ginger beer 20 cl'), ub('Essai Limonade pêche'), ub('Jus de pomme')]).toEqual(['Colas', 'Kombuchas et kéfirs', 'Tonics et ginger beers', 'Limonades et sodas', 'Jus et boissons aux fruits'])
+  expect([ub('Essai IPA 0,3%', 'SANS ALCOOL', 'BIERE'), ub('Essai blonde 0,0%', 'SANS ALCOOL', 'BIERE'), ub('Essai rosé 0%', 'SANS ALCOOL', 'VIN')]).toEqual(['Bières sans alcool IPA', 'Bières sans alcool blondes', 'Vins sans alcool rosés'])
+  // L'ancien classement du réseau est traduit, et chaque unité garde son rayon
+  expect(E.fine('Softs et mixers', 'Essai Cola')).toBe('Colas')
+  expect(['Colas', 'Vins sans alcool rosés', 'Sauces et condiments'].map(E.universOf)).toEqual(['Sans alcool et softs', 'Sans alcool et softs', 'Épicerie'])
+})
+
+test('Échanges proposés : même style seulement, remplaçant absent du magasin, jamais à perte', () => {
+  const biere = (code: string, nom: string, pvc: number, q: number, stk: number) => ({ code, nom, pvc, q, stk })
+  // Dix 75 cl vendues, dont deux faibles : une blonde et une au style inconnu ; le cœur de gamme a une blonde, une IPA et une blanche absentes
+  const l = [...Array.from({ length: 8 }, (_, i) => biere(`BBO75${i}`, `Forte triple ${PRENOM[i]} 75 cl`, 7, 200 + i, 6)), biere('BBO758', 'Pré vert blonde 75 cl', 7, 20, 6), biere('BBO759', 'Mystère du moulin 75 cl', 7, 20, 6)]
+  const stock = l.map((p) => ({ code: p.code, nom: p.nom, stk: p.stk, val: p.stk * 4, pr: 4, cat: 'BIERE', sc: 'CREMAILLERE' })), cave = l.map((p) => ({ code: p.code, nom: p.nom, q: p.q, v: 0, ca: (p.q * p.pvc) / 1.2, mb: p.q * (p.pvc / 1.2 - 4) }))
+  const passer = (prix: number, enStock: string[] = []) => {
+    const coeur = { maj: '', l: [['BBO901', 'Colline blonde 75 cl', 'Bouteilles 75 cl', prix, 'ipa'], ['BBO902', 'Torrent IPA 75 cl', 'Bouteilles 75 cl', 7.1, 'ipa'], ['BBO903', 'Nuée blanche 75 cl', 'Bouteilles 75 cl', 7.1, 'blanche']] as [string, string, string, number, string][] }
+    const plus = enStock.map((code) => ({ code, nom: 'Colline blonde 75 cl', stk: 6, val: 24, pr: 4, cat: 'BIERE', sc: 'CREMAILLERE' }))
+    const f = (rows: unknown[]) => [{ nom: 'x', fam: 'x', sig: 'x', n: 1, rows }]
+    const A = calculer(depart(), { stock: f([...stock, ...plus]), cave: f(cave), bar: [] } as unknown as Exports, { classement: Object.fromEntries(l.map((p) => [p.code, 'Bouteilles 75 cl'])), coeur }, jour).A!
+    return A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'avis'].includes(b.st)).map((b) => [b.p.nom, b.e.nom, b.autres.length])
+  }
+  expect(passer(7.4)).toEqual([['Pré vert blonde 75 cl', 'Colline blonde 75 cl', 0]])
+  expect(passer(5.4)).toEqual([])
+  expect(passer(7.4, ['BBO901'])).toEqual([])
+})
+
+test('Références en stock par famille : tout l’export compte, le total est celui du magasin', () => {
+  const ligne = (code: string, nom: string, cat: string, sc: string, stk = 3) => ({ code, nom, stk, val: 1, pr: 1, cat, sc })
+  const rows = [ligne('ASE900001', 'Sauce essai 100 g', 'ALIMENTAIRE', 'AUTRES'), ligne('D9001', 'Sauce maison', 'ALIMENTAIRE', 'AUTRES'), ligne('ACC900001', 'Verre essai', 'ACCESSOIRE', 'VERRERIE'), ligne('BFU900001', 'Fut essai 20L', 'FUT', 'PRESSION BIERE'), ligne('ZSO900001', 'Cola essai', 'SOFT', 'SODA', 0)]
+  const y = { ...exports, stock: [...exports.stock, { nom: 'x', fam: 'x', sig: 'x', n: rows.length, rows }] }, l = referencesParFamille(y, referentielFictif().classement)
+  const n = (f: string, sous?: string) => { const x = l.find((k) => k.nom === f); return sous ? x?.sous.find((k) => k.nom === sous)?.refs : x?.refs }
+  expect([n('Épicerie et snacking', 'Sauces et condiments'), n('Accessoires', 'Verrerie'), n('Fûts'), n('Sans alcool et softs', 'Colas')]).toEqual([2, 1, 1, undefined])
+  expect(l.reduce((t, f) => t + f.refs, 0)).toBe(referencesEnStock(y))
 })
 
 test('Quantités de la commande : cartons entiers, et la saisie l’emporte', () => {
@@ -143,4 +215,38 @@ test('Stock négatif : compté à zéro, à la lecture comme dans un fichier dé
   const total = (rows: typeof lu.rows) => calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'x', fam: 'x', sig: 'x', n: 1, rows }] }, referentielFictif(), jour).A!.P.reduce((t, p) => t + p.stk, 0)
   const un = { ...lu.rows[0], code: exports.stock[0].rows[0].code }
   expect(total([{ ...un, stk: -4, val: -8 }])).toBe(total([un]))
+})
+
+test('Place du magasin : libre, rien ne sort ; dépassée, les invendus sortent et jamais ce qui se vend bien', () => {
+  const avec = (n?: number) => calculer({ ...depart(), ...(n ? { places: { Spiritueux: n } } : {}) }, exports, referentielFictif(), jour).A!
+  const spi = (A: ReturnType<typeof avec>) => ({ z: A.place.find((x) => x.z === 'Spiritueux')!, sort: A.plan.X.filter((p) => p.univ === 'Spiritueux') })
+  const base = spi(avec())
+  expect(base.z.cap).toBe(base.z.n)
+  expect(spi(avec(base.z.n + 50)).sort.filter((p) => p.laisse || p.trop)).toEqual([])
+  const serre = spi(avec(1))
+  expect(serre.sort.length).toBeGreaterThan(base.sort.length)
+  expect(serre.sort.some((p) => p.trop)).toBe(true)
+  expect(serre.sort.filter((p) => p.fort)).toEqual([])
+})
+
+test('Repère de 1 500 : boissons seulement, sans épicerie, accessoires ni fûts', () => {
+  const f = (nom: string, refs: number) => ({ nom, refs }) as Parameters<typeof boissons>[0][number]
+  expect(boissons([f('Bière', 10), f('Vin', 20), f('Spiritueux', 30), f('Sans alcool et softs', 9), f('Épicerie', 100), f('Accessoires', 100), f('Fûts', 100)])).toBe(69)
+})
+
+test('Sans alcool et softs, un seul univers : TVA à 5,5 % pour les deux', () => {
+  const P = passe().A.P.filter((p) => p.univ === 'Sans alcool et softs' && p.qc > 0)
+  expect(P.some((p) => p.r === 'soft')).toBe(true)
+  for (const p of P) expect(p.pvc).toBeCloseTo((p.cac / p.qc) * 1.055, 5)
+})
+
+test('Meubles : leur nombre donne les références possibles, les bières sans alcool au sol s’y ajoutent', () => {
+  const e = etatNeuf()
+  poserMeubles(e, 'Spiritueux', { n: 7, par: 9 })
+  poserMeubles(e, 'Vin', { n: 12, par: 3 })
+  poserMeubles(e, 'Sans alcool et softs', { n: 3, par: 5 }, 4)
+  expect(e.places).toEqual({ Spiritueux: 252, Vin: 180, 'Sans alcool et softs': 79 })
+  poserMeubles(e, 'Vin', { n: 0, par: 3 })
+  poserMeubles(e, 'Sans alcool et softs', { n: 0, par: 5 })
+  expect([e.places, e.meubles, e.solSa]).toEqual([{ Spiritueux: 252 }, { Spiritueux: { n: 7, par: 9 } }, 0])
 })

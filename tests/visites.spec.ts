@@ -162,7 +162,7 @@ test('un grand réseau s’affiche par tranches sans bloquer les onglets', async
   expect(await textesTropPetits(page)).toEqual([])
 })
 
-test('les délais d’alerte de visite se règlent par case de la nine box', async ({ page, isMobile }, info) => {
+test('les délais d’alerte de visite se règlent par case de la nine box', async ({ page }, info) => {
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures })
   await page.goto('./#/parametres/reglages?rubrique=visite')
@@ -176,7 +176,7 @@ test('les délais d’alerte de visite se règlent par case de la nine box', asy
   await expect(page.getByText(/^Avec ces délais, \d+ magasins? serai(en)?t signalés? \(contre \d+ actuellement\)\.$/)).toBeVisible()
   await page.getByRole('heading', { name: 'Alerte de visite' }).scrollIntoViewIfNeeded()
   expect(await textesTropPetits(page)).toEqual([])
-  await page.screenshot({ path: `captures/${info.project.name}-parametres-alerte-visite.png`, fullPage: !isMobile })
+  await page.screenshot({ path: `captures/${info.project.name}-parametres-alerte-visite.png` }) // pas de page entière avant un enregistrement : voir docs/tests-et-ci.md
   await page.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(page.getByText('Alerte de visite enregistrée.')).toBeVisible()
   const params = ecritures.filter((e) => e.table === 'app_config').at(-1)!

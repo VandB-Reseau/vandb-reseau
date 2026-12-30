@@ -57,5 +57,8 @@ Points à connaître :
 - Quelques tests téléphone sont connus pour être instables (zones tactiles mesurées pendant une animation, notamment
   `refonte-saas-3` 24A). Relancer le seul test en échec avant de chercher plus loin ; s'il échoue deux fois, c'est un
   vrai problème.
+- Pas de capture `fullPage: true` entre une saisie et son enregistrement : le navigateur réduit un instant la fenêtre à
+  1 × 1 pixel, l'app passe en version téléphone, l'écran se remonte et la saisie est perdue (mesuré le 30/12/2026, visible
+  sur machine chargée). Une capture simple n'a pas cet effet.
 - Le secret `VITE_SUPABASE_ANON_KEY` (clé publique Supabase) est fourni à la construction ; les tests n'appellent
   jamais la vraie base.

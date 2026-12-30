@@ -133,7 +133,7 @@ test('réaffecter un magasin propose le Coach le plus proche et enregistre', asy
   expect(affectations.slice(1)).toEqual([expect.objectContaining({ methode: 'POST', table: 'reassigns', corps: expect.objectContaining({ store: 'Nantes Test', cs: 'Noé MODELE', date: '2026-11-01', type: 'manual', note: 'Réaffectation' }) })])
 })
 
-test('Direction règle la charge sans perdre les autres paramètres', async ({ page, isMobile }, info) => {
+test('Direction règle la charge sans perdre les autres paramètres', async ({ page }, info) => {
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures })
   await page.goto('./#/parametres/reglages?rubrique=charge')
@@ -142,12 +142,8 @@ test('Direction règle la charge sans perdre les autres paramètres', async ({ p
   await page.getByLabel('Charge maximale d’un Coach').fill('0')
   await expect(page.getByRole('button', { name: 'Enregistrer' }).first()).toBeDisabled()
   await page.getByLabel('Charge maximale d’un Coach').fill('10')
-  await page.screenshot({ path: `captures/${info.project.name}-direction.png`, fullPage: !isMobile })
-  // Machine chargée : l'écran peut se remonter avec la valeur enregistrée, la saisie se refait
-  await expect(async () => {
-    await page.getByLabel('Charge maximale d’un Coach').fill('10')
-    await page.getByRole('button', { name: 'Enregistrer' }).first().click({ timeout: 1_500 })
-  }).toPass()
+  await page.screenshot({ path: `captures/${info.project.name}-direction.png` }) // pas de page entière avant un enregistrement : voir docs/tests-et-ci.md
+  await page.getByRole('button', { name: 'Enregistrer' }).first().click()
   await expect(page.getByText('Règle de charge enregistrée.')).toBeVisible()
   const ecrite = ecritures.find((e) => e.table === 'app_config')!
   const valeur = JSON.parse((ecrite.corps as { value: string }).value)

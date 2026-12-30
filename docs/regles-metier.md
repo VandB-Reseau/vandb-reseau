@@ -217,8 +217,8 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 
 Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchisés.
 
-- **Gamme** : un magasin a 1 000 à 1 300 références en stock (accessoires, snacking et fûts compris), avec tout le cœur
-  de gamme ; le reste est au libre choix du franchisé. N'avoir que du cœur de gamme n'est pas le but. Mix équilibré à
+- **Gamme** : repère de 1 500 références de bière, vin, spiritueux, sans alcool et softs, sans accessoires, alimentaire ni
+  fûts (Joseph, 30/12/2026 ; il remplace les 1 000 à 1 300). C'est un plafond à surveiller, pas un nombre à atteindre ; tout le cœur de gamme ; le reste est au libre choix du franchisé. N'avoir que du cœur de gamme n'est pas le but. Mix équilibré à
   6 mois, cœur de gamme complet à 1 an.
 - **Minimum en rayon**, même si ça tourne peu : 24 par bière au sol, 6 en crémaillère, 6 par vin, 2 par vin qui tourne
   peu. Au-delà, 2 à 3 mois de ventes de bière, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
@@ -244,6 +244,46 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   du bar, donné en litres par la caisse, est ramené en nombre de fûts (hypothèse, à confirmer). L'outil HTML ne lit pas ce format.
 - **Accueil** (Joseph, 30/12/2026) : tant qu'il manque un fichier, l'outil s'ouvre sur le dépôt des exports de caisse, plus sur
   l'exemple. Une fois les fichiers déposés, il s'ouvre sur Ma gamme ; « Mes fichiers » est le premier onglet.
+- **Ce qui sort** (Joseph, 30/12/2026) : « Ne plus sortir un produit hors cœur de gamme, à part si c'est un équivalent sur la
+  même unité de besoin » ; « un produit qui se vend très bien dans son unité de besoin, c'est sûr qu'on ne va pas le sortir ».
+  Un produit ne sort que si une référence cœur de gamme absente prend sa place dans la même unité de besoin, une sortie pour
+  une entrée : les meubles restent pleins, et un grand magasin n'est plus ramené à une taille. Partent d'abord les
+  produits sans aucune vente sur 3 mois au moins ; un produit qui se vend n'est remplacé que s'il reste une place à prendre,
+  et jamais s'il vend au moins autant que la moitié de son unité de besoin (seuil proposé par Claude, à confirmer). Unité de
+  besoin sans cœur de gamme, ou famille sans fichier de ventes : rien ne sort. La raison est écrite devant chaque produit.
+- **La place d'abord** (Joseph, 30/12/2026) : « les meubles vins, tu les as, et demain tu ne les changes pas ». Le magasin fixe sa
+  place par rayon (emplacements au sol, références en crémaillère et en meubles), par défaut celle d'aujourd'hui. L'outil la
+  partage entre les unités de besoin selon les ventes de la cave. Place libre : rien ne sort. Place dépassée : les invendus sortent,
+  puis ce qui se vend le moins, jamais ce qui se vend bien. À part, un signal : réduire quand 20 % des références ne se vendent
+  pas, agrandir quand 5 % au plus dorment et que 60 % partent en moins de 3 mois (seuils proposés par Claude, à confirmer).
+- **Seulement les besoins à revoir** (Joseph, 30/12/2026) : « je ne veux pas voir toutes les UB, ça ferait trop ». Les unités de besoin
+  proches sont regroupées (whiskies, rhums, vins rouges, blondes…) ; une ligne par besoin : place, stock et ventes de la cave en part
+  du rayon, et l'action. Au clic : pourquoi, ce qu'on y gagne, chaque échange avec sa raison, le détail par unité de besoin et tous
+  les produits. Les besoins équilibrés sont repliés. En bas, l'avant / après ; même lecture par univers pour tout le magasin.
+  Surstock (seuils de Claude, à confirmer) : part du stock supérieure d'au moins 3 points et d'un quart à celle des ventes, avec au
+  moins 100 € et 20 % de stock au-dessus du maximum. Un besoin ne gagne de la place que si un autre en rend.
+- **Sans alcool et softs** (Joseph, 30/12/2026) : un seul univers et un seul rayon.
+- **Ta signature** (Joseph, 30/12/2026) : un produit local choisi par le magasin, que l'outil ne propose plus jamais de sortir, de
+  remplacer ni de déstocker.
+- **Stock du sans alcool et des softs** (30/12/2026, choix de Claude, à confirmer) : le même stock sert la cave et le bar ; il se compare
+  aux ventes cave et bar (au prix d'achat), alors que la place en rayon suit les ventes cave.
+- **Des meubles aux références** (Joseph, 30/12/2026) : le magasin compte ses meubles, l'outil en déduit les références possibles. Vin :
+  5 niveaux, 2 à 4 références par niveau (2 ou 3 dans les anciens meubles ; 3 au départ). Sans alcool et softs : 5 niveaux de 5, plus
+  les bières sans alcool posées au sol. Spiritueux : 4 niveaux, 8 à 10 (9 au départ). Bières sans alcool au sol : la caisse ne dit pas
+  lesquelles, l'outil prend les plus vendues à la cave et leur donne le minimum de la bière au sol (choix de Claude, à confirmer).
+- **Échanges proposés** (Joseph, 30/12/2026) : même style seulement ; quand le style n'est pas reconnu dans une unité de besoin
+  qui en mêle plusieurs (75 cl, magnums, mini-fûts, BIB, liqueurs…), rien n'est proposé. Le remplaçant doit manquer dans le
+  magasin et ne pas faire perdre de marge ; « À toi de décider » n'affiche que ce qui en fait gagner. La raison est sur la ligne.
+- **Unités de besoin du sans alcool, des softs et de l'épicerie** (Joseph, 30/12/2026) : l'ancien cœur de gamme n'en avait qu'une
+  par famille. Le moteur les découpe d'après le nom du produit (`FINES`) : colas, tonics et ginger beers, kombuchas et kéfirs,
+  bières sans alcool blondes, IPA, fruitées… Découpage proposé par Claude, à confirmer ; un produit se reclasse à la main.
+- **Cave et bar** (Joseph, 30/12/2026) : le choix de la gamme et la place se font sur les ventes de la cave ; la commande, les
+  quantités et le stock comptent la cave et le bar (extérieurs compris dans le bar). Un produit vendu seulement au bar ne
+  passe jamais pour invendu.
+- **Spiritueux en rayon** (Joseph, 30/12/2026) : 1 bouteille par petite référence, 6 pour celles qui tournent bien, dans la
+  limite de 3 mois de ventes.
+- **Références par famille** (Joseph, 30/12/2026) : le nombre de références en stock se voit par famille et par unité de besoin,
+  dans Mes fichiers dès le dépôt du stock, et dans Ma gamme.
 - **Magasin d'exemple** : les données d'un vrai magasin, sans jamais son nom. Il s'ouvre par « Voir un exemple » et se
   quitte par un bouton toujours à l'écran (Joseph, 30/12/2026). Elles vivent en base, jamais dans le dépôt public.
 - Une partie à part, à côté des Simulateurs (lecture faite de la demande du 29/12/2026, à confirmer).

@@ -15,12 +15,13 @@ const FORMAT: Record<string, string> = { BBO1: '33 cl', BBO2: '50 cl', BBO3: '33
 const NOMS: Record<string, string> = { BBO1: 'Bière', BBO2: 'Lager', BBO3: 'Blanche', BBO4: 'Mousse', BBO5: 'Grande bière', VBO1: 'Château', VBO2: 'Domaine', SRH1: 'Rhum', SWH1: 'Whisky', ZSO1: 'Limonade' }
 
 export interface ProduitFictif { code: string; nom: string; ub: string; pvc: number; cout: number; stk: number; cave: number; bar: number; coeur: boolean; cat: string; sc: string }
-// Dans chaque unité : le 1er se vend le mieux, un tiers est au cœur de gamme, un sur cinq est épuisé, le dernier ne se vend jamais
+// Dans chaque unité : le 1er se vend le mieux, un tiers est au cœur de gamme, un sur cinq est épuisé, le dernier ne se vend jamais ;
+// une bière qui se vend peu n'a plus qu'une bouteille : elle laisse sa place
 export const produits: ProduitFictif[] = UNITES.flatMap(([ub, prefixe, n, prix, cat, sc]) => Array.from({ length: n }, (_, i) => {
   const pvc = Math.round((prix + (i % 4) * prix * 0.04) * 100) / 100, dernier = i === n - 1
   return {
     code: `${prefixe}${String(i + 1).padStart(3, '0')}`, nom: `${NOMS[prefixe]} ${PRENOMS[i]} ${FORMAT[prefixe]}`, ub, pvc, cout: Math.round(pvc * 55) / 100, cat, sc,
-    stk: i % 5 === 1 ? 0 : dernier ? 48 : 12 + ((i * 7) % 5) * 12, cave: dernier ? 0 : Math.round((prix > 20 ? 40 : 700) / (i + 1.5)), bar: prix > 20 || dernier ? 0 : Math.round(80 / (i + 1)), coeur: i % 3 === 0,
+    stk: prefixe === 'BBO1' && i === 10 ? 1 : i % 5 === 1 ? 0 : dernier ? 48 : 12 + ((i * 7) % 5) * 12, cave: dernier ? 0 : Math.round((prix > 20 ? 40 : 700) / (i + 1.5)), bar: prix > 20 || dernier ? 0 : Math.round(80 / (i + 1)), coeur: i % 3 === 0,
   }
 }))
 const nouveaux = UNITES.map(([ub, prefixe, , prix]) => ({ code: `${prefixe}901`, nom: `${NOMS[prefixe]} Nouvelle Étoile ${FORMAT[prefixe]}`, ub, pvc: prix }))

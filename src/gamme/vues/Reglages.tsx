@@ -23,12 +23,12 @@ import { Reseau, type MessageReseau } from './Reseau'
 // Réglages de l'app, groupe « Gamme » (Joseph, 29/12/2026) : communs à tous les magasins, tenus par le Directeur
 
 const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
-type Cle = 'franco' | 'delai' | 'seuil' | 'promoTx' | 'perte' | 'tamponFut' | 'maxBasc' | 'tolPrix' | 'elast' | 'objMx' | 'cible' | 'maxEntre' | 'destN' | 'report'
+type Cle = 'franco' | 'delai' | 'seuil' | 'promoTx' | 'perte' | 'tamponFut' | 'maxBasc' | 'tolPrix' | 'elast' | 'objMx' | 'maxEntre' | 'destN' | 'report'
 const COMMANDE: [Cle, string, number?][] = [['franco', 'Franco de la centrale, hors consignes (€)'], ['delai', 'Jours entre la commande et la livraison', 90], ['seuil', 'Sauter la commande si attendre coûte moins de (% de la marge d’une semaine)', 100],
   ['promoTx', 'Remise habituelle d’une promo de la centrale (%)', 100], ['perte', 'Perte au tirage des fûts (%)', 100], ['tamponFut', 'Stock minimum par style de fût (litres)']]
 const COEUR: [Cle, string, number?][] = [['maxBasc', 'Remplacements au maximum par commande'], ['maxEntre', 'Références cœur de gamme à faire entrer par commande, au maximum'], ['tolPrix', 'Écart de prix accepté entre l’ancien et le nouveau (%)', 100],
   ['report', 'Part des ventes de l’ancien reprise par le nouveau (%)', 100], ['elast', 'Ventes gagnées pour 100 % de place en plus (%)', 100], ['objMx', 'Équilibre du mix visé à 6 mois (sur 100)', 100],
-  ['cible', 'Taille visée des magasins, en références (0 = celle de chaque magasin, entre 1 000 et 1 300)'], ['destN', 'Produits à déstocker par mois (0 = calculé par le plan)', 200]]
+  ['destN', 'Produits à déstocker par mois (0 = calculé par le plan)', 200]]
 
 function Ligne({ libelle, children }: { libelle: string; children: ReactNode }) {
   return <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 0.75, borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}><Typography variant="body2" sx={{ flex: 1 }}>{libelle}</Typography>{children}</Box>

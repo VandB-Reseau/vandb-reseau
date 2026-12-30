@@ -84,7 +84,7 @@ test('la fiche magasin montre le niveau de chaque axe et l’ancienne note tant 
   await expect(page.getByText('Niveau du franchisé (ancienne note)', { exact: true })).toBeVisible()
 })
 
-test('régler la grille dans Paramètres, avec l’aperçu des magasins qui changent de case', async ({ page, isMobile }) => {
+test('régler la grille dans Paramètres, avec l’aperçu des magasins qui changent de case', async ({ page }) => {
   const ecritures: Ecriture[] = []
   await seConnecter(page, { ecritures })
   await page.goto('./#/parametres/reglages?rubrique=ninebox')
@@ -120,7 +120,8 @@ test('régler la grille dans Paramètres, avec l’aperçu des magasins qui chan
   await expect(carte.getByText('Total 100 %')).toHaveCount(2)
   await expect(enregistrer).toBeEnabled()
   expect(await textesTropPetits(page)).toEqual([])
-  await page.screenshot({ path: `captures/${test.info().project.name}-parametres-grille-ninebox.png`, fullPage: !isMobile })
+  // Pas de page entière avant un enregistrement : voir docs/tests-et-ci.md
+  await page.screenshot({ path: `captures/${test.info().project.name}-parametres-grille-ninebox.png` })
 
   await enregistrer.click()
   await expect(page.getByText('Grille de la nine box enregistrée.')).toBeVisible()
