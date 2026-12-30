@@ -10,7 +10,7 @@ let toutRelire = false
 // Fonctions de la base qui écrivent dans les tables que le réseau charge (relevé des migrations du 23/11/2026) :
 // après l'une d'elles, tout est relu. Toute nouvelle fonction qui écrit dans ces tables s'ajoute ici.
 const ECRIVENT_RESEAU = new Set([
-  'ajouter_action_franchise', 'constat_campagne_franchise', 'ecrire_equipements', 'ecrire_exterieur', 'ecrire_mot_franchise',
+  'ajouter_action_franchise', 'constat_campagne_franchise', 'ecrire_concurrence', 'ecrire_equipements', 'ecrire_exterieur', 'ecrire_mot_franchise',
   'marquer_action_franchise', 'remettre_modification', 'statut_action_franchise', 'tache_exterieur_franchise',
 ])
 // Fonctions du budget qui ne font que lire (les autres peuvent changer les chiffres du mois venus de la caisse)

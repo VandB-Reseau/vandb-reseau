@@ -2,6 +2,9 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { SectionEquipements } from '../components/Equipements'
 import HandymanOutlined from '@mui/icons-material/HandymanOutlined'
 import { MarcheExterieur } from '../components/MarcheExterieur'
+import { AnalyseConcurrence } from '../components/AnalyseConcurrence'
+import { usePageVisible } from '../navigation/visibilite'
+import StoreMallDirectoryOutlined from '@mui/icons-material/StoreMallDirectoryOutlined'
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import { MonMois } from '../components/MonMois'
 import { CommentVa, Lignes, type LigneAFaire } from '../components/SyntheseMagasin'
@@ -632,6 +635,17 @@ export function ExterieurFranchise() {
   )
 }
 
+// Concurrence depuis le menu (Joseph, 30/12/2026) : ouvre l'onglet de la fiche de son magasin
+export function ConcurrenceFranchise() {
+  return (
+    <AvecReseau>
+      {(reseau) => reseau.magasins.length
+        ? <Navigate to={`${lienFiche(reseau.magasins[0].nom)}?vue=concurrence`} replace />
+        : <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="Ton Coach ou ton Responsable Régional peut rattacher tes magasins à ton accès." />}
+    </AvecReseau>
+  )
+}
+
 export function MagasinsFranchise() {
   return (
     <AvecReseau>
@@ -680,7 +694,7 @@ export function MagasinsFranchise() {
 // face au budget, chiffres du mois et saisies
 // 314 (Joseph, 18/11/2026) : mêmes onglets que la fiche de l'équipe (Tâches, Historique) au lieu d'« Activité » et de ses
 // sous-onglets ; les anciennes adresses (visites, campagnes, pratiques) mènent à l'onglet qui les contient
-type VueFiche = 'fiche' | 'taches' | 'chiffres' | 'budget' | 'evenements' | 'exterieur' | 'equipements' | 'historique'
+type VueFiche = 'fiche' | 'taches' | 'chiffres' | 'budget' | 'evenements' | 'exterieur' | 'concurrence' | 'equipements' | 'historique'
 const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'fiche', libelle: 'Vue d’ensemble', icone: <StorefrontOutlined /> },
   { vue: 'taches', libelle: 'Tâches', icone: <TaskAltOutlined /> },
@@ -691,11 +705,13 @@ const rubriques: Rubrique<VueFiche>[] = [
   { vue: 'evenements', libelle: 'Marché extérieur', icone: <CelebrationOutlined /> },
   // Joseph (16/11/2026) : le franchisé bâtit lui aussi son plan marché extérieur
   { vue: 'exterieur', libelle: 'Prospection', icone: <HandshakeOutlined /> },
+  // Joseph (30/12/2026) : le franchisé suit lui aussi ses concurrents et relève leurs prix
+  { vue: 'concurrence', libelle: 'Concurrence', icone: <StoreMallDirectoryOutlined /> },
   // Joseph (18/11/2026) : comme la fiche de l'équipe, les équipements ont leur onglet avant l'Historique
   { vue: 'equipements', libelle: 'Équipements', icone: <HandymanOutlined /> },
   { vue: 'historique', libelle: 'Historique', icone: <EventNoteOutlined /> },
 ]
-const VUES_F: VueFiche[] = ['fiche', 'taches', 'chiffres', 'budget', 'evenements', 'exterieur', 'equipements', 'historique']
+const VUES_F: VueFiche[] = ['fiche', 'taches', 'chiffres', 'budget', 'evenements', 'exterieur', 'concurrence', 'equipements', 'historique']
 const ANCIENNES_VUES_F: Record<string, VueFiche> = { visites: 'historique', pratiques: 'historique', activite: 'historique', campagnes: 'taches' }
 const PARTIES_BUDGET_F = ['budget', 'visualiser', 'echanges', 'depart', 'ventes', 'calendrier', 'investissements', 'equipe', 'fraisBudget', 'resultat', 'tresoBudget', 'travaux']
 
@@ -899,8 +915,11 @@ export function FicheMagasinFranchise() {
   const [infos, setInfos] = useState(false)
   const [params, setParams] = useSearchParams()
   const surPC = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
+  // Page Concurrence cachée au franchisé par le Directeur (0069, 0070) : son onglet aussi
+  const concurrenceOuverte = usePageVisible(true)('/concurrence')
+  const vuesOuvertes = concurrenceOuverte ? VUES_F : VUES_F.filter((v) => v !== 'concurrence')
   const demandee = params.get('vue') ?? 'fiche'
-  const brute = (VUES_F.find((v) => v === demandee) ?? ANCIENNES_VUES_F[demandee] ?? 'fiche') as VueFiche
+  const brute = (vuesOuvertes.find((v) => v === demandee) ?? ANCIENNES_VUES_F[demandee] ?? 'fiche') as VueFiche
   const partie = params.get('partie')
   const vue: VueFiche = (brute === 'budget' || brute === 'chiffres') && partie ? (PARTIES_BUDGET_F.includes(partie) ? 'budget' : 'chiffres') : brute
   // Anciens liens vers l'onglet Simulateurs : la page Simulateurs, sur ce magasin et ce simulateur
@@ -925,7 +944,7 @@ export function FicheMagasinFranchise() {
             <ProfilFranchise retour={reseau.magasins.length > 1 ? { libelle: 'Mes magasins', aller: () => naviguer('/magasins') } : undefined} reseau={reseau} m={m} message={() => naviguer(groupe)}
               exterieur={surPC ? undefined : () => changerVue('exterieur')} infos={() => setInfos(true)} />
             <InfosMagasinFranchise reseau={reseau} m={m} ouvert={infos} fermer={() => setInfos(false)} />
-            <Onglets valeur={vue} onChange={changerVue} rubriques={surPC ? rubriques : rubriques.filter((r) => r.vue !== 'exterieur')} libelle={`Rubriques de ${m.nom}`} fiche titre={m.nom} defilant />
+            <Onglets valeur={vue} onChange={changerVue} rubriques={rubriques.filter((r) => (surPC || r.vue !== 'exterieur') && vuesOuvertes.includes(r.vue))} libelle={`Rubriques de ${m.nom}`} fiche titre={m.nom} defilant />
             <ContenuOnglet>
               {vue === 'fiche' && <OngletFiche reseau={reseau} m={m} signaler={setConfirmation} />}
               {vue === 'taches' && <OngletTachesF reseau={reseau} m={m} />}
@@ -933,6 +952,7 @@ export function FicheMagasinFranchise() {
               {vue === 'budget' && <OngletBudget nom={m.nom} mode="budget" />}
               {vue === 'evenements' && <OngletBudget nom={m.nom} mode="evenements" />}
               {vue === 'exterieur' && <MarcheExterieur key={m.nom} reseau={reseau} m={m} />}
+              {vue === 'concurrence' && <AnalyseConcurrence key={m.nom} reseau={reseau} m={m} />}
               {vue === 'equipements' && <SectionEquipements reseau={reseau} m={m} signaler={setConfirmation} />}
               {vue === 'historique' && (
                 <Box sx={{ display: 'grid', gap: 3 }}>

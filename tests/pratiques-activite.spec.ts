@@ -51,7 +51,7 @@ test('fiche du franchisé : ses bonnes pratiques dans l’Activité, onglets de 
   await seConnecter(page, { acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: ['Lyon Test'] }, espace: { pratiques } })
   await page.goto('./#/magasins/Lyon%20Test')
   const onglets = page.getByRole('tablist', { name: 'Rubriques de Lyon Test' })
-  await expect(onglets.getByRole('tab')).toHaveText((isMobile ? ['Vue d’ensemble', 'Tâches', 'Chiffres', 'Budget', 'Marché extérieur', 'Équipements', 'Historique'] : ['Vue d’ensemble', 'Tâches', 'Chiffres', 'Budget', 'Marché extérieur', 'Prospection', 'Équipements', 'Historique']))
+  await expect(onglets.getByRole('tab')).toHaveText((isMobile ? ['Vue d’ensemble', 'Tâches', 'Chiffres', 'Budget', 'Marché extérieur', 'Concurrence', 'Équipements', 'Historique'] : ['Vue d’ensemble', 'Tâches', 'Chiffres', 'Budget', 'Marché extérieur', 'Prospection', 'Concurrence', 'Équipements', 'Historique']))
   // 314 : les bonnes pratiques dans l'Historique, comme pour l'équipe ; l'ancien lien y mène
   await onglets.getByRole('tab', { name: 'Historique' }).click()
   await expect(page.getByRole('article', { name: 'Coffrets à composer' })).toBeVisible()
