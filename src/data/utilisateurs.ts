@@ -136,8 +136,8 @@ export async function lireJournal(limite = 200): Promise<EntreeJournal[] | null>
 }
 
 // ── Tableau « Qui voit, qui modifie quoi », par rôle, d'après les interrupteurs
-export type Niveau = 'tout' | 'perimetre' | 'lecture' | 'siens' | 'admin' | 'non'
-export const LIBELLE_NIVEAU: Record<Niveau, string> = { tout: 'Tout le réseau', perimetre: 'Ses magasins', lecture: 'Lecture seule', siens: 'Les siens', admin: 'Si Administrateur', non: 'Non' }
+export type Niveau = 'tout' | 'perimetre' | 'lecture' | 'siens' | 'reperes' | 'admin' | 'non'
+export const LIBELLE_NIVEAU: Record<Niveau, string> = { tout: 'Tout le réseau', perimetre: 'Ses magasins', lecture: 'Lecture seule', siens: 'Les siens', reperes: 'Repères anonymes', admin: 'Si Administrateur', non: 'Non' }
 export const COLONNES_DROITS = ['Directeur', 'Responsable Régional', 'Coach', 'Direction', 'Contrôle de gestion', 'Franchisé'] as const
 export function tableauDroits(i: Interrupteurs): { sujet: string; niveaux: Niveau[] }[] {
   return [
@@ -147,7 +147,8 @@ export function tableauDroits(i: Interrupteurs): { sujet: string; niveaux: Nivea
     { sujet: 'Carnet de l’équipe', niveaux: ['tout', 'perimetre', 'perimetre', 'tout', 'non', 'non'] },
     { sujet: 'Budgets et chiffres', niveaux: ['tout', 'perimetre', 'perimetre', 'lecture', 'lecture', 'siens'] },
     { sujet: 'Valider un budget', niveaux: ['tout', 'perimetre', i.coach_valide_budget ? 'perimetre' : 'non', 'non', 'non', 'non'] },
-    { sujet: 'Médianes et comparaisons du réseau', niveaux: ['tout', 'tout', 'tout', 'tout', 'tout', 'non'] },
+    // Le franchisé lit la médiane et le quart supérieur du réseau, sans nom de magasin (« Repères réseau », reperes_reseau)
+    { sujet: 'Médianes et comparaisons du réseau', niveaux: ['tout', 'tout', 'tout', 'tout', 'tout', 'reperes'] },
     { sujet: 'Paramètres des budgets', niveaux: ['tout', 'lecture', 'non', 'lecture', i.controle_gestion_parametres ? 'tout' : 'lecture', 'non'] },
     { sujet: 'Magasins, affectations, équipe, campagnes', niveaux: ['tout', 'lecture', 'lecture', 'lecture', 'non', 'non'] },
     { sujet: 'Utilisateurs, droits et process', niveaux: ['tout', 'admin', 'admin', 'admin', 'non', 'non'] },

@@ -418,7 +418,7 @@ function FicheCompte({ reseau, directeur, u, nom: titre, onFermer }: { reseau: R
 }
 
 // ── Droits : deux interrupteurs généraux, puis le tableau « qui voit, qui modifie quoi »
-const TON_NIVEAU: Record<Niveau, Ton> = { tout: 'vert', perimetre: 'vert', siens: 'vert', lecture: 'gris', admin: 'gris', non: 'type' }
+const TON_NIVEAU: Record<Niveau, Ton> = { tout: 'vert', perimetre: 'vert', siens: 'vert', lecture: 'gris', reperes: 'gris', admin: 'gris', non: 'type' }
 function Droits({ signaler }: { signaler: (m: string) => void }) {
   const [i, setI] = useState<Interrupteurs | null | undefined>(undefined)
   const [erreur, setErreur] = useState('')
