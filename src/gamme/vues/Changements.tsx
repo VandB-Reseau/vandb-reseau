@@ -11,15 +11,15 @@ import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
 import { Pastille } from '../../components/Social'
 import { MIXTE, cartesDe, type CarteBesoin } from '../detail'
 import { bilan, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Etat, type Produit } from '../etat'
-import { reequilibre } from '../reequilibre'
+import { reequilibre, surDeux } from '../reequilibre'
 import { NIVEAUX, dire } from '../ub'
 import type { Gamme } from '../useGamme'
 import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, s, signe } from '../ui'
 
 // Ce qui change dans la gamme, en une page (Joseph, 30/12/2026) : les barres références, stock et ventes à chaque étage, du magasin à
 // l'unité de besoin, les changements écrits à côté, puis la liste des références. Ni étapes, ni dessins, ni blocs de couleur.
-type Geste = 'arreter' | 'remplacer' | 'ajouter'
-const ORDRE: Geste[] = ['arreter', 'remplacer', 'ajouter'], TITRES: Record<Geste, string> = { arreter: 'À arrêter', remplacer: 'À remplacer', ajouter: 'À ajouter' }
+type Geste = 'arreter' | 'remplacer' | 'doubler' | 'ajouter'
+const ORDRE: Geste[] = ['arreter', 'remplacer', 'doubler', 'ajouter'], TITRES: Record<Geste, string> = { arreter: 'À arrêter', remplacer: 'À remplacer', doubler: 'À doubler', ajouter: 'À ajouter' }
 interface Ligne { un: string; c: CarteBesoin }
 interface Parts { pr: number; ps: number; pc: number }
 const nombre = (c: CarteBesoin, k: Geste) => (k === 'ajouter' ? c.ajouter : c[k].length)
@@ -70,9 +70,9 @@ function Rangee({ nom, detail, change, x, max, cave, onClick }: { nom: string; d
 const liste = { listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: '1px solid', borderColor: 'divider' } } as const
 
 // Les priorités (Joseph, 30/12/2026 : « directement là-dedans, pas de partie supplémentaire ») : cinq au plus à chaque étage, pour ne pas
-// avoir à descendre. Dites par région ou type ; dès qu'il n'y en a plus qu'un, les produits sont nommés. Deux arrêts, deux ajouts, un
-// remplacement, puis la suite s'il en manque.
-const VERBES: Record<Geste, string> = { arreter: 'Arrêter', remplacer: 'Remplacer', ajouter: 'Ajouter' }
+// avoir à descendre. Dites par région ou type ; dès qu'il n'y en a plus qu'un, les produits sont nommés. Deux arrêts, un
+// remplacement, une référence à doubler, un ajout, puis la suite s'il en manque.
+const VERBES: Record<Geste, string> = { arreter: 'Arrêter', remplacer: 'Remplacer', doubler: 'Doubler', ajouter: 'Ajouter' }
 const combien = (prix: string) => (/^Moins de/.test(prix) ? ` à ${prix[0].toLowerCase()}${prix.slice(1)}` : /et plus$/.test(prix) ? ` à ${prix}` : /^De /.test(prix) ? ` ${prix.replace(/^De (\d+) à/, 'entre $1 et')}` : '')
 function quoiFaire(C: CarteBesoin[], k: Geste) {
   const c = C[0], n = C.reduce((t, x) => t + nombre(x, k), 0), quoi = `${dire(c.famille, c.besoin)}${C.length > 1 ? '' : combien(c.prix)}`
@@ -82,26 +82,28 @@ type Chemin = (string | null)[]
 interface Priorite { k: Geste; n: number; valeur: number; texte: string; par?: string }
 // Le nom d'un produit en une ligne : ni degré, ni étui
 const nomBref = (nom: string) => nomCourt(nomCourt(nom).replace(/\s*\+\s*(é|e)?(tui|tube)\b/gi, '').replace(/\s*\d+([.,]\d+)?\s?%/g, ''))
+const DEUX = '2 places en linéaire', gainDe = (c: CarteBesoin) => c.gain / (c.ajouter + c.doubler.length || 1)
 function priorites(C: CarteBesoin[]): Priorite[] {
   const max = 5, n = (G: CarteBesoin[], k: Geste) => G.reduce((t, c) => t + nombre(c, k), 0), R = new Map<string, CarteBesoin[]>(), P: Priorite[] = []
   for (const c of C) { const k = [c.zone, c.famille, c.besoin].join('|'); R.set(k, [...(R.get(k) ?? []), c]) }
   const nommer = (c: CarteBesoin, k: Geste) => {
     if (k === 'arreter') for (const p of c.arreter) P.push({ k, n: 1, valeur: p.val, texte: nomBref(p.nom) })
     else if (k === 'remplacer') for (const x of c.remplacer) P.push({ k, n: 1, valeur: x.p.val, texte: nomBref(x.p.nom), par: nomBref(x.par) })
+    else if (k === 'doubler') for (const p of c.doubler) P.push({ k, n: 1, valeur: gainDe(c), texte: nomBref(p.nom), par: DEUX })
     else {
-      for (const x of c.idees) P.push({ k, n: 1, valeur: c.gain / (c.ajouter || 1), texte: nomBref(nomRef(x.c)) })
+      for (const x of c.idees) P.push({ k, n: 1, valeur: gainDe(c), texte: nomBref(nomRef(x.c)) })
       const libres = c.ajouter - c.idees.length
-      if (libres > 0) P.push({ k, n: 1, valeur: (c.gain * libres) / c.ajouter, texte: `${accorde(libres, 'référence')}${combien(c.prix)}, à ton choix` })
+      if (libres > 0) P.push({ k, n: 1, valeur: gainDe(c) * libres, texte: `${accorde(libres, 'référence')}${combien(c.prix)}, à ton choix` })
     }
   }
   if (R.size === 1) for (const c of C) ORDRE.forEach((k) => nommer(c, k))
   else for (const G of R.values()) for (const k of ORDRE) {
     // Une région où l'on arrête et ajoute à la fois se dit par niveau de prix
-    const parPrix = k !== 'remplacer' && n(G, 'arreter') > 0 && n(G, 'ajouter') > 0
+    const parPrix = k !== 'remplacer' && n(G, 'arreter') > 0 && n(G, 'ajouter') + n(G, 'doubler') > 0
     for (const l of parPrix ? G.map((c) => [c]) : [G.filter((c) => nombre(c, k))]) if (n(l, k) === 1 && (k !== 'ajouter' || l.some((c) => c.idees.length))) l.forEach((c) => nommer(c, k)) // une seule : autant la nommer
-    else if (n(l, k)) P.push({ k, n: n(l, k), texte: quoiFaire(l, k), valeur: l.reduce((t, c) => t + (k === 'ajouter' ? c.gain : (k === 'arreter' ? c.arreter : c.remplacer.map((x) => x.p)).reduce((u, p) => u + p.val, 0)), 0) })
+    else if (n(l, k)) P.push({ k, n: n(l, k), texte: quoiFaire(l, k), valeur: l.reduce((t, c) => t + (k === 'ajouter' || k === 'doubler' ? gainDe(c) * nombre(c, k) : (k === 'arreter' ? c.arreter : c.remplacer.map((x) => x.p)).reduce((u, p) => u + p.val, 0)), 0) })
   }
-  const de = (k: Geste) => P.filter((p) => p.k === k).sort((a, b) => Number(b.n > 1) - Number(a.n > 1) || b.valeur - a.valeur), part: Record<Geste, number> = { arreter: 2, remplacer: 1, ajouter: 2 }
+  const de = (k: Geste) => P.filter((p) => p.k === k).sort((a, b) => Number(b.n > 1) - Number(a.n > 1) || b.valeur - a.valeur), part: Record<Geste, number> = { arreter: 2, remplacer: 1, doubler: 1, ajouter: 1 }
   const choisis = ORDRE.flatMap((k) => de(k).slice(0, part[k])), reste = ORDRE.flatMap((k) => de(k).slice(part[k])).sort((a, b) => Number(b.n > 1) - Number(a.n > 1) || b.valeur - a.valeur)
   const gardes = new Set([...choisis, ...reste].slice(0, max))
   return ORDRE.flatMap((k) => de(k).filter((p) => gardes.has(p)))
@@ -174,7 +176,7 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
   }
   const noms = pas.map(([i, v]) => nomEtage(i, v)), racine = univers.length > 1, titre = noms.at(-1) ?? 'Tout le magasin', dessus = pas.length > 1 ? noms.at(-2)! : racine && pas.length ? 'Tout le magasin' : null
   const max = plafond(rangs), vus = tout || rangs.length < 8 ? rangs : rangs.slice(0, 6), C = ici.map((x) => x.c), feuille = etage === ETAGES.length
-  const remplaces = new Map(C.flatMap((c) => c.remplacer.map((x) => [x.p.key, x.par] as const))), arretes = new Set(C.flatMap((c) => c.arreter.map((p) => p.key))), produits = [...new Map(C.flatMap((c) => [...c.produits, ...c.arreter, ...c.remplacer.map((x) => x.p)]).map((p) => [p.key, p])).values()].sort((a, b) => b.cg - a.cg || b.val - a.val)
+  const remplaces = new Map(C.flatMap((c) => c.remplacer.map((x) => [x.p.key, x.par] as const))), arretes = new Set(C.flatMap((c) => c.arreter.map((p) => p.key))), doubles = new Set(C.flatMap((c) => c.doubler.map((p) => p.key))), produits = [...new Map(C.flatMap((c) => [...c.produits, ...c.arreter, ...c.remplacer.map((x) => x.p)]).map((p) => [p.key, p])).values()].sort((a, b) => b.cg - a.cg || b.val - a.val)
   return (
     <Box ref={haut} tabIndex={-1} sx={{ scrollMarginTop: 72, outline: 'none' }}>
       <Carte titre="Ma gamme" aide="gammeAnalyse">
@@ -182,12 +184,12 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
         <Typography component="h3" sx={{ fontWeight: 800, fontSize: '1.375rem', lineHeight: 1.25 }}>{titre}</Typography>
         {noms.length > 2 && <Petit>{noms.slice(1, -1).join(', ')}</Petit>}
         {feuille && C[0]?.prix && <Petit>{C[0].prix}</Petit>}
-        {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || 'Ta gamme est bien dosée. Rien à changer.'}</Typography>}
+        {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || (etage ? 'Aucun changement proposé' : 'Ta gamme est bien dosée. Rien à changer.')}</Typography>}
         {rangs.length > 0 && <Box component="ul" aria-label={titre} sx={liste}>{vus.map((x) => <li key={x.cle}><Rangee nom={x.nom} detail={x.detail} change={x.change} x={x} max={max} cave={x.cave} onClick={() => aller(jusqua(etage, x.cle))} /></li>)}</Box>}
         {rangs.length > 7 && <ButtonBase onClick={() => setTout((t) => !t)} sx={{ minHeight: 48, fontWeight: 700, fontFamily: 'inherit', fontSize: '1rem' }}>{tout ? 'Voir moins' : `Voir les ${n0(rangs.length - 6)} autres`}</ButtonBase>}
-        {feuille && ([['À arrêter', 'warning.main', (p) => arretes.has(p.key)], ['À remplacer', 'primary.main', (p) => remplaces.has(p.key)], ['À ajouter', 'success.main', null], ['À garder', '', (p) => !arretes.has(p.key) && !remplaces.has(p.key)]] as [string, string, ((p: Produit) => boolean) | null][]).map(([nom, ton, est]) => {
+        {feuille && ([['À arrêter', 'warning.main', (p) => arretes.has(p.key)], ['À remplacer', 'primary.main', (p) => remplaces.has(p.key)], ['À doubler', 'success.main', (p) => doubles.has(p.key)], ['À ajouter', 'success.main', null], ['À garder', '', (p) => !arretes.has(p.key) && !remplaces.has(p.key) && !doubles.has(p.key)]] as [string, string, ((p: Produit) => boolean) | null][]).map(([nom, ton, est]) => {
           const l = est ? produits.filter(est) : [], n = est ? l.length : C.reduce((t, c) => t + c.ajouter, 0)
-          const L = est && <Suite label={`${nom} : ${titre}`} lignes={l.map((p) => <Reference key={p.key} g={g} A={A} p={p} par={remplaces.get(p.key)} />)} />
+          const L = est && <Suite label={`${nom} : ${titre}`} lignes={l.map((p) => <Reference key={p.key} g={g} A={A} p={p} par={remplaces.get(p.key)} double={doubles.has(p.key)} />)} />
           // Ce qui reste ne demande rien : une ligne repliée, le détail si besoin (Joseph, 30/12/2026)
           if (nom === 'À garder') return n > 0 && <Box key={nom} sx={{ pt: 3 }}><Repli titre={`${nom} (${n0(n)})`}>{L}</Repli></Box>
           return n > 0 && <Box key={nom} sx={{ pt: 3 }}><Section nom={nom} n={n} ton={ton} />{L || <Ajouts C={C} />}</Box>
@@ -223,8 +225,8 @@ export function nomCourt(nom: string): string {
 const uneLigne = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 
 // Une référence : une ligne ; ouverte, ses ventes, son remplaçant en entier, et le dernier mot au magasin
-function Reference({ g, A, p, par }: { g: Gamme; A: Analyse; p: Produit; par?: string }) {
-  const [ouvert, setOuvert] = useState(false), signee = estSignature(g.calcul.etat, p.key)
+function Reference({ g, A, p, par, double }: { g: Gamme; A: Analyse; p: Produit; par?: string; double?: boolean }) {
+  const [ouvert, setOuvert] = useState(false), signee = estSignature(g.calcul.etat, p.key), deux = surDeux(g.calcul.etat, p)
   const garder = (m: string) => g.agir((n) => { if (m === 'Ta signature') signer(A, n, p); else if (p.bas && !p.trop && ['now', 'tour', 'ecoule'].includes(p.bas.st)) garderAncien(A, n, p.bas, m); else n.destNon[p.key] = { m, d: A.auj } }, { message: `${nomCourt(p.nom)} reste dans ta gamme.` })
   return (
     <Box component="li">
@@ -232,6 +234,7 @@ function Reference({ g, A, p, par }: { g: Gamme; A: Analyse; p: Produit; par?: s
         <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
           <Box component="span" sx={{ ...uneLigne, fontWeight: 600 }}>{nomCourt(p.nom)}</Box>
           {par && <Box component="span" sx={{ ...uneLigne, fontSize: '0.875rem', color: 'text.secondary' }}>→ {nomCourt(par)}</Box>}
+          {(double || deux) && <Box component="span" sx={{ display: 'block', fontSize: '0.875rem', color: 'text.secondary' }}>{double ? '→ ' : ''}{DEUX}{double ? `, ${n0(p.stk)} en stock` : ''}</Box>}
         </Box>
         {signee ? <FavoriteOutlined aria-label="Ta signature" color="success" fontSize="small" /> : <Box component="span" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{eur(p.val)}</Box>}
       </ButtonBase>
@@ -240,7 +243,9 @@ function Reference({ g, A, p, par }: { g: Gamme; A: Analyse; p: Produit; par?: s
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{p.nom}</Typography>
           <Petit>{p.q > 0 ? rythmeVentes(p.q, A.jours) : `Aucune vente en ${n0(Math.round(A.jours / 30.4))} mois`}, {n0(p.stk)} en stock</Petit>
           {par && <Typography variant="body2" sx={{ overflowWrap: 'anywhere', mt: 0.5 }}>Remplacé par <b>{par}</b></Typography>}
-          {g.ecriture && !p.cdg && (signee ? <Button size="small" onClick={() => g.agir((n) => retirerSignature(n, p.key))} sx={{ minHeight: 48 }}>Retirer de mes signatures</Button>
+          {g.ecriture && double && <Button variant="outlined" size="small" onClick={() => g.agir((n) => { n.empl[p.key] = 2 }, { message: `${nomCourt(p.nom)} : ${DEUX}.` })} sx={{ minHeight: 48, mt: 1 }}>C’est fait</Button>}
+          {g.ecriture && deux && <Button size="small" onClick={() => g.agir((n) => { delete n.empl[p.key] }, { message: `${nomCourt(p.nom)} : 1 place.` })} sx={{ minHeight: 48 }}>Revenir à une place</Button>}
+          {g.ecriture && !double && !p.cdg && (signee ? <Button size="small" onClick={() => g.agir((n) => retirerSignature(n, p.key))} sx={{ minHeight: 48 }}>Retirer de mes signatures</Button>
             : <Box sx={{ ml: -1 }}><Motif libelle="Garder" nom={p.nom} motifs={['Ta signature', 'Je veux le garder', 'Mes clients le demandent', 'Vient d’arriver']} onChoisir={garder} /></Box>)}
         </Box>
       )}

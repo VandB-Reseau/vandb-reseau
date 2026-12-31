@@ -268,13 +268,33 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   const arretes = r.arreter.flatMap((c) => c.arreter)
   expect(arretes.some((p) => p.cdg || p.fort)).toBe(false)
   expect(r.renforcer.every((c) => c.tranche !== 'Grands crus' && c.ajouter <= Math.max(2, c.n))).toBe(true)
-  // Meubles pleins : autant de références ajoutées que d'arrêtées
-  expect(r.renforcer.reduce((t, c) => t + c.ajouter, 0)).toBe(arretes.length)
+  // Meubles pleins : autant de places données, en référence de plus ou en double, que de références arrêtées
+  expect(r.renforcer.reduce((t, c) => t + c.ajouter + c.doubler.length, 0)).toBe(arretes.length)
   expect(r.margeGagnee).toBeGreaterThan(r.margePerdue)
   expect(r.gagne).toBeGreaterThan(r.perdu)
   // Une signature du magasin ne s'arrête jamais
   const garde = { ...etat, destNon: { ...etat.destNon, [arretes[0].key]: { m: 'Ta signature', d: 0 } } }
   expect(reequilibre(A!, garde, 'Vin').arreter.flatMap((c) => c.arreter).map((p) => p.key)).not.toContain(arretes[0].key)
+})
+
+test('Deux places en linéaire : quand 1 ou 2 références font les ventes, elles passent avant une référence de plus', () => {
+  const vin = (code: string, nom: string, pr: number) => ({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' }), vente = (p: { code: string; nom: string }, q: number, prix: number) => ({ code: p.code, nom: p.nom, q, v: 0, ca: q * prix, mb: q * prix * 0.3 })
+  const chers = Array.from({ length: 8 }, (_, i) => vin(`VBO3${String(i).padStart(3, '0')}`, `Grand cru essai ${PRENOM[i]} 75 cl`, 40)), rouges = ['Alba', 'Boréal', 'Cobalt', 'Delta'].map((x, i) => vin(`VLR100${i}`, `Languedoc essai ${x} 75 cl`, 4))
+  const ref = { ...referentielFictif(), classement: { ...referentielFictif().classement, ...Object.fromEntries([...rouges.map((p) => [p.code, 'Rouge Languedoc-Roussillon']), ...chers.map((p) => [p.code, 'Rouge Bordeaux'])]) } }
+  const avec = (q: number[], empl: Record<string, number> = {}) => {
+    const { A, etat } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s4', [...chers, ...rouges])], cave: [...exports.cave, ...f('c4', [vente(chers[0], 1, 60), ...rouges.map((p, i) => vente(p, q[i], 7))])] } as unknown as Exports, ref, jour)
+    return reequilibre(A!, { ...etat, empl }, 'Vin').renforcer.find((c) => c.besoin === 'Languedoc-Roussillon')
+  }
+  // Une seule vend vraiment : elle seule est doublée, et le reste s'ajoute
+  const un = avec([900, 3, 2, 1])!
+  expect(un.doubler.map((p) => p.code)).toEqual(['VLR1000'])
+  expect(un.ajouter).toBeGreaterThan(0)
+  // Deux font l'essentiel : les deux ; ventes réparties : aucune, seulement des références de plus
+  expect(avec([450, 400, 3, 2])!.doubler.map((p) => p.code)).toEqual(['VLR1000', 'VLR1001'])
+  const partage = avec([225, 225, 225, 225])!
+  expect([partage.doubler.length, partage.ajouter > 0]).toEqual([0, true])
+  // Déjà sur deux places : plus rien à lui demander
+  expect(avec([900, 3, 2, 1], { VLR1000: 2 })?.doubler ?? []).toEqual([])
 })
 
 test('Coffrets, caissettes, valisettes et bourriches hors gamme : repérés par leur nom, comptés à part ; une bouteille dans son coffret reste', () => {
@@ -336,6 +356,11 @@ test('Ma gamme : chaque changement est dans une unité de besoin et une seule, f
 test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite un prix ; dite en une phrase', () => {
   const p = (ub: string, univ = 'Vin', nom = '') => ({ ub, univ, nom, r: 'vin' })
   expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Vin|Vins rouges|Bordeaux|4', 'Spiritueux|Whiskies|France|1'])
+  // Craft : tous styles réunis, en 33 ou en 44 cl (Joseph, 31/12/2026)
+  const craft = (nom: string) => cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom, r: 'crem' }, 4)
+  expect([craft('Mousse Alba IPA 33cl'), craft('Mousse Boréal Stout 33 cl'), craft('Mousse Cobalt 44cl'), craft('Mousse Delta')]).toEqual(['33 cl', '33 cl', '44 cl et plus', 'Format non précisé'].map((x) => `Bière en crémaillère|Craft|${x}|3`))
+  expect(cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom: 'Mousse Delta', r: 'crem', qc: 10, vc: 4.4 }, 4)).toBe('Bière en crémaillère|Craft|44 cl et plus|3')
+  expect(dire('Craft', '44 cl et plus')).toBe('bières craft en 44 cl et plus')
   expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB, toutes régions'), dire('Blondes de caractère', '75 cl'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
 })
 
@@ -355,4 +380,9 @@ test('Crémaillère : sans style lisible dans le nom, aucun remplacement ; le m�
   }
   expect(avec('')).toBe(0)
   expect(avec('IPA ')).toBeGreaterThan(0)
+})
+
+test('Un whisky rangé avec les bières par la caisse redevient un whisky ; une bière vieillie en fût reste une bière', () => {
+  const ub = (nom: string) => (E as unknown as { classer: (p: object, d: object, o: object) => { ub: string } }).classer({ code: 'BCA9', key: 'BCA9', nom, cat: 'BIERE', sc: 'CREMAILLERE' }, {}, {}).ub
+  expect([ub('OLD MALT CASK ALBA 12 ANS'), ub('Alba Single Malt 46%'), ub('Mousse Bourbon Barrel 11% 33cl')]).toEqual(['Whisky Écosse', 'Whisky Écosse', 'Craft et crémaillère 33-50 cl'])
 })
