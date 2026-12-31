@@ -260,18 +260,15 @@ test('Meubles : leur nombre donne les références possibles, les bières sans a
 })
 
 test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau de prix qui se vend, jamais à perte', () => {
-  const chers = Array.from({ length: 8 }, (_, i) => ({ code: `VBO3${String(i).padStart(3, '0')}`, nom: `Grand cru essai ${PRENOM[i]} 75 cl`, stk: 2, val: 80, pr: 40, cat: 'VIN', sc: 'ROUGE' }))
-  const vendu = { code: chers[0].code, nom: chers[0].nom, q: 1, v: 0, ca: 60, mb: 20 }
+  const chers = Array.from({ length: 8 }, (_, i) => ({ code: `VBO3${String(i).padStart(3, '0')}`, nom: `Cuvée essai ${PRENOM[i]} 75 cl`, stk: 2, val: 28, pr: 14, cat: 'VIN', sc: 'ROUGE' }))
+  const vendu = { code: chers[0].code, nom: chers[0].nom, q: 1, v: 0, ca: 22, mb: 7 }
   const plein = { ...exports, stock: [...exports.stock, ...f('s2', chers)], cave: [...exports.cave, ...f('c2', [vendu])] } as unknown as Exports
   const { A, etat } = calculer(depart(), plein, referentielFictif(), jour), r = reequilibre(A!, etat, 'Vin')
   expect(r.arreter.length).toBeGreaterThan(0)
-  expect(r.arreter.every((c) => c.tranche === 'Grands crus')).toBe(true) // 35 € et plus
-  // Chaque couleur et région garde au moins un grand cru
-  const crus = A!.plan.V.filter((p) => niveauDe(p.ub, p.nom, A!.prix(p)) === 4), partis = new Set(r.arreter.flatMap((c) => c.arreter.map((p) => p.key)))
-  for (const u of new Set(crus.map((p) => p.ub))) expect(crus.some((p) => p.ub === u && !partis.has(p.key)), u).toBe(true)
+  expect(r.arreter.every((c) => c.tranche === 'Haut de gamme')).toBe(true) // 20 à 35 €
   const arretes = r.arreter.flatMap((c) => c.arreter)
   expect(arretes.some((p) => p.cdg || p.fort)).toBe(false)
-  expect(r.renforcer.every((c) => c.tranche !== 'Grands crus' && c.ajouter <= Math.max(2, c.n))).toBe(true)
+  expect(r.renforcer.every((c) => c.tranche !== 'Haut de gamme' && c.ajouter <= Math.max(2, c.n))).toBe(true)
   // Meubles pleins : autant de places données, en référence de plus ou en double, que de références arrêtées
   expect(r.renforcer.reduce((t, c) => t + c.ajouter + c.doubler.length, 0)).toBe(arretes.length)
   expect(r.margeGagnee).toBeGreaterThan(r.margePerdue)
@@ -283,7 +280,7 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
 
 test('Aucune règle ne contredit les autres : un produit, un seul conseil, le même dans la gamme, le suivi et la commande', () => {
   const vin = (code: string, nom: string, pr: number, stk = 3) => ({ code, nom, stk, val: pr * stk, pr, cat: 'VIN', sc: 'ROUGE' }), vente = (p: { code: string; nom: string }, q: number) => ({ code: p.code, nom: p.nom, q, v: 0, ca: q * 7, mb: q * 2 })
-  const chers = PRENOM.map((n, i) => vin(`VBO300${i}`, `Grand cru essai ${n} 75 cl`, 40)), rouges = PRENOM.slice(0, 5).map((n, i) => vin(`VLR100${i}`, `Languedoc essai ${n} 75 cl`, 4, i ? 3 : 1))
+  const chers = PRENOM.map((n, i) => vin(`VBO300${i}`, `Cuvée essai ${n} 75 cl`, 14)), rouges = PRENOM.slice(0, 5).map((n, i) => vin(`VLR100${i}`, `Languedoc essai ${n} 75 cl`, 4, i ? 3 : 1))
   const ref = { ...referentielFictif(), classement: { ...referentielFictif().classement, ...Object.fromEntries([...chers.map((p) => [p.code, 'Rouge Bordeaux']), ...rouges.map((p) => [p.code, 'Rouge Languedoc-Roussillon'])]) } }
   const x = { ...exports, stock: [...exports.stock, ...f('s7', [...chers, ...rouges])], cave: [...exports.cave, ...f('c7', [900, 300, 3, 2].map((q, i) => vente(rouges[i], q)))] } as unknown as Exports
   const { A, etat } = calculer(depart(), x, ref, jour), U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], C = U.flatMap((u) => cartesDe(A!, etat, u))
@@ -439,10 +436,10 @@ test('Stock visé : une durée par famille au-delà du minimum ; le minimum d’
 
 test('Deux places en linéaire : quand 1 ou 2 références font les ventes, elles passent avant une référence de plus', () => {
   const vin = (code: string, nom: string, pr: number) => ({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' }), vente = (p: { code: string; nom: string }, q: number, prix: number) => ({ code: p.code, nom: p.nom, q, v: 0, ca: q * prix, mb: q * prix * 0.3 })
-  const chers = Array.from({ length: 8 }, (_, i) => vin(`VBO3${String(i).padStart(3, '0')}`, `Grand cru essai ${PRENOM[i]} 75 cl`, 40)), rouges = ['Alba', 'Boréal', 'Cobalt', 'Delta'].map((x, i) => vin(`VLR100${i}`, `Languedoc essai ${x} 75 cl`, 4))
+  const chers = Array.from({ length: 8 }, (_, i) => vin(`VBO3${String(i).padStart(3, '0')}`, `Cuvée essai ${PRENOM[i]} 75 cl`, 14)), rouges = ['Alba', 'Boréal', 'Cobalt', 'Delta'].map((x, i) => vin(`VLR100${i}`, `Languedoc essai ${x} 75 cl`, 4))
   const ref = { ...referentielFictif(), classement: { ...referentielFictif().classement, ...Object.fromEntries([...rouges.map((p) => [p.code, 'Rouge Languedoc-Roussillon']), ...chers.map((p) => [p.code, 'Rouge Bordeaux'])]) } }
   const avec = (q: number[], empl: Record<string, number> = {}) => {
-    const { A, etat } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s4', [...chers, ...rouges])], cave: [...exports.cave, ...f('c4', [vente(chers[0], 1, 60), ...rouges.map((p, i) => vente(p, q[i], 7))])] } as unknown as Exports, ref, jour)
+    const { A, etat } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s4', [...chers, ...rouges])], cave: [...exports.cave, ...f('c4', [vente(chers[0], 1, 22), ...rouges.map((p, i) => vente(p, q[i], 7))])] } as unknown as Exports, ref, jour)
     return reequilibre(A!, { ...etat, empl }, 'Vin').renforcer.find((c) => c.besoin === 'Languedoc-Roussillon')
   }
   // Une seule vend vraiment : elle seule est doublée, et le reste s'ajoute
@@ -515,7 +512,7 @@ test('Ma gamme : chaque changement est dans une unité de besoin et une seule, f
 
 test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite un prix ; dite en une phrase', () => {
   const p = (ub: string, univ = 'Vin', nom = '') => ({ ub, univ, nom, r: 'vin' })
-  expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Vin|Vins rouges|Bordeaux|4', 'Spiritueux|Whiskies|France|1'])
+  expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Grands crus|Grands crus|Bordeaux, rouges|4', 'Spiritueux|Whiskies|France|1'])
   // Craft : tous styles réunis, en 33 ou en 44 cl (Joseph, 31/12/2026)
   const craft = (nom: string) => cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom, r: 'crem' }, 4)
   expect([craft('Mousse Alba IPA 33cl'), craft('Mousse Boréal Stout 33 cl'), craft('Mousse Cobalt 44cl'), craft('Mousse Delta')]).toEqual(['33 cl', '33 cl', '44 cl et plus', 'Format non précisé'].map((x) => `Bière en crémaillère|Craft|${x}|3`))
@@ -544,5 +541,57 @@ test('Crémaillère : sans style lisible dans le nom, aucun remplacement ; le m�
 
 test('Un whisky rangé avec les bières par la caisse redevient un whisky ; une bière vieillie en fût reste une bière', () => {
   const ub = (nom: string) => (E as unknown as { classer: (p: object, d: object, o: object) => { ub: string } }).classer({ code: 'BCA9', key: 'BCA9', nom, cat: 'BIERE', sc: 'CREMAILLERE' }, {}, {}).ub
-  expect([ub('OLD MALT CASK ALBA 12 ANS'), ub('Alba Single Malt 46%'), ub('Mousse Bourbon Barrel 11% 33cl')]).toEqual(['Whisky Écosse', 'Whisky Écosse', 'Craft et crémaillère 33-50 cl'])
+  expect([ub('OLD MALT CASK ALBA 12 ANS'), ub('Alba Single Malt 46%'), ub('Mousse Bourbon Barrel 11% 33cl')]).toEqual(['Whisky Écosse', 'Whisky Origine non précisée', 'Craft et crémaillère 33-50 cl'])
+})
+
+// Dix-huit références au milieu de gamme en Écosse qui se vendent bien, vingt-quatre haut de gamme qui dorment, six françaises très vendues
+const whiskies = () => {
+  const l = (i: number, nom: string, pr: number, q: number) => ({ code: `SWH8${String(i).padStart(3, '0')}`, nom, stk: 2, val: pr, pr: pr / 2, cat: 'SPIRITUEUX', sc: 'WHISKIES', q, ca: (q * pr) / 1.2, mb: (q * pr) / 4 })
+  const L = [...Array.from({ length: 18 }, (_, i) => l(i, `Glen Essai ${i}`, 50, 14)), ...Array.from({ length: 24 }, (_, i) => l(100 + i, `Glen Dormeur ${i}`, 90, 0)), ...Array.from({ length: 6 }, (_, i) => l(200 + i, `Armorik Essai ${i}`, 50, 45))]
+  const f = (rows: unknown[]) => [{ nom: 'w', fam: 'w', sig: 'w', n: rows.length, rows }]
+  return { stock: f(L), cave: f(L.filter((x) => x.q).map((x) => ({ ...x, v: 0 }))), bar: [] } as unknown as Exports
+}
+test('Whiskies : l’origine qui a déjà trop de références n’en reçoit pas, la place va à celle qui en manque', () => {
+  const x = whiskies()
+  for (const place of [0, 48, 54]) {
+    const c = calculer({ ...depart(), places: place ? { Spiritueux: place } : {} }, x, referentielFictif(), jour), g = cartesDe(c.A!, c.etat, 'Spiritueux').filter((k) => k.famille === 'Whiskies')
+    const n = (b: string) => g.filter((k) => k.besoin === b).reduce((t, k) => t + k.ajouter + k.doubler.length, 0)
+    expect(n('Écosse'), `Écosse, place ${place}`).toBe(0)
+    expect(n('France'), `France, place ${place}`).toBeGreaterThanOrEqual(5)
+  }
+})
+
+test('Whiskies : l’origine se lit dans le nom, et un nom inconnu ne grossit plus l’Écosse', () => {
+  const noms = { 'KARUIZAWA NAVY': 'Japon', 'THE BALVENIE 30 ANS': 'Écosse', 'BOWMORE BOURBON CASK': 'Écosse', 'ARMORIK YEUN ELEZ': 'France', 'GLENDALOUGH POT STILL': 'Irlande', 'MICHTERS STRAIGHT': 'États-Unis', 'INDRI TRINI': 'Reste du monde', 'ESSAI SANS NOM': 'Origine non précisée' }
+  const rows = Object.keys(noms).map((nom, i) => ({ code: `SWH7${String(i).padStart(3, '0')}`, nom, stk: 1, val: 30, pr: 30, cat: 'SPIRITUEUX', sc: 'WHISKIES' }))
+  const A = calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'w', fam: 'w', sig: 'w', n: rows.length, rows }] } as unknown as Exports, referentielFictif(), jour).A!
+  for (const r of rows) expect(A.P.find((p) => p.codes.includes(r.code))?.ub, r.nom).toBe(`Whisky ${noms[r.nom as keyof typeof noms]}`)
+})
+
+test('Grands crus : un meuble à part, hors de la place des meubles vin, ni arrêtés ni ajoutés faute ou excès de place', () => {
+  const crus = Array.from({ length: 12 }, (_, i) => ({ code: `VBO3${String(i).padStart(3, '0')}`, nom: `Grand cru essai ${i} 75 cl`, stk: 2, val: 80, pr: 40, cat: 'VIN', sc: 'ROUGE' }))
+  const x = { ...exports, stock: [...exports.stock, ...f('s9', crus)] } as unknown as Exports, vin = (A: ReturnType<typeof passe>['A']) => A.place.find((z) => z.z === 'Vin')!.n
+  const sans = passe(), avant = vin(sans.A)
+  for (const place of [0, avant, avant - 5]) {
+    const { A, etat } = calculer({ ...depart(), places: place ? { Vin: place } : {} }, x, referentielFictif(), jour)
+    // Même nombre de références en meubles, avec ou sans grands crus
+    expect(vin(A!)).toBe(avant)
+    const r = reequilibre(A!, etat, 'Vin'), C = cartesDe(A!, etat, 'Vin').filter((c) => c.famille === 'Grands crus')
+    expect(r.rayons.map((y) => y.zone)).toEqual(['Vin'])
+    expect(C.flatMap((c) => c.produits).filter((p) => p.code.startsWith('VBO3')).length).toBe(12)
+    expect(C.map((c) => c.besoin)).toEqual(['Vin de France, rouges'])
+    expect(C.flatMap((c) => [...c.arreter, ...c.doubler]).length + C.reduce((t, c) => t + c.ajouter, 0)).toBe(0)
+  }
+})
+
+test('Bordeaux à peu près à sa part : le haut de gamme qui dort laisse sa place au milieu de gamme qui se vend', () => {
+  const vin = (code: string, nom: string, pr: number, q = 0) => ({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE', q, v: 0, ca: q * pr * 1.6, mb: q * pr * 0.6 })
+  const l = [...Array.from({ length: 6 }, (_, i) => vin(`VBO4${i}00`, `Château essai milieu ${i} 75 cl`, 8, 100)), ...Array.from({ length: 8 }, (_, i) => vin(`VBO5${i}00`, `Château essai haut ${i} 75 cl`, 14)), ...Array.from({ length: 12 }, (_, i) => vin(`VLO4${String(i).padStart(2, '0')}0`, `Loire essai ${i} 75 cl`, 8, 45))]
+  const fich = (rows: unknown[]) => [{ nom: 'b', fam: 'b', sig: 'b', n: rows.length, rows }], x = { stock: fich(l), cave: fich(l.filter((y) => y.q)), bar: [] } as unknown as Exports
+  const ref = { ...referentielFictif(), classement: Object.fromEntries(l.map((y) => [y.code, y.code.startsWith('VBO') ? 'Rouge Bordeaux' : 'Rouge Loire'])) }
+  const { A, etat } = calculer(depart(), x, ref, jour), C = cartesDe(A!, etat, 'Vin').filter((c) => c.besoin === 'Bordeaux'), de = (k: number) => C.find((c) => c.niveau === k)!
+  expect(de(1).ajouter + de(1).doubler.length).toBeGreaterThan(0)
+  expect(de(2).arreter.length).toBeGreaterThan(0)
+  // Bordeaux ne grossit pas
+  expect(C.reduce((t, c) => t + c.ajouter + c.doubler.length - c.arreter.length, 0)).toBeLessThanOrEqual(0)
 })

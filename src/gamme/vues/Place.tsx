@@ -4,7 +4,7 @@ import MenuItem from '@mui/material/MenuItem'
 import TextField from '@mui/material/TextField'
 import WarehouseOutlined from '@mui/icons-material/WarehouseOutlined'
 import { Pastille } from '../../components/Social'
-import { MEUBLES, poserMeubles, type Analyse } from '../etat'
+import { MEUBLES, moteur as E, poserMeubles, type Analyse } from '../etat'
 import type { ZonePlace } from '../moteur/moteur'
 import { reequilibre, type Rayon } from '../reequilibre'
 import type { Gamme } from '../useGamme'
@@ -52,11 +52,12 @@ export function MaPlace({ g, A, un }: { g: Gamme; A: Analyse; un?: string }) {
   const e = g.calcul.etat
   const l = ZONES.filter(([, u]) => !un || u === un).flatMap(([z, , nom]) => { const x = A.place.find((p) => p.z === z); return x ? [{ x, nom }] : [] })
   if (!l.length) return null
+  const crus = E.enRayon(A, 'Vin').filter((p) => p.gc).length
   const R = [...new Set(ZONES.map(([, u]) => u))].filter((u) => A.un[u] && (!un || u === un)).flatMap((u) => reequilibre(A, e, u).rayons)
   return (
     <Carte titre="Ma place en magasin" aide="gammePlace" icone={<Rond icone={<WarehouseOutlined />} />}>
       <Tableau label="Ma place en magasin" colonnes={['Rayon', 'Aujourd’hui', 'Place disponible', 'Références visées', 'Sans vente', 'Conseil']} lignes={l.map(({ x, nom }) => ({ cle: x.z, cases: [
-        <><b>{nom}</b><Petit>{x.z === 'Bière au sol' ? 'En emplacements' : 'En références'}</Petit></>,
+        <><b>{nom}</b><Petit>{x.z === 'Bière au sol' ? 'En emplacements' : 'En références'}{x.z === 'Vin' && crus ? `, ${n0(crus)} grand${s(crus)} cru${s(crus)} à part` : ''}</Petit></>,
         n0(x.n),
         MEUBLES[x.z] ? <SaisieMeubles key="m" g={g} z={x.z} nom={nom} n={x.n} /> : <Nombre key="n" label={`Place disponible : ${nom}`} valeur={x.cap} max={5000} desactive={!g.ecriture} onChange={(v) => g.agir((n) => { if (Math.round(v) > 0) n.places[x.z] = Math.round(v); else delete n.places[x.z] }, { message: v > 0 ? `${nom} : ${n0(v)} places.` : `${nom} : comme aujourd’hui.` })} />,
         visees(R.find((r) => r.zone === x.z)),

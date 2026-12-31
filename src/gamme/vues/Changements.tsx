@@ -3,7 +3,6 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
-import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import FavoriteOutlined from '@mui/icons-material/FavoriteOutlined'
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
@@ -12,7 +11,7 @@ import { Pastille } from '../../components/Social'
 import { MIXTE, cartesDe, type CarteBesoin } from '../detail'
 import { moteur as E, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Etat, type Produit } from '../etat'
 import { reequilibre, surDeux } from '../reequilibre'
-import { NIVEAUX, dire } from '../ub'
+import { GRANDS_CRUS, NIVEAUX, dire } from '../ub'
 import type { Gamme } from '../useGamme'
 import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, dureeVentes, s } from '../ui'
 
@@ -117,13 +116,12 @@ export function PeriodeCourte({ A, e, univers }: { A: Analyse; e: Etat; univers:
   const debut = `Tes ventes couvrent ${dureeVentes(A.jours)}.`
   return <Alert severity="warning">{A.jours < 28 ? `${debut} Il en faut au moins un mois pour proposer des changements.` : `${debut} Propositions à confirmer pour ${courts.map(([u, j]) => `${ARTICLES[u]} (${n0(j / 30)} mois conseillés)`).join(', ')}.`}</Alert>
 }
-export function Changements({ g, A, univers, suite }: { g: Gamme; A: Analyse; univers: string[]; suite: ReactNode }) {
+export function Changements({ g, A, univers }: { g: Gamme; A: Analyse; univers: string[] }) {
   const e = g.calcul.etat, L = useMemo(() => univers.flatMap((un) => cartesDe(A, e, un).map((c): Ligne => ({ un, c }))), [A, e, univers])
   return (
     <>
       <PeriodeCourte A={A} e={e} univers={univers} />
       <Explorer g={g} A={A} univers={univers} L={L} />
-      <Repli carte titre="Place et réglages"><Stack spacing={2}>{suite}</Stack></Repli>
     </>
   )
 }
@@ -158,13 +156,16 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
     const zone = (i: number) => (etage === 1 ? total(ici.filter((x) => x.c.zone === G[i][0].c.zone).flatMap((x) => x.c.produits)) : undefined), q = parts(T)
     rangs = cles.map((cle, i) => {
       const n = (k: Geste) => G[i].reduce((t, x) => t + nombre(x.c, k), 0), x = etage === 1 ? parts([T[i]], zone(i))[0] : q[i], c = G[i][0].c
-      return { ...x, cle, nom: nomEtage(etage, cle), detail: [etage === 1 && un === 'Bière' && c.zone !== c.famille && c.zone, etage === 3 && c.prix, accorde(T[i].n, 'référence')].filter(Boolean).join(', '), change: phrase(n), priorites: priorites(G[i].map((x) => x.c)), cave: cave(un ?? cle), poids: ORDRE.reduce((t, k) => t + n(k), 0), e: ecart(x, T[i].n) }
+      const cru = etage === 1 && c.zone === GRANDS_CRUS
+      return { ...x, ...(cru ? { pr: 0, ps: 0, pc: 0 } : {}), cle, nom: nomEtage(etage, cle), detail: [cru && 'Hors meubles vin', etage === 1 && un === 'Bière' && c.zone !== c.famille && c.zone, etage === 3 && c.prix, accorde(T[i].n, 'référence')].filter(Boolean).join(', '), change: phrase(n), priorites: priorites(G[i].map((x) => x.c)), cave: cave(un ?? cle), poids: ORDRE.reduce((t, k) => t + n(k), 0), e: cru ? null : ecart(x, T[i].n) }
     })
     if (etage === 3) rangs.sort((a, b) => ORDRE_PRIX.indexOf(Number(a.cle)) - ORDRE_PRIX.indexOf(Number(b.cle)))
-    else if (etage) rangs.sort((a, b) => b.poids - a.poids || b.pr - a.pr)
+    // Les grands crus, à part, viennent après les meubles
+    else if (etage) rangs.sort((a, b) => Number(a.cle.startsWith(GRANDS_CRUS)) - Number(b.cle.startsWith(GRANDS_CRUS)) || b.poids - a.poids || b.pr - a.pr)
   }
   const noms = pas.map(([i, v]) => nomEtage(i, v)), racine = univers.length > 1, titre = noms.at(-1) ?? 'Tout le magasin', dessus = pas.length > 1 ? noms.at(-2)! : racine && pas.length ? 'Tout le magasin' : null
   const visees = useMemo(() => univers.filter((u) => u !== 'Épicerie' && (!un || u === un)).flatMap((u) => reequilibre(A, g.calcul.etat, u).rayons).reduce((t, r) => ({ refs: t.refs + r.refs, apres: t.apres + r.refsApres }), { refs: 0, apres: 0 }), [A, g, univers, un])
+  const crus = univers.includes('Vin') && (!un || un === 'Vin') ? E.enRayon(A, 'Vin').filter((p) => p.gc).length : 0
   const max = plafond(rangs), vus = tout || rangs.length < 8 ? rangs : rangs.slice(0, 6), C = ici.map((x) => x.c), feuille = etage === ETAGES.length
   const remplaces = new Map(C.flatMap((c) => c.remplacer.map((x) => [x.p.key, x.par] as const))), arretes = new Set(C.flatMap((c) => c.arreter.map((p) => p.key))), doubles = new Set(C.flatMap((c) => c.doubler.map((p) => p.key))), produits = [...new Map(C.flatMap((c) => [...c.produits, ...c.arreter, ...c.remplacer.map((x) => x.p)]).map((p) => [p.key, p])).values()].sort((a, b) => b.cg - a.cg || b.val - a.val)
   return (
@@ -172,7 +173,7 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
       <Carte titre="Ma gamme" aide="gammeAnalyse">
         {dessus && <ButtonBase onClick={() => aller(jusqua(pas.at(-1)![0]))} aria-label={`Revenir à ${dessus}`} sx={{ minHeight: 48, gap: 0.5, fontFamily: 'inherit', fontSize: '1rem', fontWeight: 600 }}><ArrowBackOutlined aria-hidden fontSize="small" />{dessus}</ButtonBase>}
         <Typography component="h3" sx={{ fontWeight: 800, fontSize: '1.375rem', lineHeight: 1.25 }}>{titre}</Typography>
-        {etage < 2 && pas.length < 2 && visees && <Petit>{`${n0(visees.refs)} références aujourd’hui, ${n0(visees.apres)} visées`}</Petit>}
+        {etage < 2 && pas.length < 2 && visees && <Petit>{`${n0(visees.refs)} références aujourd’hui, ${n0(visees.apres)} visées${crus ? `, plus ${accorde(crus, 'grand cru').replace('grand ', crus > 1 ? 'grands ' : 'grand ')} à part` : ''}`}</Petit>}
         {noms.length > 2 && <Petit>{noms.slice(1, -1).join(', ')}</Petit>}
         {feuille && C[0]?.prix && <Petit>{C[0].prix}</Petit>}
         {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || (etage ? 'Aucun changement proposé' : 'Ta gamme est bien dosée. Rien à changer.')}</Typography>}
