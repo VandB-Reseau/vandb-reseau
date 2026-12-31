@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Première ouverture plus rapide**. Les icônes partent en un seul fichier au lieu d'une soixantaine : le budget d'un magasin s'ouvre
+  en 3,3 s au lieu de 4,6 s la première fois, sur une 4G moyenne simulée. Sans migration.
 - Sprint 22 : **Gamme : plusieurs états datés par magasin**. Un état garde ses fichiers, sa place et ses choix à une date ; tous se rouvrent et se modifient.
   « Nouvel état » en crée un autre à une autre date, avec la place et les réglages du précédent et de nouveaux fichiers. Le travail déjà fait devient le
   premier état du magasin (Joseph, 31/12/2026). Migration 0074_gamme_etats_dates, passée en ligne le 31/12/2026 sous le numéro 0073.
