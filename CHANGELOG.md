@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Mon journal : des photos à chaque passage**. Jusqu'à 12 photos par passage, ajoutées depuis le téléphone
+  ou l'ordinateur, réduites avant l'envoi ; elles se revoient dans les passages déjà notés et leur nombre s'affiche dans
+  la liste. Rangées dans un espace à part, lu par mon seul compte (Joseph, 31/12/2026).
+  **Migration à passer : 0072_journal_photos.**
 - Sprint 22 : **Gamme : les références visées suivent la place saisie**, rayon par rayon. Le minimum en rayon et un carton entamé ne comptent plus
   comme du surplus. Avec peu de mois de ventes, les propositions sont à confirmer ; un produit récent n'est pas jugé (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : « Mon récap » remplace « Mon suivi »**. La trésorerie, la marge et les références gagnées par univers, puis une liste à

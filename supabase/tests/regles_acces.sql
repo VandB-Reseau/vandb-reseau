@@ -1669,3 +1669,34 @@ SET ROLE anon;
 SELECT pg_temp.attendre('Mon journal : fermé sans connexion', pg_temp.refuse('SELECT count(*) FROM public.journal_perso'), 1);
 RESET ROLE;
 SELECT pg_temp.attendre('Mon journal : passage du Directeur intact', (SELECT count(*) FROM public.journal_perso WHERE commentaire = 'Belle équipe, vitrine à revoir'), 1);
+
+-- ── 0072 : photos de Mon journal, seau « journal » lu par son seul auteur Directeur
+\ir ../migrations/0072_journal_photos.sql
+\ir ../migrations/0072_journal_photos.sql
+SELECT pg_temp.attendre('Journal photos : 0072 notée', (SELECT count(*) FROM public.journal_migrations WHERE numero = '0072'), 1);
+SELECT pg_temp.attendre('Journal photos : seau privé', (SELECT count(*) FROM storage.buckets WHERE id = 'journal' AND NOT public), 1);
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+WITH m AS (UPDATE public.journal_perso SET photos = '[{"chemin":"00000000-0000-0000-0000-00000000000d/2026-12/a.jpg","taille":1000}]' RETURNING 1)
+SELECT pg_temp.attendre('Journal photos : le Directeur joint une photo à son passage', (SELECT count(*) FROM m), 1);
+SELECT pg_temp.attendre('Journal photos : 12 photos au plus',
+  pg_temp.refuse('UPDATE public.journal_perso SET photos = (SELECT jsonb_agg(jsonb_build_object(''chemin'', g::text)) FROM generate_series(1, 13) g)'), 1);
+INSERT INTO storage.objects (bucket_id, name) VALUES ('journal', '00000000-0000-0000-0000-00000000000d/2026-12/a.jpg');
+SELECT pg_temp.attendre('Journal photos : le Directeur lit sa photo', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 1);
+SELECT pg_temp.attendre('Journal photos : jamais sous le dossier d''un autre compte',
+  pg_temp.refuse('INSERT INTO storage.objects (bucket_id, name) VALUES (''journal'', ''00000000-0000-0000-0000-0000000000d2/x.jpg'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d2';
+SELECT pg_temp.attendre('Journal photos : un second Directeur ne la lit pas', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 0);
+WITH m AS (DELETE FROM storage.objects WHERE bucket_id = 'journal' RETURNING 1)
+SELECT pg_temp.attendre('Journal photos : ni ne la supprime', (SELECT count(*) FROM m), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+SELECT pg_temp.attendre('Journal photos : la Direction ne la lit pas', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Journal photos : le Coach ne la lit pas', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 0);
+SELECT pg_temp.attendre('Journal photos : ni n''en dépose',
+  pg_temp.refuse('INSERT INTO storage.objects (bucket_id, name) VALUES (''journal'', ''00000000-0000-0000-0000-00000000000c/x.jpg'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Journal photos : le franchisé ne la lit pas', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 0);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+SELECT pg_temp.attendre('Journal photos : photo du Directeur intacte', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 1);
