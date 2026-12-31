@@ -245,7 +245,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   seule recommandation.
 - **Réglages centralisés** (Joseph, 29/12/2026) : franco, délai, stock minimum par rayon, saisonnalité, durées de vie et le
   reste se règlent une fois pour tout le réseau, dans les Réglages de l'app, par le Directeur seul. Un magasin garde sa
-  région, ses dates de ventes et son volume en rayon (Ma gamme, Place et réglages).
+  région, ses dates de ventes et son volume en rayon (Ma gamme, sous-onglet Place et réglages).
 - **Plusieurs fichiers** (Joseph, 29/12/2026) : la caisse n'extrait que par catégorie. Stock, ventes de la cave et du bar se
   déposent en autant de fichiers qu'il y a de catégories ; ils s'ajoutent, et un export plus récent ne remplace que sa
   catégorie. Une catégorie vendue sans son stock, ou en stock sans ses ventes, est signalée sur tous les onglets.
@@ -325,6 +325,14 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
 - **Cœur de gamme : viser ce qui tient en place** (Joseph, 31/12/2026, 8 h 46) : l'objectif à 1 an n'est plus tout le cœur de gamme, mais ce que la
   place permet : les remplacements, les ajouts de « Ma gamme », ce qui se vend et manque, les mini-fûts, et la place libre. Le même
   chiffre dans la gamme, le récap et la commande ; il change d'un magasin à l'autre. Remplace « cœur de gamme complet à 1 an ».
+- **L'origine avant le prix** (Joseph, 31/12/2026, 10 h 55) : « pourquoi ça demande d'ajouter des écossais alors que le nombre de références est
+  au-dessus ». Une origine (région, type, format) qui tient déjà plus de places que sa part des ventes n'en reçoit aucune de plus, même si un de
+  ses niveaux de prix se vend bien (à partir d'un quart au-dessus, orange à l'écran) ; la place va à celles qui en manquent, jusqu'à deux fois plus de références par unité de besoin (Claude ;
+  remplace « moitié plus »). Un échange un pour un y reste possible.
+  Une origine à peu près à sa part échange en interne : le haut de gamme bordelais qui dort laisse sa place au milieu de gamme qui se vend
+  (Joseph, 11 h 23).
+- **Origine d'un whisky** (Joseph, 31/12/2026) : lue dans le nom quand le réseau ne l'a pas classé. Un nom inconnu va en « Origine non précisée »,
+  plus en Écosse. Il ne peut s'arrêter que s'il ne s'est jamais vendu, ou faute de place.
 - **Références visées = place saisie** (Joseph, 31/12/2026, 9 h 18) : « si on met à jour nos places au sol, nos étagères, c'est censé proposer cette
   cible-là ». Rayon par rayon, le nombre visé est la place saisie, une référence sur 2 places comptant pour deux et les épuisés à recommander
   compris. De la place : cœur de gamme absent d'abord, puis selon les ventes. Trop peu : ce qui rapporte le moins sort ou ne revient pas, puis on
@@ -351,11 +359,16 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   doubler au sol restent dans « Emplacements au sol ».
 - **D'abord un bordeaux, ensuite un prix** (Joseph, 30/12/2026, 22 h 50) : « c'est d'abord un bordeaux avant d'être haut ou bas de gamme » ;
   « idem pour les spi », d'abord un whisky français. Navigation, calcul et choses à faire suivent l'ordre univers, famille, région ou type,
-  niveau de prix, produits. Rééquilibrage par unité de besoin : un quart d'écart et au moins 2 références, moitié plus de références au
+  niveau de prix, produits. Rééquilibrage par unité de besoin : un quart d'écart et au moins 2 références, deux fois plus de références au
   maximum (choix de Claude). Couleur ou style illisible dans le nom : aucun avis.
 - **Grands crus** (Joseph, 30/12/2026, 22 h 29 à 22 h 33) : les vins tranquilles en 75 cl à 35 € et plus, « une UB dans chaque famille et
-  région ». Un quatrième niveau de prix, au-dessus du haut de gamme, qui s'arrête donc à 35 €. Champagnes à part. Choix de Claude, à
-  confirmer : le rééquilibrage laisse au moins un grand cru par couleur et région, celui qui rapporte le plus.
+  région ». Un quatrième niveau de prix, au-dessus du haut de gamme, qui s'arrête donc à 35 €. Champagnes à part.
+- **Place et réglages, un sous-onglet** (Joseph, 31/12/2026, 11 h 25) : au bout des univers dans « Ma gamme », avec tous les rayons sur une page. Ce
+  qui reste au choix du magasin est replié en bas de chaque univers (« Mes choix et repères »).
+- **Grands crus, un meuble à part** (Joseph, 31/12/2026, 11 h 20) : ils « ne rentrent pas dans les meubles vin », on ne les considère pas comme une
+  place. Ils ne comptent ni dans les références d'aujourd'hui, ni dans les références visées, ni dans les pourcentages des vins. Une ligne
+  « Grands crus » à part, par couleur et région. Aucun ajout ni arrêt pour la place ; un échange un pour un avec le cœur de gamme et le stock
+  maximum restent (choix de Claude). Remplace « au moins un grand cru gardé par région ».
 - **Même couleur, même niveau de prix** (30/12/2026, lancé par Joseph) : un produit n'est remplacé que par une référence cœur de gamme de la
   même unité de besoin, de la même couleur ou du même style, au même niveau de prix ; la plus proche en prix. Sinon il reste, sauf s'il y
   a trop de références. Un produit dont la couleur ou le style ne se lit pas n'a pas de remplaçant dans les unités qui les mêlent.

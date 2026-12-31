@@ -17,7 +17,8 @@ const enBase = (nom = NOM): GammeSimulee => {
 }
 const ouvrir = (page: Page, vue?: string, nom = NOM) => page.goto(`./#/gamme?magasin=${encodeURIComponent(nom)}${vue ? `&vue=${vue}` : ''}`)
 const pret = (o: Partial<OptionsSimulation> = {}): OptionsSimulation => ({ gammeReferentiel: referentielFictif(), gammes: [enBase()], ...o })
-const deplier = async (page: Page) => { const b = page.getByRole('button', { name: 'Place et réglages' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+const deplier = (page: Page) => page.getByRole('tab', { name: 'Place et réglages' }).click()
+const surUnivers = (page: Page, u: string) => page.getByRole('tablist', { name: 'Univers' }).getByRole('tab', { name: u, exact: true }).click()
 const passer = (page: Page) => page.getByRole('button', { name: 'Commande passée' })
 
 test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la réouverture', async ({ page }) => {
@@ -108,7 +109,7 @@ test('Garder l’ancien produit : le refus se retrouve dans « À garder » et s
   await page.getByRole('menuitem', { name: 'Produit local' }).click()
   const garde = page.getByRole('button', { name: /^Gardés à ta demande \(1\)/ }), univers = page.getByRole('tablist', { name: 'Univers' }).getByRole('tab')
   await ouvrir(page)
-  for (let i = 1; i < await univers.count() && !(await garde.count()); i++) { await univers.nth(i).click(); await deplier(page) }
+  for (let i = 1; i < (await univers.count()) - 1 && !(await garde.count()); i++) { await univers.nth(i).click(); await page.getByRole('button', { name: 'Mes choix et repères' }).click() }
   await garde.click()
   await page.getByRole('button', { name: 'Reproposer un équivalent' }).click()
   await expect(garde).toHaveCount(0)
@@ -194,15 +195,17 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
   await deplier(page)
   await expect(page.getByRole('region', { name: 'Autres actions' })).toBeVisible()
   await expect(page.getByText(/^Recommande tes/)).toHaveCount(0)
-  const noms = await univers.getByRole('tab').allInnerTexts()
+  expect(await page.locator('main section h2').allInnerTexts()).toEqual(expect.arrayContaining(['Ma place en magasin', 'Stock minimum en rayon', 'Emplacements au sol']))
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true })).toHaveCount(0)
+  const noms = (await univers.getByRole('tab').allInnerTexts()).slice(0, -1)
   expect(noms.length).toBeGreaterThan(4)
   for (const u of noms) {
     await univers.getByRole('tab', { name: u, exact: true }).click()
     await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByRole('heading', { level: 3, name: u, exact: true })).toBeVisible()
-    await deplier(page)
+    if (u !== noms[0]) await page.getByRole('button', { name: 'Mes choix et repères' }).click()
     const titres = await page.locator('main section h2').allInnerTexts()
     expect(titres[0], u).toBe('Ma gamme')
-    if (u !== noms[0]) expect(titres.slice(1), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
+    if (u !== noms[0]) expect(titres.slice(1), u).toEqual(['À garder'])
   }
 })
 
@@ -292,7 +295,7 @@ test('À doubler : la référence qui fait les ventes prend deux places en liné
     if (q) x.cave[0].rows.push({ code, nom, q, v: 0, ca: q * prix, mb: q * prix * 0.3 })
   }
   const crus = ['Alba', 'Boréal', 'Cobalt', 'Delta', 'Ébène', 'Fjord', 'Granit', 'Havre'], q = [900, 3, 2, 1]
-  crus.forEach((c, i) => vin(`VBO300${i}`, `Grand cru essai ${c} 75 cl`, 40, i ? 0 : 1, 60))
+  crus.forEach((c, i) => vin(`VBO300${i}`, `Cuvée essai ${c} 75 cl`, 14, i ? 0 : 1, 22))
   q.forEach((n, i) => vin(`VLR100${i}`, `Languedoc essai ${crus[i]} 75 cl`, 4, n, 7))
   const classement = { ...ref.classement, ...Object.fromEntries([...crus.map((_, i) => [`VBO300${i}`, 'Rouge Bordeaux']), ...q.map((_, i) => [`VLR100${i}`, 'Rouge Languedoc-Roussillon'])]) }
   const o = pret({ gammes: [m], gammeReferentiel: { ...ref, classement } })
@@ -386,20 +389,22 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await seConnecter(page, pret())
   await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Spiritueux`)
   await deplier(page)
-  const place = page.getByRole('region', { name: 'Ma place en magasin' }), champ = place.getByLabel('Nombre de meubles : Meubles spiritueux')
+  const place = page.getByRole('region', { name: 'Ma place en magasin' }), champ = place.getByLabel('Nombre de meubles : Meubles spiritueux'), rayon = (nom: string) => place.locator('tr, li').filter({ hasText: nom }), spi = rayon('Meubles spiritueux')
   await expect(champ).toHaveValue('0')
-  await expect(place.getByText(/^Tes \d+ références remplissent environ \d+ meubles$/)).toBeVisible()
+  await expect(spi.getByText(/^Tes \d+ références remplissent environ \d+ meubles$/)).toBeVisible()
   await champ.fill('1')
   await champ.press('Enter')
   await expect(place.getByText('36 références possibles')).toBeVisible()
-  await expect(place.getByText(/^\d+ places libres$/)).toBeVisible()
+  await expect(spi.getByText(/^\d+ places libres$/)).toBeVisible()
   await place.getByRole('combobox', { name: 'Références par niveau : Meubles spiritueux' }).click()
   await page.getByRole('option', { name: '10' }).click()
   await expect(place.getByText('40 références possibles')).toBeVisible()
+  await surUnivers(page, 'Spiritueux')
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText(/^\d+ références aujourd’hui, 40 visées$/)).toBeVisible()
+  await deplier(page)
   await champ.fill('0')
   await champ.press('Enter')
-  await expect(place.getByText(/^Tes \d+ références remplissent/)).toBeVisible()
+  await expect(spi.getByText(/^Tes \d+ références remplissent/)).toBeVisible()
   // Sans alcool et softs : le stock se lit face aux ventes de la cave et du bar, les bières au sol s'ajoutent aux meubles
   await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=${encodeURIComponent('Sans alcool et softs')}`)
   await deplier(page)
@@ -418,8 +423,9 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await expect(place.getByText('Mini-fûts')).toHaveCount(0) // à part : ni sol ni crémaillère (Joseph, 30/12/2026)
   await crem.fill('1')
   await crem.press('Enter')
-  await expect(place.getByText(/^\d+ de trop( après les changements)?$/)).toBeVisible()
+  await expect(rayon('Bière en crémaillère').getByText(/^\d+ de trop( après les changements)?$/)).toBeVisible()
   // Tu as plus de bières que de place : la liste dit quoi arrêter
+  await surUnivers(page, 'Bière')
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText('Arrêter', { exact: true }).first()).toBeVisible()
 })
 
@@ -539,4 +545,22 @@ test('Un seul mois de ventes déposé : l’outil propose, et dit que c’est à
   expect(await textesTropPetits(page)).toEqual([])
   await ouvrir(page, 'suivi')
   await expect(page.getByText(/^Tes ventes couvrent .+ Propositions à confirmer pour /)).toBeVisible()
+})
+
+test('Grands crus : à part dans « Ma gamme » et dans « Ma place », hors des références visées des meubles vin', async ({ page }) => {
+  const g = enBase(), x = g.exports as unknown as Record<'stock', { rows: unknown[] }[]>
+  for (let i = 0; i < 3; i++) x.stock[0].rows.push({ code: `VBO300${i}`, nom: `Grand cru essai ${i} 75 cl`, stk: 2, val: 80, pr: 40, cat: 'VIN', sc: 'ROUGE' })
+  await seConnecter(page, pret({ gammes: [g] }))
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
+  const carte = page.getByRole('region', { name: 'Ma gamme', exact: true })
+  await expect(carte.getByText(/^\d+ références aujourd’hui, \d+ visées, plus 3 grands crus à part$/)).toBeVisible()
+  const ligne = carte.getByRole('button', { name: 'Grands crus', exact: true })
+  await expect(ligne.getByText('Hors meubles vin, 3 références')).toBeVisible()
+  await expect(ligne.getByText('Références', { exact: true })).toHaveCount(0)
+  await deplier(page)
+  await expect(page.getByRole('region', { name: 'Ma place en magasin' }).getByText('En références, 3 grands crus à part')).toBeVisible()
+  await surUnivers(page, 'Vin')
+  await ligne.click()
+  await expect(carte.getByRole('heading', { level: 3, name: /^Grands crus$|^Vin de France, rouges$/ })).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
 })

@@ -23,7 +23,7 @@ export interface Bascule {
 export interface Produit {
   key: string; code: string; codes: string[]; nom: string; ub: string; univ: string; r: Rayon; g: string
   stk: number; val: number; cout: number; pvc: number; q: number; qc: number; ca: number; cac: number; marge: number; mu: number
-  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; jours: number; recent: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
+  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; jours: number; recent: number; cg: number; qg: number; stb: number; fort?: boolean; gc?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
   tm0: number | null; tm1: number | null; promo?: boolean; neuf?: boolean; entre?: number
   cdg: RefCoeur | null; bas: Bascule | null; rep?: Produit[]; note?: ['garder' | 'arreter', string] | null
   prev: (depuis: number, jours: number) => number
@@ -35,7 +35,7 @@ export interface UniteBesoin {
 }
 export interface Fut { key: string; nom: string; stk: number; L: number }
 export interface StyleFut { s: string; n: string; stk: number; lit: number; p30: number; tampon: number; L: Fut[] }
-export interface Entree { ub: string; univ: string; r: Rayon; c: RefCoeur; q: number; cu: number; cout: number }
+export interface Entree { ub: string; univ: string; r: Rayon; gc?: boolean; c: RefCoeur; q: number; cu: number; cout: number }
 export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; places?: Produit[]; absents?: Entree[]; libres?: number; aj: Entree[]; mix: number; mixG: number }
 // Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
 export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }

@@ -42,6 +42,11 @@ rangée sous son sprint quand le sprint se termine.
   ou l'ordinateur, réduites avant l'envoi ; elles se revoient dans les passages déjà notés et leur nombre s'affiche dans
   la liste. Rangées dans un espace à part, lu par mon seul compte (Joseph, 31/12/2026).
   **Migration à passer : 0072_journal_photos.**
+- Sprint 22 : **Gamme : les grands crus à part**. Ils ne comptent plus dans la place des meubles vin, ni dans les références visées.
+  « Place et réglages » devient un sous-onglet. Le milieu de gamme qui se vend reçoit la place du haut de gamme qui dort, dans la même région
+  (Joseph, 31/12/2026). Sans migration.
+- Sprint 22 : **Gamme : l'origine passe avant le prix**. Une origine qui a déjà trop de références n'en reçoit plus ; la place va à celles qui vendent
+  plus que leur part (whisky français). Un whisky au nom inconnu n'est plus compté en Écosse (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : les références visées suivent la place saisie**, rayon par rayon. Le minimum en rayon et un carton entamé ne comptent plus
   comme du surplus. Avec peu de mois de ventes, les propositions sont à confirmer ; un produit récent n'est pas jugé (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : « Mon récap » remplace « Mon suivi »**. La trésorerie, la marge et les références gagnées par univers, puis une liste à

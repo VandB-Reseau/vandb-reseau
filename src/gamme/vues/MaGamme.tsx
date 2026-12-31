@@ -27,35 +27,41 @@ import { References } from './References'
 import { Remplacement } from './Remplacement'
 
 // Le travail de la gamme (Joseph, 30/12/2026), le même pour le coach et le franchisé, pour tout le magasin comme pour un univers : ce
-// qu'il y a à faire, l'analyse un étage à la fois, puis la place et les réglages, repliés.
+// qu'il y a à faire et l'analyse un étage à la fois. La place et les réglages ont leur sous-onglet (Joseph, 31/12/2026, 11 h 25).
 const bouton = { minHeight: { xs: 48, md: 36 } }
-const TOUT = 'tout'
+const TOUT = 'tout', PLACE = 'place'
 const deux = { display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } } as const
 
 export function MaGamme({ g, A, referentiel, univers, ouvrir, aller }: { g: Gamme; A: Analyse; referentiel: Referentiel; univers: string | null; ouvrir: (u: string | null) => void; aller: (v: Vue) => void }) {
-  const liste = Object.keys(E.UNIV).filter((u) => A.un[u]), un = univers && liste.includes(univers) ? univers : null, cle = un ?? liste.filter((u) => u !== 'Épicerie').join('|')
+  const liste = Object.keys(E.UNIV).filter((u) => A.un[u]), un = univers && liste.includes(univers) ? univers : null, place = univers === PLACE, cle = un ?? liste.filter((u) => u !== 'Épicerie').join('|')
   const vus = useMemo(() => cle.split('|'), [cle])
   return (
     <Stack spacing={2}>
-      <Tabs value={un ?? TOUT} onChange={(_, v: string) => ouvrir(v === TOUT ? null : v)} variant="scrollable" scrollButtons="auto" aria-label="Univers" className="pas-a-l-impression" sx={styleSousNavigation}>
+      <Tabs value={place ? PLACE : un ?? TOUT} onChange={(_, v: string) => ouvrir(v === TOUT ? null : v)} variant="scrollable" scrollButtons="auto" aria-label="Univers" className="pas-a-l-impression" sx={styleSousNavigation}>
         <Tab value={TOUT} label="Tout le magasin" />
         {liste.map((u) => <Tab key={u} value={u} label={u} />)}
+        <Tab value={PLACE} label="Place et réglages" />
       </Tabs>
-      <Changements key={cle} g={g} A={A} univers={vus}
-        suite={un ? <Univers key={un} g={g} A={A} un={un} /> : <Ensemble g={g} A={A} referentiel={referentiel} aller={aller} />} />
-      {/* Après le travail de la gamme (Joseph, 31/12/2026) : les ruptures, le magasin les connaît déjà */}
-      <AVerifier g={g} A={A} univers={vus} />
-      <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
+      {place ? <Reglages g={g} A={A} referentiel={referentiel} aller={aller} /> : (
+        <>
+          <Changements key={cle} g={g} A={A} univers={vus} />
+          {/* Après le travail de la gamme (Joseph, 31/12/2026) : les ruptures, le magasin les connaît déjà */}
+          <AVerifier g={g} A={A} univers={vus} />
+          <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
+          {un && <Repli key={`choix-${un}`} carte titre="Mes choix et repères"><Stack spacing={2}><Reste g={g} A={A} un={un} /></Stack></Repli>}
+        </>
+      )}
     </Stack>
   )
 }
 
-function Ensemble({ g, A, referentiel, aller }: { g: Gamme; A: Analyse; referentiel: Referentiel; aller: (v: Vue) => void }) {
+function Reglages({ g, A, referentiel, aller }: { g: Gamme; A: Analyse; referentiel: Referentiel; aller: (v: Vue) => void }) {
   return (
     <>
-      <References g={g} classement={referentiel.classement} />
       <MaPlace g={g} A={A} />
       <StockMinimum g={g} />
+      <Emplacements g={g} A={A} />
+      <References g={g} classement={referentiel.classement} />
       <Actions g={g} A={A} pour="gamme" aller={aller} />
       <Classement g={g} A={A} referentiel={referentiel} />
     </>
@@ -72,16 +78,6 @@ function StockMinimum({ g }: { g: Gamme }) {
         {NIVEAUX.map(([k, nom, detail]) => <ToggleButton key={k} value={k} sx={{ minHeight: 56, px: 2, flexDirection: 'column', textTransform: 'none' }}><Box component="span" sx={{ fontWeight: 700 }}>{nom}</Box><Box component="span" sx={{ fontSize: '0.75rem' }}>{detail}</Box></ToggleButton>)}
       </ToggleButtonGroup>
     </Carte>
-  )
-}
-
-function Univers({ g, A, un }: { g: Gamme; A: Analyse; un: string }) {
-  return (
-    <>
-      <MaPlace g={g} A={A} un={un} />
-      {un === 'Bière' && <Emplacements g={g} A={A} />}
-      <Reste g={g} A={A} un={un} />
-    </>
   )
 }
 
