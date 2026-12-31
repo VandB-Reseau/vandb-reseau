@@ -230,6 +230,8 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   paramètres par famille ». Paramètres, Règles de commande : stock maximum en mois de ventes pour 6 familles, et la durée de vie de deux familles seulement (Joseph, 8 h 50) : bières allemandes en 50 cl 12 mois, craft 6 mois, rien ailleurs ; remplace le « Stock maxi »
   par rayon. Durées de Joseph (9 h 02) : spiritueux 12 mois, vin 6, craft 3, bières classiques 2, sans alcool et softs 2, épicerie 2. Un spiritueux vendu 2 fois par an peut être normal : il ne s'arrête pas
   pour rendre sa place. Le minimum d'une référence lente dure un an au plus ; un vin qui vend moins de 6 bouteilles en 3 mois a un minimum de 2.
+- **Le minimum passe avant le stock maximum** (Joseph, 31/12/2026, 9 h 17) : « on a besoin d'un minimum de stock et ça dépasse, c'est comme ça ». Le
+  minimum en rayon et un carton entamé ne sont jamais du surplus : ni dans le récap, ni dans la trésorerie, ni dans la commande.
 - **Remplacement** par un produit du cœur de gamme de la même unité de besoin, du même style, à 15 % de prix près, et
   seulement s'il manque dans le magasin ; 10 au plus par commande. Le franchisé peut toujours garder l'ancien, avec un motif.
 - Le franchisé est convaincu par ses gains : CA, marge, trésorerie, volume en rayon. Il ne voit aucune comparaison avec
@@ -316,7 +318,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   2. la place du magasin fixe le nombre de références ; 3. dans une unité de besoin trop petite, les meilleures prennent 2 places, ce qui n'a
   jamais été vendu laisse la sienne, puis on ajoute ; 4. le minimum en rayon passe avant la durée de stock de la famille, qui passe avant le
   carton ; 5. une rupture commande au moins un carton, s'il se vend avant sa date. Une référence sur 2 places a 2 fois le minimum. Ce qui
-  part dans « Ma gamme » part aussi dans le suivi, le déstockage, le stock visé et la commande. Trop lente pour le sol : 24 bouteilles
+  part dans « Ma gamme » part aussi dans le suivi, le déstockage, le stock visé et la commande. Trop lente pour le sol (plus de 6 mois) : 24 bouteilles
   dépassent la durée de sa famille, hors cœur de gamme et bonnes ventes. Remplace « 2 à 3 mois de bière, jamais 5 ou 6 » pour les
   références tenues par leur minimum, et « rien ne sort sans équivalent » (30/12) par « Rééquilibrer ».
 - **Cœur de gamme : viser ce qui tient en place** (Joseph, 31/12/2026, 8 h 46) : l'objectif à 1 an n'est plus tout le cœur de gamme, mais ce que la

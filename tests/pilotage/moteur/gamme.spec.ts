@@ -330,6 +330,17 @@ test('Mon récap : la liste dit la même chose que « Ma gamme » et le plan, et
   expect(liste.lignes).toHaveLength(L.length + 1)
 })
 
+test('Stock maximum : le minimum en rayon et un carton entamé ne sont jamais du surplus', () => {
+  const { A, etat } = passe(), lot = (p: { r: string }) => (etat.rayons as unknown as Record<string, { lot: number }>)[p.r].lot
+  const trop = A.P.filter((p) => p.exces > 0)
+  expect(trop.length).toBeGreaterThan(0)
+  for (const p of trop) expect(p.stk, p.nom).toBeGreaterThan(p.tampon + lot(p) - 1)
+  // Un magasin réglé au stock maximum d'un mois garde ses minimums
+  const court = calculer(depart(), exports, { ...referentielFictif(), reglages: { stock: { biere: 1, craft: 1, vin: 1, spi: 1, sa: 1, epi: 1 } } }, jour).A!
+  for (const p of court.P.filter((p) => p.stk > 0 && p.stk <= p.tampon)) expect(p.exces, p.nom).toBe(0)
+  expect(E.besoin(court, 21).l.some((l) => l.q > 0)).toBe(true)
+})
+
 test('Durée de vie : la craft 6 mois, les bières allemandes en 50 cl 1 an, rien pour le reste', () => {
   const R = passe().A.R, mois = (p: object) => Math.round(E.vieJ(p as never, R) / 30.4)
   expect(mois({ univ: 'Bière', r: 'crem', ub: 'Craft et crémaillère 33-50 cl' })).toBe(6)

@@ -748,12 +748,12 @@ const E = (() => {
         bas = p.cl === 'A' || p.cl === 'B' ? t.t[0] : t.t[1],
         ind = sais[p.g][new Date(auj).getMonth()]
       p.duree = maxJ(p, R)
-      // trop lente pour le sol : 24 bouteilles dépassent sa durée de stock ; jamais une bonne vente ni, plus bas, le cœur de gamme
-      p.lent = p.r === 'sol' && !(p.cl === 'A' || p.cl === 'B') && t.t[1] > (p.bc + p.bb) * p.duree
+      // trop lente pour le sol : 24 bouteilles durent plus de 6 mois ; jamais une bonne vente ni, plus bas, le cœur de gamme
+      p.lent = p.r === 'sol' && !(p.cl === 'A' || p.cl === 'B') && t.t[1] > (p.bc + p.bb) * 182
       p.tampon = !p.actif || p.q <= 0 ? 0 : ind < 0.6 ? Math.floor(bas / 2) : bas
       if (p.lent && R.lentSansTampon) p.tampon = 0
       p.cj = p.p30 > 0 ? p.stk / (p.p30 / 30) : p.stk > 0 ? 999 : 0
-      p.exces = p.stk > 0 ? Math.max(0, p.stk - Math.max(p.prev(auj, p.duree), p.tampon)) * p.cout : 0
+      p.exces = p.stk > 0 ? Math.max(0, p.stk - Math.max(p.prev(auj, p.duree), normal(p, R))) * p.cout : 0
     }
     // UB
     const ubs = {}
@@ -1425,6 +1425,8 @@ const E = (() => {
       .sort((a, b) => b.p30g - a.p30g)
       .map((p) => ({ p, x: p.p30g / m, n: place(p, A.R) }))
   }
+  // Le minimum en rayon et le carton entamé passent avant le stock maximum (Joseph, 31/12/2026, 9 h 17 : « c'est comme ça »)
+  const normal = (p, R) => (p.tampon || 0) + Math.max(1, (R.lots || {})[p.key] || R.rayons[p.r].lot) - 1
   /* ---- Trésorerie : stock actuel contre stock utile, famille par famille ---- */
   function treso(A) {
     const o = {},
@@ -1445,8 +1447,10 @@ const E = (() => {
       const jc = Math.min((A.R.n || 21) + A.R.delai, vieJ(p, A.R)),
         vj = Math.max(0, p.q) / A.jours,
         // le minimum et les ventes d'ici la livraison, sans dépasser le plafond ; le minimum seul peut le dépasser
-        cible = Math.max(te, Math.min(te + vj * jc, vj * maxJ(p, A.R))),
-        ut = mi + (vj * jc > 0 ? (a * jc * (cible - te)) / (vj * jc) : 0)
+        base = Math.max(te, Math.min(te + vj * jc, vj * maxJ(p, A.R))),
+        // un reste de carton n'est pas de l'argent à libérer
+        cible = garde ? Math.max(base, Math.min(p.stk, te + normal(p, A.R) - (p.tampon || 0))) : base,
+        ut = mi + (vj * jc > 0 ? (a * jc * (cible - te)) / (vj * jc) : (cible - te) * (p.cout || 0))
       x.ut += ut
       // les mêmes montants, en nombre de bouteilles et canettes
       if (p.univ !== 'Épicerie') {

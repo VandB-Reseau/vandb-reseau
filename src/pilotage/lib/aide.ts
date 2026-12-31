@@ -776,7 +776,7 @@ export const AIDE = {
   gammeGains: {
     titre: 'Ce que tu gagnes',
     quoi: 'Si tu appliques toute la liste : une estimation hors taxes, avec les prix et les marges du magasin. Ce n’est pas une promesse.',
-    calcul: 'Trésorerie : ton stock moins le stock utile, avec les nouveaux produits. Elle se libère une seule fois, avant remises. Le cœur de gamme visé est celui qui tient dans ta place. Stock à faire baisser : les 10 plus gros surplus par univers, au-dessus du stock maximum, à partir de 50 €. Les marges de l’export sont hors promotions de la centrale. L’effet de la place sur les ventes vient d’études publiées, pas de nos magasins.',
+    calcul: 'Trésorerie : ton stock moins le stock utile, avec les nouveaux produits. Elle se libère une seule fois, avant remises. Le cœur de gamme visé est celui qui tient dans ta place. Le minimum en rayon et un carton entamé ne comptent jamais comme du surplus. Stock à faire baisser : les 10 plus gros surplus par univers, au-dessus du stock maximum, à partir de 50 €. Les marges de l’export sont hors promotions de la centrale. L’effet de la place sur les ventes vient d’études publiées, pas de nos magasins.',
   },
   gammeTresorerie: {
     titre: 'Stock utile',
