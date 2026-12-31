@@ -41,6 +41,9 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Franchisé : Concurrence et Prospection s'ouvrent sur place**. Depuis le menu, plus de renvoi vers la
   fiche du magasin (le menu restait sur « Mon magasin ») : la page garde son titre et le menu reste sur sa ligne. Avec
   plusieurs magasins, une puce par magasin pour choisir lequel (avant : toujours le premier). Sans migration.
+- Sprint 22 : **Magasins d'un franchisé modifiables depuis son accès**. Dans Réglages › Utilisateurs › Franchisés, la
+  fiche du compte liste ses magasins, chacun menant aux associés du magasin ; le Directeur rattache un autre magasin ou
+  en retire un, ce qui inscrit la personne parmi les associés ou pose sa sortie au jour. Sans migration.
 - Sprint 22 : **Photos en grand sans quitter la page**. Une photo (compte rendu de visite, audit, Mon journal, pièces
   jointes des tâches et du carnet) s'ouvre en grand par-dessus la page au lieu d'un nouvel onglet ; la croix en haut à
   droite, Échap ou un clic à côté la referment. Sans migration.

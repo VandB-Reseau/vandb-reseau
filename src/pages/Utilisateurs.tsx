@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link as RouterLink, Navigate, useSearchParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -30,6 +30,10 @@ import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOu
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined'
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined'
 import Checkbox from '@mui/material/Checkbox'
+import IconButton from '@mui/material/IconButton'
+import Link from '@mui/material/Link'
+import AddBusinessOutlined from '@mui/icons-material/AddBusinessOutlined'
+import CloseOutlined from '@mui/icons-material/CloseOutlined'
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined'
 import KeyOutlined from '@mui/icons-material/KeyOutlined'
 import LockOutlined from '@mui/icons-material/LockOutlined'
@@ -46,7 +50,7 @@ import { DialogIdentifiants } from '../components/AccesFranchise'
 import { BarreSelection, CaseEntete, CaseLigne, useSelection } from '../components/Selection'
 import { useMessageAnnulable } from '../components/Annulable'
 import { useAuth } from '../auth/AuthContext'
-import { creerEtOuvrirAcces } from '../data/espaceFranchise'
+import { changerMagasinAcces, creerEtOuvrirAcces } from '../data/espaceFranchise'
 import { franchises } from '../data/personnes'
 import type { Reseau } from '../data/modele'
 import {
@@ -55,7 +59,7 @@ import {
   rouvrirAcces, supprimerCompteUtilisateur, tableauDroits, type CleDroit, type EntreeJournal, type Etat, type Interrupteurs, type Niveau, type RoleCollaborateur,
   type Utilisateur,
 } from '../data/utilisateurs'
-import { dateCourte, dateHeure } from '../lib/format'
+import { dateCourte, dateHeure, lienFiche } from '../lib/format'
 import { useReseau } from '../data/ReseauContext'
 import { EVENEMENTS_NOTIFICATION, MENUS_DEFAUT, PAGES_MASQUABLES, ROLES_MENU, type ReglagesMenus, type RoleMenu, PROCESS_DEFAUT, raisonNonPropose, reglerProcess, ROLES_NOTIFICATION, type ReglagesProcess, type RoleDeploiement, type RoleNotification, type RoleOuverture } from '../data/process'
 
@@ -391,7 +395,7 @@ function FicheCompte({ reseau, directeur, u, nom: titre, onFermer }: { reseau: R
       }}>
       <Typography variant="body2" color="text.secondary">{`${u.email} · ${u.derniereConnexion ? `connecté le ${dateCourte(u.derniereConnexion)}` : 'jamais connecté'}`}</Typography>
       {coupe && <Alert severity="info">{u.roleAvant ? `Accès coupé. En le rouvrant, ${titre} retrouve son rôle : ${libelleRoleCompte(u.roleAvant)}.` : 'Accès coupé, sans rôle à rendre.'}</Alert>}
-      {franchise && <Typography variant="body1">{`Magasins : ${u.magasins.join(', ') || 'aucun'}. Ils suivent les associés de la fiche du magasin.`}</Typography>}
+      {franchise && <MagasinsAcces reseau={reseau} u={u} modifiable={directeur && !coupe} />}
       {!franchise && !coupe && (
         <>
           <TextField select required label="Rôle" value={role} onChange={(e) => { setRole(e.target.value as RoleCollaborateur); setNom('') }} fullWidth>
@@ -414,6 +418,49 @@ function FicheCompte({ reseau, directeur, u, nom: titre, onFermer }: { reseau: R
       </Box>
       {erreur && <Alert severity="error">{erreur}</Alert>}
     </Fenetre>
+  )
+}
+
+// Magasins d'un accès franchisé (Joseph, 31/12/2026) : ils suivent les associés de chaque magasin. Chaque magasin mène
+// à ses associés ; le Directeur rattache ou retire un magasin d'ici, ce qui inscrit ou fait sortir la personne des associés.
+function MagasinsAcces({ reseau, u, modifiable }: { reseau: Reseau; u: Utilisateur; modifiable: boolean }) {
+  const { recharger } = useReseau()
+  const [magasins, setMagasins] = useState(u.magasins)
+  const [ajout, setAjout] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const [message, setMessage] = useState('')
+  const [erreur, setErreur] = useState('')
+  const possibles = reseau.magasins.filter((m) => m.franchise && !m.fermeture && !magasins.includes(m.nom))
+  const changer = async (magasin: string, rattacher: boolean) => {
+    setEnvoi(true); setErreur(''); setMessage('')
+    try {
+      setMagasins(await changerMagasinAcces(reseau, { userId: u.userId, franchise: u.franchise, magasins }, magasin, rattacher))
+      setAjout('')
+      setMessage(rattacher ? `${magasin} est rattaché : ${u.franchise} y est inscrit comme associé.` : `${magasin} est retiré : ${u.franchise} sort de ses associés aujourd’hui.`)
+      await recharger()
+    } catch { setErreur('Le changement n’a pas pu être enregistré. Réessaie dans un instant.') } finally { setEnvoi(false) }
+  }
+  return (
+    <Box role="region" aria-label="Magasins de l’accès" sx={{ display: 'grid', gap: 1 }}>
+      <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>Magasins</Typography>
+      {magasins.length ? magasins.map((n) => (
+        <Box key={n} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 48 }}>
+          <Link component={RouterLink} to={`${lienFiche(n)}?infos=1`} sx={{ mr: 'auto', fontWeight: 600 }}>{n}</Link>
+          {modifiable && <Tooltip title="Retirer ce magasin"><span><IconButton aria-label={`Retirer ${n}`} disabled={envoi} onClick={() => void changer(n, false)} sx={{ width: 48, height: 48 }}><CloseOutlined /></IconButton></span></Tooltip>}
+        </Box>
+      )) : <Typography variant="body2" color="text.secondary">Aucun magasin rattaché.</Typography>}
+      <Typography variant="body2" color="text.secondary">Ils suivent les associés de la fiche du magasin.</Typography>
+      {modifiable && possibles.length > 0 && (
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <TextField select label="Rattacher un autre magasin" value={ajout} onChange={(e) => setAjout(e.target.value)} sx={{ flex: '1 1 220px' }}>
+            {possibles.map((m) => <MenuItem key={m.nom} value={m.nom} sx={{ minHeight: 48 }}>{m.nom}</MenuItem>)}
+          </TextField>
+          <Button variant="outlined" startIcon={<AddBusinessOutlined />} disabled={!ajout || envoi} onClick={() => void changer(ajout, true)} sx={{ minHeight: 56 }}>Rattacher</Button>
+        </Box>
+      )}
+      {message && <Alert severity="success">{message}</Alert>}
+      {erreur && <Alert severity="error">{erreur}</Alert>}
+    </Box>
   )
 }
 
