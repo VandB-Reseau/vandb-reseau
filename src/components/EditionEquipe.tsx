@@ -26,13 +26,14 @@ import { coachA } from '../data/charge'
 import { ChampMois, premierDuMois } from './ChampMois'
 import { ErreurAcces, ErreurAction } from '../data/espaceFranchise'
 import { ErreurUtilisateurs } from '../data/utilisateurs'
+import { ErreurJournal } from '../data/journalPerso'
 import type { Coach, Magasin, Reseau, ResponsableRegional } from '../data/modele'
 
 const COULEURS = ['#307672', '#ea6029', '#1d1d1b', '#f8bb09', '#c24119', '#3a8f8d', '#f7d802', '#312e2e']
 
 // Traduit le refus de la base en message compréhensible
 export function messageErreur(e: unknown): string {
-  if (e instanceof ErreurAction || e instanceof ErreurAcces || e instanceof ErreurUtilisateurs) return e.message
+  if (e instanceof ErreurAction || e instanceof ErreurAcces || e instanceof ErreurUtilisateurs || e instanceof ErreurJournal) return e.message
   const m = e instanceof Error ? e.message : String(e)
   // Message brut gardé dans la console du navigateur pour le diagnostic (jamais à l'écran)
   console.warn('Enregistrement refusé par la base :', m)

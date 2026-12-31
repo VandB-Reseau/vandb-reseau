@@ -64,7 +64,7 @@ export interface JournalSimule { id: number; le: string; par_email: string; cibl
 // Refonte vague 4 (migration 0043) : entretiens RR–Coach et demandes des franchisés ; null = table absente
 // Rapports de l'onglet Pilotage (script 0050_rapports_pilotage.sql) : définitions seules
 export interface RapportSimule { id: number; titre: string; definition: Record<string, unknown>; modele: boolean; partage: boolean; publics?: string[]; auteur: string; role: string; moi?: boolean }
-export interface OptionsSimulation { bandesRepliees?: boolean; entretiens?: Record<string, unknown>[] | null; demandes?: Record<string, unknown>[] | null; magasinsEnPlus?: (typeof magasinsFictifs)[number][]; chiffresFermes?: boolean; chiffresCaisse?: Record<string, unknown>[] | null; surchargesMagasins?: Record<string, unknown>[]; affectationsEnPlus?: Record<string, unknown>[]; comptes?: ComptesSimules; userMetadata?: Record<string, unknown>; challenges?: ChallengesSimules; propositions?: PropositionsSimulees; questions?: QuestionsSimulees; reunions?: ReunionsSimulees; reactionsPratiques?: ReactionsPratiquesSimulees; lecturesPratiques?: Record<string, { lus: string[]; non_lus: string[] }> | null; reactionsVisites?: ReactionsPratiquesSimulees; communications?: CommunicationSimulee[] | null; messagerie?: MessagerieSimulee | null; perimetreRecu?: PerimetreRecu[]; suiviEnConfig?: boolean; fichesEnConfig?: boolean; acces?: AccesSimule | null; accesFranchises?: AccesFranchiseSimule[]; accesEquipe?: AccesEquipeSimule[]; accesDirection?: AccesDirectionSimule[] | null; utilisateurs?: UtilisateurSimule[]; interrupteurs?: Record<string, boolean>; journalAcces?: JournalSimule[]; reperesEquipe?: unknown; espace?: EspaceSimule; appMetadata?: Record<string, unknown>; panne?: boolean; historique?: Record<string, unknown>[] | null; ecritures?: Ecriture[]; persister?: boolean; config?: Record<string, unknown>; sansPhotos?: boolean; campagnesRegions?: { id: string; rr: string; valeur: unknown }[] | null; preferences?: Record<string, unknown> | null; overpass?: 'panne' | 'vide' | 'principalSature'; rapports?: RapportSimule[] | null; relevesEnseignes?: Record<string, unknown>[] | null }
+export interface OptionsSimulation { bandesRepliees?: boolean; entretiens?: Record<string, unknown>[] | null; demandes?: Record<string, unknown>[] | null; magasinsEnPlus?: (typeof magasinsFictifs)[number][]; chiffresFermes?: boolean; chiffresCaisse?: Record<string, unknown>[] | null; surchargesMagasins?: Record<string, unknown>[]; affectationsEnPlus?: Record<string, unknown>[]; comptes?: ComptesSimules; userMetadata?: Record<string, unknown>; challenges?: ChallengesSimules; propositions?: PropositionsSimulees; questions?: QuestionsSimulees; reunions?: ReunionsSimulees; reactionsPratiques?: ReactionsPratiquesSimulees; lecturesPratiques?: Record<string, { lus: string[]; non_lus: string[] }> | null; reactionsVisites?: ReactionsPratiquesSimulees; communications?: CommunicationSimulee[] | null; messagerie?: MessagerieSimulee | null; perimetreRecu?: PerimetreRecu[]; suiviEnConfig?: boolean; fichesEnConfig?: boolean; acces?: AccesSimule | null; accesFranchises?: AccesFranchiseSimule[]; accesEquipe?: AccesEquipeSimule[]; accesDirection?: AccesDirectionSimule[] | null; utilisateurs?: UtilisateurSimule[]; interrupteurs?: Record<string, boolean>; journalAcces?: JournalSimule[]; reperesEquipe?: unknown; espace?: EspaceSimule; appMetadata?: Record<string, unknown>; panne?: boolean; historique?: Record<string, unknown>[] | null; ecritures?: Ecriture[]; persister?: boolean; config?: Record<string, unknown>; sansPhotos?: boolean; campagnesRegions?: { id: string; rr: string; valeur: unknown }[] | null; preferences?: Record<string, unknown> | null; overpass?: 'panne' | 'vide' | 'principalSature'; rapports?: RapportSimule[] | null; relevesEnseignes?: Record<string, unknown>[] | null; journalPerso?: Record<string, unknown>[] | null }
 // Image PNG de 40 × 40 px, rouge
 export const PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAL0lEQVR4nO3NMQ0AAAgDsMmZfxXIwgQJT5P+zbQvIhaLxWKxWCwWi8VisVgsFt9ZvKLWW/PEN6QAAAAASUVORK5CYII='
 
@@ -920,6 +920,15 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
         else liste.push({ id: liste.length + 1, remarques: '', ...l })
         return route.fulfill({ status: 201, json: [] })
       }
+      // Mon journal du Directeur (0071) : passages ajoutés, modifiés, supprimés, relus au chargement suivant
+      if (table === 'journal_perso' && options.journalPerso !== null) {
+        const liste = (options.journalPerso ??= [])
+        const id = url.searchParams.get('id')?.replace(/^eq\./, '')
+        if (req.method() === 'DELETE') options.journalPerso = liste.filter((l) => String(l.id) !== id)
+        else if (req.method() === 'PATCH') { const l = liste.find((x) => String(x.id) === id); if (l) Object.assign(l, req.postDataJSON()) }
+        else for (const l of [req.postDataJSON()].flat() as Record<string, unknown>[]) liste.push({ id: 100 + liste.length, ...l })
+        return route.fulfill({ status: 201, json: [] })
+      }
       // Nouvel événement : la base renvoie son numéro (demandé par l'app pour prévenir les invités)
       if (table === 'events' && req.method() === 'POST') return route.fulfill({ status: 201, json: [{ id: 900 + (options.ecritures?.filter((e) => e.table === 'events' && e.methode === 'POST').length ?? 0) }] })
       const cle = url.searchParams.get('key')?.replace(/^eq\./, '') ?? (table === 'app_config' && req.method() === 'POST' ? (req.postDataJSON() as { key?: string }).key : undefined)
@@ -976,6 +985,10 @@ export async function simulerSupabase(page: Page, options: OptionsSimulation = {
     if (table === 'events') return route.fulfill({ json: filtrer(options.reunions?.evenements ?? evenementsFictifs) })
     if (table === 'store_finance') return route.fulfill({ json: filtrer(chiffresFictifs) })
     if (table === 'recruits') return route.fulfill({ json: filtrer(recruesFictives) })
+    if (table === 'journal_perso') {
+      if (options.journalPerso === null) return route.fulfill({ status: 404, json: { code: '42P01', message: 'relation "public.journal_perso" does not exist' } })
+      return route.fulfill({ json: structuredClone(options.journalPerso ?? []).sort((a, b) => String(b.vu_le).localeCompare(String(a.vu_le))) })
+    }
     if (table === 'entretiens' || table === 'demandes') {
       const l = table === 'entretiens' ? options.entretiens : options.demandes
       if (l === null) return route.fulfill({ status: 404, json: { code: '42P01', message: `relation "public.${table}" does not exist` } })

@@ -1,3 +1,4 @@
+import { associesEnPlace } from '../data/associes'
 import { Suspense, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DialogMagasin } from '../components/EditionMagasin'
@@ -31,6 +32,7 @@ import { VuesMagasins } from '../components/VuesMagasins'
 import { analyser } from '../data/chiffres'
 import { anneeDe, suiviRythme } from '../data/visites'
 import { libelleParc, statutLibelle, type Reseau } from '../data/modele'
+import { derniersPassages, useJournalPerso } from '../data/journalPerso'
 import { leviersDuMagasin, libellesLevier, useReperesReseau, type Levier } from '../data/leviers'
 
 // Alertes de chaque magasin : chiffres (décroche, à surveiller) et visite attendue
@@ -53,6 +55,9 @@ export function Magasins({ vueInitiale = 'liste' }: { vueInitiale?: 'liste' | 'c
   const [params, setParams] = useSearchParams()
   const filtres = filtresDepuisUrl(params)
   const vue = (params.get('vue') as 'liste' | 'carte' | null) ?? vueInitiale
+  // Mon journal (0071) : sur la carte du Directeur, ses magasins vus et pas encore vus
+  const { liste: journal } = useJournalPerso(useAuth().profil?.role === 'directeur' && vue === 'carte')
+  const vusParMoi = useMemo(() => (journal ? new Map([...derniersPassages(journal)].map(([n, d]) => [n, d.le])) : undefined), [journal])
   const tri = (trisColonnes.find((t) => t.v === params.get('tri'))?.v ?? 'nom') as TriMagasins
   const changerFiltres = (f: Filtres) => setParams(filtresVersUrl(f, params), { replace: true })
   const [ajout, setAjout] = useState(false)
@@ -131,7 +136,7 @@ export function Magasins({ vueInitiale = 'liste' }: { vueInitiale?: 'liste' | 'c
               <EmptyState icone={<SearchOff />} titre="Personne à cette adresse" texte="Essaie un autre nom ou retire un filtre." />
             ) : vue === 'carte' ? (
               <Suspense fallback={<Skeleton variant="rounded" height={600} />}>
-                <CarteMagasins magasins={resultats} rrs={reseau.rrs} equipe={reseau.equipe} personnes={reseau.personnes} restreindre={resultats.length !== total} margeBas={surPC ? 40 : 96} emplacementBoutons={emplacementBoutons}
+                <CarteMagasins associesDe={(m) => associesEnPlace(reseau, m).map((a) => a.nom)} magasins={resultats} rrs={reseau.rrs} equipe={reseau.equipe} personnes={reseau.personnes} restreindre={resultats.length !== total} margeBas={surPC ? 40 : 96} emplacementBoutons={emplacementBoutons} vusParMoi={vusParMoi}
                   ouvrables={restreint ? new Set(perimetre.magasins.map((m) => m.nom)) : undefined} />
               </Suspense>
             ) : (

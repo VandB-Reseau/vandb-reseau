@@ -1635,3 +1635,37 @@ SELECT pg_temp.attendre('Pages cachées : Concurrence se cache aussi au franchis
 SELECT pg_temp.attendre('Pages cachées : toujours rien sur le Carnet pour le franchisé', pg_temp.refuse('SELECT public.regler_process(''menus'', ''{"/carnet":["franchise"]}'')'), 1);
 RESET ROLE;
 RESET request.jwt.claim.sub;
+
+-- ── 0071 : Mon journal du Directeur, lu par son seul auteur
+\ir ../migrations/0071_journal_perso.sql
+\ir ../migrations/0071_journal_perso.sql
+SELECT pg_temp.attendre('Journal : 0071 notée', (SELECT count(*) FROM public.journal_migrations WHERE numero = '0071'), 1);
+INSERT INTO auth.users (id, email, raw_app_meta_data) VALUES ('00000000-0000-0000-0000-0000000000d2', 'directeur2@exemple.fr', '{"role":"directeur"}') ON CONFLICT (id) DO NOTHING;
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+INSERT INTO public.journal_perso (store_name, vu_le, commentaire) VALUES ('Lille', '2026-09-12', 'Belle équipe');
+SELECT pg_temp.attendre('Mon journal : le Directeur lit son passage', (SELECT count(*) FROM public.journal_perso), 1);
+WITH m AS (UPDATE public.journal_perso SET commentaire = 'Belle équipe, vitrine à revoir' RETURNING 1)
+SELECT pg_temp.attendre('Mon journal : le Directeur modifie son passage', (SELECT count(*) FROM m), 1);
+SELECT pg_temp.attendre('Mon journal : jamais au nom d''un autre compte',
+  pg_temp.refuse('INSERT INTO public.journal_perso (user_id, store_name) VALUES (''00000000-0000-0000-0000-0000000000d2'', ''Nice'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000d2';
+SELECT pg_temp.attendre('Mon journal : un second Directeur ne lit pas celui du premier', (SELECT count(*) FROM public.journal_perso), 0);
+WITH m AS (DELETE FROM public.journal_perso RETURNING 1)
+SELECT pg_temp.attendre('Mon journal : ni ne le supprime', (SELECT count(*) FROM m), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+SELECT pg_temp.attendre('Mon journal : la Direction n''en lit rien', (SELECT count(*) FROM public.journal_perso), 0);
+SELECT pg_temp.attendre('Mon journal : ni n''écrit le sien', pg_temp.refuse('INSERT INTO public.journal_perso (store_name) VALUES (''Lille'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+SELECT pg_temp.attendre('Mon journal : le RR n''en lit rien', (SELECT count(*) FROM public.journal_perso), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT pg_temp.attendre('Mon journal : le Coach n''en lit rien', (SELECT count(*) FROM public.journal_perso), 0);
+SELECT pg_temp.attendre('Mon journal : ni n''écrit', pg_temp.refuse('INSERT INTO public.journal_perso (store_name) VALUES (''Lille'')'), 1);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT pg_temp.attendre('Mon journal : le franchisé n''en lit rien', (SELECT count(*) FROM public.journal_perso), 0);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+SET ROLE anon;
+SELECT pg_temp.attendre('Mon journal : fermé sans connexion', pg_temp.refuse('SELECT count(*) FROM public.journal_perso'), 1);
+RESET ROLE;
+SELECT pg_temp.attendre('Mon journal : passage du Directeur intact', (SELECT count(*) FROM public.journal_perso WHERE commentaire = 'Belle équipe, vitrine à revoir'), 1);

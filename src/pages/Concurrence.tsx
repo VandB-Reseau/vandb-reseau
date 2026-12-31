@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Link from '@mui/material/Link'
@@ -9,7 +11,9 @@ import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import StoreMallDirectoryOutlined from '@mui/icons-material/StoreMallDirectoryOutlined'
 import SellOutlined from '@mui/icons-material/SellOutlined'
@@ -18,6 +22,7 @@ import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
 import { Onglets } from '../components/Onglets'
 import { Pastille } from '../components/Social'
+import { AnalyseConcurrence } from '../components/AnalyseConcurrence'
 import { useAuth } from '../auth/AuthContext'
 import { useDroits } from '../auth/Droits'
 import {
@@ -30,7 +35,13 @@ import { dateCourte, lienFiche } from '../lib/format'
 // Concurrence du réseau (Joseph, 08/12/2026, proposition 7) : les magasins les plus exposés, les enseignes concurrentes
 // qu'on retrouve le plus souvent et les prix. Les repères (CA par salarié, CA moyen des enseignes, panier de référence) se
 // règlent dans Paramètres › Réglages › Concurrence depuis le 11/12/2026 : l'ancien onglet « Repères » renvoie aux magasins.
-type Vue = 'magasins' | 'enseignes' | 'prix'
+// Un magasin (Joseph, 30/12/2026) : comme la Prospection, on choisit le magasin et on tient son analyse sur place
+// (concurrents, notes, relevés de prix) ; c'est la même analyse que l'onglet Concurrence de la fiche magasin.
+type Vue = 'magasin' | 'magasins' | 'enseignes' | 'prix'
+const CLE_MAGASIN = 'vandb-concurrence-magasin'
+const lireDernier = () => { try { return localStorage.getItem(CLE_MAGASIN) } catch { return null } }
+const ecrireDernier = (nom: string) => { try { localStorage.setItem(CLE_MAGASIN, nom) } catch { /* stockage indisponible */ } }
+const bouton = { sx: { width: 48, height: 48 } }
 
 export function PageConcurrence() {
   return <AvecReseau>{(reseau) => <Contenu reseau={reseau} />}</AvecReseau>
@@ -39,19 +50,21 @@ export function PageConcurrence() {
 function Contenu({ reseau }: { reseau: Reseau }) {
   const [params, setParams] = useSearchParams()
   const v = params.get('vue')
-  const vue: Vue = v === 'enseignes' || v === 'prix' ? v : 'magasins'
+  const vue: Vue = v === 'magasins' || v === 'enseignes' || v === 'prix' ? v : 'magasin'
   const noms = reseau.magasins.map((m) => m.nom)
   const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT
   const expo = expositions(reseau.concurrence, noms, reperes, reseau.jour)
   return (
     <Box>
       <PageHeader titre="Concurrence" sousTitre={`${expo.length} magasin${expo.length > 1 ? 's' : ''} avec des concurrents suivis`} />
-      <Onglets valeur={vue} onChange={(x) => setParams(x === 'magasins' ? {} : { vue: x }, { replace: true })} libelle="Concurrence" rubriques={[
+      <Onglets valeur={vue} onChange={(x) => setParams((p) => { const n = new URLSearchParams(); const mg = p.get('magasin'); if (x === 'magasin' && mg) n.set('magasin', mg); if (x !== 'magasin') n.set('vue', x); return n }, { replace: true })} libelle="Concurrence" rubriques={[
+        { vue: 'magasin', libelle: 'Un magasin', court: 'Magasin', icone: <PlaceOutlined /> },
         { vue: 'magasins', libelle: 'Magasins exposés', court: 'Magasins', icone: <StorefrontOutlined /> },
         { vue: 'enseignes', libelle: 'Enseignes', icone: <StoreMallDirectoryOutlined /> },
         { vue: 'prix', libelle: 'Prix', icone: <SellOutlined /> },
       ]} />
       <Box sx={{ mt: 2 }}>
+        {vue === 'magasin' && <UnMagasin reseau={reseau} />}
         {vue === 'magasins' && <Magasins reseau={reseau} />}
         {vue === 'enseignes' && <Enseignes reseau={reseau} />}
         {vue === 'prix' && <Prix reseau={reseau} />}
@@ -60,7 +73,34 @@ function Contenu({ reseau }: { reseau: Reseau }) {
   )
 }
 
-const lienConcurrence = (nom: string) => `${lienFiche(nom)}?vue=concurrence`
+// Depuis les rapports, un magasin s'ouvre dans l'onglet « Un magasin » de cette page
+const lienConcurrence = (nom: string) => `/concurrence?magasin=${encodeURIComponent(nom)}`
+
+function UnMagasin({ reseau }: { reseau: Reseau }) {
+  const [params, setParams] = useSearchParams()
+  const noms = useMemo(() => reseau.magasins.filter((m) => m.statut !== 'avenir').map((m) => m.nom).sort((a, b) => a.localeCompare(b, 'fr')), [reseau])
+  const demande = params.get('magasin') ?? lireDernier()
+  const nom = demande && noms.includes(demande) ? demande : noms[0]
+  const m = reseau.magasins.find((x) => x.nom === nom)
+  if (!m) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin dans ton périmètre" texte="L’analyse de la concurrence s’ouvre sur les magasins qui te sont rattachés. Le Directeur de réseau peut les rattacher depuis ta fiche." />
+  const choisir = (x: string | null) => {
+    if (!x) return
+    ecrireDernier(x)
+    setParams({ magasin: x }, { replace: true })
+  }
+  return (
+    <Box sx={{ display: 'grid', gap: 3 }}>
+      <Box className="pas-a-l-impression" sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
+        <Autocomplete options={noms} value={nom} disableClearable onChange={(_, x) => choisir(x)}
+          openText="Ouvrir la liste" closeText="Fermer la liste" noOptionsText="Aucun magasin de ce nom"
+          slotProps={{ popupIndicator: bouton }} sx={{ minWidth: 260, flex: '1 1 260px', maxWidth: 400 }}
+          renderInput={(x) => <TextField {...x} label="Magasin" sx={{ '& .MuiInputBase-root': { py: 0 }, '& input': { height: 48, boxSizing: 'border-box' } }} />} />
+        <Button component={RouterLink} to={lienFiche(nom)} startIcon={<StorefrontOutlined />} sx={{ minHeight: 48 }}>Fiche du magasin</Button>
+      </Box>
+      <AnalyseConcurrence key={m.nom} reseau={reseau} m={m} />
+    </Box>
+  )
+}
 
 function Magasins({ reseau }: { reseau: Reseau }) {
   const reperes = reseau.reperesConcurrence ?? REPERES_DEFAUT

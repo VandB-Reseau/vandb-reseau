@@ -1,3 +1,4 @@
+import { associesEnPlace } from '../data/associes'
 import { chargementDiffere } from '../lib/chargementDiffere'
 import { Suspense, useMemo, useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
@@ -182,7 +183,7 @@ function PlanADate({ reseau, jour, plafond }: { reseau: Reseau; jour: string; pl
 
         {affichage === 'carte' ? (
           <Suspense fallback={<Skeleton variant="rounded" height={500} />}>
-            <CarteMagasins magasins={reseau.magasins} rrs={reseau.rrs} equipe={reseau.equipe} personnes={reseau.personnes} vue={vueCarte} margeBas={surPC ? 40 : 104} />
+            <CarteMagasins associesDe={(m) => associesEnPlace(reseau, m).map((a) => a.nom)} magasins={reseau.magasins} rrs={reseau.rrs} equipe={reseau.equipe} personnes={reseau.personnes} vue={vueCarte} margeBas={surPC ? 40 : 104} />
           </Suspense>
         ) : <>
           {propM.length > 0 && (
