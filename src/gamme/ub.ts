@@ -52,7 +52,7 @@ export function bornes(l: { ub: string; nom: string }[], niveau: number): string
 
 // Une unité de besoin dite en une phrase : « vins rouges de Bordeaux », « whiskies d'Écosse », « rhums agricoles »
 const LIEUX: Record<string, string> = { Bordeaux: 'de Bordeaux', Bourgogne: 'de Bourgogne', Beaujolais: 'du Beaujolais', Loire: 'de la Loire', 'Languedoc-Roussillon': 'du Languedoc-Roussillon', 'Sud-Ouest': 'du Sud-Ouest', 'Vallée du Rhône': 'de la vallée du Rhône', 'Provence et Corse': 'de Provence et de Corse', 'Alsace, Jura et Savoie': 'd’Alsace, du Jura ou de Savoie', 'Autres régions de France': 'd’autres régions de France', 'Vin de France': '« Vin de France »', 'Vins du monde': 'du monde',
-  Écosse: 'd’Écosse', France: 'de France', Irlande: 'd’Irlande', Japon: 'du Japon', 'États-Unis': 'des États-Unis', 'Reste du monde': 'du reste du monde', Agricole: 'agricoles', Traditionnel: 'traditionnels', 'Arrangés et punchs': 'arrangés ou punchs', Épicés: 'épicés' }
+  Écosse: 'd’Écosse', France: 'de France', Irlande: 'd’Irlande', Japon: 'du Japon', 'États-Unis': 'des États-Unis', 'Reste du monde': 'du reste du monde', 'Origine non précisée': 'd’origine non précisée', Agricole: 'agricoles', Traditionnel: 'traditionnels', 'Arrangés et punchs': 'arrangés ou punchs', Épicés: 'épicés' }
 const PLURIELS: Record<string, string> = { Gin: 'gins', Vodka: 'vodkas', Mezcal: 'mezcals', Tequila: 'tequilas', Cognac: 'cognacs', Armagnac: 'armagnacs', Champagne: 'champagnes', 'Cocktails sans alcool prêts à boire': 'cocktails sans alcool' }
 export function dire(famille: string, besoin: string): string {
   const bas = (x: string) => (/^[A-Z]{2}/.test(x) ? x : x[0].toLowerCase() + x.slice(1)), f = bas(famille), b = bas(besoin), ou = (x: string) => x.replace(/ et /g, ' ou ')

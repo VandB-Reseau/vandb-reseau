@@ -544,5 +544,29 @@ test('Crémaillère : sans style lisible dans le nom, aucun remplacement ; le m�
 
 test('Un whisky rangé avec les bières par la caisse redevient un whisky ; une bière vieillie en fût reste une bière', () => {
   const ub = (nom: string) => (E as unknown as { classer: (p: object, d: object, o: object) => { ub: string } }).classer({ code: 'BCA9', key: 'BCA9', nom, cat: 'BIERE', sc: 'CREMAILLERE' }, {}, {}).ub
-  expect([ub('OLD MALT CASK ALBA 12 ANS'), ub('Alba Single Malt 46%'), ub('Mousse Bourbon Barrel 11% 33cl')]).toEqual(['Whisky Écosse', 'Whisky Écosse', 'Craft et crémaillère 33-50 cl'])
+  expect([ub('OLD MALT CASK ALBA 12 ANS'), ub('Alba Single Malt 46%'), ub('Mousse Bourbon Barrel 11% 33cl')]).toEqual(['Whisky Écosse', 'Whisky Origine non précisée', 'Craft et crémaillère 33-50 cl'])
+})
+
+// Dix-huit références au milieu de gamme en Écosse qui se vendent bien, vingt-quatre haut de gamme qui dorment, six françaises très vendues
+const whiskies = () => {
+  const l = (i: number, nom: string, pr: number, q: number) => ({ code: `SWH8${String(i).padStart(3, '0')}`, nom, stk: 2, val: pr, pr: pr / 2, cat: 'SPIRITUEUX', sc: 'WHISKIES', q, ca: (q * pr) / 1.2, mb: (q * pr) / 4 })
+  const L = [...Array.from({ length: 18 }, (_, i) => l(i, `Glen Essai ${i}`, 50, 14)), ...Array.from({ length: 24 }, (_, i) => l(100 + i, `Glen Dormeur ${i}`, 90, 0)), ...Array.from({ length: 6 }, (_, i) => l(200 + i, `Armorik Essai ${i}`, 50, 45))]
+  const f = (rows: unknown[]) => [{ nom: 'w', fam: 'w', sig: 'w', n: rows.length, rows }]
+  return { stock: f(L), cave: f(L.filter((x) => x.q).map((x) => ({ ...x, v: 0 }))), bar: [] } as unknown as Exports
+}
+test('Whiskies : l’origine qui a déjà trop de références n’en reçoit pas, la place va à celle qui en manque', () => {
+  const x = whiskies()
+  for (const place of [0, 48, 54]) {
+    const c = calculer({ ...depart(), places: place ? { Spiritueux: place } : {} }, x, referentielFictif(), jour), g = cartesDe(c.A!, c.etat, 'Spiritueux').filter((k) => k.famille === 'Whiskies')
+    const n = (b: string) => g.filter((k) => k.besoin === b).reduce((t, k) => t + k.ajouter + k.doubler.length, 0)
+    expect(n('Écosse'), `Écosse, place ${place}`).toBe(0)
+    expect(n('France'), `France, place ${place}`).toBeGreaterThanOrEqual(5)
+  }
+})
+
+test('Whiskies : l’origine se lit dans le nom, et un nom inconnu ne grossit plus l’Écosse', () => {
+  const noms = { 'KARUIZAWA NAVY': 'Japon', 'THE BALVENIE 30 ANS': 'Écosse', 'BOWMORE BOURBON CASK': 'Écosse', 'ARMORIK YEUN ELEZ': 'France', 'GLENDALOUGH POT STILL': 'Irlande', 'MICHTERS STRAIGHT': 'États-Unis', 'INDRI TRINI': 'Reste du monde', 'ESSAI SANS NOM': 'Origine non précisée' }
+  const rows = Object.keys(noms).map((nom, i) => ({ code: `SWH7${String(i).padStart(3, '0')}`, nom, stk: 1, val: 30, pr: 30, cat: 'SPIRITUEUX', sc: 'WHISKIES' }))
+  const A = calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'w', fam: 'w', sig: 'w', n: rows.length, rows }] } as unknown as Exports, referentielFictif(), jour).A!
+  for (const r of rows) expect(A.P.find((p) => p.codes.includes(r.code))?.ub, r.nom).toBe(`Whisky ${noms[r.nom as keyof typeof noms]}`)
 })

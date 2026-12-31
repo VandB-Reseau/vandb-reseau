@@ -60,14 +60,25 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     c.marge += p.ca > 0 ? (p.marge * p.cg * an) / p.ca : 0
   }
   for (const c of cases.values()) { const z = zones[c.zone]; c.pr = z?.n ? c.n / z.n : 0; c.pc = z?.ca ? c.ca / z.ca : 0 }
-  const fixe = (zone: string) => zone !== 'Mini-fûts' && (e.places[zone] ?? 0) > 0, retours = retoursDe(A, e, un, fixe), ecartes: Produit[] = [], rayons: Rayon[] = [], partants = new Set<string>(), moyens = new Set<string>()
+  const fixe = (zone: string) => zone !== 'Mini-fûts' && (e.places[zone] ?? 0) > 0, retours = retoursDe(A, e, un, fixe), ecartes: Produit[] = [], rayons: Rayon[] = [], partants = new Set<string>(), moyens = new Set<string>(), pleines = new Map<string, (c: Case) => boolean>()
   let perdu = 0, gagne = 0, margePerdue = 0, margeGagnee = 0, stock = 0, libre = 0
   for (const zone of Object.keys(zones)) {
     const Z = [...cases.values()].filter((c) => c.zone === zone), place = A.place.find((x) => x.z === zone), cap = Math.max(place?.cap ?? 0, zones[zone].n)
     // Une référence déjà sur deux places compte pour deux
     const vise = new Map(Z.map((c) => [c.cle, Math.round(cap * c.pc) - c.produits.filter((p) => surDeux(e, p)).length]))
+    // « C'est d'abord un whisky français avant d'être haut ou bas de gamme » : l'origine (région, type, format) passe avant le niveau de prix.
+    // Une origine qui tient déjà plus de places que sa part des ventes n'en reçoit aucune de plus, même si un de ses niveaux de prix se
+    // vend bien : la place va aux origines qui en manquent (Joseph, 31/12/2026, 10 h 55)
+    const origine = (c: Case) => `${c.groupe}|${c.besoin}`, tenues = new Map<string, number>(), parts = new Map<string, number>()
+    for (const c of Z) { tenues.set(origine(c), (tenues.get(origine(c)) ?? 0) + c.produits.reduce((t, p) => t + placesDe(e, p), 0)); parts.set(origine(c), (parts.get(origine(c)) ?? 0) + c.pc) }
+    for (const p of retours) if (zoneDe(p) === zone) { const o = placeUb(p).join('|'); tenues.set(o, (tenues.get(o) ?? 0) + 1) }
+    const deTrop = (c: Case) => tenues.get(origine(c))! - cap * parts.get(origine(c))!
+    const pleine = (c: Case) => deTrop(c) + Z.reduce((t, x) => t + (origine(x) === origine(c) ? x.ajouter + x.doubler.length : 0), 0) > -0.5
+    pleines.set(zone, pleine)
     // Surreprésentée, sous-représentée : un quart d'écart et au moins 2 références de trop ou de moins que sa part des ventes
-    const S = Z.filter((c) => !inconnue(c.groupe) && !inconnue(c.besoin)), trop = S.filter((c) => c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = A.jours < 28 ? [] : S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2)
+    // Un whisky dont le nom ne dit pas l'origine : on n'en conclut rien, sauf s'il ne s'est jamais vendu
+    const muet = (c: Case) => c.groupe === 'Whiskies' && inconnue(c.besoin)
+    const S = Z.filter((c) => !inconnue(c.groupe) && !inconnue(c.besoin)), trop = Z.filter((c) => (S.includes(c) || muet(c)) && c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = A.jours < 28 ? [] : S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2 && !pleine(c))
     // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé ou qui a déjà son échange
     const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an
     // Grands crus : chaque région garde au moins le sien, celui qui rapporte le plus
@@ -77,14 +88,14 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
     const arretable = (p: Produit) => !p.cdg && garde.get(p.ub) !== p && !p.trop && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
     for (const p of P) if (zoneDe(p) === zone && arretable(p)) { if (partant(p)) partants.add(p.key); else if (p.cl !== 'A' && p.cl !== 'B' && !P.every((x) => x === p || x.ub !== p.ub || x.cg < p.cg)) moyens.add(p.key) }
-    const quitte = trop.flatMap((c) => P.filter((p) => cleUb(p, prix(p)) === c.cle && partant(p))
+    const quitte = trop.flatMap((c) => P.filter((p) => cleUb(p, prix(p)) === c.cle && partant(p) && (!muet(c) || p.q <= 0))
       .sort((a, b) => gain(a) - gain(b) || b.val - a.val).slice(0, Math.max(0, c.n - Math.max(1, vise.get(c.cle)!))).map((p) => ({ c, p }))).sort((a, b) => gain(a.p) - gain(b.p) || b.p.val - a.p.val)
-    // La part des ventes gagnée par une place de plus : prudente, elle décroît à chaque ajout ; moitié plus de références au plus
+    // La part des ventes gagnée par une place de plus : prudente, elle décroît à chaque ajout ; deux fois plus de références au plus
     const plus = (c: Case, x: number) => x * (Math.pow((c.n + c.ajouter + 1) / c.n, el) - Math.pow((c.n + c.ajouter) / c.n, el))
     const prises = Z.reduce((t, c) => t + c.produits.reduce((u, p) => u + placesDe(e, p), 0), 0), reviennent = retours.filter((p) => zoneDe(p) === zone)
     let vides = Math.max(0, cap - prises - (fixe(zone) ? reviennent.length : 0))
     while (peu.length) {
-      const c = peu.filter((x) => x.ajouter < Math.max(2, Math.ceil(x.n / 2)) && x.n + x.ajouter - x.arreter.length < vise.get(x.cle)!).sort((a, b) => plus(b, b.marge) - plus(a, a.marge))[0]
+      const c = peu.filter((x) => !pleine(x) && x.ajouter < Math.max(2, x.n) && x.n + x.ajouter - x.arreter.length < vise.get(x.cle)!).sort((a, b) => plus(b, b.marge) - plus(a, a.marge))[0]
       if (!c) break
       // D'abord ce qui dort dans la même unité de besoin : une référence jamais vendue y laisse sa place
       const dort = c.produits.find((p) => p.q <= 0 && partant(p) && !c.arreter.includes(p))
@@ -121,9 +132,10 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     if (fixe(zone)) {
       const manque = (c: Case) => cap * c.pc - (c.n + c.ajouter - c.arreter.length), effet = (c: Case, x: number, de: number) => (c.n && c.ca ? x * (Math.pow((c.n + de + 1) / c.n, el) - Math.pow((c.n + de) / c.n, el)) : 0)
       const compter = (c: Case, de: number, sens: 1 | -1) => { const ca = sens * effet(c, c.ca, de), m = sens * effet(c, c.marge, de); gagne += ca; margeGagnee += m; c.gca += ca; c.gm += m }
-      // De la place : le cœur de gamme absent d'abord, puis ce que les clients achètent
+      // De la place : le cœur de gamme absent d'abord, puis ce que les clients achètent, dans les origines qui en manquent
+      const pleine = pleines.get(zone)!, premier = (f: (c: Case) => boolean) => Z.filter(f).sort((a, b) => manque(b) - manque(a))[0], vend = (c: Case) => c.ca > 0 && !inconnue(c.groupe) && !inconnue(c.besoin)
       for (let d = cap - apres(); d > 0; d--) {
-        const c = Z.filter((x) => x.idees.length > x.ajouter).sort((a, b) => manque(b) - manque(a))[0] ?? Z.filter((x) => x.ca > 0 && !inconnue(x.groupe) && !inconnue(x.besoin)).sort((a, b) => manque(b) - manque(a))[0]
+        const c = premier((x) => x.idees.length > x.ajouter && !pleine(x)) ?? premier((x) => vend(x) && !pleine(x) && manque(x) > 0 && x.ajouter < Math.max(2, x.n)) ?? premier((x) => vend(x) && !pleine(x)) ?? premier((x) => x.idees.length > x.ajouter) ?? premier(vend)
         if (!c) break
         compter(c, c.ajouter + c.doubler.length, 1); c.ajouter++
       }
