@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : « Mon récap » remplace « Mon suivi »**. La trésorerie, la marge et les références gagnées par univers, puis une liste à
+  imprimer ou à ouvrir dans Excel ; plus rien à cocher ni à suivre (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : le cœur de gamme visé selon la place**. L'objectif à un an ne compte que les références qui tiennent dans le magasin
   (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : des règles qui ne se contredisent plus**. Une seule liste de ce qui part, pour la gamme, le suivi, le déstockage et la

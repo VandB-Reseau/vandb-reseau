@@ -6,15 +6,14 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import FavoriteOutlined from '@mui/icons-material/FavoriteOutlined'
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
-import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined'
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
 import { Pastille } from '../../components/Social'
 import { MIXTE, cartesDe, type CarteBesoin } from '../detail'
-import { bilan, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Etat, type Produit } from '../etat'
-import { reequilibre, surDeux } from '../reequilibre'
+import { estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Produit } from '../etat'
+import { surDeux } from '../reequilibre'
 import { NIVEAUX, dire } from '../ub'
 import type { Gamme } from '../useGamme'
-import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, s, signe } from '../ui'
+import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, s } from '../ui'
 
 // Ce qui change dans la gamme, en une page (Joseph, 30/12/2026) : les barres références, stock et ventes à chaque étage, du magasin à
 // l'unité de besoin, les changements écrits à côté, puis la liste des références. Ni étapes, ni dessins, ni blocs de couleur.
@@ -114,28 +113,8 @@ export function Changements({ g, A, univers, suite }: { g: Gamme; A: Analyse; un
   return (
     <>
       <Explorer g={g} A={A} univers={univers} L={L} />
-      <Repli carte titre="Avant et après, place, réglages"><Stack spacing={2}><AvantApres A={A} e={e} univers={univers} l={L} />{suite}</Stack></Repli>
+      <Repli carte titre="Place et réglages"><Stack spacing={2}>{suite}</Stack></Repli>
     </>
-  )
-}
-
-// Si tu appliques tout : le magasin d'aujourd'hui, puis celui d'après (Joseph, 30/12/2026)
-function AvantApres({ A, e, univers, l }: { A: Analyse; e: Etat; univers: string[]; l: Ligne[] }) {
-  const somme = <T,>(x: T[], f: (y: T) => number) => x.reduce((t, y) => t + f(y), 0), B = univers.map((un) => bilan(A, un)), R = univers.map((un) => reequilibre(A, e, un)), C = l.map((x) => x.c)
-  const refs = somme(B, (b) => b.refs), coeur = somme(B, (b) => b.coeur), total = somme(B, (b) => b.coeurTotal), partent = C.flatMap((c) => [...c.arreter, ...c.remplacer.map((x) => x.p)])
-  const dort = somme(A.P.filter((p) => univers.includes(p.univ) && p.r !== 'cof' && p.stk > p.stb && p.q <= 0), (p) => p.val), sort = somme(partent.filter((p) => p.q <= 0), (p) => p.val)
-  const echanges = partent.filter((p) => p.q > 0 && !p.trop && !p.laisse && p.bas?.g).map((p) => p.bas!.g!), ca = somme(R, (x) => x.gagne - x.perdu) + somme(echanges, (x) => x.ca), marge = somme(R, (x) => x.margeGagnee - x.margePerdue) + somme(echanges, (x) => x.m)
-  const annee = (x: number) => (Math.abs(x) >= 5 ? signe(x) : 'Stable')
-  const cases: [string, string, string?][] = [['Références', n0(refs), n0(refs - somme(C, (c) => c.arreter.length) + somme(C, (c) => c.ajouter))], ...(total ? [['Cœur de gamme en rayon', n0(coeur), n0(total)] as [string, string, string]] : []), ['Stock sans aucune vente', eur(dort), eur(Math.max(0, dort - sort))], ['Chiffre d’affaires par an', annee(ca)], ['Marge par an', annee(marge)]]
-  return (
-    <Carte titre="Si tu appliques tout">
-      <Box component="dl" sx={{ m: 0, display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(5, minmax(0, 1fr))' } }}>
-        {cases.map(([k, avant, apres]) => (
-          <Box key={k}><Typography component="dt" variant="body2" color="text.secondary">{k}</Typography>
-            <Box component="dd" sx={{ m: 0, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', fontSize: '1.125rem' }}>{apres === undefined ? <b>{avant}</b> : <><span>{avant}</span><ArrowForwardOutlined aria-label="puis" fontSize="small" sx={{ color: 'text.secondary' }} /><b>{apres}</b></>}</Box></Box>
-        ))}
-      </Box>
-    </Carte>
   )
 }
 
@@ -243,7 +222,7 @@ function Reference({ g, A, p, par, double }: { g: Gamme; A: Analyse; p: Produit;
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{p.nom}</Typography>
           <Petit>{p.q > 0 ? rythmeVentes(p.q, A.jours) : `Aucune vente en ${n0(Math.round(A.jours / 30.4))} mois`}, {n0(p.stk)} en stock</Petit>
           {par && <Typography variant="body2" sx={{ overflowWrap: 'anywhere', mt: 0.5 }}>Remplacé par <b>{par}</b></Typography>}
-          {g.ecriture && double && <Button variant="outlined" size="small" onClick={() => g.agir((n) => { n.empl[p.key] = 2 }, { message: `${nomCourt(p.nom)} : ${DEUX}.` })} sx={{ minHeight: 48, mt: 1 }}>C’est fait</Button>}
+          {g.ecriture && double && <Button variant="outlined" size="small" onClick={() => g.agir((n) => { n.empl[p.key] = 2 }, { message: `${nomCourt(p.nom)} : ${DEUX}.` })} sx={{ minHeight: 48, mt: 1 }}>Déjà 2 places</Button>}
           {g.ecriture && deux && <Button size="small" onClick={() => g.agir((n) => { delete n.empl[p.key] }, { message: `${nomCourt(p.nom)} : 1 place.` })} sx={{ minHeight: 48 }}>Revenir à une place</Button>}
           {g.ecriture && !double && !p.cdg && (signee ? <Button size="small" onClick={() => g.agir((n) => retirerSignature(n, p.key))} sx={{ minHeight: 48 }}>Retirer de mes signatures</Button>
             : <Box sx={{ ml: -1 }}><Motif libelle="Garder" nom={p.nom} motifs={['Ta signature', 'Je veux le garder', 'Mes clients le demandent', 'Vient d’arriver']} onChoisir={garder} /></Box>)}

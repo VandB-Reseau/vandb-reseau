@@ -291,7 +291,6 @@ const produitDestock = (x: Destock): ProduitDestock => ({
 })
 export const parSemaine = (e: Etat) => Math.max(1, Math.ceil((e.dest?.l.length ?? 0) / 4))
 export const semaine = (A: Analyse, e: Etat) => Math.min(3, Math.floor((A.auj - e.dest!.d) / (7 * JOUR)))
-export const libere = (A: Analyse, e: Etat) => { const P = parCle(A); return e.destH.reduce((s, x) => s + x.lib, 0) + (e.dest?.l ?? []).reduce((s, x) => s + vendu(x, P) * x.c, 0) }
 
 // ── Bilan d'un univers (null : tout le magasin). Un produit n'est que dans une liste : remplacer, puis sortir, puis décider
 export interface Bilan { refs: number; coeur: number; coeurTotal: number; partCoeur: number; entrer: Entree[]; remplacer: Bascule[]; sortir: Produit[]; decider: Bascule[]; valeurSortir: number }
@@ -335,12 +334,6 @@ export function retirerSignature(e: Etat, cle: string) {
   delete e.destNon[cle]
   delete e.garde[cle]
   delete e.refus[cle]
-}
-export function remettreAncien(A: Analyse, e: Etat, cle: string) {
-  const s = e.suivi[cle]
-  e.refus[cle] = { d: A.auj, n: s.nom, ub: s.ub, eq: s.eqN, m: 'Remis après essai' }
-  e.garde[cle] = 'garde'
-  delete e.suivi[cle]
 }
 
 // ── Lignes de la commande : fûts par style, craft en un bloc, puis produit par produit

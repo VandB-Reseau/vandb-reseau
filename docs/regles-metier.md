@@ -242,7 +242,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   seule recommandation.
 - **Réglages centralisés** (Joseph, 29/12/2026) : franco, délai, stock minimum par rayon, saisonnalité, durées de vie et le
   reste se règlent une fois pour tout le réseau, dans les Réglages de l'app, par le Directeur seul. Un magasin garde sa
-  région, ses dates de ventes et son volume en rayon (Mon suivi).
+  région, ses dates de ventes et son volume en rayon (Ma gamme, Place et réglages).
 - **Plusieurs fichiers** (Joseph, 29/12/2026) : la caisse n'extrait que par catégorie. Stock, ventes de la cave et du bar se
   déposent en autant de fichiers qu'il y a de catégories ; ils s'ajoutent, et un export plus récent ne remplace que sa
   catégorie. Une catégorie vendue sans son stock, ou en stock sans ses ventes, est signalée sur tous les onglets.
@@ -321,7 +321,11 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   références tenues par leur minimum, et « rien ne sort sans équivalent » (30/12) par « Rééquilibrer ».
 - **Cœur de gamme : viser ce qui tient en place** (Joseph, 31/12/2026, 8 h 46) : l'objectif à 1 an n'est plus tout le cœur de gamme, mais ce que la
   place permet : les remplacements, les ajouts de « Ma gamme », ce qui se vend et manque, les mini-fûts, et la place libre. Le même
-  chiffre dans la gamme, le suivi et la commande ; il change d'un magasin à l'autre. Remplace « cœur de gamme complet à 1 an ».
+  chiffre dans la gamme, le récap et la commande ; il change d'un magasin à l'autre. Remplace « cœur de gamme complet à 1 an ».
+- **Mon récap** (Joseph, 31/12/2026, 9 h 03) : l'onglet « Mon suivi » devient un récap, pas un suivi. En tête la trésorerie, puis la marge et les
+  références gagnées, par univers ; dessous, la liste de ce qu'il y a à faire, à imprimer ou à regarder. On ne suit pas chaque action dans l'app :
+  la gamme se change au fil du temps. Le déstockage par semaine, la mesure des remplacements et le plan daté ne s'affichent plus. Trésorerie :
+  stock moins stock utile, nouveaux produits comptés. Surplus listés (Claude) : 50 € au moins, les 10 plus gros par univers.
 - **Stock à vérifier et ruptures** (Joseph, 31/12/2026, 8 h 29) : deux lignes repliées sous « Ma gamme », les ruptures en dernier : le travail de la gamme passe d'abord, le magasin connaît déjà ses ruptures (Joseph, 9 h 02). « En rupture ou presque » : au moins 3 ventes par
   mois et moins de 15 jours de stock, hors craft (seuils de Claude). « À vérifier en rayon » : 1 ou 2 bouteilles sans aucune vente, à pointer présent
   ou absent ; on peut passer et y revenir. Un absent ne compte plus dans l'analyse, jusqu'à un nouveau stock plus grand.

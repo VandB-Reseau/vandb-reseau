@@ -1,7 +1,8 @@
 import { classeur, nomFichier, telecharger, type Cellule, type Feuille } from '../pilotage/lib/xlsx'
-import { RAYONS_COMMANDE, iso, libere, moteur as E, nomRef, parCle, vendu, type Analyse, type Etat, type LigneCommande, type Mesure } from './etat'
+import { RAYONS_COMMANDE, iso, nomRef, type Analyse, type Etat, type LigneCommande } from './etat'
+import { GESTES, type RecapUnivers } from './recap'
 
-// Classeurs Excel de l'outil : la commande à envoyer, et le suivi à garder ou à partager
+// Classeurs Excel de l'outil : la commande à envoyer, et le récap à garder ou à partager
 const r2 = (x: number) => Math.round(x * 100) / 100
 const entetes = (l: string[]): Cellule[] => l.map((v) => ({ v, s: 'entete' }))
 const feuille = (nom: string, titres: string[], lignes: Cellule[][], largeurs: number[]): Feuille => ({ nom, lignes: [entetes(titres), ...lignes], largeurs, figer: { lignes: 1, colonnes: 0 } })
@@ -21,19 +22,16 @@ export function feuillesCommande(A: Analyse, e: Etat, L: LigneCommande[]): Feuil
 }
 export const telechargerCommande = (A: Analyse, e: Etat, L: LigneCommande[], magasin: string) => telecharger(nomFichier(`Commande ${magasin} ${iso(A.auj)}`), classeur(feuillesCommande(A, e, L)))
 
-export function telechargerSuivi(A: Analyse, e: Etat, M: Mesure, magasin: string) {
-  const t = E.treso(A), P = parCle(A), part = (v: number): Cellule => ({ v, s: 'pct' }), euros = (v: number): Cellule => ({ v: r2(v), s: 'euros' })
-  telecharger(nomFichier(`Suivi gamme ${magasin} ${iso(A.auj)}`), classeur([
-    { nom: 'Synthèse', largeurs: [60, 24], lignes: [
-      [{ v: 'Magasin', s: 'gras' }, magasin], ['Ventes du', e.deb], ['au', e.fin], ['Part du cœur de gamme dans le CA', part(A.C.caC / Math.max(1, A.C.ca))], ['Part du cœur de gamme dans les références en stock', part(A.C.refsC / Math.max(1, A.C.refs))],
-      ['Remplacements faits', Object.keys(e.suivi).length], ['Remplacements refusés', Object.keys(e.refus).length], ['Ventes perdues par les anciens produits (HT)', euros(M.pe)], ['Ventes gagnées par les remplaçants (HT)', euros(M.re)], ['Jours mesurés', M.j],
-      ['Stock libéré par le déstockage', euros(libere(A, e))], ['Équilibre du mix (sur 100)', Math.round(A.plan.mix)], ['Références gardées (hors fûts, coffrets, accessoires)', A.plan.G.length], ['Références cœur de gamme à faire entrer', A.plan.aj.length],
-      ['Références à sortir', A.plan.X.length], ['Stock actuel (HT, hors coffrets et fûts)', euros(t.st)], ['Stock utile (HT)', euros(t.ut)], ['Gain de marge estimé sur un an (HT)', euros(E.simule(A, e.report / 100, e.elast / 100).tot.m)],
-    ] },
-    feuille('Remplacements', ['Remplacé le', 'Anciens produits', 'Remplaçant', 'Unité de besoin', 'Jours mesurés', 'Ventes perdues (HT)', 'Ventes gagnées (HT)', 'Unité de besoin attendue (HT)', 'Unité de besoin réelle (HT)'],
-      M.G.map((x) => [iso(x.d), x.ks.map((k) => e.suivi[k].nom).join(', '), x.eq, x.ub, x.j, euros(x.perdu), euros(x.repris), euros(x.ubA), euros(x.ubR)]), [12, 50, 40, 30, 14, 18, 18, 28, 26]),
-    feuille('Refus', ['Date', 'Produit gardé', 'Unité de besoin', 'Équivalent refusé', 'Motif'], Object.values(e.refus).map((r) => [iso(r.d), r.n, r.ub, r.eq, r.m]), [12, 50, 30, 40, 34]),
-    feuille('Déstockage', ['Produit', 'Stock au départ', 'À vendre', 'Vendu', 'Stock libéré', 'Prix de sortie', 'Prix plancher'],
-      (e.dest?.l ?? []).map((x) => { const v = vendu(x, P); return [x.n, x.s0, x.q, v, euros(v * x.c), x.prix ? { v: x.prix, s: 'euros2' as const } : '', { v: x.pl, s: 'euros2' as const }] }), [50, 16, 10, 10, 14, 14, 14]),
-  ]))
+// Le récap : les gains par univers, puis la liste de ce qu'il y a à faire
+export function feuillesRecap(l: RecapUnivers[]): Feuille[] {
+  const euros = (v: number): Cellule => ({ v: r2(v), s: 'euros' }), n = l.length + 1, total = (c: string, v: number, s?: 'euros'): Cellule => ({ v: r2(v), f: `SUM(${c}2:${c}${n})`, ...(s ? { s } : {}) }), T = (k: 'tresorerie' | 'marge' | 'ca' | 'refs' | 'refsApres' | 'coeur' | 'coeurApres') => l.reduce((t, x) => t + x[k], 0)
+  return [
+    feuille('Gains', ['Univers', 'Trésorerie, une fois', 'Marge par an', 'CA par an', 'Références', 'Références après', 'Cœur de gamme', 'Cœur de gamme après'], [
+      ...l.map((x): Cellule[] => [x.un, euros(x.tresorerie), euros(x.marge), euros(x.ca), x.refs, x.refsApres, x.coeur, x.coeurApres]),
+      ['Total', total('B', T('tresorerie'), 'euros'), total('C', T('marge'), 'euros'), total('D', T('ca'), 'euros'), total('E', T('refs')), total('F', T('refsApres')), total('G', T('coeur')), total('H', T('coeurApres'))],
+    ], [26, 20, 16, 14, 14, 18, 16, 22]),
+    feuille('À faire', ['Univers', 'À faire', 'Rayon', 'Produit', 'Par, ou objectif', 'Stock', 'Valeur du stock (HT)', 'Fait'],
+      l.flatMap((x) => x.lignes.map((y): Cellule[] => [x.un, GESTES[y.geste], y.rayon, y.nom, y.vers ?? '', y.stock ?? '', y.valeur === undefined ? '' : euros(y.valeur), ''])), [22, 22, 34, 52, 46, 10, 20, 10]),
+  ]
 }
+export const telechargerRecap = (A: Analyse, l: RecapUnivers[], magasin: string) => telecharger(nomFichier(`Récap gamme ${magasin} ${iso(A.auj)}`), classeur(feuillesRecap(l)))

@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { cartesDe, gestesDe } from '../../../src/gamme/detail'
 import { aVerifier, pointer, ruptures } from '../../../src/gamme/rayon'
+import { recap } from '../../../src/gamme/recap'
+import { feuillesRecap } from '../../../src/gamme/exportsExcel'
 import { reequilibre } from '../../../src/gamme/reequilibre'
 import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
-import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
+import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, nomRef, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
 
@@ -309,6 +311,23 @@ test('Cœur de gamme visé : ce qui tient dans la place, et davantage quand le m
   const spi = (a: typeof A, k: 'aj' | 'absents') => a.plan[k]!.filter((x) => x.univ === 'Spiritueux').length
   expect(spi(grand, 'aj')).toBe(spi(grand, 'absents'))
   expect(spi(A, 'aj')).toBeLessThanOrEqual(spi(grand, 'aj'))
+})
+
+test('Mon récap : la liste dit la même chose que « Ma gamme » et le plan, et les gains tombent juste', () => {
+  const { A, etat } = passe(), U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'].filter((u) => A.un[u]), R = recap(A, etat, U), L = R.flatMap((x) => x.lignes)
+  const C = U.flatMap((u) => cartesDe(A, etat, u)), n = (g: string) => L.filter((x) => x.geste === g).length
+  expect(n('arreter')).toBe(C.reduce((t, c) => t + c.arreter.length, 0))
+  expect(n('remplacer')).toBe(C.reduce((t, c) => t + c.remplacer.length, 0))
+  // Tout le cœur de gamme visé est écrit, une seule fois au plus par produit
+  for (const x of A.plan.aj.filter((x) => U.includes(x.univ))) expect(L.some((l) => l.nom === nomRef(x.c) || l.vers === nomRef(x.c)), x.c.nom).toBe(true)
+  expect(new Set(L.map((x) => x.cle.split('|').slice(1).join('|'))).size).toBe(L.length)
+  for (const x of R) {
+    expect(x.sort + x.trop - x.rachat).toBeCloseTo(x.tresorerie, 6)
+    expect(x.coeurApres - x.coeur).toBe(A.plan.aj.filter((a) => a.univ === x.un).length)
+  }
+  const [gains, liste] = feuillesRecap(R)
+  expect(gains.lignes).toHaveLength(R.length + 2)
+  expect(liste.lignes).toHaveLength(L.length + 1)
 })
 
 test('Durée de vie : la craft 6 mois, les bières allemandes en 50 cl 1 an, rien pour le reste', () => {

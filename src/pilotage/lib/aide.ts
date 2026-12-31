@@ -744,7 +744,7 @@ export const AIDE = {
   gammeCommande: {
     titre: 'Quantités proposées',
     quoi: 'Ce qu’il faut commander pour couvrir les ventes de la cave et du bar jusqu’à la fin de la période, stock déduit. Compte en rayon avant d’envoyer.',
-    remplir: 'Change une quantité avec − et +, carton par carton. « Commande passée » enregistre la date et démarre la mesure des remplacements.',
+    remplir: 'Change une quantité avec − et +, carton par carton. « Commande passée » enregistre la date et les remplacements.',
     calcul: 'Ventes prévues selon la saison, plus une marge de sécurité sur les meilleures ventes, plus le stock minimum du rayon, moins le stock. Le stock minimum complète la commande jusqu’au franco.',
   },
   gammeRemplacements: {
@@ -773,30 +773,15 @@ export const AIDE = {
     quoi: 'Une unité de besoin regroupe les produits équivalents pour le client. Elle a trop de place quand elle en prend plus qu’elle ne fait de ventes. Les vins de ta région ont droit à plus de place.',
     calcul: 'Part de la place comparée à la part du chiffre d’affaires de la cave, dans le même univers (les ventes du bar servent à la commande) ; pour la bière, le sol et la crémaillère se comptent à part. La place se compte en références, et en emplacements pour la bière au sol : une pile de caisses, quelle que soit sa hauteur. Une bière qui vend 3 fois plus qu’une bière au sol ordinaire, et dont 48 bouteilles partent en moins de 3 mois, mérite 2 emplacements.',
   },
-  gammePlan: {
-    titre: 'Mon plan sur un an',
-    quoi: 'Faire entrer le cœur de gamme qui tient dans la place du magasin, à la place des produits qui ne se vendent pas. Tout le reste est ton choix. Repère : 1 500 références de bière, vin, spiritueux, sans alcool et softs, sans compter accessoires, alimentaire et fûts.',
-    calcul: 'Équilibre du mix : 100 quand chaque unité de besoin a autant de place en rayon que de poids dans les ventes. Le cœur de gamme se compte sur les boissons, hors fûts et épicerie.',
-  },
   gammeGains: {
-    titre: 'Ce que ça change',
-    quoi: 'Une estimation sur un an, hors taxes, avec les prix et les marges du magasin. Ce n’est pas une promesse.',
-    calcul: 'La trésorerie se libère une seule fois, avant remises. Les marges de l’export sont hors promotions de la centrale. L’effet de la place sur les ventes vient d’études publiées, pas de nos magasins.',
+    titre: 'Ce que tu gagnes',
+    quoi: 'Si tu appliques toute la liste : une estimation hors taxes, avec les prix et les marges du magasin. Ce n’est pas une promesse.',
+    calcul: 'Trésorerie : ton stock moins le stock utile, avec les nouveaux produits. Elle se libère une seule fois, avant remises. Le cœur de gamme visé est celui qui tient dans ta place. Stock à faire baisser : les 10 plus gros surplus par univers, au-dessus du stock maximum, à partir de 50 €. Les marges de l’export sont hors promotions de la centrale. L’effet de la place sur les ventes vient d’études publiées, pas de nos magasins.',
   },
   gammeTresorerie: {
     titre: 'Stock utile',
     quoi: 'Le stock minimum des références qui restent, plus les ventes entre deux livraisons. Hors coffrets et fûts, au prix d’achat hors taxes.',
-    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, la durée de stock réglée pour chaque famille : 2 ou 3 mois de ventes au départ, un an en spiritueux. Le minimum d’une référence lente peut durer jusqu’à un an.',
-  },
-  gammeDestock: {
-    titre: 'À déstocker ce mois-ci',
-    quoi: 'Deux semaines au bar et au conseil, sans remise. S’il en reste, passe au prix de sortie. Tes prix restent ton choix. Ces produits ne sont plus proposés à la commande.',
-    calcul: 'Prix plancher : prix d’achat de l’export + 10 % + TVA, par prudence face à l’interdiction de revendre à perte. Si ta facture est plus élevée, c’est elle qui compte. La liste est refaite tous les 30 jours.',
-  },
-  gammeMesure: {
-    titre: 'Les clients suivent-ils ?',
-    quoi: 'La part des ventes des anciens produits reprise par leur remplaçant, mesurée à chaque nouveau dépôt des ventes.',
-    calcul: 'La saison et la tendance du magasin sont déduites. Il faut au moins 28 jours et assez de ventes pour conclure.',
+    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, le stock maximum de chaque famille : 12 mois de ventes en spiritueux, 6 en vin, 3 en craft, 2 ailleurs. Le minimum d’une référence lente peut durer jusqu’à un an.',
   },
   gammeReglages: {
     titre: 'Règles de commande',

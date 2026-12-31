@@ -17,7 +17,7 @@ const enBase = (nom = NOM): GammeSimulee => {
 }
 const ouvrir = (page: Page, vue?: string, nom = NOM) => page.goto(`./#/gamme?magasin=${encodeURIComponent(nom)}${vue ? `&vue=${vue}` : ''}`)
 const pret = (o: Partial<OptionsSimulation> = {}): OptionsSimulation => ({ gammeReferentiel: referentielFictif(), gammes: [enBase()], ...o })
-const deplier = async (page: Page) => { const b = page.getByRole('button', { name: 'Avant et après, place, réglages' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+const deplier = async (page: Page) => { const b = page.getByRole('button', { name: 'Place et réglages' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 const passer = (page: Page) => page.getByRole('button', { name: 'Commande passée' })
 
 test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la réouverture', async ({ page }) => {
@@ -101,20 +101,24 @@ test('Ma commande : quantité modifiable, Excel, commande passée et annulée', 
   await expect.poll(() => (o.gammes![0].suivi as { cmds?: unknown[] }).cmds?.length).toBe(0)
 })
 
-test('Garder l’ancien produit : le refus se retrouve dans le suivi', async ({ page }) => {
+test('Garder l’ancien produit : le refus se retrouve dans « À garder » et se reprend', async ({ page }) => {
   await seConnecter(page, pret())
   await ouvrir(page, 'commande')
   await page.getByRole('button', { name: /^Garder l’ancien : / }).first().click()
   await page.getByRole('menuitem', { name: 'Produit local' }).click()
-  await ouvrir(page, 'suivi')
-  await page.getByRole('button', { name: /^Remplacements refusés \(1\)/ }).click()
-  await expect(page.getByText(/^Produit local, le 27 octobre/)).toBeVisible()
+  const garde = page.getByRole('button', { name: /^Gardés à ta demande \(1\)/ }), univers = page.getByRole('tablist', { name: 'Univers' }).getByRole('tab')
+  await ouvrir(page)
+  for (let i = 1; i < await univers.count() && !(await garde.count()); i++) { await univers.nth(i).click(); await deplier(page) }
+  await garde.click()
+  await page.getByRole('button', { name: 'Reproposer un équivalent' }).click()
+  await expect(garde).toHaveCount(0)
 })
 
 test('Deux écrans ouverts : le travail de l’autre n’est jamais écrasé', async ({ page }) => {
   const o = pret()
   await seConnecter(page, o)
-  await ouvrir(page, 'suivi')
+  await ouvrir(page)
+  await deplier(page)
   const volume = (nom: RegExp) => page.getByRole('group', { name: 'Volume en rayon' }).getByRole('button', { name: nom })
   await expect(volume(/^Plein/)).toHaveAttribute('aria-pressed', 'true')
   Object.assign(o.gammes![0], { version: 7, suivi: { ...o.gammes![0].suivi, volMagasin: 'maxi' } })
@@ -122,12 +126,15 @@ test('Deux écrans ouverts : le travail de l’autre n’est jamais écrasé', a
   await expect(page.getByText(/modifié depuis un autre écran/)).toBeVisible()
   expect((o.gammes![0].suivi as { volMagasin: string }).volMagasin).toBe('maxi')
   await page.getByRole('button', { name: 'Recharger' }).click()
+  await expect(page.getByText(/modifié depuis un autre écran/)).toHaveCount(0)
+  await deplier(page)
   await expect(volume(/^Maxi/)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('Enregistrement impossible : c’est dit, et la page garde la saisie', async ({ page }) => {
   await seConnecter(page, pret({ panneEcriture: true }))
-  await ouvrir(page, 'suivi')
+  await ouvrir(page)
+  await deplier(page)
   const minimum = page.getByRole('group', { name: 'Volume en rayon' }).getByRole('button', { name: /^Minimum/ })
   await minimum.click()
   await expect(page.getByText('L’enregistrement n’a pas abouti. Garde cette page ouverte.')).toBeVisible()
@@ -179,7 +186,7 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
   await seConnecter(page, pret())
   await ouvrir(page)
   const onglets = page.getByRole('tablist', { name: 'Gamme' })
-  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Ma gamme', 'Mon suivi', 'Ma commande'])
+  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Ma gamme', 'Mon récap', 'Ma commande'])
   await expect(onglets.getByRole('tab', { name: 'Ma gamme' })).toHaveAttribute('aria-selected', 'true')
   const univers = page.getByRole('tablist', { name: 'Univers' })
   await expect(univers).toBeVisible()
@@ -194,8 +201,8 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
     await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByRole('heading', { level: 3, name: u, exact: true })).toBeVisible()
     await deplier(page)
     const titres = await page.locator('main section h2').allInnerTexts()
-    expect(titres.slice(0, 2), u).toEqual(['Ma gamme', 'Si tu appliques tout'])
-    if (u !== noms[0]) expect(titres.slice(2), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
+    expect(titres[0], u).toBe('Ma gamme')
+    if (u !== noms[0]) expect(titres.slice(1), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
   }
 })
 
@@ -278,7 +285,7 @@ test('Avant l’analyse : les ruptures, puis ce qu’il y a à vérifier en rayo
   await expect(page.getByRole('tab', { name: /^(Ma commande|Commande)$/ })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('À doubler : la référence qui fait les ventes prend deux places en linéaire, « C’est fait » la range et se reprend', async ({ page }, info) => {
+test('À doubler : la référence qui fait les ventes prend deux places en linéaire, « Déjà 2 places » la range et se reprend', async ({ page }, info) => {
   const m = enBase(), ref = referentielFictif(), x = m.exports as unknown as Record<'stock' | 'cave', { rows: unknown[] }[]>
   const vin = (code: string, nom: string, pr: number, q: number, prix: number) => {
     x.stock[0].rows.push({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' })
@@ -303,7 +310,7 @@ test('À doubler : la référence qui fait les ventes prend deux places en liné
   await liste.getByRole('button', { name: nom, exact: true }).click()
   expect(await textesTropPetits(page)).toEqual([])
   if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
-  await liste.getByRole('button', { name: 'C’est fait' }).click()
+  await liste.getByRole('button', { name: 'Déjà 2 places' }).click()
   await expect(liste).toHaveCount(0)
   await expect.poll(() => (o.gammes![0].suivi as { empl?: Record<string, number> }).empl).toEqual({ VLR1000: 2 })
   // Elle reste dans la gamme, sur deux places, et peut revenir à une
@@ -349,8 +356,30 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
     await carte.getByRole('button', { name: `Revenir à ${x}`, exact: true }).click()
     await expect(titre(x)).toBeVisible()
   }
-  await deplier(page)
-  await expect(page.getByRole('region', { name: 'Si tu appliques tout' }).getByText('Chiffre d’affaires par an')).toBeVisible()
+})
+
+test('Mon récap : la trésorerie et les gains en tête, puis la liste à imprimer, sans rien à cocher', async ({ page }, info) => {
+  await page.addInitScript(() => { window.print = () => { document.title = `papier ${document.querySelectorAll('main li').length}` } })
+  await seConnecter(page, pret())
+  await ouvrir(page, 'suivi')
+  const gains = page.getByRole('region', { name: 'Ce que tu gagnes' }), liste = page.getByRole('region', { name: 'Ma liste', exact: true })
+  for (const x of ['de trésorerie, une fois', 'de marge par an', /au total$/]) await expect(gains.getByText(x).first()).toBeVisible()
+  expect(await page.locator('main section h2').allInnerTexts()).toEqual(['Ce que tu gagnes', 'Ma liste'])
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'C’est fait' })).toHaveCount(0)
+  await gains.getByRole('button', { name: 'D’où vient la trésorerie' }).click()
+  await liste.getByRole('button', { name: /^Spiritueux/ }).click()
+  await expect(liste.getByRole('heading', { level: 3 }).first()).toHaveText(/^À /)
+  expect(await textesTropPetits(page)).toEqual([])
+  if (info.project.name === 'telephone') expect(await zonesTropPetites(page)).toEqual([])
+  // Un univers, puis tout : le papier porte la liste entière
+  const papier = async () => { await expect.poll(() => page.title()).toMatch(/^papier/); const n = Number((await page.title()).split(' ')[1]); await page.evaluate(() => { document.title = '' }); return n }
+  await liste.getByRole('button', { name: 'Imprimer Spiritueux' }).click()
+  const un = await papier()
+  await liste.getByRole('button', { name: 'Imprimer', exact: true }).click()
+  expect(await papier()).toBeGreaterThan(un)
+  const [fichier] = await Promise.all([page.waitForEvent('download'), liste.getByRole('button', { name: 'Excel' }).click()])
+  expect(fichier.suggestedFilename()).toMatch(/^Recap gamme .*\.xlsx$/)
 })
 
 test('Ma place : le nombre de meubles donne les références possibles, et ce qui dépasse sort', async ({ page }) => {
