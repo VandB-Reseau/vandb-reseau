@@ -1700,3 +1700,34 @@ SELECT pg_temp.attendre('Journal photos : le franchisé ne la lit pas', (SELECT 
 RESET ROLE;
 RESET request.jwt.claim.sub;
 SELECT pg_temp.attendre('Journal photos : photo du Directeur intacte', (SELECT count(*) FROM storage.objects WHERE bucket_id = 'journal'), 1);
+
+-- ── 0073 : mesure de l'usage, chaque compte note le sien, le Directeur seul lit
+\ir ../migrations/0073_mesure_usage.sql
+\ir ../migrations/0073_mesure_usage.sql
+SELECT pg_temp.attendre('Usage : 0073 notée', (SELECT count(*) FROM public.journal_migrations WHERE numero = '0073'), 1);
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000f';
+SELECT public.noter_usage('budgets', 120, 1);
+SELECT public.noter_usage('budgets', 60, 0);
+SELECT public.noter_usage('accueil', 5000, 1);
+SELECT public.noter_usage('Pas une rubrique !', 30, 1);
+SELECT pg_temp.attendre('Usage : le franchisé ne lit pas la table', pg_temp.refuse('SELECT count(*) FROM public.usage_jour'), 1);
+SELECT pg_temp.attendre('Usage : ni n''y écrit directement',
+  pg_temp.refuse('INSERT INTO public.usage_jour (user_id, jour, rubrique) VALUES (''00000000-0000-0000-0000-00000000000c'', current_date, ''accueil'')'), 1);
+SELECT pg_temp.attendre('Usage : ni ne lit les cumuls', (SELECT count(*) FROM public.usage_comptes('2000-01-01')), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
+SELECT public.noter_usage('visites', 45, 2);
+SELECT pg_temp.attendre('Usage : le Coach ne lit pas les cumuls', (SELECT count(*) FROM public.usage_comptes('2000-01-01')), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+SELECT pg_temp.attendre('Usage : le RR non plus', (SELECT count(*) FROM public.usage_comptes('2000-01-01')), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+SELECT pg_temp.attendre('Usage : la Direction non plus', (SELECT count(*) FROM public.usage_comptes('2000-01-01')), 0);
+SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000d';
+SELECT pg_temp.attendre('Usage : le Directeur lit les cumuls de chacun', (SELECT count(*) FROM public.usage_comptes('2000-01-01')), 3);
+SELECT pg_temp.attendre('Usage : les envois du jour s''additionnent', (SELECT sum(secondes) FROM public.usage_comptes('2000-01-01') WHERE rubrique = 'budgets'), 180);
+SELECT pg_temp.attendre('Usage : 900 s au plus par envoi', (SELECT sum(secondes) FROM public.usage_comptes('2000-01-01') WHERE rubrique = 'accueil'), 900);
+RESET ROLE;
+RESET request.jwt.claim.sub;
+SET ROLE anon;
+SELECT pg_temp.attendre('Usage : fermé sans connexion', pg_temp.refuse('SELECT public.noter_usage(''accueil'', 10, 1)'), 1);
+RESET ROLE;

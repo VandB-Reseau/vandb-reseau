@@ -35,5 +35,5 @@ BEGIN
   GRANT INSERT (etat_le), UPDATE (etat_le) ON pilotage.gammes TO authenticated;
 END $migration$;
 
-INSERT INTO public.journal_migrations (numero, nom) VALUES ('0073', 'gamme_etats_dates')
+INSERT INTO public.journal_migrations (numero, nom) VALUES ('0074', 'gamme_etats_dates')
 ON CONFLICT (numero) DO UPDATE SET nom = EXCLUDED.nom, passee_le = now();

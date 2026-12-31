@@ -83,7 +83,7 @@ export interface OptionsSimulation {
   concordance?: { store_name: string; mois: string; ca_caisse: number | null; tickets_caisse: number | null; ca_reseau: number | null; tickets_reseau: number | null }[]
   orphelins?: { store_name: string; lignes: number; nouveau_nom: string | null }[]
   gammes?: GammeSimulee[]                     // liste partagée avec le test : une écriture d'ailleurs s'y simule
-  gammeSansEtats?: boolean                    // avant la migration 0073 : pas de colonne etat_le
+  gammeSansEtats?: boolean                    // avant la migration 0074 : pas de colonne etat_le
   gammeReferentiel?: Record<string, unknown> | null
   annees?: { annee: number; etat: 'campagne' | 'suivi' | 'close'; campagne_le?: string | null; suivi_le?: string | null; close_le?: string | null }[]
 }
@@ -111,7 +111,7 @@ function repondreGamme(route: Route, table: string, url: URL, options: OptionsSi
   if (!options.gammeReferentiel) return route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Could not find the table in the schema cache' } })
   const ref = options.gammeReferentiel, gammes = (options.gammes ??= [])
   const egal = (k: string) => url.searchParams.get(k)?.replace(/^eq\./, '')
-  // États datés (0073) : un par jour et par magasin ; sans date, celui du 26/10/2026
+  // États datés (0074) : un par jour et par magasin ; sans date, celui du 26/10/2026
   if (table === 'gammes' && options.gammeSansEtats && (url.search.includes('etat_le') || (req.postData() ?? '').includes('etat_le'))) return route.fulfill({ status: 400, json: { code: '42703', message: 'column gammes.etat_le does not exist' } })
   if (!options.gammeSansEtats) for (const g of gammes) g.etat_le ??= '2026-10-26'
   const ici = (g: GammeSimulee) => g.store_name === egal('store_name') && (!egal('etat_le') || g.etat_le === egal('etat_le'))

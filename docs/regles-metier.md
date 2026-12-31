@@ -49,6 +49,13 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   cachée. Le Directeur (ou un Administrateur) ouvre ou retire l'accès à chaque module, rôle par rôle, franchisé compris,
   dans Utilisateurs › Droits. Accueil, Magasins et Réglages restent toujours ouverts. La Gamme est retirée pour l'instant :
   fermée à tous sauf au Directeur de réseau.
+- **Usage de l'app** (Joseph, 31/12/2026, migration 0073 : « combien de temps ils passent et quels onglets ils
+  utilisent le plus, un truc très simple, pas les espionner ») : pour chaque compte (franchisés et équipe), un cumul par
+  jour et par rubrique : temps actif (onglet au premier plan, un geste dans les 2 dernières minutes) et nombre
+  d'ouvertures ; la fiche magasin est comptée par onglet. Ni ce qui est saisi, ni l'heure, ni l'ordre des pages. Rien
+  n'est compté pendant un « Voir comme ». Lu par le Directeur seul (Utilisateurs › Usage : jours actifs, temps par jour
+  actif, rubriques les plus utilisées, sur 7 ou 30 jours). Écartés pour l'instant : la séparation PC/téléphone,
+  l'effacement automatique après 13 mois et la phrase d'information aux franchisés.
 - **Compte rendu de visite et franchisé** (Joseph, 18/12/2026, migration 0064) : le compte rendu de visite officiel et
   son PDF sont accessibles au franchisé ; seuls les annotations et commentaires internes de l'équipe (carnet, notes)
   restent réservés à l'équipe. Le franchisé peut donc être prévenu d'un compte rendu de visite publié (coché par défaut).
@@ -95,6 +102,10 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   lecture seule, sans la liste des autres magasins. Impact : évolution du CA face à l'an passé, 3 mois avant contre 3
   mois après la fin (mois de la fin écarté), comparée aux magasins ouverts qui ne l'ont pas ; affiché à partir de 3
   magasins mesurés, c'est une comparaison, pas une preuve.
+- **Magasins d'un accès franchisé** (Joseph, 31/12/2026) : ils suivent les associés en place de chaque magasin (sans
+  date de sortie ou sortie à venir), jamais les mandats, qui ne servent qu'aux alertes de renouvellement. Depuis la fiche
+  du compte, chaque magasin ouvre ses associés ; le Directeur y rattache un magasin (la personne entre dans ses associés
+  au jour) ou en retire un (sa sortie est posée au jour, l'historique reste). Pas de liste de magasins tenue à part.
 
 ## Carnet, comptes rendus et commentaires
 
@@ -470,6 +481,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   ou moins, 4 à −5 %, 3 sous 0, 2 sous +5 %, 1 au-delà. Panier de référence commun (10 à 15 produits, marque et format
   précisés par le Directeur) pour comparer les magasins ; proposition de départ de 12 produits à préciser. Équipe seule.
   Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+- **Concurrence et Prospection du franchisé sur place** (Joseph, 31/12/2026) : depuis son menu, elles s'ouvrent sur leur
+  propre page, sans renvoi vers la fiche du magasin (« pas user friendly, même si ça arrive au même endroit »). Avec
+  plusieurs magasins, il choisit le magasin par une puce en tête de page.
 - **Concurrence depuis le menu, un magasin au choix** (Joseph, 30/12/2026) : comme la Prospection, la page Concurrence de
   l'équipe s'ouvre sur un magasin choisi (dernier choix gardé), avec la même saisie que l'onglet de la fiche (concurrents,
   notes, relevés de prix). Les rapports du réseau viennent après, en onglets.

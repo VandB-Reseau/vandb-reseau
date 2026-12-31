@@ -624,26 +624,48 @@ export function SimulateursFranchise() {
   )
 }
 
-// Marché extérieur depuis le menu (Joseph, 16/11/2026) : ouvre l'onglet de la fiche de son magasin
-export function ExterieurFranchise() {
+// Prospection et Concurrence depuis le menu (Joseph, 16/11 et 30/12/2026) : l'outil du magasin s'ouvre sur place, sans
+// renvoyer à la fiche (le menu restait sur « Mon magasin », Joseph 31/12/2026) ; avec plusieurs magasins, on choisit
+// lequel par une puce, retenue dans l'adresse (?magasin=)
+function OutilFranchise({ titre, outil }: { titre: string; outil: 'exterieur' | 'concurrence' }) {
+  const [params, setParams] = useSearchParams()
   return (
     <AvecReseau>
-      {(reseau) => reseau.magasins.length
-        ? <Navigate to={`${lienFiche(reseau.magasins[0].nom)}?vue=exterieur`} replace />
-        : <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="Ton Coach ou ton Responsable Régional peut rattacher tes magasins à ton accès." />}
+      {(reseau) => {
+        const noms = reseau.magasins.map((m) => m.nom)
+        const demande = params.get('magasin')
+        const m = reseau.magasins.find((x) => x.nom === demande) ?? reseau.magasins[0]
+        return (
+          <>
+            <PageHeader titre={titre} />
+            {!m
+              ? <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="Ton Coach ou ton Responsable Régional peut rattacher tes magasins à ton accès." />
+              : (
+                <Box sx={{ display: 'grid', gap: 3 }}>
+                  {noms.length > 1 && (
+                    <Box role="group" aria-label="Choisir le magasin" className="pas-a-l-impression" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                      {noms.map((n) => (
+                        <Chip key={n} label={n} clickable aria-pressed={n === m.nom} color={n === m.nom ? 'primary' : 'default'} variant={n === m.nom ? 'filled' : 'outlined'}
+                          onClick={() => setParams({ magasin: n }, { replace: true })} sx={{ minHeight: 48, borderRadius: 24, px: 1 }} />
+                      ))}
+                    </Box>
+                  )}
+                  {outil === 'exterieur' ? <MarcheExterieur key={m.nom} reseau={reseau} m={m} /> : <AnalyseConcurrence key={m.nom} reseau={reseau} m={m} />}
+                </Box>
+              )}
+          </>
+        )
+      }}
     </AvecReseau>
   )
 }
 
-// Concurrence depuis le menu (Joseph, 30/12/2026) : ouvre l'onglet de la fiche de son magasin
+export function ExterieurFranchise() {
+  return <OutilFranchise titre="Prospection" outil="exterieur" />
+}
+
 export function ConcurrenceFranchise() {
-  return (
-    <AvecReseau>
-      {(reseau) => reseau.magasins.length
-        ? <Navigate to={`${lienFiche(reseau.magasins[0].nom)}?vue=concurrence`} replace />
-        : <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="Ton Coach ou ton Responsable Régional peut rattacher tes magasins à ton accès." />}
-    </AvecReseau>
-  )
+  return <OutilFranchise titre="Concurrence" outil="concurrence" />
 }
 
 export function MagasinsFranchise() {

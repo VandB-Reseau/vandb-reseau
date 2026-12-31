@@ -667,7 +667,7 @@ WITH m AS (UPDATE pilotage.gammes SET suivi = '{}' WHERE store_name = 'Nice' RET
 SELECT pg_temp.attendre('Gamme : le franchisé ne touche pas un autre magasin', (SELECT count(*) FROM m), 0);
 SELECT pg_temp.attendre('Gamme : le franchisé ne lit pas un autre magasin', (SELECT count(*) FROM pilotage.gammes WHERE store_name <> 'Lille'), 0);
 SELECT pg_temp.attendre('Gamme : ni version ni auteur écrits à la main', pg_temp.refuse('UPDATE pilotage.gammes SET version = 9') + pg_temp.refuse('UPDATE pilotage.gammes SET maj_nom = NULL'), 2);
--- Plusieurs états datés (0073)
+-- Plusieurs états datés (0074)
 INSERT INTO pilotage.gammes (store_name, etat_le, suivi) VALUES ('Lille', '2026-06-30', '{"n":30}');
 SELECT pg_temp.attendre('Gamme : le franchisé ajoute un état daté à son magasin', (SELECT count(*) FROM pilotage.gammes WHERE store_name = 'Lille'), 2);
 SELECT pg_temp.attendre('Gamme : un seul état par jour, aucun hors de ses magasins', pg_temp.refuse('INSERT INTO pilotage.gammes (store_name, etat_le) VALUES (''Lille'', ''2026-06-30'')') + pg_temp.refuse('INSERT INTO pilotage.gammes (store_name, etat_le) VALUES (''Nice'', ''2026-06-30'')'), 2);

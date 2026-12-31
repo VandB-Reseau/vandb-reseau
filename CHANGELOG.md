@@ -40,7 +40,23 @@ rangée sous son sprint quand le sprint se termine.
 
 - Sprint 22 : **Gamme : plusieurs états datés par magasin**. Un état garde ses fichiers, sa place et ses choix à une date ; tous se rouvrent et se modifient.
   « Nouvel état » en crée un autre à une autre date, avec la place et les réglages du précédent et de nouveaux fichiers. Le travail déjà fait devient le
-  premier état du magasin (Joseph, 31/12/2026). **Migration à passer : 0073_gamme_etats_dates.**
+  premier état du magasin (Joseph, 31/12/2026). Migration 0074_gamme_etats_dates, passée en ligne le 31/12/2026 sous le numéro 0073.
+- Sprint 22 : **Franchisé : Concurrence et Prospection s'ouvrent sur place**. Depuis le menu, plus de renvoi vers la
+  fiche du magasin (le menu restait sur « Mon magasin ») : la page garde son titre et le menu reste sur sa ligne. Avec
+  plusieurs magasins, une puce par magasin pour choisir lequel (avant : toujours le premier). Sans migration.
+- Sprint 22 : **Usage de l'app, sans espionner**. Chaque compte (franchisés et équipe) note par jour et par rubrique son
+  temps actif et ses ouvertures, rien d'autre ; le Directeur lit dans Réglages › Utilisateurs › Usage les jours actifs,
+  le temps par jour actif et les rubriques les plus utilisées, sur 7 ou 30 jours (Joseph, 31/12/2026). Migration
+  **0073_mesure_usage à passer**.
+- Sprint 22 : **Magasins d'un franchisé modifiables depuis son accès**. Dans Réglages › Utilisateurs › Franchisés, la
+  fiche du compte liste ses magasins, chacun menant aux associés du magasin ; le Directeur rattache un autre magasin ou
+  en retire un, ce qui inscrit la personne parmi les associés ou pose sa sortie au jour. Sans migration.
+- Sprint 22 : **Photos en grand sans quitter la page**. Une photo (compte rendu de visite, audit, Mon journal, pièces
+  jointes des tâches et du carnet) s'ouvre en grand par-dessus la page au lieu d'un nouvel onglet ; la croix en haut à
+  droite, Échap ou un clic à côté la referment. Sans migration.
+- Sprint 22 : **Mon journal : vus et pas vus bien distincts sur la carte**. Avec « Magasins que j'ai vus », les magasins vus
+  passent en bulle verte pleine, plus grande et au-dessus, ceux pas encore vus en bulle blanche cerclée de gris ; les zones
+  colorées et les pictos des Coachs et des RR se retirent pendant ce mode (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
   s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
   capture iPhone). Sans migration.
