@@ -14,6 +14,7 @@ import CloudDoneOutlined from '@mui/icons-material/CloudDoneOutlined'
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined'
 import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined'
+import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined'
 import { useAuth } from '../auth/AuthContext'
@@ -23,13 +24,14 @@ import { EmptyState } from '../components/EmptyState'
 import { ContenuOnglet, Onglets, type Rubrique } from '../components/Onglets'
 import { PageHeader } from '../components/PageHeader'
 import { ZonePilotage } from '../pilotage/ZonePilotage'
-import { PasActivee, chargerExemple, chargerMagasin, chargerReferentiel, type Exemple } from './donnees'
-import { categoriesManquantes, deIso, etatNeuf, manque, moteur as E, type Exports, type Referentiel } from './etat'
+import { PasActivee, chargerEtats, chargerExemple, chargerMagasin, chargerReferentiel, type Exemple } from './donnees'
+import { categoriesManquantes, deIso, etatAnterieur, etatNeuf, etatSuivant, iso, manque, moteur as E, type Exports, type Referentiel } from './etat'
 import { useGamme, type Depart, type Gamme } from './useGamme'
 import type { Vue } from './vues/AFaire'
 import { Commande } from './vues/Commande'
 import { Fichiers } from './vues/Fichiers'
-import { MaGamme } from './vues/MaGamme'
+import { EtatsDates } from './vues/EtatsDates'
+import { MaGamme, Reglages } from './vues/MaGamme'
 import { Recap } from './vues/Recap'
 
 // Gamme (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
@@ -39,6 +41,7 @@ import { Recap } from './vues/Recap'
 // et (30/12/2026) le dépôt des fichiers en tête : c'est l'accueil tant qu'il en manque un
 const RUBRIQUES: Rubrique<Vue>[] = [
   { vue: 'fichiers', libelle: 'Mes fichiers', court: 'Fichiers', icone: <FolderOpenOutlined /> },
+  { vue: 'place', libelle: 'Place et réglages', court: 'Place', icone: <ViewModuleOutlined /> },
   { vue: 'gamme', libelle: 'Ma gamme', court: 'Gamme', icone: <LiquorOutlined /> },
   { vue: 'suivi', libelle: 'Mon récap', court: 'Récap', icone: <FactCheckOutlined /> },
   { vue: 'commande', libelle: 'Ma commande', court: 'Commande', icone: <ShoppingCartOutlined /> },
@@ -98,7 +101,7 @@ function Contenu({ noms: tous, apercu }: { noms: string[]; apercu: boolean }) {
   if (exemple) return <Magasin key="exemple" nom={null} referentiel={referentiel} ecriture changer={changer} />
   if (!noms.length) return <EmptyState icone={<StorefrontOutlined />} titre="Aucun magasin rattaché" texte="La direction du réseau peut rattacher des magasins à ton accès." action={<Button variant="outlined" onClick={() => changer({ exemple: '1', vue: null })} sx={{ minHeight: 48 }}>Voir un exemple</Button>} />
   const nom = [params.get('magasin'), dernier()].find((n) => n && noms.includes(n)) ?? noms[0]
-  const choisir = (n: string) => { retenir(n); changer({ magasin: n, vue: null }) }
+  const choisir = (n: string) => { retenir(n); changer({ magasin: n, vue: null, etat: null }) }
   return (
     <>
       {noms.length > 1 && (
@@ -118,26 +121,37 @@ function depuisExemple(x: Exemple): Depart {
   const stock = x.stock.map(ligne(['code', 'nom', 'stk', 'val', 'pr', 'cat', 'sc'])), ventes = (l: unknown[][]) => l.map(ligne(['code', 'nom', 'q', 'v', 'ca', 'mb']))
   const fichier = (fam: string, sig: string, rows: unknown[]) => [{ nom: 'exemple', fam, sig, n: rows.length, rows }]
   const exports = { stock: fichier('Stock', 'e1', stock), cave: fichier('Ventes de la cave', 'e2', ventes(x.cave)), bar: fichier('Ventes du bar', 'e3', ventes(x.bar)) } as unknown as Exports
-  return { etat: { ...etatNeuf(), deb: x.deb, fin: x.fin }, exports, version: 0, majLe: null, majNom: null, jour: deIso(x.jour) }
+  return { etat: { ...etatNeuf(), deb: x.deb, fin: x.fin }, exports, version: 0, majLe: null, majNom: null, jour: deIso(x.jour), le: null }
+}
+
+// L'état demandé, sinon le plus récent. Une date qui n'existe pas encore prépare un nouvel état : il s'enregistre au premier geste
+async function ouvrirEtat(nom: string, voulu: string | null, ecriture: boolean): Promise<{ depart: Depart; etats: string[] | null }> {
+  const etats = await chargerEtats(nom), auj = iso(new Date())
+  if (!etats) return { depart: { ...(await chargerMagasin(nom, null)), jour: new Date(), le: null }, etats }
+  const neuf = ecriture && !!voulu && /^20\d\d-\d\d-\d\d$/.test(voulu) && voulu <= auj && !etats.includes(voulu)
+  const le = voulu && (neuf || etats.includes(voulu)) ? voulu : etats[0] ?? auj, avant = etats.find((d) => d < le), base = neuf ? avant ?? etats.at(-1) : undefined
+  const m = await chargerMagasin(nom, le), b = base ? await chargerMagasin(nom, base) : null
+  return { depart: { ...m, ...(b && { etat: avant ? etatSuivant(b.etat) : etatAnterieur(b.etat) }), ...(b && avant && { precedent: b.exports }), jour: deIso(le), le }, etats: etats.includes(le) ? etats : [...etats, le].sort().reverse() }
 }
 
 function Magasin(p: PropsMagasin) {
   const [tour, setTour] = useState(0)
   const { nom } = p
-  const lire = useCallback(async (): Promise<Depart | null> => {
-    if (nom) return { ...(await chargerMagasin(nom)), jour: new Date() }
+  const [params] = useSearchParams(), voulu = params.get('etat')
+  const lire = useCallback(async (): Promise<{ depart: Depart; etats: string[] | null } | null> => {
+    if (nom) return ouvrirEtat(nom, voulu, p.ecriture)
     const x = await chargerExemple()
-    return x && depuisExemple(x)
+    return x && { depart: depuisExemple(x), etats: null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nom, tour])
+  }, [nom, tour, voulu, p.ecriture])
   const r = useLecture(lire), recharger = () => setTour((t) => t + 1)
   if (r.erreur) return <Panne erreur={r.erreur} reessayer={recharger} />
   if (r.v === undefined) return <Silhouette />
   if (!r.v) return <EmptyState titre="Pas encore d’exemple" texte="Le Directeur de réseau n’a pas encore chargé le magasin d’exemple." action={<Button variant="outlined" onClick={() => p.changer({ exemple: null, vue: 'fichiers' })} sx={{ minHeight: 48 }}>Revenir à mon magasin</Button>} />
-  return <Outil {...p} depart={r.v} recharger={recharger} />
+  return <Outil key={r.v.depart.le} {...p} {...r.v} recharger={recharger} />
 }
 
-function Outil({ nom, referentiel, ecriture, changer, depart, recharger }: PropsMagasin & { depart: Depart; recharger: () => void }) {
+function Outil({ nom, referentiel, ecriture, changer, depart, etats, recharger }: PropsMagasin & { depart: Depart; etats: string[] | null; recharger: () => void }) {
   const [params] = useSearchParams()
   const { g, bandeau } = useGamme(nom, depart, referentiel, ecriture, recharger)
   const { A, etat } = g.calcul
@@ -153,6 +167,7 @@ function Outil({ nom, referentiel, ecriture, changer, depart, recharger }: Props
   const rubriques = RUBRIQUES.filter((r) => (nom || r.vue !== 'fichiers') && (pret || r.vue === 'fichiers'))
   return (
     <>
+      {nom && depart.le && etats && <EtatsDates g={g} nom={nom} le={depart.le} etats={etats} ouvrir={(d) => changer({ etat: d, univers: null })} />}
       <Etat g={g} nom={nom} />
       <Typography component="p" className="impression-seule" sx={{ fontWeight: 700 }}>{magasin}</Typography>
       {rubriques.length > 1 && <Onglets libelle="Gamme" rubriques={rubriques} valeur={vue} onChange={aller} />}
@@ -164,7 +179,8 @@ function Outil({ nom, referentiel, ecriture, changer, depart, recharger }: Props
       )}
       <ContenuOnglet>
         {nom && <Incomplet g={g} ouvrir={vue === 'fichiers' ? undefined : () => aller('fichiers')} />}
-        {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
+        {vue === 'gamme' && A && <MaGamme g={g} A={A} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
+        {vue === 'place' && A && <Reglages g={g} A={A} referentiel={referentiel} aller={aller} />}
         {vue === 'suivi' && A && <Recap g={g} A={A} magasin={magasin} />}
         {vue === 'fichiers' && <Fichiers g={g} classement={referentiel.classement} aller={aller} accueil={pret ? null : magasin} exemple={() => { changer({ exemple: '1', vue: null, univers: null }); window.scrollTo({ top: 0 }) }} />}
         {vue === 'commande' && A && verdict && <Commande g={g} A={A} verdict={verdict} aller={aller} magasin={magasin} />}

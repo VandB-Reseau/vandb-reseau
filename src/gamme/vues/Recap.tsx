@@ -15,7 +15,7 @@ import { recap, type RecapUnivers } from '../recap'
 import type { Gamme } from '../useGamme'
 import { PeriodeCourte } from './Changements'
 import { Fiche, Papier } from './Fiche'
-import { Carte, Repli, Tableau, Tuile, eur, grilleTuiles, jourMois, n0, s, signe } from '../ui'
+import { Carte, Repli, Tableau, Tuile, eur, gainCa, grilleTuiles, jourMois, n0, s, signe } from '../ui'
 
 // Le récap (Joseph, 31/12/2026) : la trésorerie, la marge et les références gagnées, puis la liste à imprimer ou à regarder. Rien à cocher.
 const plus = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '') + n0(Math.abs(x))
@@ -59,18 +59,19 @@ export function Recap({ g, A, magasin }: { g: Gamme; A: Analyse; magasin: string
   )
 }
 
+const base = (x: RecapUnivers) => x.cartes.reduce((t, c) => t + c.ca, 0)
 function Gains({ l }: { l: RecapUnivers[] }) {
   const T = (k: 'tresorerie' | 'marge' | 'ca' | 'refs' | 'refsApres' | 'coeur' | 'coeurApres' | 'sort' | 'trop' | 'rachat') => l.reduce((t, x) => t + x[k], 0), ton = (x: number) => (x >= 0 ? 'vert' : 'orange')
   return (
     <Carte titre="Ce que tu gagnes" aide="gammeGains">
       <Box className="tuiles" sx={{ ...grilleTuiles, '& > :first-of-type': { gridColumn: { xs: '1 / -1', md: 'auto' } }, '& > :nth-of-type(2)': { gridColumn: { xs: '1 / -1', md: 'auto' } } }}>
         <Tuile icone={<SavingsOutlined />} ton={ton(T('tresorerie'))} valeur={signe(T('tresorerie'))} libelle="de trésorerie, une fois" />
-        <Tuile icone={<EuroOutlined />} ton={ton(T('marge'))} valeur={signe(T('marge'))} libelle={Math.round(T('ca')) > 0 ? `de marge par an, ${signe(T('ca'))} de ventes` : 'de marge par an'} />
+        <Tuile icone={<EuroOutlined />} ton={ton(T('marge'))} valeur={signe(T('marge'))} libelle={Math.round(T('ca')) > 0 ? `de marge par an, ${gainCa(T('ca'), l.reduce((t, x) => t + base(x), 0))}` : 'de marge par an'} />
         <Tuile icone={<LiquorOutlined />} valeur={plus(T('refsApres') - T('refs'))} libelle={`référence${s(Math.abs(T('refsApres') - T('refs')))}, ${n0(T('refsApres'))} au total`} />
         <Tuile icone={<VerifiedOutlined />} ton="vert" valeur={plus(T('coeurApres') - T('coeur'))} libelle={`cœur de gamme, ${n0(T('coeurApres'))} au total`} />
       </Box>
       <Box sx={{ mt: 2 }}>
-        <Tableau label="Gains par univers" colonnes={['Univers', 'Trésorerie', 'Marge par an', 'Références', 'Dont cœur de gamme']} lignes={l.map((x) => ({ cle: x.un, cases: [<b key="u">{x.un}</b>, signe(x.tresorerie) || eur(0), signe(x.marge) || eur(0), `${n0(x.refs)}\u00a0→\u00a0${n0(x.refsApres)}`, `${n0(x.coeur)}\u00a0→\u00a0${n0(x.coeurApres)}`] }))} />
+        <Tableau label="Gains par univers" colonnes={['Univers', 'Trésorerie', 'CA par an', 'Marge par an', 'Références', 'Dont cœur de gamme']} lignes={l.map((x) => ({ cle: x.un, cases: [<b key="u">{x.un}</b>, signe(x.tresorerie) || eur(0), gainCa(x.ca, base(x)).replace(' de CA', ''), signe(x.marge) || eur(0), `${n0(x.refs)}\u00a0→\u00a0${n0(x.refsApres)}`, `${n0(x.coeur)}\u00a0→\u00a0${n0(x.coeurApres)}`] }))} />
       </Box>
       <Repli titre="D’où vient la trésorerie">
         <Box component="dl" sx={{ m: 0, maxWidth: 560, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 1, '& dd': { m: 0, textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' } }}>

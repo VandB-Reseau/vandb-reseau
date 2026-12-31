@@ -23,7 +23,7 @@ import type { Action } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
 import { Carte, Element, Liste, Petit, Repli, Rond, Tuile, eur, grilleTuiles, jourEntier, plusJours, type TonIcone } from '../ui'
 
-export type Vue = 'gamme' | 'suivi' | 'fichiers' | 'commande'
+export type Vue = 'fichiers' | 'place' | 'gamme' | 'suivi' | 'commande'
 
 const titreVerdict = (v: Verdict) => ({ ok: 'Passe ta commande cette semaine', allonge: `Commande, mais pour ${v.next} jours`, saute: 'Saute la commande cette semaine', sous: 'Petite commande : à toi de voir' })[v.k]
 function phraseVerdict(v: Verdict, A: Analyse, franco: number) {

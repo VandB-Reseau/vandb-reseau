@@ -22,4 +22,7 @@ function prechargerPolices(): Plugin {
 export default defineConfig({
   plugins: [react(), prechargerPolices()],
   base: './',
+  // Une icône fait moins de 1 ko : une demande par icône ralentissait la première ouverture, surtout du budget (5 s sur une 4G
+  // moyenne, 31/12/2026). Elles partent ensemble, en un seul fichier.
+  build: { rolldownOptions: { output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'icones', test: /@mui[\\/]icons-material[\\/]/ }] } } } },
 })

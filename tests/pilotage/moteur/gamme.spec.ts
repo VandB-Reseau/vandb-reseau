@@ -5,7 +5,7 @@ import { recap } from '../../../src/gamme/recap'
 import { feuillesRecap } from '../../../src/gamme/exportsExcel'
 import { penche, reequilibre } from '../../../src/gamme/reequilibre'
 import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
-import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, deIso, iso, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, nomRef, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
+import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, deIso, iso, etatAnterieur, etatNeuf, etatSuivant, exportsVides, lignesCommande, manque, moteur as E, nomRef, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
 
@@ -353,7 +353,9 @@ test('Références visées : la place saisie, rayon par rayon, dans la gamme, le
       const r = reequilibre(A, etat, u), x = r.rayons[0], places2 = x.apres - x.refsApres
       expect(x.fixe).toBe(true)
       // Trop peu de place : il ne reste de trop que du cœur de gamme, les meilleures ventes et ce qui ne se juge pas
-      if (delta > 0) expect(x.apres, `${u} ${delta}`).toBe(places[u as 'Vin'])
+      // Un épuisé parmi les meilleures ventes garde sa place, même si le rayon déborde (31/12/2026)
+      if (delta > 0 && x.places <= x.cap) expect(x.apres, `${u} ${delta}`).toBe(places[u as 'Vin'])
+      else if (delta > 0) { expect(x.apres, `${u} ${delta}`).toBeGreaterThanOrEqual(x.cap); expect(x.apres - x.cap).toBeLessThanOrEqual(r.retours.length); expect(r.retours.every((p) => p.cl === 'A' || p.cl === 'B' || !!p.cdg)).toBe(true) }
       else { expect(x.apres).toBeLessThanOrEqual(x.places + r.retours.length); expect(r.retours.every((p) => p.cl === 'A' || p.cl === 'B')).toBe(true); expect(x.apres).toBeGreaterThanOrEqual(x.cap) }
       expect(recap(A, etat, [u])[0].refsApres).toBe(x.apres - places2)
       // Un épuisé qui n'a plus de place n'est pas recommandé
@@ -383,6 +385,14 @@ test('Un mois de ventes ou un produit récent : des propositions prudentes, et l
   expect(e.arrives).toEqual({})
   ranger(e, x, 'stock', 's2', { type: 'stock', rows: [...vieux, l('VBO999')] } as never, '2026-10-20')
   expect(Object.keys(e.arrives)).toEqual(['VBO999'])
+  // Dans un nouvel état daté, le premier dépôt se compare au stock de l'état d'avant (31/12/2026)
+  const n = etatSuivant({ ...e, arrives: {}, fin: '2026-10-20', places: { Vin: 40 } }), y = exportsVides()
+  expect([n.fin, n.places.Vin]).toEqual(['', 40])
+  ranger(n, y, 'stock', 's3', { type: 'stock', rows: [...vieux, l('VBO999'), l('VBO998')] } as never, '2026-10-25', x)
+  expect(Object.keys(n.arrives)).toEqual(['VBO998'])
+  expect(y.stock).toHaveLength(1)
+  // Un état d'avant tous les autres ne reprend que le magasin : place, région, classement
+  expect(etatAnterieur({ ...e, region: 'Bretagne', places: { Vin: 40 }, stop: { a: 1 } })).toMatchObject({ region: 'Bretagne', places: { Vin: 40 }, stop: {}, arrives: {}, fin: '' })
   // Le même produit, connu comme récent : plus de ventes par jour, et jamais arrêté
   const { A } = passe(), p = A.P.find((y) => y.univ === 'Vin' && y.q > 20 && y.stk > 0)!, fin = +deIso(depart().fin)
   const apres = calculer({ ...depart(), arrives: Object.fromEntries(p.codes.map((c) => [c, [fin - 30 * 864e5, fin - 20 * 864e5] as [number, number]])) }, exports, referentielFictif(), jour).A!, q = apres.P.find((y) => y.key === p.key)!
@@ -656,4 +666,31 @@ test('Gain d’une référence ajoutée : une part des ventes d’une voisine, a
   for (const c of l) expect(c.gca, c.cle).toBeCloseTo((0.4 * c.ajouter * c.ca) / Math.max(1, c.avant), 4)
   // Aucune vente en plus : l'ajout ne rapporte rien
   for (const c of gain(0)) expect(c.gca, c.cle).toBeCloseTo(0, 6)
+})
+
+test('Vendu au bar, jamais à la cave : hors des rayons de la cave, jamais arrêté, même quand la place manque', () => {
+  const bar = [{ code: 'SOFX001', nom: 'Essai cola 33 cl', q: 3000, v: 990, ca: 9000, mb: 7000 }, { code: 'SOFX002', nom: 'Essai limonade 33 cl', q: 2500, v: 800, ca: 7000, mb: 5300 }]
+  const softs = Array.from({ length: 12 }, (_, i) => ({ code: `SOFY${String(i).padStart(3, '0')}`, nom: `Essai jus de pomme ${i} 1L`, stk: 6, val: 12, pr: 2, cat: 'SOFTS', sc: 'SOFTS' }))
+  // Le premier est épuisé, le second est en stock
+  const x = { ...exports, stock: [...exports.stock, ...f('s8', [...softs, { code: 'SOFX002', nom: 'Essai limonade 33 cl', stk: 24, val: 24, pr: 1, cat: 'SOFTS', sc: 'SOFTS' }])], cave: [...exports.cave, ...f('c8', softs.slice(0, 8).map((y, i) => ({ code: y.code, nom: y.nom, q: 10 + i, v: 0, ca: 40 + i, mb: 15 })))], bar: [...exports.bar, ...f('b8', bar)] } as unknown as Exports
+  for (const place of [0, 6]) {
+    const { A, etat } = calculer({ ...depart(), places: place ? { 'Sans alcool et softs': place } : {} }, x, referentielFictif(), jour), C = cartesDe(A!, etat, 'Sans alcool et softs')
+    const gestes = C.flatMap((c) => [...c.arreter, ...c.ecarter]).map((p) => p.code)
+    expect(gestes.filter((c) => c.startsWith('SOFX')), `place ${place}`).toEqual([])
+    expect(C.filter((c) => c.famille === 'Au bar').flatMap((c) => c.produits.map((p) => p.code))).toEqual(['SOFX002'])
+    // La marge du bar n'est jamais perdue
+    expect(C.reduce((t, c) => t + c.marge, 0)).toBeGreaterThan(-100)
+  }
+})
+
+test('Un arrêt ne fait perdre aucune vente, un ajout en apporte 20 %', () => {
+  const U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], libre = passe(), places = Object.fromEntries(U.flatMap((u) => reequilibre(libre.A, libre.etat, u).rayons.map((r) => [r.zone, Math.round(r.places / 2)])))
+  for (const c of [libre, passe({ ...depart(), places })]) {
+    const l = U.flatMap((u) => reequilibre(c.A, c.etat, u).cases)
+    expect(l.filter((k) => k.arreter.length).length).toBeGreaterThan(0)
+    for (const k of l) {
+      if (k.doubler.length) expect(k.gca, k.cle).toBeGreaterThanOrEqual(0)
+      else { expect(k.gca, k.cle).toBeCloseTo((k.ca * k.ajouter * 0.2) / Math.max(1, k.avant), 4); expect(k.gm, k.cle).toBeCloseTo((k.marge * k.ajouter * 0.2) / Math.max(1, k.avant), 4) }
+    }
+  }
 })

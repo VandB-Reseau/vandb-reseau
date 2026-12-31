@@ -667,13 +667,19 @@ WITH m AS (UPDATE pilotage.gammes SET suivi = '{}' WHERE store_name = 'Nice' RET
 SELECT pg_temp.attendre('Gamme : le franchisé ne touche pas un autre magasin', (SELECT count(*) FROM m), 0);
 SELECT pg_temp.attendre('Gamme : le franchisé ne lit pas un autre magasin', (SELECT count(*) FROM pilotage.gammes WHERE store_name <> 'Lille'), 0);
 SELECT pg_temp.attendre('Gamme : ni version ni auteur écrits à la main', pg_temp.refuse('UPDATE pilotage.gammes SET version = 9') + pg_temp.refuse('UPDATE pilotage.gammes SET maj_nom = NULL'), 2);
+-- Plusieurs états datés (0074)
+INSERT INTO pilotage.gammes (store_name, etat_le, suivi) VALUES ('Lille', '2026-06-30', '{"n":30}');
+SELECT pg_temp.attendre('Gamme : le franchisé ajoute un état daté à son magasin', (SELECT count(*) FROM pilotage.gammes WHERE store_name = 'Lille'), 2);
+SELECT pg_temp.attendre('Gamme : un seul état par jour, aucun hors de ses magasins', pg_temp.refuse('INSERT INTO pilotage.gammes (store_name, etat_le) VALUES (''Lille'', ''2026-06-30'')') + pg_temp.refuse('INSERT INTO pilotage.gammes (store_name, etat_le) VALUES (''Nice'', ''2026-06-30'')'), 2);
+WITH m AS (UPDATE pilotage.gammes SET etat_le = '2026-06-29' WHERE store_name = 'Lille' AND etat_le = '2026-06-30' RETURNING version)
+SELECT pg_temp.attendre('Gamme : la date d''un état se corrige', (SELECT count(*) FROM m WHERE version = 2), 1);
 SELECT pg_temp.attendre('Gamme : personne ne supprime depuis l''app', pg_temp.refuse('DELETE FROM pilotage.gammes'), 1);
 SELECT pg_temp.attendre('Gamme : le franchisé lit le cœur de gamme et les réglages du réseau', (SELECT count(*) FROM pilotage.gamme_referentiel), 2);
 SELECT pg_temp.attendre('Gamme : le franchisé n''écrit pas le référentiel', pg_temp.refuse('INSERT INTO pilotage.gamme_referentiel (cle, valeur) VALUES (''exemple'', ''{}'')'), 1);
 WITH m AS (UPDATE pilotage.gamme_referentiel SET valeur = '{}' RETURNING 1)
 SELECT pg_temp.attendre('Gamme : le franchisé ne modifie pas le référentiel', (SELECT count(*) FROM m), 0);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-SELECT pg_temp.attendre('Gamme : la Direction lit tous les magasins', (SELECT count(*) FROM pilotage.gammes), 2);
+SELECT pg_temp.attendre('Gamme : la Direction lit tous les magasins', (SELECT count(DISTINCT store_name) FROM pilotage.gammes), 2);
 WITH m AS (UPDATE pilotage.gammes SET suivi = '{}' RETURNING 1)
 SELECT pg_temp.attendre('Gamme : la Direction ne modifie rien', (SELECT count(*) FROM m), 0);
 SET request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';

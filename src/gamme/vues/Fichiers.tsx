@@ -12,7 +12,7 @@ import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined'
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined'
 import { ChampDate } from '../../components/ChampDate'
 import { lireTableau } from '../lecture'
-import { deIso, manque, moteur as E, ranger, type ZoneExport } from '../etat'
+import { deIso, iso, manque, moteur as E, ranger, type ZoneExport } from '../etat'
 import type { Lecture } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
 import { Pastille } from '../../components/Social'
@@ -52,7 +52,7 @@ export function Fichiers({ g, aller, accueil, exemple, classement }: { g: Gamme;
     }
     setLecture(false)
     const dits: string[] = []
-    g.agir((n, exports) => { for (const l of lus) { const m = ranger(n, exports, zone, l.nom, l.lu); if (m) dits.push(m) } }, { fichiers: true })
+    g.agir((n, exports) => { for (const l of lus) { const m = ranger(n, exports, zone, l.nom, l.lu, iso(g.jour), g.precedent); if (m) dits.push(m) } }, { fichiers: true })
     setMessages(dits)
   }
   return (

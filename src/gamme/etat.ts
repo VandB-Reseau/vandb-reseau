@@ -53,11 +53,19 @@ const JOUR = 864e5
 export const iso = (d: Date | number) => { const t = new Date(d); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
 export const deIso = (s: string) => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c) }
 
+// Un nouvel état daté (Joseph, 31/12/2026, 16 h 04) : place, réglages et choix de l'état d'avant, fichiers à déposer. Avant le premier état
+// connu, seul ce qui ne dépend pas du moment est repris
+export function etatSuivant(avant: Etat): Etat { return { ...structuredClone(avant), fin: '', finVu: undefined } }
+export function etatAnterieur(apres: Etat): Etat {
+  const { region, places, meubles, solSa, volMagasin, empl, over, cdg } = structuredClone(apres)
+  return { ...etatNeuf(), region, places, meubles, solSa, empl, over, cdg, ...(volMagasin ? { volMagasin } : {}) }
+}
+
 export const exportsVides = (): Exports => ({ stock: [], cave: [], bar: [] })
 export function etatNeuf(): Etat {
   const e: Etat = {
     region: '', deb: `${new Date().getFullYear()}-01-01`, fin: '', n: 21, franco: 3000, delai: 7, seuil: 5, perte: 7, tamponFut: 20, sec: { A: 30, B: 15 }, promoTx: 20,
-    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, neuf: 40, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
+    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, neuf: 20, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
     vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])), stock: { ...E.STOCK },
     promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, rayon: {}, arrives: {}, plan: null, traj: [],
   }
@@ -119,7 +127,7 @@ function arrivees(e: Etat, x: Exports, avant: { le?: string; rows: { code: strin
 }
 
 // Range le fichier dans la bonne case ; renvoie ce qu'il faut dire à la personne, ou rien
-export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: string, lu: Lecture, le = iso(new Date())): string | null {
+export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: string, lu: Lecture, le = iso(new Date()), precedent?: Exports): string | null {
   if (!lu.type || !lu.rows.length) return `« ${nom} » n’est pas un export reconnu. Il faut l’export du stock ou celui du chiffre d’affaires des produits.`
   const signature = (rows: { code: string }[], total: number) => `${rows.length}|${total.toFixed(2)}|${rows[0].code}`
   if (lu.type === 'stock') {
@@ -131,7 +139,9 @@ export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: stri
       exports.stock = [...autres, ...gardes, { nom, fam: 'Bar', sig: `bar|${signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0))}`, n: lu.rows.length, le, lieu: 'bar', ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
       return zone === 'stock' ? null : 'Le stock du bar a été rangé dans le stock.'
     }
-    arrivees(etat, exports, memes, lu.rows, le)
+    // Premier dépôt d'un nouvel état : ce qui vient d'arriver se lit face au stock de l'état d'avant
+    const x = precedent ? { stock: [...exports.stock, ...precedent.stock], cave: [...exports.cave, ...precedent.cave], bar: [...exports.bar, ...precedent.bar] } : exports
+    arrivees(etat, x, stockCave(x), lu.rows, le)
     const c = compter(lu.rows), fam = c.length && c[0][1] >= 0.8 * lu.rows.length ? c[0][0] : 'Tout le stock'
     exports.stock = [...autres, ...remplacer(memes, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
     return zone === 'stock' ? null : 'Le fichier du stock a été rangé dans le stock.'
@@ -234,6 +244,9 @@ function memoriser(A: Analyse, e: Etat, nouvelleListe: boolean) {
   const autres = Object.keys(e.photos).filter((x) => !utiles.has(x)).sort((a, b) => e.photos[a].fin - e.photos[b].fin)
   while (autres.length > 8) delete e.photos[autres.shift()!]
   e.finVu = e.fin
+  // Un état ne sait rien de ce qui est venu après sa date
+  if (e.dest && e.dest.d > A.auj) e.dest = null
+  if (e.plan && e.plan.d > A.auj) e.plan = null
   const plan = e.plan ?? { d: A.auj, n0: null }
   e.plan = plan
   E.plan(A, gardes(A, e))

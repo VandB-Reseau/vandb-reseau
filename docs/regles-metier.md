@@ -256,7 +256,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   seule recommandation.
 - **Réglages centralisés** (Joseph, 29/12/2026) : franco, délai, stock minimum par rayon, saisonnalité, durées de vie et le
   reste se règlent une fois pour tout le réseau, dans les Réglages de l'app, par le Directeur seul. Un magasin garde sa
-  région, ses dates de ventes et son volume en rayon (Ma gamme, sous-onglet Place et réglages).
+  région, ses dates de ventes et son volume en rayon (onglet Place et réglages).
 - **Plusieurs fichiers** (Joseph, 29/12/2026) : la caisse n'extrait que par catégorie. Stock, ventes de la cave et du bar se
   déposent en autant de fichiers qu'il y a de catégories ; ils s'ajoutent, et un export plus récent ne remplace que sa
   catégorie. Une catégorie vendue sans son stock, ou en stock sans ses ventes, est signalée sur tous les onglets.
@@ -331,8 +331,8 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   - Origine d'un whisky absente du nom : « whiskey » va en Irlande, 10 ans d'âge et plus en Écosse (Claude) ; sinon le magasin la choisit sur
     le produit.
   - Le gain de marge (Joseph, 13 h 47 : « normalement tu es censé gagner en marge, gagner en chiffre »). Une référence ajoutée n'est pas une
-    place de plus : elle vend comme ses voisines de la même unité de besoin, et 40 % de ses ventes s'ajoutent, le reste étant pris aux autres
-    (choix de Claude, réglable). Calé sur Fisher et Vaidyanathan, Management Science, 2014 : 3,6 % et 5,8 % de ventes en plus après
+    place de plus : elle vend comme ses voisines de la même unité de besoin, et 20 % de ses ventes s'ajoutent, le reste étant pris aux autres
+    (Joseph, 16 h 12 : « 20 % me paraît plus correct » ; réglable). Repère : Fisher et Vaidyanathan, Management Science, 2014 : 3,6 % et 5,8 % de ventes en plus après
     ajustement réel de la gamme, chez un distributeur de pièces auto. À mesurer sur nos magasins. Un produit doublé garde l'effet de place (17 %).
   Remplace les priorités, le quart d'écart, « doubler jamais en spiritueux » et « craft tous styles réunis » décrits plus bas.
 - **Une analyse simple à parcourir** (Joseph, 30/12/2026, 22 h 07) : un étage à la fois, du magasin à l'unité de besoin puis aux produits.
@@ -402,7 +402,8 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   maximum (choix de Claude). Couleur ou style illisible dans le nom : aucun avis.
 - **Grands crus** (Joseph, 30/12/2026, 22 h 29 à 22 h 33) : les vins tranquilles en 75 cl à 35 € et plus, « une UB dans chaque famille et
   région ». Un quatrième niveau de prix, au-dessus du haut de gamme, qui s'arrête donc à 35 €. Champagnes à part.
-- **Place et réglages, un sous-onglet** (Joseph, 31/12/2026, 11 h 25) : au bout des univers dans « Ma gamme », avec tous les rayons sur une page. Ce
+- **Place et réglages, au même niveau que « Ma gamme »** (Joseph, 31/12/2026, 16 h 08, remplace le sous-onglet de 11 h 25) : un onglet entre
+  « Mes fichiers » et « Ma gamme », avec tous les rayons sur une page. Ce
   qui reste au choix du magasin est replié en bas de chaque univers (« Mes choix et repères »).
 - **Grands crus, un meuble à part** (Joseph, 31/12/2026, 11 h 20) : ils « ne rentrent pas dans les meubles vin », on ne les considère pas comme une
   place. Ils ne comptent ni dans les références d'aujourd'hui, ni dans les références visées, ni dans les pourcentages des vins. Une ligne
@@ -424,7 +425,14 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   bières sans alcool blondes, IPA, fruitées… Découpage proposé par Claude, à confirmer ; un produit se reclasse à la main.
 - **Cave et bar** (Joseph, 30/12/2026) : le choix de la gamme et la place se font sur les ventes de la cave ; la commande, les
   quantités et le stock comptent la cave et le bar (extérieurs compris dans le bar). Un produit vendu seulement au bar ne
-  passe jamais pour invendu.
+  passe jamais pour invendu. Vendu au bar et jamais à la cave (Joseph, 31/12/2026, 16 h 01 : « pourquoi on met une marge négative ») : il ne prend pas de place dans les
+  rayons de la cave, n'est ni arrêté ni écarté, et se lit à part, ligne « Au bar ».
+- **Des états datés** (Joseph, 31/12/2026, 16 h 04 : « un état à l'instant t, mais qu'on puisse modifier ou en faire un autre à une autre date
+  sur le même magasin ») : un par jour et par magasin, tout se calcule à sa date. Un nouvel état reprend la place, les réglages et les choix du
+  précédent, jamais ses fichiers ; il s'enregistre au premier geste (Claude). Rien ne se supprime depuis l'app.
+- **Un arrêt ne fait perdre aucune vente** (Joseph, 31/12/2026, 16 h 10) : « on enlève les réfs qui ne marchent pas, donc 0 % des ventes d'un
+  produit arrêté sont perdues » ; ses voisines les reprennent. Le gain vient des ajouts, qui représentent mieux l'unité de besoin : CA gagné en
+  euros et en pourcentage à chaque étage. Un remplaçant reprend les ventes de l'ancien, rien n'est compté deux fois.
 - **Spiritueux en rayon** (Joseph, 30/12/2026) : 1 bouteille par petite référence, 6 pour celles qui tournent bien, dans la
   limite de 3 mois de ventes.
 - **Références par famille** (Joseph, 30/12/2026) : le nombre de références en stock se voit par famille et par unité de besoin,

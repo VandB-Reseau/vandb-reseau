@@ -38,6 +38,11 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Première ouverture plus rapide**. Les icônes partent en un seul fichier au lieu d'une soixantaine : le budget d'un magasin s'ouvre
+  en 3,3 s au lieu de 4,6 s la première fois, sur une 4G moyenne simulée. Sans migration.
+- Sprint 22 : **Gamme : plusieurs états datés par magasin**. Un état garde ses fichiers, sa place et ses choix à une date ; tous se rouvrent et se modifient.
+  « Nouvel état » en crée un autre à une autre date, avec la place et les réglages du précédent et de nouveaux fichiers. Le travail déjà fait devient le
+  premier état du magasin (Joseph, 31/12/2026). Migration 0074_gamme_etats_dates, passée en ligne le 31/12/2026 sous le numéro 0073.
 - Sprint 22 : **Franchisé : Concurrence et Prospection s'ouvrent sur place**. Depuis le menu, plus de renvoi vers la
   fiche du magasin (le menu restait sur « Mon magasin ») : la page garde son titre et le menu reste sur sa ligne. Avec
   plusieurs magasins, une puce par magasin pour choisir lequel (avant : toujours le premier). Sans migration.
@@ -57,6 +62,10 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
   s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
   capture iPhone). Sans migration.
+- Sprint 22 : **Gamme : la marge du bar n'est plus comptée comme perdue**. Un produit vendu au bar et jamais à la cave sort des rayons de la cave : une ligne « Au bar », rien à
+  arrêter. Un produit épuisé qui se vend bien ne s'écarte plus faute de place. Un arrêt ne fait perdre aucune vente, et le CA
+  gagné se lit en euros et en pourcentage à chaque étage. « Place et réglages » devient un onglet, au même niveau que « Ma gamme »
+  (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : une fiche PDF claire**. Dans « Mon récap », la liste suit le même ordre et les mêmes chiffres que « Ma gamme » : par univers et par famille,
   ce qu'il faut arrêter, remplacer, doubler, ajouter, et pourquoi. Le PDF reprend cette fiche, tout ouvert, une case à cocher au stylo par ligne, en
   entier ou par univers. L'Excel gagne la colonne « Pourquoi » (Joseph, 31/12/2026). Sans migration.
