@@ -416,6 +416,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   quantités et le stock comptent la cave et le bar (extérieurs compris dans le bar). Un produit vendu seulement au bar ne
   passe jamais pour invendu. Vendu au bar et jamais à la cave (Joseph, 31/12/2026, 16 h 01 : « pourquoi on met une marge négative ») : il ne prend pas de place dans les
   rayons de la cave, n'est ni arrêté ni écarté, et se lit à part, ligne « Au bar ».
+- **Des états datés** (Joseph, 31/12/2026, 16 h 04 : « un état à l'instant t, mais qu'on puisse modifier ou en faire un autre à une autre date
+  sur le même magasin ») : un par jour et par magasin, tout se calcule à sa date. Un nouvel état reprend la place, les réglages et les choix du
+  précédent, jamais ses fichiers ; il s'enregistre au premier geste (Claude). Rien ne se supprime depuis l'app.
 - **Un arrêt ne fait perdre aucune vente** (Joseph, 31/12/2026, 16 h 10) : « on enlève les réfs qui ne marchent pas, donc 0 % des ventes d'un
   produit arrêté sont perdues » ; ses voisines les reprennent. Le gain vient des ajouts, qui représentent mieux l'unité de besoin : CA gagné en
   euros et en pourcentage à chaque étage. Un remplaçant reprend les ventes de l'ancien, rien n'est compté deux fois.

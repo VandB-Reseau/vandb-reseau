@@ -17,10 +17,14 @@ export interface Gamme {
   agir: (geste: (e: Etat, x: Exports) => void, options?: { message?: string; fichiers?: boolean; nouvelleListe?: boolean }) => void
   saisir: (cle: string, q: number) => void
   reessayer: () => void
+  jour: Date // date de l'état : tout se calcule à cette date
+  precedent?: Exports
+  version: () => number
+  finir: () => Promise<boolean> // envoie ce qui attend ; false si ce n'est pas parti
 }
 
 const ATTENTE = 700
-export interface Depart { etat: Etat; exports: Exports; version: number; majLe: string | null; majNom: string | null; jour: Date }
+export interface Depart { etat: Etat; exports: Exports; version: number; majLe: string | null; majNom: string | null; jour: Date; le: string | null; precedent?: Exports }
 
 export function useGamme(nom: string | null, depart: Depart, ref: Referentiel, ecriture: boolean, recharger: () => void) {
   const [exports, setExports] = useState(depart.exports)
@@ -28,6 +32,7 @@ export function useGamme(nom: string | null, depart: Depart, ref: Referentiel, e
   const [quantites, setQuantites] = useState<Quantites>({})
   const [enregistrement, setEnregistrement] = useState<Enregistrement>('ok')
   const { signaler, bandeau } = useMessageAnnulable()
+  const { le } = depart
   const version = useRef(depart.version)
   const attente = useRef<{ suivi: Etat; exports?: Exports } | null>(null)
   const minuteur = useRef<number | null>(null)
@@ -41,7 +46,7 @@ export function useGamme(nom: string | null, depart: Depart, ref: Referentiel, e
     const contenu = attente.current
     attente.current = null
     try {
-      const v = await enregistrerMagasin(nom, version.current, contenu)
+      const v = await enregistrerMagasin(nom, le, version.current, contenu)
       if (v === null) { bloque.current = true; setEnregistrement('conflit') }
       else { version.current = v; setEnregistrement(attente.current ? 'en_cours' : 'ok') }
     } catch {
@@ -54,7 +59,7 @@ export function useGamme(nom: string | null, depart: Depart, ref: Referentiel, e
     }
     occupe.current = false
     if (attente.current) void envoyer()
-  }, [nom])
+  }, [nom, le])
   // Quitter l'écran avant la fin du délai : ce qui attend part tout de suite
   useEffect(() => () => { void envoyer() }, [envoyer])
   useEffect(() => {
@@ -91,9 +96,18 @@ export function useGamme(nom: string | null, depart: Depart, ref: Referentiel, e
   const saisir = useCallback((cle: string, q: number) => setQuantites((x) => ({ ...x, [cle]: Math.max(0, Math.round(q) || 0) })), [])
   const reessayer = useCallback(() => { if (enregistrement === 'conflit') recharger(); else { setEnregistrement('en_cours'); void envoyer() } }, [enregistrement, envoyer, recharger])
 
+  const finir = useCallback(async () => {
+    while (attente.current || occupe.current) {
+      if (bloque.current) return false
+      if (occupe.current) await new Promise((r) => window.setTimeout(r, 50))
+      else { await envoyer(); if (attente.current && !occupe.current) return false }
+    }
+    return !bloque.current
+  }, [envoyer])
+
   const g = useMemo<Gamme>(() => ({
-    calcul, exports, quantites, ecriture, enregistrement, majLe: depart.majLe, majNom: depart.majNom, agir, saisir, reessayer,
-  }), [calcul, exports, quantites, ecriture, enregistrement, depart, agir, saisir, reessayer])
+    calcul, exports, quantites, ecriture, enregistrement, majLe: depart.majLe, majNom: depart.majNom, agir, saisir, reessayer, jour: depart.jour, precedent: depart.precedent, version: () => version.current, finir,
+  }), [calcul, exports, quantites, ecriture, enregistrement, depart, agir, saisir, reessayer, finir])
   return { g, bandeau }
 }
 

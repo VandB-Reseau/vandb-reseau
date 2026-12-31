@@ -5,7 +5,7 @@ import { recap } from '../../../src/gamme/recap'
 import { feuillesRecap } from '../../../src/gamme/exportsExcel'
 import { penche, reequilibre } from '../../../src/gamme/reequilibre'
 import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
-import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, deIso, iso, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, nomRef, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
+import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, deIso, iso, etatAnterieur, etatNeuf, etatSuivant, exportsVides, lignesCommande, manque, moteur as E, nomRef, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
 
@@ -385,6 +385,14 @@ test('Un mois de ventes ou un produit récent : des propositions prudentes, et l
   expect(e.arrives).toEqual({})
   ranger(e, x, 'stock', 's2', { type: 'stock', rows: [...vieux, l('VBO999')] } as never, '2026-10-20')
   expect(Object.keys(e.arrives)).toEqual(['VBO999'])
+  // Dans un nouvel état daté, le premier dépôt se compare au stock de l'état d'avant (31/12/2026)
+  const n = etatSuivant({ ...e, arrives: {}, fin: '2026-10-20', places: { Vin: 40 } }), y = exportsVides()
+  expect([n.fin, n.places.Vin]).toEqual(['', 40])
+  ranger(n, y, 'stock', 's3', { type: 'stock', rows: [...vieux, l('VBO999'), l('VBO998')] } as never, '2026-10-25', x)
+  expect(Object.keys(n.arrives)).toEqual(['VBO998'])
+  expect(y.stock).toHaveLength(1)
+  // Un état d'avant tous les autres ne reprend que le magasin : place, région, classement
+  expect(etatAnterieur({ ...e, region: 'Bretagne', places: { Vin: 40 }, stop: { a: 1 } })).toMatchObject({ region: 'Bretagne', places: { Vin: 40 }, stop: {}, arrives: {}, fin: '' })
   // Le même produit, connu comme récent : plus de ventes par jour, et jamais arrêté
   const { A } = passe(), p = A.P.find((y) => y.univ === 'Vin' && y.q > 20 && y.stk > 0)!, fin = +deIso(depart().fin)
   const apres = calculer({ ...depart(), arrives: Object.fromEntries(p.codes.map((c) => [c, [fin - 30 * 864e5, fin - 20 * 864e5] as [number, number]])) }, exports, referentielFictif(), jour).A!, q = apres.P.find((y) => y.key === p.key)!

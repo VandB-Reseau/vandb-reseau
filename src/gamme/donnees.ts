@@ -2,7 +2,7 @@ import { pilotage } from '../pilotage/lib/supabase'
 import { etatNeuf, exportsVides, type Etat, type Exports, type Referentiel, type ReglagesReseau } from './etat'
 import type { Coeur } from './moteur/moteur'
 
-// Base de l'outil (schéma « pilotage », migration 0065) : une ligne par magasin, et le référentiel du réseau. Le dépôt est
+// Base de l'outil (schéma « pilotage », migration 0065) : une ligne par magasin et par date (0073), et le référentiel du réseau. Le dépôt est
 // public : cœur de gamme, prix, classement et magasin d'exemple ne vivent qu'en base, jamais dans le code.
 
 export interface Exemple { stock: unknown[][]; cave: unknown[][]; bar: unknown[][]; deb: string; fin: string; jour: string }
@@ -38,8 +38,16 @@ export async function enregistrerReglages(valeur: ReglagesReseau) {
   verifier(error)
 }
 
-export async function chargerMagasin(nom: string): Promise<MagasinGamme> {
-  const { data, error } = await pilotage().from('gammes').select('exports, suivi, version, maj_le, maj_nom').eq('store_name', nom).maybeSingle()
+// Les états datés d'un magasin (0073), du plus récent au plus ancien ; null tant que la migration n'est pas passée : un seul état, sans date
+export async function chargerEtats(nom: string): Promise<string[] | null> {
+  const { data, error } = await pilotage().from('gammes').select('etat_le').eq('store_name', nom).order('etat_le', { ascending: false })
+  if (error && absente(error)) return null
+  verifier(error)
+  return (data ?? []).map((l: { etat_le: string }) => l.etat_le)
+}
+export async function chargerMagasin(nom: string, le: string | null): Promise<MagasinGamme> {
+  const q = pilotage().from('gammes').select('exports, suivi, version, maj_le, maj_nom').eq('store_name', nom)
+  const { data, error } = await (le ? q.eq('etat_le', le) : q).maybeSingle()
   verifier(error)
   return {
     etat: { ...etatNeuf(), ...(data?.suivi as Partial<Etat> | undefined) }, exports: { ...exportsVides(), ...(data?.exports as Partial<Exports> | undefined) },
@@ -47,14 +55,22 @@ export async function chargerMagasin(nom: string): Promise<MagasinGamme> {
   }
 }
 // Renvoie la nouvelle version, ou null si quelqu'un d'autre a enregistré entre-temps (rien n'est alors écrasé)
-export async function enregistrerMagasin(nom: string, version: number, contenu: { suivi: Etat; exports?: Exports }): Promise<number | null> {
+export async function enregistrerMagasin(nom: string, le: string | null, version: number, contenu: { suivi: Etat; exports?: Exports }): Promise<number | null> {
   if (!version) {
-    const { data, error } = await pilotage().from('gammes').insert({ store_name: nom, ...contenu }).select('version').single()
+    const { data, error } = await pilotage().from('gammes').insert({ store_name: nom, ...(le ? { etat_le: le } : {}), ...contenu }).select('version').single()
     if (error?.code === '23505') return null
     verifier(error)
     return data!.version as number
   }
-  const { data, error } = await pilotage().from('gammes').update(contenu).eq('store_name', nom).eq('version', version).select('version')
+  const q = pilotage().from('gammes').update(contenu).eq('store_name', nom).eq('version', version)
+  const { data, error } = await (le ? q.eq('etat_le', le) : q).select('version')
   verifier(error)
   return (data?.[0]?.version as number | undefined) ?? null
+}
+// Corriger la date d'un état ; false si un autre écran l'a changé entre-temps
+export async function changerDate(nom: string, le: string, version: number, nouvelle: string): Promise<boolean> {
+  const { data, error } = await pilotage().from('gammes').update({ etat_le: nouvelle }).eq('store_name', nom).eq('etat_le', le).eq('version', version).select('version')
+  if (error?.code === '23505') return false
+  verifier(error)
+  return !!data?.length
 }

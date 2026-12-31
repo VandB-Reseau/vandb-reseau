@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : plusieurs états datés par magasin**. Un état garde ses fichiers, sa place et ses choix à une date ; tous se rouvrent et se modifient.
+  « Nouvel état » en crée un autre à une autre date, avec la place et les réglages du précédent et de nouveaux fichiers. Le travail déjà fait devient le
+  premier état du magasin (Joseph, 31/12/2026). **Migration à passer : 0073_gamme_etats_dates.**
 - Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
   s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
   capture iPhone). Sans migration.

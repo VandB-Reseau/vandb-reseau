@@ -83,11 +83,12 @@ export interface OptionsSimulation {
   concordance?: { store_name: string; mois: string; ca_caisse: number | null; tickets_caisse: number | null; ca_reseau: number | null; tickets_reseau: number | null }[]
   orphelins?: { store_name: string; lignes: number; nouveau_nom: string | null }[]
   gammes?: GammeSimulee[]                     // liste partagée avec le test : une écriture d'ailleurs s'y simule
+  gammeSansEtats?: boolean                    // avant la migration 0073 : pas de colonne etat_le
   gammeReferentiel?: Record<string, unknown> | null
   annees?: { annee: number; etat: 'campagne' | 'suivi' | 'close'; campagne_le?: string | null; suivi_le?: string | null; close_le?: string | null }[]
 }
 // Gamme (0065) ; gammeReferentiel null : migration pas encore passée
-export type GammeSimulee = { store_name: string; exports: Record<string, unknown>; suivi: Record<string, unknown>; version: number; maj_le: string; maj_nom: string | null }
+export type GammeSimulee = { store_name: string; exports: Record<string, unknown>; suivi: Record<string, unknown>; version: number; maj_le: string; maj_nom: string | null; etat_le?: string }
 export type StockSimule = { store_name: string; annee: number; mois: number; cave: number | null; bar: number | null; exterieur?: number | null }
 export type JournalSimule = { id: number; annee: number; rubrique: string; avant: unknown; apres: unknown; par_email: string | null; le: string }
 
@@ -110,8 +111,12 @@ function repondreGamme(route: Route, table: string, url: URL, options: OptionsSi
   if (!options.gammeReferentiel) return route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Could not find the table in the schema cache' } })
   const ref = options.gammeReferentiel, gammes = (options.gammes ??= [])
   const egal = (k: string) => url.searchParams.get(k)?.replace(/^eq\./, '')
+  // États datés (0073) : un par jour et par magasin ; sans date, celui du 26/10/2026
+  if (table === 'gammes' && options.gammeSansEtats && (url.search.includes('etat_le') || (req.postData() ?? '').includes('etat_le'))) return route.fulfill({ status: 400, json: { code: '42703', message: 'column gammes.etat_le does not exist' } })
+  if (!options.gammeSansEtats) for (const g of gammes) g.etat_le ??= '2026-10-26'
+  const ici = (g: GammeSimulee) => g.store_name === egal('store_name') && (!egal('etat_le') || g.etat_le === egal('etat_le'))
   if (req.method() === 'GET') {
-    const lignes = table === 'gammes' ? gammes.filter((g) => g.store_name === egal('store_name'))
+    const lignes = table === 'gammes' ? gammes.filter(ici).sort((a, b) => (b.etat_le ?? '').localeCompare(a.etat_le ?? ''))
       : Object.entries(ref).map(([cle, valeur]) => ({ cle, valeur })).filter((l) => (url.searchParams.get('cle') ?? '').includes(l.cle))
     return route.fulfill({ json: un ? lignes[0] ?? null : lignes })
   }
@@ -120,12 +125,13 @@ function repondreGamme(route: Route, table: string, url: URL, options: OptionsSi
   if (options.panneEcriture) return route.fulfill({ status: 500, json: { message: 'indisponible' } })
   if (table === 'gamme_referentiel') { for (const l of corps as { cle: string; valeur: unknown }[]) ref[l.cle] = l.valeur; return route.fulfill({ status: 201, body: '' }) }
   if (req.method() === 'POST') {
-    if (gammes.some((g) => g.store_name === corps.store_name)) return route.fulfill({ status: 409, json: { code: '23505', message: 'duplicate key' } })
+    if (gammes.some((g) => g.store_name === corps.store_name && g.etat_le === corps.etat_le)) return route.fulfill({ status: 409, json: { code: '23505', message: 'duplicate key' } })
     gammes.push({ exports: {}, suivi: {}, ...corps, version: 1, maj_le: '2026-10-27T09:00:00Z', maj_nom: null })
     return route.fulfill({ status: 201, json: un ? { version: 1 } : [{ version: 1 }] })
   }
-  const g = gammes.find((x) => x.store_name === egal('store_name') && String(x.version) === egal('version'))
+  const g = gammes.find((x) => ici(x) && String(x.version) === egal('version'))
   if (!g) return route.fulfill({ json: [] })
+  if (corps.etat_le && gammes.some((x) => x !== g && x.store_name === g.store_name && x.etat_le === corps.etat_le)) return route.fulfill({ status: 409, json: { code: '23505', message: 'duplicate key' } })
   Object.assign(g, corps, { version: g.version + 1 })
   return route.fulfill({ json: [{ version: g.version }] })
 }
