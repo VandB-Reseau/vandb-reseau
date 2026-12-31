@@ -273,8 +273,8 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   expect(r.renforcer.every((c) => !c.arreter.length && c.ajouter + c.doubler.length <= Math.max(2, c.avant))).toBe(true)
   // Meubles pleins : autant de places données, en référence de plus ou en double, que de références arrêtées
   expect(r.renforcer.reduce((t, c) => t + c.ajouter + c.doubler.length, 0)).toBe(arretes.length)
-  expect(r.margeGagnee).toBeGreaterThan(r.margePerdue)
-  expect(r.gagne).toBeGreaterThan(r.perdu)
+  expect(r.margeGagnee).toBeGreaterThan(0)
+  expect(r.gagne).toBeGreaterThan(0)
   // Une signature du magasin ne s'arrête jamais
   const garde = { ...etat, destNon: { ...etat.destNon, [arretes[0].key]: { m: 'Ta signature', d: 0 } } }
   expect(reequilibre(A!, garde, 'Vin').arreter.flatMap((c) => c.arreter).map((p) => p.key)).not.toContain(arretes[0].key)
@@ -659,13 +659,21 @@ test('Unités de besoin du réseau : sans nom qui le dise, le code de la central
   expect(ou('Mousse Delta 75 cl', 'BBO1', 'Bouteilles 75 cl', 'Bière', 'b75')).toBe('Craft > Bouteilles 75 cl')
 })
 
-test('Gain d’une référence ajoutée : une part des ventes d’une voisine, au taux de marge de son unité de besoin', () => {
-  const gain = (neuf: number) => { const c = calculer(depart(), whiskiesEtRhums(), { ...referentielFictif(), reglages: { neuf } }, jour); return cartesDe(c.A!, c.etat, 'Spiritueux').filter((k) => k.ajouter && !k.doubler.length && !k.remplacer.length) }
-  const l = gain(40)
-  expect(l.length).toBeGreaterThan(0)
-  for (const c of l) expect(c.gca, c.cle).toBeCloseTo((0.4 * c.ajouter * c.ca) / Math.max(1, c.avant), 4)
-  // Aucune vente en plus : l'ajout ne rapporte rien
-  for (const c of gain(0)) expect(c.gca, c.cle).toBeCloseTo(0, 6)
+test('Le gain suit le mix : 0,5 % du CA du rayon par point gagné, partagé entre les unités de besoin mieux représentées', () => {
+  const U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], pour = (gainMix: number, places = {}) => { const c = calculer({ ...depart(), places }, whiskiesEtRhums(), { ...referentielFictif(), reglages: { gainMix } }, jour); return U.map((u) => reequilibre(c.A!, c.etat, u)) }
+  const libre = pour(0.5), places = Object.fromEntries(libre.flatMap((r) => r.rayons.map((x) => [x.zone, Math.round(x.places / 2)])))
+  let gains = 0
+  // Avec la place d'aujourd'hui, puis la moitié : un arrêt ne fait jamais perdre de ventes
+  for (const R of [libre, pour(0.5, places)]) for (const r of R) for (const { zone } of r.rayons) {
+    const Z = r.cases.filter((c) => c.zone === zone), t = (f: (c: (typeof Z)[number]) => number) => Z.reduce((s, c) => s + f(c), 0), n = t((c) => c.avant), m = t((c) => c.apres), v = t((c) => c.ca)
+    if (!n || !m || !v) continue
+    const points = t((c) => Math.abs(c.avant / n - c.ca / v) - Math.abs(c.apres / m - c.ca / v)) / 2
+    expect(Math.min(0, ...Z.map((c) => c.gca), ...Z.map((c) => c.gm)), zone).toBe(0)
+    expect(t((c) => c.gca), zone).toBeCloseTo(Math.max(0, 0.5 * points * v), 4)
+    if (points > 0) gains++
+  }
+  expect(gains).toBeGreaterThan(1)
+  for (const r of pour(0)) expect(r.gagne).toBeCloseTo(0, 6)
 })
 
 test('Vendu au bar, jamais à la cave : hors des rayons de la cave, jamais arrêté, même quand la place manque', () => {
@@ -680,17 +688,5 @@ test('Vendu au bar, jamais à la cave : hors des rayons de la cave, jamais arrê
     expect(C.filter((c) => c.famille === 'Au bar').flatMap((c) => c.produits.map((p) => p.code))).toEqual(['SOFX002'])
     // La marge du bar n'est jamais perdue
     expect(C.reduce((t, c) => t + c.marge, 0)).toBeGreaterThan(-100)
-  }
-})
-
-test('Un arrêt ne fait perdre aucune vente, un ajout en apporte 20 %', () => {
-  const U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], libre = passe(), places = Object.fromEntries(U.flatMap((u) => reequilibre(libre.A, libre.etat, u).rayons.map((r) => [r.zone, Math.round(r.places / 2)])))
-  for (const c of [libre, passe({ ...depart(), places })]) {
-    const l = U.flatMap((u) => reequilibre(c.A, c.etat, u).cases)
-    expect(l.filter((k) => k.arreter.length).length).toBeGreaterThan(0)
-    for (const k of l) {
-      if (k.doubler.length) expect(k.gca, k.cle).toBeGreaterThanOrEqual(0)
-      else { expect(k.gca, k.cle).toBeCloseTo((k.ca * k.ajouter * 0.2) / Math.max(1, k.avant), 4); expect(k.gm, k.cle).toBeCloseTo((k.marge * k.ajouter * 0.2) / Math.max(1, k.avant), 4) }
-    }
   }
 })

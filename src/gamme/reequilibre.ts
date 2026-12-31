@@ -10,7 +10,7 @@ export interface Case {
   arreter: Produit[]; ecarter: Produit[]; doubler: Produit[]; ajouter: number; idees: Entree[]; quand: string; gca: number; gm: number
 }
 export interface Rayon { zone: string; places: number; apres: number; refs: number; refsApres: number; cap: number; fixe: boolean }
-export interface Reequilibre { cases: Case[]; rayons: Rayon[]; retours: Produit[]; ecartes: Produit[]; arreter: Case[]; renforcer: Case[]; perdu: number; gagne: number; margePerdue: number; margeGagnee: number; stock: number }
+export interface Reequilibre { cases: Case[]; rayons: Rayon[]; retours: Produit[]; ecartes: Produit[]; arreter: Case[]; renforcer: Case[]; gagne: number; margeGagnee: number; stock: number }
 
 // Saison d'un ensemble de produits (Joseph, 30/12/2026) : 12 indices, 1 = un mois moyen, pesés par leurs ventes
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
@@ -91,8 +91,20 @@ function partager(n: Noeud, exact: boolean) {
   for (const c of L) partager(c, true)
 }
 
+// Le gain vient du mix (Joseph, 31/12/2026, 18 h 39) : « plus tu es proche de ton mix client, plus ton chiffre d'affaires va augmenter ». Un point de
+// mix gagné dans un rayon rapporte `parPoint` % de son CA. Un arrêt ne perd rien, ses UVC passent aux voisines. Le gain se lit là où la part des
+// références se rapproche de celle des ventes en montant ; ce que l'une gagne en part, les autres l'ont rendu : la somme fait le gain du rayon
+export function partagerGain(Z: Case[], parPoint: number) {
+  const n = cumul(Z, (c) => c.avant), m = cumul(Z, (c) => c.apres), v = cumul(Z, (c) => c.ca)
+  if (!n || !m || !v) return
+  const mieux = (c: Case) => Math.abs(c.avant / n - c.ca / v) - Math.abs(c.apres / m - c.ca / v), points = cumul(Z, mieux) / 2
+  const monte = Z.filter((c) => c.ca > 0 && c.apres / m > c.avant / n && mieux(c) > 0), poids = cumul(monte, mieux)
+  if (points <= 0 || !poids) return
+  for (const c of monte) { c.gca = (parPoint * points * v * mieux(c)) / poids; c.gm = (c.gca * Math.max(0, c.marge)) / c.ca }
+}
+
 export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
-  const an = 365 / A.jours, el = e.elast / 100, sortants = new Set((A.plan.places ?? A.plan.X).map((p) => p.key)), P = enRayon(A, un), prix = prixDe(P), retours = retoursDe(A, e, un), ecartes: Produit[] = []
+  const an = 365 / A.jours, sortants = new Set((A.plan.places ?? A.plan.X).map((p) => p.key)), P = enRayon(A, un), prix = prixDe(P), retours = retoursDe(A, e, un), ecartes: Produit[] = []
   const cases = new Map<string, Case>(), caseDe = (cle: string, zone: string) => {
     const [, groupe, besoin, k] = cle.split('|')
     if (!cases.has(cle)) cases.set(cle, { cle, zone, groupe, besoin, tranche: Number(k) !== TOUS_PRIX ? NIVEAUX[Number(k)] : '', produits: [], avant: 0, apres: 0, ca: 0, marge: 0, arreter: [], ecarter: [], doubler: [], ajouter: 0, idees: [], quand: '', gca: 0, gm: 0 })
@@ -106,10 +118,10 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
   const pris = new Set([...P.filter((p) => sortants.has(p.key)).map((p) => (p.laisse ?? p.bas?.e)?.code), ...retours.map((p) => p.cdg?.code)])
   for (const x of A.plan.absents ?? A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) { const q = { ub: x.ub, nom: x.c.nom, univ: x.univ, r: x.r, gc: x.gc, code: x.c.code }, zone = zoneDe(q); if (zones.has(zone)) caseDe(cleUb(q, x.c.pvc), zone).idees.push(x) }
 
-  const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an, deux = (c: Case, k: number) => Math.pow(Math.max(1, c.avant) + k, el) / Math.pow(Math.max(1, c.avant), el) - 1
-  // Un produit de plus n'est pas une place de plus : il vend comme ses voisins, et une part seulement s'ajoute, le reste leur est pris
-  // (Joseph, 31/12/2026, 13 h 47 : « normalement tu es censé gagner en marge »)
-  const plus = (c: Case, d: number, a: number) => (d ? deux(c, d) : 0) + (a * e.neuf) / 100 / Math.max(1, c.avant)
+  const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an
+  // Ce qu'apporterait une référence de plus, vendue comme ses voisines : 20 % de ses ventes en plus (Joseph, 31/12/2026, 16 h 12). Ne sert qu'à
+  // ne pas arrêter un produit vendu qui rapporte davantage
+  const uneDePlus = (c: Case) => (c.marge * 0.2) / Math.max(1, c.avant)
   // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé, récent ou qui a déjà son échange
   const arretable = (p: Produit) => p.stk > 0 && !p.cdg && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
   const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
@@ -119,7 +131,7 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     const Z = [...cases.values()].filter((c) => c.zone === zone), avant = cumul(Z, (c) => c.avant), saisie = Math.round(e.places[zone] ?? 0), cap = saisie > 0 ? saisie : avant, ventes = cumul(Z, (c) => c.ca)
     const muet = (c: Case) => inconnue(c.groupe) || inconnue(c.besoin)
     // Jamais à perte : un produit vendu ne sort que s'il rapporte moins qu'une référence de plus là où il en manque
-    const manques = Z.filter((c) => c.ca > 0 && !muet(c) && (cap * c.ca) / ventes - c.avant > 1.5).map((c) => c.marge * plus(c, 0, 1)).sort((a, b) => a - b), seuil = manques[Math.floor(manques.length / 2)] ?? 0
+    const manques = Z.filter((c) => c.ca > 0 && !muet(c) && (cap * c.ca) / ventes - c.avant > 1.5).map((c) => uneDePlus(c)).sort((a, b) => a - b), seuil = manques[Math.floor(manques.length / 2)] ?? 0
     // De la place saisie trop petite : on descend d'un cran seulement s'il le faut
     const CRANS: ((p: Produit) => boolean)[] = [(p) => partant(p) && (p.q <= 0 || gain(p) < seuil), (p) => partant(p) || (p.stk <= 0 && !p.cdg && p.cl !== 'A' && p.cl !== 'B'), (p) => moyen(p) || (p.stk <= 0 && p.cl !== 'A' && p.cl !== 'B')]
     const cran = (c: Case, p: Produit) => { const k = CRANS.findIndex((f) => f(p)); return k > 0 && muet(c) && cap >= avant ? -1 : k }
@@ -147,19 +159,18 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
       let d = c.avant - n.x
       for (const p of partants(c, max)) { if (d <= 0) break; d -= placesDe(e, p); (p.stk > 0 ? c.arreter : c.ecarter).push(p) }
       if (d < 0) { c.doubler = doublables(c).slice(0, -d); c.ajouter = Math.max(0, -d - c.doubler.length) }
-      // Un arrêt ne fait perdre aucune vente (Joseph, 31/12/2026, 16 h 10) : on enlève ce qui ne marche pas, les clients prennent les voisines
-      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter], f = plus(c, c.doubler.length, c.ajouter)
-      c.gca = c.ca * f; c.gm = c.marge * f
+      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter]
       c.apres = c.avant - cumul(sort, (p) => placesDe(e, p)) + k
       ecartes.push(...c.ecarter)
       if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
     }
     poser(racine)
+    partagerGain(Z, e.gainMix)
     rayons.push({ zone, cap, fixe: saisie > 0, places: avant, apres: cumul(Z, (c) => c.apres), refs: cumul(Z, (c) => c.produits.length), refsApres: cumul(Z, (c) => c.produits.length - c.arreter.length - c.ecarter.length + c.ajouter) })
   } else for (const c of cases.values()) if (c.zone === zone) c.apres = c.avant
   const L = [...cases.values()].filter((c) => c.produits.length || c.ajouter), part = new Set(ecartes.map((p) => p.key))
   return {
     cases: L, rayons, ecartes, retours: retours.filter((p) => !part.has(p.key)), arreter: L.filter((c) => c.arreter.length), renforcer: L.filter((c) => c.ajouter || c.doubler.length),
-    perdu: -cumul(L, (c) => Math.min(0, c.gca)), gagne: cumul(L, (c) => Math.max(0, c.gca)), margePerdue: -cumul(L, (c) => Math.min(0, c.gm)), margeGagnee: cumul(L, (c) => Math.max(0, c.gm)), stock: cumul(L, (c) => cumul(c.arreter, (p) => p.val)),
+    gagne: cumul(L, (c) => c.gca), margeGagnee: cumul(L, (c) => c.gm), stock: cumul(L, (c) => cumul(c.arreter, (p) => p.val)),
   }
 }
