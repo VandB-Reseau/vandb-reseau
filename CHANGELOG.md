@@ -46,6 +46,10 @@ rangée sous son sprint quand le sprint se termine.
   annonce ce qu'on trouve en l'ouvrant, avec les mêmes chiffres, et le gain se lit partout : mix, marge, stock, cœur de gamme. Les produits
   sont rangés comme dans le « Diagnostic cœur de gamme », portos et vins doux avec les liqueurs. Une référence ajoutée compte pour ses
   ventes, plus seulement pour sa place (Joseph, 31/12/2026). Sans migration.
+- Sprint 22 : **Mon journal : des photos à chaque passage**. Jusqu'à 12 photos par passage, ajoutées depuis le téléphone
+  ou l'ordinateur, réduites avant l'envoi ; elles se revoient dans les passages déjà notés et leur nombre s'affiche dans
+  la liste. Rangées dans un espace à part, lu par mon seul compte (Joseph, 31/12/2026).
+  **Migration à passer : 0072_journal_photos.**
 - Sprint 22 : **Gamme : les grands crus à part**. Ils ne comptent plus dans la place des meubles vin, ni dans les références visées.
   « Place et réglages » devient un sous-onglet. Le milieu de gamme qui se vend reçoit la place du haut de gamme qui dort, dans la même région
   (Joseph, 31/12/2026). Sans migration.

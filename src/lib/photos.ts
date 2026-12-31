@@ -49,15 +49,25 @@ export async function televerserPhoto(chemin: string, blob: Blob) {
   if (error && !/already exists|Duplicate/i.test(error.message)) throw new ErreurPhoto(error.message)
 }
 
-export async function lienPhoto(chemin: string): Promise<string | null> {
-  const { data, error } = await supabase.storage.from(SEAU).createSignedUrl(chemin, 3600)
+// Mon journal du Directeur (0072) : seau à part, lu par son seul auteur, photos rangées sous son identifiant
+export const SEAU_JOURNAL = 'journal'
+export async function envoyerPhotoJournal(fichier: File, compte: string): Promise<Photo> {
+  const blob = await compresser(fichier)
+  const chemin = `${compte}/${new Date().toISOString().slice(0, 7)}/${aleatoire()}.jpg`
+  const { error } = await supabase.storage.from(SEAU_JOURNAL).upload(chemin, blob, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new ErreurPhoto(error.message)
+  return { chemin, taille: blob.size }
+}
+
+export async function lienPhoto(chemin: string, seau = SEAU): Promise<string | null> {
+  const { data, error } = await supabase.storage.from(seau).createSignedUrl(chemin, 3600)
   return error ? null : data.signedUrl
 }
 
-export async function supprimerPhotos(chemins: string[]) {
+export async function supprimerPhotos(chemins: string[], seau = SEAU) {
   if (!chemins.length) return
   // Une photo déjà absente n'empêche pas d'enregistrer
-  await supabase.storage.from(SEAU).remove(chemins).catch(() => undefined)
+  await supabase.storage.from(seau).remove(chemins).catch(() => undefined)
 }
 
 export function formatTaille(octets: number): string {

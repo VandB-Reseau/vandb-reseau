@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { seConnecter, textesTropPetits, type Ecriture } from './supabase-simule'
+import { PNG, seConnecter, textesTropPetits, type Ecriture } from './supabase-simule'
 import { zonesTropPetites } from './pilotage/supabase-simule'
 
 // Mon journal (Joseph, 30/12/2026, migration 0071) : les magasins où le Directeur est passé, la date, un commentaire ;
@@ -69,6 +69,45 @@ test('Mon journal : les anciens passages d’un magasin se relisent et se modifi
   await fenetre.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(page.getByText('Passage modifié.')).toBeVisible()
   expect(ecritures.find((e) => e.table === 'journal_perso' && e.methode === 'PATCH')?.filtre).toContain('id=eq.2')
+})
+
+test('Mon journal : photos jointes à un passage, gardées dans le seau du journal', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  const liste = passages()
+  Object.assign(liste[1], { photos: [{ chemin: '00000000-0000-0000-0000-000000000001/2026-03/ancienne.jpg', taille: 2000 }] })
+  await seConnecter(page, { ecritures, journalPerso: liste })
+  await page.goto('./#/journal')
+  // Le nombre de photos du magasin se voit dans la liste
+  const lyon = isMobile ? page.getByRole('listitem').filter({ hasText: 'Lyon Test' }) : page.getByRole('row').filter({ hasText: 'Lyon Test' })
+  await expect(lyon.getByLabel('1 photo')).toBeVisible()
+  await (isMobile ? lyon : page.getByRole('button', { name: 'Noter un passage à Lyon Test' })).click()
+  const fenetre = page.getByRole('dialog')
+  await expect(fenetre.getByRole('list', { name: 'Passages déjà notés' }).getByRole('img', { name: 'Photo 1' })).toBeVisible()
+
+  // Nouveau passage avec deux photos, l'une retirée avant d'enregistrer
+  await fenetre.getByRole('button', { name: 'Ajouter des photos' }).click()
+  const image = (name: string) => ({ name, mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') })
+  await fenetre.getByTestId('photos-journal').setInputFiles([image('vitrine.png'), image('cave.png')])
+  const zone = fenetre.getByRole('region', { name: 'Photos du passage' })
+  await expect(zone.getByRole('img')).toHaveCount(2)
+  await lisible(page, isMobile)
+  await zone.getByRole('button', { name: 'Retirer la photo 2' }).click()
+  await expect(zone.getByRole('img')).toHaveCount(1)
+  await fenetre.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByText('Passage noté dans ton journal.')).toBeVisible()
+  const envois = ecritures.filter((e) => e.table === 'storage' && e.methode === 'POST' && !e.filtre.startsWith('sign/'))
+  expect(envois).toHaveLength(2)
+  for (const e of envois) expect(e.filtre).toMatch(/^journal\/00000000-0000-0000-0000-000000000001\/\d{4}-\d{2}\/.+\.jpg$/)
+  const ecrit = ecritures.find((e) => e.table === 'journal_perso' && e.methode === 'POST')
+  const photos = (ecrit?.corps as { photos: { chemin: string }[] }).photos
+  expect(photos).toHaveLength(1)
+  expect(envois.map((e) => e.filtre.replace(/^journal\//, ''))).toContain(photos[0].chemin)
+  // La photo retirée avant d'enregistrer est effacée du seau
+  await expect.poll(() => ecritures.filter((e) => e.table === 'storage' && e.methode === 'DELETE').length).toBe(1)
+  const efface = ecritures.find((e) => e.table === 'storage' && e.methode === 'DELETE')
+  expect(efface?.filtre).toBe('journal')
+  expect((efface?.corps as { prefixes: string[] }).prefixes).toHaveLength(1)
+  expect((efface?.corps as { prefixes: string[] }).prefixes[0]).not.toBe(photos[0].chemin)
 })
 
 test('Mon journal : la carte montre les magasins vus et pas encore vus', async ({ page, isMobile }) => {

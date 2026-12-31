@@ -20,13 +20,13 @@ import ImageNotSupportedOutlined from '@mui/icons-material/ImageNotSupportedOutl
 import { ecarts, parTheme, resultatGrille, type EtatPoint, type Photo, type ReponsePoint, type Reponses } from '../data/grilles'
 import { envoyerPhoto, lienPhoto, messagePhoto } from '../lib/photos'
 
-export function MiniaturePhoto({ chemin, numero, onRetirer }: { chemin: string; numero: number; onRetirer?: () => void }) {
+export function MiniaturePhoto({ chemin, numero, onRetirer, seau }: { chemin: string; numero: number; onRetirer?: () => void; seau?: string }) {
   const [lien, setLien] = useState<string | null | undefined>(undefined)
   useEffect(() => {
     let actif = true
-    lienPhoto(chemin).then((l) => { if (actif) setLien(l) })
+    lienPhoto(chemin, seau).then((l) => { if (actif) setLien(l) })
     return () => { actif = false }
-  }, [chemin])
+  }, [chemin, seau])
   const cadre = { width: 72, height: 72, borderRadius: 1, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', bgcolor: 'action.hover' }
   return (
     <Box sx={{ position: 'relative' }}>

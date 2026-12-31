@@ -43,7 +43,8 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
 - **Mon journal** (Joseph, 30/12/2026, migration 0071) : un suivi personnel des magasins vus (date, commentaire général),
   « juste pour le souvenir » et pour voir ceux pas encore vus, sur la liste comme sur la carte. Lisible par son seul
   auteur, le Directeur : ni l'équipe, ni la Direction, ni le franchisé, ni « Voir comme ». Ce n'est pas une visite
-  (aucun compte rendu, aucune notification, aucun effet sur le rythme de visite).
+  (aucun compte rendu, aucune notification, aucun effet sur le rythme de visite). Photos (Joseph, 31/12/2026, migration
+  0072) : jusqu'à 12 par passage, dans un espace de fichiers à part (seau « journal »), lu par le même seul auteur.
 - **Accès aux modules par rôle** (Joseph, 30/12/2026, migration 0069) : on parle d'« accès au module », pas de page
   cachée. Le Directeur (ou un Administrateur) ouvre ou retire l'accès à chaque module, rôle par rôle, franchisé compris,
   dans Utilisateurs › Droits. Accueil, Magasins et Réglages restent toujours ouverts. La Gamme est retirée pour l'instant :
