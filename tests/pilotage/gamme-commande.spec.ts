@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { textesTropPetits } from '../supabase-simule'
 import { seConnecter as connecter, type GammeSimulee, type OptionsSimulation } from './ecrans/outils'
 // La Gamme est cachée par défaut (Joseph, 30/12/2026, 0069) : ces tests la rouvrent à tous les rôles
@@ -145,13 +145,13 @@ test('Règles de commande dans les Réglages de l’app : le Directeur les chang
   await franco.press('Enter')
   // Le stock maximum se règle par famille
   const ipa = page.getByLabel('Stock maximum : IPA et craft')
-  await expect(ipa).toHaveValue('2')
+  await expect(ipa).toHaveValue('3')
   await ipa.fill('1')
   await ipa.press('Enter')
   await enregistrer.click()
   await expect(page.getByText('Règles de commande enregistrées pour tous les magasins.')).toBeVisible()
   expect((o.gammeReferentiel!.reglages as { franco: number }).franco).toBe(4000)
-  expect((o.gammeReferentiel!.reglages as { stock: Record<string, number> }).stock).toMatchObject({ ipa: 1, brun: 12 })
+  expect((o.gammeReferentiel!.reglages as { stock: Record<string, number> }).stock).toMatchObject({ craft: 1, spi: 12 })
   // Tous les magasins suivent, même celui qui avait sa propre valeur
   for (const nom of [NOM, 'Annecy Test']) {
     await ouvrir(page, 'commande', nom)
@@ -251,6 +251,10 @@ test('Avant l’analyse : les ruptures, puis ce qu’il y a à vérifier en rayo
   // Repliées : l'analyse est là sans rien pointer
   const rupture = page.getByRole('button', { name: /^En rupture ou presque \(\d+\)/ }), verifier = page.getByRole('button', { name: /^À vérifier en rayon \(\d+\)/ })
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true })).toBeVisible()
+  // Le travail de la gamme d'abord, les ruptures en dernier
+  const haut = async (l: Locator) => (await l.boundingBox())!.y
+  expect(await haut(page.getByRole('region', { name: 'Ma gamme', exact: true }))).toBeLessThan(await haut(verifier))
+  expect(await haut(verifier)).toBeLessThan(await haut(rupture))
   for (const b of [rupture, verifier]) await expect(b).toHaveAttribute('aria-expanded', 'false')
   await rupture.click()
   await expect(page.getByRole('list', { name: 'En rupture ou presque' }).getByText(noms[2])).toBeVisible()

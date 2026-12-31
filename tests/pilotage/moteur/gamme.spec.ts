@@ -17,12 +17,12 @@ const PRENOM = ['Alba', 'Boréal', 'Cobalt', 'Delta', 'Ébène', 'Fjord', 'Grani
 const jour = new Date(2026, 9, 27), depart = () => ({ ...etatNeuf(), region: 'Bretagne', deb: x.deb, fin: x.fin })
 const passe = (etat = depart(), j = jour) => { const c = calculer(etat, exports, referentielFictif(), j); return { A: c.A!, etat: c.etat } }
 
-test('Minimums et maximums de Joseph : bière au sol 24, crémaillère 6, vin 6 ou 2, bière à 3 mois au plus', () => {
+test('Minimums et maximums de Joseph : bière au sol 24, crémaillère 6, vin 6 ou 2, stock maximum par famille', () => {
   const e = etatNeuf()
   expect(e.rayons.sol.t[1]).toBe(24)
   expect(e.rayons.crem.t).toEqual([6, 6])
   expect(e.rayons.vin.t).toEqual([6, 2])
-  expect([e.stock.hiver, e.stock.ipa, e.stock.brun]).toEqual([3, 2, 12])
+  expect(e.stock).toEqual({ biere: 2, craft: 3, vin: 6, spi: 12, sa: 2, epi: 2 })
 })
 
 test('Il manque un fichier : pas de calcul, pas d’erreur', () => {
@@ -351,7 +351,7 @@ test('Stock visé : une durée par famille au-delà du minimum ; le minimum d’
     if (p.r === 'vin' && p.tampon > 2) expect(p.tampon, p.key).toBeLessThanOrEqual(p.prev(A!.auj, 90))
   }
   // La durée se règle par famille : un rouge à 12 mois n'est plus en surstock là où il l'était à 1
-  const garde = (mois: number) => calculer(depart(), exports, { ...referentielFictif(), reglages: { stock: { rouge: mois } } }, jour).A!.P.filter((p) => p.g === 'rouge').reduce((t, p) => t + p.exces, 0)
+  const garde = (mois: number) => calculer(depart(), exports, { ...referentielFictif(), reglages: { stock: { vin: mois } } }, jour).A!.P.filter((p) => p.univ === 'Vin').reduce((t, p) => t + p.exces, 0)
   expect(garde(1)).toBeGreaterThan(garde(12))
   // Un spiritueux vendu au moins 2 fois par an ne rend pas sa place
   expect(reequilibre(A!, depart(), 'Spiritueux').arreter.flatMap((c) => c.arreter).every((p) => (p.q * 365) / A!.jours < 2)).toBe(true)

@@ -1291,44 +1291,15 @@ const E = (() => {
   /* ---- Familles du stock maximum ---- */
   const BASE = { sol: 24, crem: 6, b75: 6, mini: 1, vin: 6, vinf: 1, spi: 1, sa: 6, soft: 12, epi: 6 }
   const FAMILLES = {
-    ipa: 'IPA et craft',
-    blanche: 'Bières blanches',
-    blonde: 'Blondes légères et pils',
-    fruit: 'Bières fruitées et sours',
-    hiver: 'Bières de caractère, brunes, 75 cl',
-    mini: 'Mini-fûts',
-    rose: 'Vins rosés',
-    blanc: 'Vins blancs',
-    rouge: 'Vins rouges',
-    bulles: 'Champagnes et bulles',
-    moel: 'Moelleux',
-    bib: 'BIB',
-    liq: 'Crèmes et liqueurs',
-    arr: 'Rhums arrangés et punchs',
-    aper: 'Apéritifs, vermouths, portos',
-    brun: 'Whisky, rhum, gin et autres',
-    sa: 'Sans alcool',
-    soft: 'Softs',
+    biere: 'Bières classiques',
+    craft: 'IPA et craft',
+    vin: 'Vins',
+    spi: 'Spiritueux',
+    sa: 'Sans alcool et softs',
     epi: 'Épicerie',
   }
   const familleDe = (p) =>
-    /^(sa|soft|epi)$/.test(p.r)
-      ? p.r
-      : /IPA|^Craft/.test(p.ub)
-      ? 'ipa'
-      : p.r === 'mini'
-        ? 'mini'
-        : /^(Blondes légères)/.test(p.ub)
-          ? 'blonde'
-          : /^(Gin|Vodka)/.test(p.ub)
-            ? 'brun'
-            : FAMILLES[p.g]
-              ? p.g
-              : p.univ === 'Bière'
-                ? 'hiver'
-                : p.univ === 'Vin'
-                  ? 'rouge'
-                  : 'brun'
+    p.r === 'epi' ? 'epi' : /^(sa|soft)$/.test(p.r) ? 'sa' : p.univ === 'Bière' ? (/IPA|^Craft/.test(p.ub) ? 'craft' : 'biere') : p.univ === 'Vin' ? 'vin' : 'spi'
   // Durée de vie, en mois (Joseph, 31/12/2026) : seulement la craft, 6 mois, et les bières allemandes en 50 cl, 1 an ; le reste n'en a pas
   const VIE = { craft: ['IPA et craft', 6], all50: ['Bières allemandes en 50 cl', 12] }
   const vieDe = (p) => (p.univ !== 'Bière' || p.r === 'cof' ? null : /IPA|^Craft/.test(p.ub) ? 'craft' : /50 cl$/.test(p.ub) ? 'all50' : null)
@@ -1337,9 +1308,9 @@ const E = (() => {
       v = (R.vie || {})[k]
     return k ? (v === undefined ? VIE[k][1] : v) * 30.4 || 9999 : 9999
   }
-  // Stock au plus, en mois de ventes, réglé par famille (Joseph, 31/12/2026) : un spiritueux vendu 2 fois par an « peut être ok », une IPA non.
+  // Stock maximum, en mois de ventes, durées de Joseph (31/12/2026, 9 h 02), réglé par famille : un spiritueux vendu 2 fois par an « peut être ok », une IPA non.
   // Jamais au-delà de la durée de vie. Coffrets : 2 mois.
-  const STOCK = { ipa: 2, blanche: 2, blonde: 3, fruit: 3, hiver: 3, mini: 3, rose: 3, blanc: 3, rouge: 3, bulles: 3, moel: 3, bib: 2, liq: 12, arr: 12, aper: 12, brun: 12, sa: 3, soft: 3, epi: 2 }
+  const STOCK = { biere: 2, craft: 3, vin: 6, spi: 12, sa: 2, epi: 2 }
   const maxJ = (p, R) => {
     if (p.r === 'cof') return 60
     const k = familleDe(p),

@@ -39,10 +39,11 @@ export function MaGamme({ g, A, referentiel, univers, ouvrir, aller }: { g: Gamm
         <Tab value={TOUT} label="Tout le magasin" />
         {liste.map((u) => <Tab key={u} value={u} label={u} />)}
       </Tabs>
-      <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
-      <AVerifier g={g} A={A} univers={vus} />
       <Changements key={cle} g={g} A={A} univers={vus}
         suite={un ? <Univers key={un} g={g} A={A} un={un} /> : <Ensemble g={g} A={A} referentiel={referentiel} aller={aller} />} />
+      {/* Après le travail de la gamme (Joseph, 31/12/2026) : les ruptures, le magasin les connaît déjà */}
+      <AVerifier g={g} A={A} univers={vus} />
+      <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
     </Stack>
   )
 }

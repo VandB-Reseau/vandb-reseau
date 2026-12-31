@@ -42,10 +42,10 @@ rangée sous son sprint quand le sprint se termine.
   (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : des règles qui ne se contredisent plus**. Une seule liste de ce qui part, pour la gamme, le suivi, le déstockage et la
   commande ; les ruptures sont toutes dans la commande ; plus de cœur de gamme jugé trop lent au sol (Joseph, 31/12/2026). Sans migration.
-- Sprint 22 : **Gamme : ruptures et stock à vérifier avant l'analyse**. Les bonnes ventes en rupture, et les bouteilles seules jamais vendues à
+- Sprint 22 : **Gamme : stock à vérifier et ruptures, sous le travail de la gamme**. Les bonnes ventes en rupture, et les bouteilles seules jamais vendues à
   pointer en rayon, présentes ou absentes ; on peut passer et y revenir (Joseph, 31/12/2026). Sans migration.
-- Sprint 22 : **Gamme : la durée de stock par famille**, dans les Règles de commande, à la place du « Stock maxi » par rayon ; un an au départ en
-  spiritueux. Un spiritueux vendu 2 fois par an ne s'arrête plus. Sur iPhone, la recherche n'agrandit plus la page (Joseph, 31/12/2026). Sans migration.
+- Sprint 22 : **Gamme : la durée de stock par famille**, dans les Règles de commande, à la place du « Stock maxi » par rayon ; 12 mois en
+  spiritueux, 6 en vin, 3 en craft, 2 ailleurs. Un spiritueux vendu 2 fois par an ne s'arrête plus. Sur iPhone, la recherche n'agrandit plus la page (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : doubler avant d'ajouter**. Quand 1 ou 2 références font l'essentiel des ventes, l'outil propose de les mettre sur
   2 places en linéaire avant d'ajouter une référence ; des craft peu vendues peuvent s'arrêter (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : la famille Craft**. En crémaillère, tous les styles réunis, en 33 ou en 44 cl ; un whisky rangé avec les bières par la
