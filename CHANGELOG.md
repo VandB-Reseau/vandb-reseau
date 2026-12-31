@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Magasins d'un franchisé modifiables depuis son accès**. Dans Réglages › Utilisateurs › Franchisés, la
+  fiche du compte liste ses magasins, chacun menant aux associés du magasin ; le Directeur rattache un autre magasin ou
+  en retire un, ce qui inscrit la personne parmi les associés ou pose sa sortie au jour. Sans migration.
 - Sprint 22 : **Photos en grand sans quitter la page**. Une photo (compte rendu de visite, audit, Mon journal, pièces
   jointes des tâches et du carnet) s'ouvre en grand par-dessus la page au lieu d'un nouvel onglet ; la croix en haut à
   droite, Échap ou un clic à côté la referment. Sans migration.
