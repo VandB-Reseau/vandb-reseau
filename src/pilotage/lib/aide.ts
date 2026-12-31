@@ -775,7 +775,7 @@ export const AIDE = {
   },
   gammePlan: {
     titre: 'Mon plan sur un an',
-    quoi: 'Faire entrer tout le cœur de gamme et lui laisser la place des produits qui ne se vendent pas. Tout le reste est ton choix. Repère : 1 500 références de bière, vin, spiritueux, sans alcool et softs, sans compter accessoires, alimentaire et fûts.',
+    quoi: 'Faire entrer le cœur de gamme qui tient dans la place du magasin, à la place des produits qui ne se vendent pas. Tout le reste est ton choix. Repère : 1 500 références de bière, vin, spiritueux, sans alcool et softs, sans compter accessoires, alimentaire et fûts.',
     calcul: 'Équilibre du mix : 100 quand chaque unité de besoin a autant de place en rayon que de poids dans les ventes. Le cœur de gamme se compte sur les boissons, hors fûts et épicerie.',
   },
   gammeGains: {
@@ -801,7 +801,7 @@ export const AIDE = {
   gammeReglages: {
     titre: 'Règles de commande',
     quoi: 'Les mêmes pour tous les magasins. Les valeurs de départ conviennent à la plupart des magasins. Les meilleures ventes sont celles qui font 80 % du chiffre d’affaires.',
-    calcul: 'Stock au plus : en mois de ventes, au-delà du minimum en rayon, 0 = pas de limite ; jamais plus que la durée de vie. Durée de vie : mois entre l’arrivée et la date, 0 = pas de limite. La date écrite sur le produit passe avant. Saisonnalité : 1 = un mois moyen, 2 = deux fois plus de ventes.',
+    calcul: 'Stock maximum : à 3 mois, un produit qui vend 10 bouteilles par mois ne dépasse pas 30, sauf minimum en rayon ; 0 = pas de limite. Durée de vie : seulement la craft et les bières allemandes en 50 cl. La date écrite sur le produit passe avant. Saisonnalité : 1 = un mois moyen, 2 = deux fois plus de ventes.',
   },
 } satisfies Record<string, TexteAide>
 

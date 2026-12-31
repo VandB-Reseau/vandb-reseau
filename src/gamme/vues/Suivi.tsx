@@ -61,17 +61,17 @@ function Plan({ g, A, classement, mi, fin }: { g: Gamme; A: Analyse; classement:
     <Carte titre="Mon plan sur un an" aide="gammePlan">
       <Box sx={{ display: 'grid', gap: 2, mb: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
         <Anneau part={PL.mix / 100} titre="Équilibre du mix" detail={<>Objectif {e.objMx} %<br />le {jourMois(plusJours(e.plan!.d, 182))}</>} />
-        <Anneau part={en / Math.max(1, coeur.length)} titre="Cœur de gamme en rayon" detail={<>{en} sur {coeur.length}, objectif : tout<br />le {jourMois(plusJours(e.plan!.d, 365))}</>} />
+        <Anneau part={en / Math.max(1, en + PL.aj.length)} titre="Cœur de gamme en rayon" detail={<>{en} sur {en + PL.aj.length} selon ta place<br />le {jourMois(plusJours(e.plan!.d, 365))}</>} />
       </Box>
       <Box sx={grilleTuiles}>
         <Tuile icone={<AddCircleOutlineOutlined />} ton="vert" valeur={n0(PL.aj.length)} libelle="à faire entrer" />
         <Tuile icone={<LogoutOutlined />} ton="orange" valeur={n0(PL.X.length)} libelle="à sortir" />
         <Tuile icone={<SellOutlined />} valeur={`${nb} par mois`} libelle="rythme de sortie" />
-        <Tuile icone={<LiquorOutlined />} valeur={`${n0(refs)} → ${n0(refs - PL.X.length + PL.aj.length)}`} libelle="boissons en stock" />
+        <Tuile icone={<LiquorOutlined />} valeur={`${n0(refs)} → ${n0(refs - PL.X.length + PL.aj.length + (PL.libres ?? 0))}`} libelle="boissons en stock" />
       </Box>
       {Math.abs(retard) > 5 && <Box sx={{ mt: 1.5 }}>{retard > 0 ? <Pastille ton="orange">En retard de {retard} références</Pastille> : <Pastille ton="vert">En avance de {-retard} références</Pastille>}</Box>}
       <Repli titre="Le détail du plan">
-        <Typography variant="body2">{n0(libre)} références hors cœur de gamme restent, à ton choix. Faire entrer ce qui manque coûte environ {eur(PL.aj.reduce((x, a) => x + a.cout, 0))}{e.maxEntre ? `, à raison de ${e.maxEntre} par commande au plus` : ''}. À ce rythme, {parSemaine(e)} sortie{s(parSemaine(e))} par semaine : {Math.round(mi.mix)} sur 100 à mi-parcours, et {fin.reste} produit{s(fin.reste)} encore à sortir au bout d’un an. Si tout partait avec 25 % de remise, cela coûterait environ {eur(fin.rem)} de ventes, pour {eur(PL.X.reduce((x, p) => x + p.val, 0))} de stock sorti.</Typography>
+        <Typography variant="body2">{n0(libre)} références hors cœur de gamme restent, à ton choix. Le cœur de gamme du réseau compte {n0(coeur.length)} références. Faire entrer celles qui ont leur place coûte environ {eur(PL.aj.reduce((x, a) => x + a.cout, 0))}{e.maxEntre ? `, à raison de ${e.maxEntre} par commande au plus` : ''}. À ce rythme, {parSemaine(e)} sortie{s(parSemaine(e))} par semaine : {Math.round(mi.mix)} sur 100 à mi-parcours, et {fin.reste} produit{s(fin.reste)} encore à sortir au bout d’un an. Si tout partait avec 25 % de remise, cela coûterait environ {eur(fin.rem)} de ventes, pour {eur(PL.X.reduce((x, p) => x + p.val, 0))} de stock sorti.</Typography>
       </Repli>
     </Carte>
   )

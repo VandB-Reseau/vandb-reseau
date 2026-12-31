@@ -227,7 +227,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
 - **Minimum en rayon**, même si ça tourne peu : 24 par bière au sol, 6 en crémaillère, 6 par vin, 2 par vin qui tourne
   peu. Au-delà, 2 à 3 mois de ventes de bière, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
 - **Durée du stock par famille** (Joseph, 31/12/2026, 8 h 24 à 8 h 34) : pas de limite unique de 3 mois ; « la durée de vie est à gérer dans les
-  paramètres par famille ». Paramètres, Règles de commande : stock au plus et durée de vie, en mois, pour 19 familles ; remplace le « Stock maxi »
+  paramètres par famille ». Paramètres, Règles de commande : stock maximum en mois de ventes pour 19 familles, et la durée de vie de deux familles seulement (Joseph, 8 h 50) : bières allemandes en 50 cl 12 mois, craft 6 mois, rien ailleurs ; remplace le « Stock maxi »
   par rayon. Départ (Claude) : 2 ou 3 mois de ventes, 12 en spiritueux. Un spiritueux vendu 2 fois par an peut être normal : il ne s'arrête pas
   pour rendre sa place. Le minimum d'une référence lente dure un an au plus ; un vin qui vend moins de 6 bouteilles en 3 mois a un minimum de 2.
 - **Remplacement** par un produit du cœur de gamme de la même unité de besoin, du même style, à 15 % de prix près, et
@@ -319,6 +319,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   part dans « Ma gamme » part aussi dans le suivi, le déstockage, le stock visé et la commande. Trop lente pour le sol : 24 bouteilles
   dépassent la durée de sa famille, hors cœur de gamme et bonnes ventes. Remplace « 2 à 3 mois de bière, jamais 5 ou 6 » pour les
   références tenues par leur minimum, et « rien ne sort sans équivalent » (30/12) par « Rééquilibrer ».
+- **Cœur de gamme : viser ce qui tient en place** (Joseph, 31/12/2026, 8 h 46) : l'objectif à 1 an n'est plus tout le cœur de gamme, mais ce que la
+  place permet : les remplacements, les ajouts de « Ma gamme », ce qui se vend et manque, les mini-fûts, et la place libre. Le même
+  chiffre dans la gamme, le suivi et la commande ; il change d'un magasin à l'autre. Remplace « cœur de gamme complet à 1 an ».
 - **Avant l'analyse** (Joseph, 31/12/2026, 8 h 29) : deux lignes repliées au-dessus de « Ma gamme ». « En rupture ou presque » : au moins 3 ventes par
   mois et moins de 15 jours de stock, hors craft (seuils de Claude). « À vérifier en rayon » : 1 ou 2 bouteilles sans aucune vente, à pointer présent
   ou absent ; on peut passer et y revenir. Un absent ne compte plus dans l'analyse, jusqu'à un nouveau stock plus grand.

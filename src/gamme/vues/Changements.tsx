@@ -126,7 +126,7 @@ function AvantApres({ A, e, univers, l }: { A: Analyse; e: Etat; univers: string
   const dort = somme(A.P.filter((p) => univers.includes(p.univ) && p.r !== 'cof' && p.stk > p.stb && p.q <= 0), (p) => p.val), sort = somme(partent.filter((p) => p.q <= 0), (p) => p.val)
   const echanges = partent.filter((p) => p.q > 0 && !p.trop && !p.laisse && p.bas?.g).map((p) => p.bas!.g!), ca = somme(R, (x) => x.gagne - x.perdu) + somme(echanges, (x) => x.ca), marge = somme(R, (x) => x.margeGagnee - x.margePerdue) + somme(echanges, (x) => x.m)
   const annee = (x: number) => (Math.abs(x) >= 5 ? signe(x) : 'Stable')
-  const cases: [string, string, string?][] = [['Références', n0(refs), n0(refs - somme(C, (c) => c.arreter.length) + somme(C, (c) => c.ajouter))], ...(total ? [['Cœur de gamme en rayon', n0(coeur), `${n0(Math.min(total, coeur + somme(C, (c) => c.remplacer.length + c.idees.length)))} sur ${n0(total)}`] as [string, string, string]] : []), ['Stock sans aucune vente', eur(dort), eur(Math.max(0, dort - sort))], ['Chiffre d’affaires par an', annee(ca)], ['Marge par an', annee(marge)]]
+  const cases: [string, string, string?][] = [['Références', n0(refs), n0(refs - somme(C, (c) => c.arreter.length) + somme(C, (c) => c.ajouter))], ...(total ? [['Cœur de gamme en rayon', n0(coeur), n0(total)] as [string, string, string]] : []), ['Stock sans aucune vente', eur(dort), eur(Math.max(0, dort - sort))], ['Chiffre d’affaires par an', annee(ca)], ['Marge par an', annee(marge)]]
   return (
     <Carte titre="Si tu appliques tout">
       <Box component="dl" sx={{ m: 0, display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(5, minmax(0, 1fr))' } }}>

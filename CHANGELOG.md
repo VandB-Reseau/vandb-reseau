@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : le cœur de gamme visé selon la place**. L'objectif à un an ne compte que les références qui tiennent dans le magasin
+  (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : des règles qui ne se contredisent plus**. Une seule liste de ce qui part, pour la gamme, le suivi, le déstockage et la
   commande ; les ruptures sont toutes dans la commande ; plus de cœur de gamme jugé trop lent au sol (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : ruptures et stock à vérifier avant l'analyse**. Les bonnes ventes en rupture, et les bouteilles seules jamais vendues à

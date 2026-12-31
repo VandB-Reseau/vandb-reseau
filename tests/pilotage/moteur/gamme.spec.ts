@@ -31,7 +31,7 @@ test('Il manque un fichier : pas de calcul, pas d’erreur', () => {
 
 test('Le cœur de gamme absent du magasin est à faire entrer ; aucun produit du cœur de gamme n’est à sortir', () => {
   const { A } = passe()
-  expect(A.plan.aj.map((a) => a.c.nom)).toContain(MANQUANT)
+  expect(A.plan.absents!.map((a) => a.c.nom)).toContain(MANQUANT)
   expect(A.plan.X.filter((p) => p.cdg)).toEqual([])
 })
 
@@ -51,7 +51,7 @@ test('Sorties : un produit qui se vend bien reste, et rien ne sort sans une réf
   expect(A.plan.X.filter((p) => p.fort).map((p) => p.nom)).toEqual([])
   for (const u of ubs) {
     const sortent = A.plan.X.filter((p) => p.ub === u), dorment = A.plan.V.filter((p) => p.ub === u && !p.cdg && p.q <= 0)
-    expect(sortent.length, u).toBeLessThanOrEqual(A.plan.aj.filter((x) => x.ub === u).length)
+    expect(sortent.length, u).toBeLessThanOrEqual(A.plan.absents!.filter((x) => x.ub === u).length)
     // Tant qu'un produit sans aucune vente reste en rayon au même niveau de prix, aucun produit qui se vend ne sort
     const niveau = (p: (typeof sortent)[number]) => niveauDe(p.ub, p.nom, A.prix(p))
     for (const k of new Set(sortent.filter((p) => p.q > 0).map(niveau))) expect(dorment.filter((p) => niveau(p) === k && !sortent.includes(p)).map((p) => p.nom), u).toEqual([])
@@ -59,7 +59,7 @@ test('Sorties : un produit qui se vend bien reste, et rien ne sort sans une réf
   // Un grand magasin n'est jamais ramené à une taille : mêmes règles avec 3 000 références de plus
   const plus = Array.from({ length: 3000 }, (_, i) => ({ code: `SWH9${String(i).padStart(4, '0')}`, nom: `Whisky essai ${i} 70 cl`, stk: 1, val: 30, pr: 30, cat: 'SPIRITUEUX', sc: 'WHISKIES' }))
   const grand = calculer(depart(), { ...exports, stock: [...exports.stock, { nom: 'x', fam: 'x', sig: 'x', n: 1, rows: plus }] }, referentielFictif(), jour).A!
-  expect(grand.plan.X.length).toBeLessThanOrEqual(grand.plan.aj.length)
+  expect(grand.plan.places!.length).toBeLessThanOrEqual(grand.plan.absents!.length)
 })
 
 test('Sans cœur de gamme, sans ventes déposées ou sur une période trop courte : rien ne sort', () => {
@@ -297,6 +297,25 @@ test('Aucune règle ne contredit les autres : un produit, un seul conseil, le m�
   expect(A!.P.filter((p) => p.lent && (p.cdg || p.cl === 'A' || p.cl === 'B'))).toEqual([])
   expect(rupture.map((p) => p.code)).toContain('VLR1000')
   expect(commande).toContain(rupture.find((p) => p.code === 'VLR1000')!.key)
+})
+
+test('Cœur de gamme visé : ce qui tient dans la place, et davantage quand le magasin a de la place libre', () => {
+  const { A, etat } = passe(), codes = new Set(A.plan.aj.map((x) => x.c.code)), idees = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'].flatMap((u) => cartesDe(A, etat, u).flatMap((c) => c.idees))
+  expect(A.plan.aj.every((x) => A.plan.absents!.includes(x))).toBe(true)
+  // Tout ce que « Ma gamme » conseille est dans l'objectif, et la commande ne fait entrer que lui
+  for (const x of idees) expect(codes, x.c.nom).toContain(x.c.code)
+  for (const p of (A as unknown as { entre: { code: string; cdg: { code: string } }[] }).entre) expect(codes, p.code).toContain(p.cdg.code)
+  const zone = A.place.find((z) => z.z === 'Spiritueux')!, grand = passe({ ...depart(), places: { Spiritueux: zone.n + 200 } }).A
+  const spi = (a: typeof A, k: 'aj' | 'absents') => a.plan[k]!.filter((x) => x.univ === 'Spiritueux').length
+  expect(spi(grand, 'aj')).toBe(spi(grand, 'absents'))
+  expect(spi(A, 'aj')).toBeLessThanOrEqual(spi(grand, 'aj'))
+})
+
+test('Durée de vie : la craft 6 mois, les bières allemandes en 50 cl 1 an, rien pour le reste', () => {
+  const R = passe().A.R, mois = (p: object) => Math.round(E.vieJ(p as never, R) / 30.4)
+  expect(mois({ univ: 'Bière', r: 'crem', ub: 'Craft et crémaillère 33-50 cl' })).toBe(6)
+  expect(mois({ univ: 'Bière', r: 'sol', ub: 'Blanches 50 cl' })).toBe(12)
+  for (const p of [{ univ: 'Bière', r: 'sol', ub: 'Blondes de caractère 25-33 cl' }, { univ: 'Vin', r: 'vin', ub: 'Rosés' }, { univ: 'Sans alcool', r: 'sa', ub: 'Bières sans alcool' }]) expect(E.vieJ(p as never, R)).toBe(9999)
 })
 
 test('Avant l’analyse : ruptures des bonnes ventes, et bouteilles seules jamais vendues à pointer', () => {

@@ -1,5 +1,6 @@
 import E from './moteur/moteur'
 import { reequilibre } from './reequilibre'
+import { zoneDe } from './ub'
 import type { Analyse, Coeur, Destock, Entree, LigneBesoin, Lecture, LigneStock, LigneVente, Mesure, NiveauVolume, Photo, Produit, Rayons, RefCoeur, Suivi, Bascule, Verdict, Besoin } from './moteur/moteur'
 
 // État de l'outil pour un magasin et calcul de l'analyse. Repris de l'outil HTML, mêmes noms. Les exports de la caisse sont rangés à part (lourds, changés seulement au dépôt d'un fichier).
@@ -229,9 +230,18 @@ function memoriser(A: Analyse, e: Etat, nouvelleListe: boolean) {
   // Une seule liste de ce qui part (Joseph, 31/12/2026 : « aucune règle ne contredit les autres ») : les arrêts de « Ma gamme » valent aussi
   // pour le suivi, le déstockage, le stock visé et la commande
   A.plan.places = A.plan.X
-  const arrets = Object.keys(E.UNIV).filter((u) => u !== 'Épicerie').flatMap((u) => reequilibre(A, e, u).arreter.flatMap((c) => c.arreter))
+  const R = Object.keys(E.UNIV).filter((u) => u !== 'Épicerie').map((u) => reequilibre(A, e, u)), arrets = R.flatMap((r) => r.arreter.flatMap((c) => c.arreter)), ajouts = R.flatMap((r) => r.renforcer)
   for (const p of arrets) p.note = ['arreter', 'Trop de références']
   A.plan.X = [...A.plan.X, ...arrets]
+  // Le cœur de gamme visé est celui qui tient dans la place (Joseph, 31/12/2026) : ce qui remplace un produit, ce que « Ma gamme » ajoute, ce
+  // qui se vend et manque, les mini-fûts, et ce qui remplit la place libre du magasin
+  const venus = new Set([...A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'fait'].includes(b.st) && b.e).map((b) => b.e.code), ...A.plan.X.flatMap((p) => (p.laisse ? [p.laisse.code] : [])), ...ajouts.flatMap((c) => c.idees.slice(0, c.ajouter).map((x) => x.c.code))])
+  const libre = Object.fromEntries(A.place.map((z) => [z.z, z.cap - z.n + arrets.filter((p) => zoneDe(p) === z.z).length - ajouts.filter((c) => c.zone === z.z).reduce((t, c) => t + c.ajouter + c.doubler.length, 0)]))
+  A.plan.absents = A.plan.aj
+  A.plan.libres = ajouts.reduce((t, c) => t + c.ajouter - Math.min(c.ajouter, c.idees.length), 0)
+  const vise = A.plan.aj.filter((x) => venus.has(x.c.code) || x.r === 'mini' || x.univ === 'Épicerie' || (x.c.p && (x.c.p.actif || x.c.p.p30 >= 3)) || (libre[zoneDe(x as unknown as Produit)] ?? 0) > 0 && libre[zoneDe(x as unknown as Produit)]-- > 0)
+  E.entrees(A, vise)
+  A.plan.aj = vise
   if (e.dest?.d === A.auj) e.dest = null
   if (plan.n0 === null || plan.d === A.auj || !plan.tout) { plan.n0 = A.plan.X.length; plan.tout = true }
   const point = { k, d: A.auj, mix: Math.round(A.plan.mix), refs: A.plan.V.length, x: A.plan.X.length }

@@ -93,22 +93,8 @@ function ReglesCommande({ depart, signaler }: { depart?: Partial<ReglagesReseau>
         </TableContainer>
         <FormControlLabel sx={{ minHeight: 48 }} control={<Switch checked={e.lentSansTampon} disabled={non} onChange={(x) => { const v = x.target.checked; poser((n) => { n.lentSansTampon = v }) }} />} label="Pas de minimum pour les bières au sol trop lentes" />
       </Carte>
-      <Carte titre="Durée de stock par famille, en mois" aide="gammeReglages">
-        <TableContainer>
-          <Table size="small">
-            <TableHead><TableRow><TableCell>Famille</TableCell><TableCell align="right">Stock au plus</TableCell><TableCell align="right">Durée de vie</TableCell></TableRow></TableHead>
-            <TableBody>
-              {Object.entries(E.VIE).map(([k, [nom]]) => (
-                <TableRow key={k}>
-                  <TableCell>{nom}</TableCell>
-                  <TableCell align="right"><Nombre largeur={76} label={`Stock au plus : ${nom}`} valeur={e.stock[k]} desactive={non} onChange={(v) => poser((n) => { n.stock[k] = v })} /></TableCell>
-                  <TableCell align="right"><Nombre largeur={76} label={`Durée de vie : ${nom}`} valeur={e.vie[k]} desactive={non} onChange={(v) => poser((n) => { n.vie[k] = v })} /></TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Carte>
+      <Carte titre="Stock maximum, en mois de ventes" aide="gammeReglages">{Object.entries(E.FAMILLES).map(([k, nom]) => <Ligne key={k} libelle={nom}><Nombre label={`Stock maximum : ${nom}`} valeur={e.stock[k]} desactive={non} onChange={(v) => poser((n) => { n.stock[k] = v })} /></Ligne>)}</Carte>
+      <Carte titre="Durée de vie, en mois">{Object.entries(E.VIE).map(([k, [nom]]) => <Ligne key={k} libelle={nom}><Nombre label={`Durée de vie : ${nom}`} valeur={e.vie[k]} desactive={non} onChange={(v) => poser((n) => { n.vie[k] = v })} /></Ligne>)}</Carte>
       <Repli carte titre="Saisonnalité, mois par mois">
         <TableContainer>
           <Table size="small">

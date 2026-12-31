@@ -91,7 +91,7 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
   }
   // Idées pour les places gagnées : le cœur de gamme absent, dans la même unité de besoin, au même niveau de prix
   const pris = new Set(P.filter((p) => sortants.has(p.key)).map((p) => (p.laisse ?? p.bas?.e)?.code))
-  for (const x of A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) cases.get(cleUb({ ub: x.ub, nom: x.c.nom, univ: x.univ, r: x.r }, x.c.pvc))?.idees.push(x)
+  for (const x of A.plan.absents ?? A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) cases.get(cleUb({ ub: x.ub, nom: x.c.nom, univ: x.univ, r: x.r }, x.c.pvc))?.idees.push(x)
   const L = [...cases.values()]
   for (const c of L) if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
   return {

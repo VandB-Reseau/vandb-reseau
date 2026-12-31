@@ -143,8 +143,8 @@ test('Règles de commande dans les Réglages de l’app : le Directeur les chang
   await expect(enregistrer).toBeDisabled()
   await franco.fill('4000')
   await franco.press('Enter')
-  // La durée de stock se règle par famille
-  const ipa = page.getByLabel('Stock au plus : IPA et craft')
+  // Le stock maximum se règle par famille
+  const ipa = page.getByLabel('Stock maximum : IPA et craft')
   await expect(ipa).toHaveValue('2')
   await ipa.fill('1')
   await ipa.press('Enter')

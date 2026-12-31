@@ -1288,30 +1288,30 @@ const E = (() => {
   // un vin qui tourne peu se commande par 2, pas par carton entier
   const lotDe = (p, T) => (p.r === 'vin' && (p.cl === 'C' || p.mini < T.vin.lot) ? Math.max(1, Math.min(T.vin.lot, T.vin.t[1] || 1)) : T[p.r].lot)
   const bascule = (A, p) => A.C && A.R.bascule !== false && p.bas && ['now', 'ecoule', 'fait'].includes(p.bas.st)
-  /* ---- Durée de vie : temps maxi en rayon avant de perdre en qualité ou de dépasser la date (mois, 0 = pas de limite) ---- */
+  /* ---- Familles du stock maximum ---- */
   const BASE = { sol: 24, crem: 6, b75: 6, mini: 1, vin: 6, vinf: 1, spi: 1, sa: 6, soft: 12, epi: 6 }
-  const VIE = {
-    ipa: ['IPA et craft', 3],
-    blanche: ['Bières blanches', 4],
-    blonde: ['Blondes légères et pils', 6],
-    fruit: ['Bières fruitées et sours', 9],
-    hiver: ['Bières de caractère, brunes, 75 cl', 12],
-    mini: ['Mini-fûts', 6],
-    rose: ['Vins rosés', 12],
-    blanc: ['Vins blancs', 24],
-    rouge: ['Vins rouges', 36],
-    bulles: ['Champagnes et bulles', 24],
-    moel: ['Moelleux', 48],
-    bib: ['BIB', 4],
-    liq: ['Crèmes et liqueurs', 18],
-    arr: ['Rhums arrangés et punchs', 24],
-    aper: ['Apéritifs, vermouths, portos', 24],
-    brun: ['Whisky, rhum, gin et autres', 0],
-    sa: ['Sans alcool', 6],
-    soft: ['Softs', 9],
-    epi: ['Épicerie', 4],
+  const FAMILLES = {
+    ipa: 'IPA et craft',
+    blanche: 'Bières blanches',
+    blonde: 'Blondes légères et pils',
+    fruit: 'Bières fruitées et sours',
+    hiver: 'Bières de caractère, brunes, 75 cl',
+    mini: 'Mini-fûts',
+    rose: 'Vins rosés',
+    blanc: 'Vins blancs',
+    rouge: 'Vins rouges',
+    bulles: 'Champagnes et bulles',
+    moel: 'Moelleux',
+    bib: 'BIB',
+    liq: 'Crèmes et liqueurs',
+    arr: 'Rhums arrangés et punchs',
+    aper: 'Apéritifs, vermouths, portos',
+    brun: 'Whisky, rhum, gin et autres',
+    sa: 'Sans alcool',
+    soft: 'Softs',
+    epi: 'Épicerie',
   }
-  const vieDe = (p) =>
+  const familleDe = (p) =>
     /^(sa|soft|epi)$/.test(p.r)
       ? p.r
       : /IPA|^Craft/.test(p.ub)
@@ -1322,24 +1322,27 @@ const E = (() => {
           ? 'blonde'
           : /^(Gin|Vodka)/.test(p.ub)
             ? 'brun'
-            : VIE[p.g]
+            : FAMILLES[p.g]
               ? p.g
               : p.univ === 'Bière'
                 ? 'hiver'
                 : p.univ === 'Vin'
                   ? 'rouge'
                   : 'brun'
+  // Durée de vie, en mois (Joseph, 31/12/2026) : seulement la craft, 6 mois, et les bières allemandes en 50 cl, 1 an ; le reste n'en a pas
+  const VIE = { craft: ['IPA et craft', 6], all50: ['Bières allemandes en 50 cl', 12] }
+  const vieDe = (p) => (p.univ !== 'Bière' || p.r === 'cof' ? null : /IPA|^Craft/.test(p.ub) ? 'craft' : /50 cl$/.test(p.ub) ? 'all50' : null)
   const vieJ = (p, R) => {
     const k = vieDe(p),
       v = (R.vie || {})[k]
-    return (v === undefined ? VIE[k][1] : v) * 30.4 || 9999
+    return k ? (v === undefined ? VIE[k][1] : v) * 30.4 || 9999 : 9999
   }
   // Stock au plus, en mois de ventes, réglé par famille (Joseph, 31/12/2026) : un spiritueux vendu 2 fois par an « peut être ok », une IPA non.
   // Jamais au-delà de la durée de vie. Coffrets : 2 mois.
   const STOCK = { ipa: 2, blanche: 2, blonde: 3, fruit: 3, hiver: 3, mini: 3, rose: 3, blanc: 3, rouge: 3, bulles: 3, moel: 3, bib: 2, liq: 12, arr: 12, aper: 12, brun: 12, sa: 3, soft: 3, epi: 2 }
   const maxJ = (p, R) => {
     if (p.r === 'cof') return 60
-    const k = vieDe(p),
+    const k = familleDe(p),
       v = (R.stock || {})[k]
     return Math.min(Math.round((v === undefined ? STOCK[k] : v) * 30.4) || 9999, vieJ(p, R))
   }
@@ -1718,6 +1721,12 @@ const E = (() => {
       x.cout = x.q * x.cu
       x.i = i
     })
+    entrees(A, aj)
+    return (A.plan = { V, G, X, uv, aj, mix: mix(A, V, uv), mixG: mix(A, G, uv) })
+  }
+  // les références cœur de gamme de la prochaine commande, dans l'ordre d'entrée ; refait quand la liste à faire entrer change
+  function entrees(A, aj) {
+    aj.concat((A.plan || {}).aj || []).forEach((x) => x.c.p && delete x.c.p.entre)
     const pre = new Set(A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'fait'].includes(b.st) && b.e).map((b) => b.e.code)),
       nouv = A.C.L.filter((b) => b.nv).length
     A.entre =
@@ -1764,7 +1773,6 @@ const E = (() => {
                     rep: [],
                   }
             })
-    return (A.plan = { V, G, X, uv, aj, mix: mix(A, V, uv), mixG: mix(A, G, uv) })
   }
   // équilibre du mix : 100 quand chaque unité de besoin pèse autant en références qu'en ventes
   function mix(A, L, Z) {
@@ -2072,7 +2080,7 @@ const E = (() => {
         q = p.cl === 'A' ? tot : Math.min(tot, arr(f - stk))
       if (act && p.relais && stk <= 0 && q <= 0) ((q = lot), (tot = Math.max(tot, lot)))
       // En rupture ou presque : au moins un carton, s'il se vend avant sa date
-      if (q <= 0 && pl(auj, 30) >= 3 && stk < pl(auj, 15) && lot <= pl(auj, vieJ(p, R))) ((q = lot), (tot = Math.max(tot, lot)))
+      if (q <= 0 && pl(auj, 30) >= 3 && stk < pl(auj, 15) && lot <= pl(auj, Math.min(365, vieJ(p, R)))) ((q = lot), (tot = Math.max(tot, lot)))
       const qt = tot - q // l'équivalent doit être là quand l'ancien disparaît
       if (tot > 0) l.push({ p, q, qt, cout: p.cout, f: f0, sec, lot, direct: p.direct })
     }
@@ -2436,10 +2444,12 @@ const E = (() => {
     zones,
     sol,
     VIE,
+    FAMILLES,
     STOCK,
     vieDe,
     vieJ,
     plan,
+    entrees,
     mix,
     effort,
     projette,

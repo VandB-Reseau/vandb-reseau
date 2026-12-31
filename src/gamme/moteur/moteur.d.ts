@@ -36,7 +36,7 @@ export interface UniteBesoin {
 export interface Fut { key: string; nom: string; stk: number; L: number }
 export interface StyleFut { s: string; n: string; stk: number; lit: number; p30: number; tampon: number; L: Fut[] }
 export interface Entree { ub: string; univ: string; r: Rayon; c: RefCoeur; q: number; cu: number; cout: number }
-export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; places?: Produit[]; aj: Entree[]; mix: number; mixG: number }
+export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; places?: Produit[]; absents?: Entree[]; libres?: number; aj: Entree[]; mix: number; mixG: number }
 // Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
 export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }
 export interface Analyse {
@@ -92,6 +92,7 @@ declare const E: {
   UNIV: Record<string, Rayon[]>
   VOL: Record<NiveauVolume, Record<Exclude<Rayon, 'cof'>, [number, number]>>
   VIE: Record<string, [string, number]>
+  FAMILLES: Record<string, string>
   STOCK: Record<string, number>
   classer: (p: { key?: string; code: string; nom: string; cat?: string; sc?: string }, dico: Record<string, string>, over?: Record<string, string>) => { ub: string | null }
   universOf: (ub: string) => string
@@ -102,6 +103,7 @@ declare const E: {
   // À appeler avant treso, destock, projette, simule et actions : complète l'analyse en place
   plan: (a: Analyse, gardes: Record<string, { m: string; d: number }>) => Plan
   photo: (a: Analyse) => Photo
+  entrees: (a: Analyse, aj: Entree[]) => void
   projette: (a: Analyse, parMois: number, mois: number[]) => Record<number, { refs: number; mix: number; reste: number; cdg: number; lib: number; rem: number }>
   destock: (a: Analyse) => Destock[]
   choixD: (l: Destock[], n: number) => Destock[]
