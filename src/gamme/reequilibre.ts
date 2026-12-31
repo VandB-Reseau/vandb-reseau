@@ -106,7 +106,10 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
   const pris = new Set([...P.filter((p) => sortants.has(p.key)).map((p) => (p.laisse ?? p.bas?.e)?.code), ...retours.map((p) => p.cdg?.code)])
   for (const x of A.plan.absents ?? A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) { const q = { ub: x.ub, nom: x.c.nom, univ: x.univ, r: x.r, gc: x.gc, code: x.c.code }, zone = zoneDe(q); if (zones.has(zone)) caseDe(cleUb(q, x.c.pvc), zone).idees.push(x) }
 
-  const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an, plus = (c: Case, k: number) => Math.pow(Math.max(1, c.avant) + k, el) / Math.pow(Math.max(1, c.avant), el) - 1
+  const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an, deux = (c: Case, k: number) => Math.pow(Math.max(1, c.avant) + k, el) / Math.pow(Math.max(1, c.avant), el) - 1
+  // Un produit de plus n'est pas une place de plus : il vend comme ses voisins, et une part seulement s'ajoute, le reste leur est pris
+  // (Joseph, 31/12/2026, 13 h 47 : « normalement tu es censé gagner en marge »)
+  const plus = (c: Case, d: number, a: number) => (d ? deux(c, d) : 0) + (a * e.neuf) / 100 / Math.max(1, c.avant)
   // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé, récent ou qui a déjà son échange
   const arretable = (p: Produit) => p.stk > 0 && !p.cdg && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
   const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
@@ -116,7 +119,7 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     const Z = [...cases.values()].filter((c) => c.zone === zone), avant = cumul(Z, (c) => c.avant), saisie = Math.round(e.places[zone] ?? 0), cap = saisie > 0 ? saisie : avant, ventes = cumul(Z, (c) => c.ca)
     const muet = (c: Case) => inconnue(c.groupe) || inconnue(c.besoin)
     // Jamais à perte : un produit vendu ne sort que s'il rapporte moins qu'une référence de plus là où il en manque
-    const manques = Z.filter((c) => c.ca > 0 && !muet(c) && (cap * c.ca) / ventes - c.avant > 1.5).map((c) => c.marge * plus(c, 1)).sort((a, b) => a - b), seuil = manques[Math.floor(manques.length / 2)] ?? 0
+    const manques = Z.filter((c) => c.ca > 0 && !muet(c) && (cap * c.ca) / ventes - c.avant > 1.5).map((c) => c.marge * plus(c, 0, 1)).sort((a, b) => a - b), seuil = manques[Math.floor(manques.length / 2)] ?? 0
     // De la place saisie trop petite : on descend d'un cran seulement s'il le faut
     const CRANS: ((p: Produit) => boolean)[] = [(p) => partant(p) && (p.q <= 0 || gain(p) < seuil), (p) => partant(p) || (p.stk <= 0 && !p.cdg), (p) => moyen(p) || (p.stk <= 0 && p.cl !== 'A' && p.cl !== 'B')]
     const cran = (c: Case, p: Produit) => { const k = CRANS.findIndex((f) => f(p)); return k > 0 && muet(c) && cap >= avant ? -1 : k }
@@ -145,7 +148,8 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
       for (const p of partants(c, max)) { if (d <= 0) break; d -= placesDe(e, p); (p.stk > 0 ? c.arreter : c.ecarter).push(p) }
       if (d < 0) { c.doubler = doublables(c).slice(0, -d); c.ajouter = Math.max(0, -d - c.doubler.length) }
       const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter]
-      c.gca = k ? c.ca * plus(c, k) : -cumul(sort, (p) => p.ca * p.fs * an); c.gm = k ? c.marge * plus(c, k) : -cumul(sort, gain)
+      const f = plus(c, c.doubler.length, c.ajouter)
+      c.gca = k ? c.ca * f : -cumul(sort, (p) => p.ca * p.fs * an); c.gm = k ? c.marge * f : -cumul(sort, gain)
       c.apres = c.avant - cumul(sort, (p) => placesDe(e, p)) + k
       ecartes.push(...c.ecarter)
       if (c.ajouter) c.quand = moment(A, saison(A, c.produits))

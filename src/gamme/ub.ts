@@ -2,7 +2,7 @@
 // avant d'être haut ou bas de gamme » (Joseph, 30/12/2026). Tout le calcul et toute la navigation suivent cet ordre.
 import { moteur as E } from './etat'
 
-const GROUPES: [RegExp, string][] = [[/^Whisky /, 'Whiskies'], [/^Rhum /, 'Rhums'], [/^(Liqueurs|Crèmes)$/, 'Liqueurs et crèmes'], [/^Rouge /, 'Vins rouges'], [/^Blanc /, 'Vins blancs'], [/^Rosé /, 'Vins rosés'], [/^(Champagne|Crémants|Bulles)/, 'Champagnes et bulles']]
+const GROUPES: [RegExp, string][] = [[/^Whisky /, 'Whiskies'], [/^Rhum /, 'Rhums'], [/^(Liqueurs|Crèmes|Portos et vins doux)$/, 'Liqueurs, crèmes et portos'], [/^Rouge /, 'Vins rouges'], [/^Blanc /, 'Vins blancs'], [/^Rosé /, 'Vins rosés'], [/^(Champagne|Crémants|Bulles)/, 'Champagnes et bulles']]
 const groupeDe = (ub: string) => GROUPES.find(([r]) => r.test(ub))?.[1] ?? ub
 
 export const NIVEAUX = ['Entrée de gamme', 'Milieu de gamme', 'Haut de gamme', 'Tous prix', 'Grands crus']
@@ -44,7 +44,6 @@ export function placeUb(p: { ub: string; nom: string; univ: string; r?: string; 
   if (/^Cognac/.test(ub)) return ['Cognac, armagnac et brandies', de(d, { armagnac: 'Armagnac', calvados: 'Calvados', fruits: 'Eaux-de-vie de fruits' }, 'Cognac')]
   if (/^Anisés/.test(ub)) return ['Apéritifs', de(d, { anis: 'Anisés et absinthes', sake: 'Saké et alcools asiatiques' }, 'Vermouths et bitters')]
   if (ub === 'Gin') return ['Gin', d === 'aroma' ? 'Aromatisé et contemporain' : 'Classique (London dry)']
-  if (ub === 'Vins mutés') return ['Vins mutés (porto, vins doux naturels)', 'Toutes origines']
   if (p.univ === 'Sans alcool et softs') {
     const f = /^(Bières|Vins) sans alcool (.+)$/.exec(ub)
     if (f) return [`${f[1]} sans alcool`, SA[ub] ?? maj(f[2])]

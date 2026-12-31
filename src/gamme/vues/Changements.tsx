@@ -60,8 +60,8 @@ export function Changements({ g, A, univers }: { g: Gamme; A: Analyse; univers: 
 // L'analyse : un étage à la fois, dans l'arbre des unités de besoin (Joseph, 31/12/2026, 12 h 41 et 12 h 49) : univers, rayon, famille,
 // sous-famille, format ou niveau de prix, produits. À chaque étage la part des références se compare à celle des ventes, et une ligne montre
 // d'avance les lignes que l'on trouve en l'ouvrant, avec les mêmes chiffres. Un étage où il n'y a qu'un choix se passe.
-interface Total { places: number; apres: number; refs: number; refsApres: number; stock: number; ca: number; marge: number; rendu: number; coeur: number; coeurApres: number }
-const total = (l: Ligne[]): Total => { const t = (f: (c: CarteBesoin) => number) => somme(l, (x) => f(x.c)); return { places: t((c) => c.avant), apres: t((c) => c.apres), refs: t((c) => c.refs), refsApres: t((c) => c.refsApres), stock: t((c) => somme(c.produits, (p) => p.val)), ca: t((c) => c.ca), marge: t((c) => c.marge), rendu: t((c) => c.stock), coeur: t((c) => c.coeur), coeurApres: t((c) => c.coeurApres) } }
+interface Total { places: number; apres: number; refs: number; refsApres: number; stock: number; ca: number; marge: number; gca: number; rendu: number; coeur: number; coeurApres: number }
+const total = (l: Ligne[]): Total => { const t = (f: (c: CarteBesoin) => number) => somme(l, (x) => f(x.c)); return { places: t((c) => c.avant), apres: t((c) => c.apres), refs: t((c) => c.refs), refsApres: t((c) => c.refsApres), stock: t((c) => somme(c.produits, (p) => p.val)), ca: t((c) => c.ca), marge: t((c) => c.marge), gca: t((c) => c.gca), rendu: t((c) => c.stock), coeur: t((c) => c.coeur), coeurApres: t((c) => c.coeurApres) } }
 interface Rang { cle: string; nom: string; detail: string; m: Total; C: CarteBesoin[]; l: Ligne[]; part: { pr: number; pa: number; ps: number; pc: number } | null; sens: 'trop' | 'peu' | null; avis: string; cave: boolean }
 type Chemin = (string | null)[]
 const ETAGES: ((x: Ligne) => string)[] = [(x) => x.un, (x) => (x.un === 'Bière' ? x.c.zone : ''), (x) => x.c.famille, (x) => x.c.besoin, (x) => String(x.c.niveau)]
@@ -144,7 +144,7 @@ function Bilan({ m, C }: { m: Total; C: CarteBesoin[] }) {
   return (
     <Box sx={{ ...grilleTuiles, my: 1.5, '& > .large': { gridColumn: { xs: '1 / -1', md: 'auto' } } }}>
       {C.length > 1 && avant !== null && apres !== null && <Box className="large" sx={{ display: 'grid' }}><Tuile icone={<BalanceOutlined />} ton="vert" valeur={<Fleche a={pc(avant)} b={pc(apres)} />} libelle="de la gamme suit les ventes" /></Box>}
-      <Tuile icone={<EuroOutlined />} ton={m.marge >= -0.5 ? 'vert' : 'orange'} valeur={signe(m.marge) || eur(0)} libelle="de marge par an" />
+      <Tuile icone={<EuroOutlined />} ton={m.marge >= -0.5 ? 'vert' : 'orange'} valeur={signe(m.marge) || eur(0)} libelle={Math.round(m.gca) > 0 ? `de marge par an, ${signe(m.gca)} de ventes` : 'de marge par an'} />
       <Tuile icone={<SavingsOutlined />} ton="vert" valeur={eur(m.rendu)} libelle="de stock récupéré" />
       <Box className="large" sx={{ display: 'grid' }}><Tuile icone={<VerifiedOutlined />} ton="vert" valeur={<Fleche a={n0(m.coeur)} b={n0(m.coeurApres)} />} libelle="références cœur de gamme" /></Box>
     </Box>

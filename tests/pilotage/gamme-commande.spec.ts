@@ -229,7 +229,7 @@ test('Ma gamme : une ligne annonce ce qu’on trouve en l’ouvrant, avec les m�
   await expect(page.getByRole('region', { name: /à faire$/ })).toHaveCount(0)
   await expect(gamme.getByRole('checkbox')).toHaveCount(0)
   // Le gain se lit en haut, à chaque étage
-  for (const x of ['de marge par an', 'de stock récupéré', 'références cœur de gamme']) await expect(gamme.getByText(x, { exact: true })).toBeVisible()
+  for (const x of [/^de marge par an/, /^de stock récupéré$/, /^références cœur de gamme$/]) await expect(gamme.getByText(x)).toBeVisible()
   // On descend en suivant ce qu'il y a à remplacer, jusqu'aux produits
   const refs = /\d+(?: → \d+)? références?/, texte = async (l: Locator) => (await l.innerText()).replace(/\u00a0/g, ' ')
   const suivant = () => gamme.getByRole('listitem').filter({ hasText: /remplacer/i }).first().getByRole('button')
@@ -367,7 +367,7 @@ test('Mon récap : la trésorerie et les gains en tête, puis la liste à imprim
   await seConnecter(page, pret())
   await ouvrir(page, 'suivi')
   const gains = page.getByRole('region', { name: 'Ce que tu gagnes' }), liste = page.getByRole('region', { name: 'Ma liste', exact: true })
-  for (const x of ['de trésorerie, une fois', 'de marge par an', /au total$/]) await expect(gains.getByText(x).first()).toBeVisible()
+  for (const x of ['de trésorerie, une fois', /^de marge par an/, /au total$/]) await expect(gains.getByText(x).first()).toBeVisible()
   expect(await page.locator('main section h2').allInnerTexts()).toEqual(['Ce que tu gagnes', 'Ma liste'])
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'C’est fait' })).toHaveCount(0)

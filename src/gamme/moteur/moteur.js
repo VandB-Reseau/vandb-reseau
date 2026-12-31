@@ -74,10 +74,10 @@ const E = (() => {
   const noms = (f) => new Set(FINES[f].map((x) => x[0])),
     SOFTS = noms('Softs et mixers'),
     EPI = noms('Épicerie')
-  // Portos et vins doux naturels : des vins, une famille à part (référentiel des unités de besoin de Joseph)
+  // Portos et vins doux naturels : avec les liqueurs et les crèmes, en spiritueux (Joseph, 31/12/2026, 13 h 47)
   const MUTES = 'PORTO\\b|TAWNY|RUBY\\b|PINEAU(?! D AUNIS)|MACVIN|BANYULS|MAURY\\b|RIVESALTES'
   const fine = (ub, nom, code) => {
-    if (/^Anisés/.test(ub) && (/^(V|SPO)/.test(code || '') || has(nz(nom), MUTES))) return 'Vins mutés'
+    if (/^Anisés/.test(ub) && (/^(V|SPO)/.test(code || '') || has(nz(nom), MUTES))) return 'Portos et vins doux'
     if (!FINES[ub]) return ub
     const s = nz(nom)
     if (ub !== 'Épicerie' && has(s, 'COFFRET|BOURRICHE')) return 'Coffrets et compositions sans alcool'
@@ -91,7 +91,7 @@ const E = (() => {
     if (/^(Bouteilles 75|Magnums 1,5)/.test(ub)) return 'b75'
     if (/(25-33 cl|50 cl)$/.test(ub)) return 'sol'
     if (/^(BIB|Magnums de vin)/.test(ub)) return 'vinf'
-    if (/^(Rouge|Blanc |Rosé|Moelleux|Vins mutés|Champagne|Crémants|Bulles)/.test(ub)) return 'vin'
+    if (/^(Rouge|Blanc |Rosé|Moelleux|Champagne|Crémants|Bulles)/.test(ub)) return 'vin'
     if (SOFTS.has(ub)) return 'soft'
     if (/sans alcool/.test(ub)) return 'sa'
     if (EPI.has(ub)) return 'epi'
@@ -133,7 +133,7 @@ const E = (() => {
     if (/^(Champagne|Crémants|Bulles)/.test(ub)) return 'bulles'
     if (/^Coffrets/.test(ub)) return 'cadeau'
     if (/^Rouge/.test(ub) || ub === 'Magnums de vin') return 'rouge'
-    if (/^(Moelleux|Vins mutés)/.test(ub)) return 'moel'
+    if (/^Moelleux/.test(ub)) return 'moel'
     if (ub === 'BIB') return 'bib'
     if (/^Blondes légères|^Cidres|^Fût : Pils/.test(ub)) return 'blonde'
     if (/^Blanches|^Fût : Blanches/.test(ub)) return 'blanche'
@@ -143,7 +143,7 @@ const E = (() => {
     if (ub === 'Mini-fûts') return 'mini'
     if (/^Rhum Arr/.test(ub)) return 'arr'
     if (/^(Gin|Vodka|Anis)/.test(ub)) return 'aper'
-    if (/^(Liqueurs|Crèmes)/.test(ub)) return 'liq'
+    if (/^(Liqueurs|Crèmes|Portos)/.test(ub)) return 'liq'
     if (/^(Whisky|Rhum|Cognac)/.test(ub)) return 'brun'
     return 'craft'
   }
@@ -239,7 +239,7 @@ const E = (() => {
     if (has(s, 'CREMANT|BLANC DE BLANCS BRUT|METHODE TRAD|FINES BULLES|SAUMUR BRUT|BLANQUETTE')) return 'Crémants et bulles de France'
     if (has(s, 'PROSECCO|CAVA\\b|MOSCATO|LAMBRUSCO|SPUMANTE|FRIZZANTE')) return 'Bulles du monde'
     if (has(s, 'EFFERVESCENT|PETILLANT|BULLES|MOUSSEUX')) return 'Crémants et bulles de France'
-    if (has(s, MUTES)) return 'Vins mutés'
+    if (has(s, MUTES)) return 'Portos et vins doux'
     if (has(s, 'MOELLEUX|LIQUOREUX|DOUX|SAUTERNES|LAYON|MONBAZILLAC|LOUPIAC|CADILLAC|PACHERENC|GROS MANSENG|VENDANGES? TARD|MUSCAT|COTEAUX DE L AUBANCE|N°4'))
       return 'Moelleux et liquoreux'
     let r = (reg.find((x) => has(s, x[1])) || ['Vin de France'])[0]
@@ -971,7 +971,7 @@ const E = (() => {
     [/^Champagne/, 32, 45],
     [/^(Crémants|Bulles)/, 10, 15],
     [/^Moelleux/, 10, 17],
-    [/^Vins mutés/, 15, 30],
+    [/^Portos et vins doux/, 15, 30],
     [/^Whisky /, 40, 60],
     [/^Rhum Arrangés/, 25, 35],
     [/^Rhum Épicés/, 30, 40],

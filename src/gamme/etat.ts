@@ -16,7 +16,7 @@ export interface Etat {
   region: string; deb: string; fin: string; finVu?: string
   n: number; franco: number; delai: number; seuil: number; perte: number; tamponFut: number; sec: { A: number; B: number }; promoTx: number
   dry: boolean; lentSansTampon: boolean; toutTampon: boolean; bascule: boolean
-  maxBasc: number; report: number; tolPrix: number; maxEntre: number; elast: number; objMx: number; destN: number
+  maxBasc: number; report: number; tolPrix: number; maxEntre: number; elast: number; neuf: number; objMx: number; destN: number
   places: Record<string, number> // place par zone fixée par le magasin (absente : celle d'aujourd'hui)
   meubles: Record<string, Meubles>; solSa: number // meubles du magasin par univers, bières sans alcool posées au sol
   volMagasin?: NiveauVolume // volume en rayon choisi par le magasin ; sinon, celui du réseau
@@ -57,14 +57,14 @@ export const exportsVides = (): Exports => ({ stock: [], cave: [], bar: [] })
 export function etatNeuf(): Etat {
   const e: Etat = {
     region: '', deb: `${new Date().getFullYear()}-01-01`, fin: '', n: 21, franco: 3000, delai: 7, seuil: 5, perte: 7, tamponFut: 20, sec: { A: 30, B: 15 }, promoTx: 20,
-    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
+    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, neuf: 40, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
     vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])), stock: { ...E.STOCK },
     promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, rayon: {}, arrives: {}, plan: null, traj: [],
   }
   appliquerVolume(e, 'fort')
   return e
 }
-export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'maxEntre', 'destN', 'objMx', 'elast', 'vie', 'stock', 'vol'] as const
+export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'maxEntre', 'destN', 'objMx', 'elast', 'neuf', 'vie', 'stock', 'vol'] as const
 // Réglages communs à tous les magasins (Joseph, 29/12/2026) : tenus par le Directeur dans les Réglages de l'app
 export type ReglagesReseau = Pick<Etat, (typeof REGLAGES)[number]>
 export function reglagesDuReseau(poses?: Partial<ReglagesReseau> | null): ReglagesReseau {

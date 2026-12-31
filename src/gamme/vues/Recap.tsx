@@ -51,12 +51,12 @@ export function Recap({ g, A, magasin }: { g: Gamme; A: Analyse; magasin: string
 }
 
 function Gains({ l }: { l: RecapUnivers[] }) {
-  const T = (k: 'tresorerie' | 'marge' | 'refs' | 'refsApres' | 'coeur' | 'coeurApres' | 'sort' | 'trop' | 'rachat') => l.reduce((t, x) => t + x[k], 0), ton = (x: number) => (x >= 0 ? 'vert' : 'orange')
+  const T = (k: 'tresorerie' | 'marge' | 'ca' | 'refs' | 'refsApres' | 'coeur' | 'coeurApres' | 'sort' | 'trop' | 'rachat') => l.reduce((t, x) => t + x[k], 0), ton = (x: number) => (x >= 0 ? 'vert' : 'orange')
   return (
     <Carte titre="Ce que tu gagnes" aide="gammeGains">
       <Box sx={{ ...grilleTuiles, '& > :first-of-type': { gridColumn: { xs: '1 / -1', md: 'auto' } }, '& > :nth-of-type(2)': { gridColumn: { xs: '1 / -1', md: 'auto' } } }}>
         <Tuile icone={<SavingsOutlined />} ton={ton(T('tresorerie'))} valeur={signe(T('tresorerie'))} libelle="de trésorerie, une fois" />
-        <Tuile icone={<EuroOutlined />} ton={ton(T('marge'))} valeur={signe(T('marge'))} libelle="de marge par an" />
+        <Tuile icone={<EuroOutlined />} ton={ton(T('marge'))} valeur={signe(T('marge'))} libelle={Math.round(T('ca')) > 0 ? `de marge par an, ${signe(T('ca'))} de ventes` : 'de marge par an'} />
         <Tuile icone={<LiquorOutlined />} valeur={plus(T('refsApres') - T('refs'))} libelle={`référence${s(Math.abs(T('refsApres') - T('refs')))}, ${n0(T('refsApres'))} au total`} />
         <Tuile icone={<VerifiedOutlined />} ton="vert" valeur={plus(T('coeurApres') - T('coeur'))} libelle={`cœur de gamme, ${n0(T('coeurApres'))} au total`} />
       </Box>

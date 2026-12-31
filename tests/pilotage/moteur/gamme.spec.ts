@@ -52,7 +52,8 @@ test('Sorties : un produit qui se vend bien reste, et rien ne sort sans une réf
   expect(A.plan.X.length).toBeGreaterThan(0)
   expect(A.plan.X.filter((p) => p.fort).map((p) => p.nom)).toEqual([])
   for (const u of ubs) {
-    const sortent = A.plan.X.filter((p) => p.ub === u), dorment = A.plan.V.filter((p) => p.ub === u && !p.cdg && p.q <= 0)
+    // Les arrêts qui rendent de la place, « Ma gamme » les décide à part
+    const sortent = A.plan.places!.filter((p) => p.ub === u), dorment = A.plan.V.filter((p) => p.ub === u && !p.cdg && p.q <= 0)
     expect(sortent.length, u).toBeLessThanOrEqual(A.plan.absents!.filter((x) => x.ub === u).length)
     // Tant qu'un produit sans aucune vente reste en rayon au même niveau de prix, aucun produit qui se vend ne sort
     const niveau = (p: (typeof sortent)[number]) => niveauDe(p.ub, p.nom, A.prix(p))
@@ -152,7 +153,8 @@ test('Bilan : chaque produit dans une seule recommandation, et les univers font 
   const cles = [...tout.remplacer.map((b) => b.p.key), ...tout.sortir.map((p) => p.key), ...tout.decider.map((b) => b.p.key)]
   expect(new Set(cles).size).toBe(cles.length)
   // Tout ce que le plan fait sortir est montré, et un remplaçant n'est pas redemandé dans « À faire entrer »
-  expect(A.plan.X.filter((p) => !cles.includes(p.key))).toEqual([])
+  const arretes = Object.keys(E.UNIV).filter((u) => u !== 'Épicerie').flatMap((u) => reequilibre(A, depart(), u).arreter.flatMap((c) => c.arreter.map((p) => p.key)))
+  expect(A.plan.X.map((p) => p.key).filter((k) => !cles.includes(k) && !arretes.includes(k))).toEqual([])
   expect(tout.entrer.filter((x) => tout.remplacer.some((b) => b.e.code === x.c.code))).toEqual([])
   for (const k of ['entrer', 'remplacer', 'sortir', 'decider'] as const) expect(univers.reduce((t, b) => t + b[k].length, 0), k).toBe(tout[k].length)
   expect(univers.reduce((t, b) => t + b.refs, 0)).toBe(tout.refs)
@@ -638,7 +640,17 @@ test('Unités de besoin du réseau : sans nom qui le dise, le code de la central
   expect([ou('Maison Essai VS', 'SCO1', 'Cognac, armagnac, calvados'), ou('Maison Essai 8 ans', 'SAR1', 'Cognac, armagnac, calvados'), ou('Essai Quebranta', 'SEA1', 'Cognac, armagnac, calvados'), ou('Essai Elemental', 'SME1', 'Vodka, tequila, mezcal'), ou('Gin essai pêche', 'SGI1', 'Gin')])
     .toEqual(['Cognac, armagnac et brandies > Cognac', 'Cognac, armagnac et brandies > Armagnac', 'Cognac, armagnac et brandies > Eaux-de-vie de fruits', 'Tequila et mezcal > Mezcal', 'Gin > Aromatisé et contemporain'])
   expect([ou('Magnum Saint Emilion essai', 'VBO1', 'Magnums de vin', 'Vin', 'vinf'), ou('BIB 5L Cabernet d’Anjou essai', 'VBB1', 'BIB', 'Vin', 'vinf'), ou('BIB 3L Chablis essai', 'VBB2', 'BIB', 'Vin', 'vinf')]).toEqual(['Vins rouges > Magnums et grands formats', 'Vins rosés > BIB 5 L et plus', 'Vins blancs > BIB 3 L'])
-  // Un porto est un vin muté ; une bière en 75 cl sans style lisible, une craft
-  expect((E as unknown as { fine: (u: string, n: string, c?: string) => string }).fine('Anisés, vermouths, portos', 'Essai Tawny 10 ans')).toBe('Vins mutés')
+  // Un porto va avec les liqueurs et les crèmes ; une bière en 75 cl sans style lisible, une craft
+  expect((E as unknown as { fine: (u: string, n: string, c?: string) => string }).fine('Anisés, vermouths, portos', 'Essai Tawny 10 ans')).toBe('Portos et vins doux')
+  expect([ou('Essai Tawny 10 ans', 'SPO1', 'Portos et vins doux'), E.universOf('Portos et vins doux')]).toEqual(['Liqueurs, crèmes et portos > Portos et vins doux', 'Spiritueux'])
   expect(ou('Mousse Delta 75 cl', 'BBO1', 'Bouteilles 75 cl', 'Bière', 'b75')).toBe('Craft > Bouteilles 75 cl')
+})
+
+test('Gain d’une référence ajoutée : une part des ventes d’une voisine, au taux de marge de son unité de besoin', () => {
+  const gain = (neuf: number) => { const c = calculer(depart(), whiskiesEtRhums(), { ...referentielFictif(), reglages: { neuf } }, jour); return cartesDe(c.A!, c.etat, 'Spiritueux').filter((k) => k.ajouter && !k.doubler.length && !k.remplacer.length) }
+  const l = gain(40)
+  expect(l.length).toBeGreaterThan(0)
+  for (const c of l) expect(c.gca, c.cle).toBeCloseTo((0.4 * c.ajouter * c.ca) / Math.max(1, c.avant), 4)
+  // Aucune vente en plus : l'ajout ne rapporte rien
+  for (const c of gain(0)) expect(c.gca, c.cle).toBeCloseTo(0, 6)
 })

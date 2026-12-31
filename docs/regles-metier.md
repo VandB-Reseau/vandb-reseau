@@ -303,7 +303,8 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   l'écossais, la part de blanc versus rouge, de bordeaux versus Loire, d'entrée, milieu et haut de gamme. » Buts : meilleur mix, meilleure
   rentabilité, meilleur cœur de gamme.
   - Les étages sont l'arbre des unités de besoin du « Diagnostic cœur de gamme » (V7 du 23/11/2026, 223 unités) : univers, famille,
-    sous-famille, format ou niveau de prix. Craft par style ; BIB 3 L, 5 L et magnums par couleur ; portos et vins doux avec les vins ; gins
+    sous-famille, format ou niveau de prix. Craft par style ; BIB 3 L, 5 L et magnums par couleur ; portos et vins doux avec les liqueurs et les
+    crèmes, en spiritueux (Joseph, 13 h 47) ; gins
     classiques ou aromatisés. Un produit hors centrale se range par le nom, puis par le début de son code. Restent des choix de Claude :
     les grands crus à part (Joseph, 11 h 20) et les bières en 75 cl sans style lisible avec la craft.
   - La cible descend : le total du rayon se partage entre familles, chaque famille entre ses sous-familles, et ainsi de suite. La somme
@@ -317,6 +318,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
     chaque étage : part de la gamme qui suit les ventes, marge par an, stock récupéré, cœur de gamme.
   - Origine d'un whisky absente du nom : « whiskey » va en Irlande, 10 ans d'âge et plus en Écosse (Claude) ; sinon le magasin la choisit sur
     le produit.
+  - Le gain de marge (Joseph, 13 h 47 : « normalement tu es censé gagner en marge, gagner en chiffre »). Une référence ajoutée n'est pas une
+    place de plus : elle vend comme ses voisines de la même unité de besoin, et 40 % de ses ventes s'ajoutent, le reste étant pris aux autres
+    (choix de Claude, réglable). Calé sur Fisher et Vaidyanathan, Management Science, 2014 : 3,6 % et 5,8 % de ventes en plus après
+    ajustement réel de la gamme, chez un distributeur de pièces auto. À mesurer sur nos magasins. Un produit doublé garde l'effet de place (17 %).
   Remplace les priorités, le quart d'écart, « doubler jamais en spiritueux » et « craft tous styles réunis » décrits plus bas.
 - **Une analyse simple à parcourir** (Joseph, 30/12/2026, 22 h 07) : un étage à la fois, du magasin à l'unité de besoin puis aux produits.
   À chaque étage, les barres références, stock et ventes, et ce qui est à arrêter, à remplacer, à ajouter, sans descendre au bout. Écartés
