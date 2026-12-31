@@ -187,9 +187,9 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
     await univers.getByRole('tab', { name: u, exact: true }).click()
     await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByRole('heading', { level: 3, name: u, exact: true })).toBeVisible()
     await deplier(page)
-    const titres = (await page.locator('main section h2').allInnerTexts()).map((x) => x.replace(/^(\d+ choses? à faire|À faire)$/, 'À faire'))
-    expect(titres.slice(0, 3), u).toEqual(['À faire', 'Ma gamme', 'Si tu appliques tout'])
-    if (u !== noms[0]) expect(titres.slice(3), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
+    const titres = await page.locator('main section h2').allInnerTexts()
+    expect(titres.slice(0, 2), u).toEqual(['Ma gamme', 'Si tu appliques tout'])
+    if (u !== noms[0]) expect(titres.slice(2), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
   }
 })
 
@@ -205,34 +205,40 @@ test('Mes références en stock : le compte par famille, dans Ma gamme et dans M
   }
 })
 
-test('À faire : cinq actions au plus, une phrase, le pourquoi, le gain ; cochée, elle le reste', async ({ page }) => {
-  const o = pret()
-  await seConnecter(page, o)
+test('Priorités : cinq au plus à chaque étage, sans case à cocher, puis le détail au fur et à mesure', async ({ page }) => {
+  await seConnecter(page, pret())
   await ouvrir(page)
-  const carte = page.getByRole('region', { name: /choses? à faire$/ }), l = carte.getByRole('list', { name: 'À faire' }).locator(':scope > li')
-  await expect(l.first()).toBeVisible()
-  expect(await l.count()).toBeLessThanOrEqual(5)
-  await expect(l.first().getByRole('heading', { level: 3 })).toHaveText(/^(Arrête|Remplace|Ajoute) \d+ /)
-  await expect(l.first().getByText(/de stock à récupérer$|de ventes en plus par an/)).toBeVisible()
-  const premiere = l.first().getByRole('checkbox'), total = await l.count()
-  await premiere.check()
-  await expect(carte.getByText(`1 sur ${total}`, { exact: true })).toBeVisible()
-  await expect.poll(() => Object.keys((o.gammes![0].suivi as { fait?: object }).fait ?? {}).filter((k) => k.startsWith('gamme|')).length).toBe(1)
-  await page.reload()
-  await expect(premiere).toBeChecked()
-  // Les produits s'ouvrent au toucher ; un produit gardé quitte la liste
-  const remplace = l.filter({ has: page.getByRole('heading', { name: /^Remplace / }) }).first()
-  await remplace.getByRole('button', { name: 'Voir les produits' }).click()
-  const produits = remplace.getByRole('list', { name: /^À remplacer : / }).getByRole('listitem'), nom = (await produits.first().getByRole('button').first().getAttribute('aria-label'))!
+  const gamme = page.getByRole('region', { name: 'Ma gamme', exact: true }), rangs = gamme.getByRole('list', { name: 'Tout le magasin' }).getByRole('listitem'), geste = /^(Arrêter|Remplacer|Ajouter)$/
+  await expect(rangs.first()).toBeVisible()
+  await expect(page.getByRole('region', { name: /à faire$/ })).toHaveCount(0)
+  await expect(gamme.getByRole('checkbox')).toHaveCount(0)
+  let vues = 0
+  for (const x of await rangs.all()) { const n = await x.getByText(geste).count(); vues += n; if (n) await expect(x.getByText(/^[1-5] priorités?$/)).toBeVisible() }
+  expect(vues).toBeGreaterThan(0)
+  // On descend en suivant ce qu'il y a à remplacer, jusqu'aux produits
+  const suivant = () => gamme.getByRole('listitem').filter({ hasText: /Remplacer/ }).first().getByRole('button')
+  while (!(await gamme.getByRole('heading', { level: 4 }).count())) {
+    const avant = await gamme.getByRole('heading', { level: 3 }).textContent()
+    await suivant().click()
+    await expect(gamme.getByRole('heading', { level: 3 })).not.toHaveText(avant!)
+  }
+  await expect(gamme.getByRole('heading', { level: 4, name: 'À remplacer', exact: true })).toBeVisible()
+  // Ce qui reste est replié
+  const garder = gamme.getByRole('button', { name: /^À garder \(\d+\)$/ })
+  if (await garder.count()) await expect(garder).toHaveAttribute('aria-expanded', 'false')
+  // Un produit gardé quitte la liste
+  const produits = gamme.getByRole('list', { name: /^À remplacer : / }).getByRole('listitem'), nom = (await produits.first().getByRole('button').first().getAttribute('aria-label'))!
   await produits.first().getByRole('button').first().click()
   await expect(produits.first().getByText(/^Remplacé par /)).toBeVisible()
   await page.getByRole('button', { name: `Garder : ${nom}` }).click()
   await page.getByRole('menuitem', { name: 'Ta signature' }).click()
-  await expect(carte.getByRole('button', { name: nom, exact: true })).toHaveCount(0)
+  await expect(gamme.getByRole('list', { name: /^À remplacer : / }).getByRole('button', { name: nom, exact: true })).toHaveCount(0)
 })
 
 test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arrière', async ({ page }, info) => {
-  await seConnecter(page, pret())
+  // Un whisky sur deux vient de France
+  const ref = referentielFictif(), classement = Object.fromEntries(Object.entries(ref.classement).map(([code, ub], i) => [code, ub === 'Whisky Écosse' && i % 2 ? 'Whisky France' : ub]))
+  await seConnecter(page, pret({ gammeReferentiel: { ...ref, classement } }))
   await ouvrir(page)
   const carte = page.getByRole('region', { name: 'Ma gamme', exact: true }), titre = (nom: string) => carte.getByRole('heading', { level: 3, name: nom, exact: true })
   await expect(titre('Tout le magasin')).toBeVisible()
@@ -243,18 +249,25 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
   await biere.click()
   await expect(titre('Bière')).toBeVisible()
   // Ce qui change le plus est en haut, et se lit sans descendre
-  const famille = carte.getByRole('list', { name: 'Bière' }).getByRole('button').first(), nom = (await famille.getAttribute('aria-label'))!
-  await expect(famille.getByText(/à (arrêter|remplacer|ajouter)/)).toBeVisible()
-  await famille.click()
-  await expect(titre(nom)).toBeVisible()
-  await expect(titre('Bière')).toHaveCount(0)
-  const unite = carte.getByRole('list', { name: nom, exact: true }).getByRole('button').first(), ub = (await unite.getAttribute('aria-label'))!
-  await unite.click()
-  await expect(titre(ub)).toBeVisible()
-  await expect(carte.getByRole('heading', { level: 4 }).first()).toHaveText(/^(À arrêter|À remplacer|Restent)$/)
+  await expect(carte.getByRole('list', { name: 'Bière' }).getByRole('button').first().getByText(/^(Arrêter|Remplacer|Ajouter)$/).first()).toBeVisible()
+  await carte.getByRole('button', { name: 'Revenir à Tout le magasin' }).click()
+  // Dans l'ordre des unités de besoin : la famille, la région ou le type, puis le prix ; un choix unique se passe
+  const descendu = ['Tout le magasin', 'Spiritueux'], etage = () => carte.getByRole('list', { name: descendu.at(-1)!, exact: true })
+  await carte.getByRole('button', { name: 'Spiritueux', exact: true }).click()
+  await expect(etage().getByRole('button', { name: 'Whiskies', exact: true })).toBeVisible()
+  await expect(etage().getByRole('button', { name: /gamme$/ })).toHaveCount(0)
+  for (let suivant = 'Whiskies'; suivant; ) {
+    await etage().getByRole('button', { name: suivant, exact: true }).click()
+    await expect(titre(suivant)).toBeVisible()
+    await expect(titre(descendu.at(-1)!)).toHaveCount(0)
+    descendu.push(suivant)
+    suivant = (await etage().count()) ? (await etage().getByRole('button').first().getAttribute('aria-label'))! : ''
+  }
+  expect(descendu[3]).toMatch(/^(Écosse|France)$/)
+  await expect(carte.getByRole('heading', { level: 4 }).first()).toHaveText(/^(À arrêter|À remplacer|À ajouter)$/)
   expect(await textesTropPetits(page)).toEqual([])
   if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
-  for (const x of [nom, 'Bière', 'Tout le magasin']) {
+  for (const x of descendu.slice(0, -1).reverse()) {
     await carte.getByRole('button', { name: `Revenir à ${x}`, exact: true }).click()
     await expect(titre(x)).toBeVisible()
   }
@@ -299,7 +312,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await crem.press('Enter')
   await expect(place.getByText(/^\d+ de trop$/)).toBeVisible()
   // Tu as plus de bières que de place : la liste dit quoi arrêter
-  await expect(page.getByRole('heading', { level: 3, name: /^Arrête \d+ / }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText('Arrêter', { exact: true }).first()).toBeVisible()
 })
 
 test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort d’un geste', async ({ page, isMobile }, info) => {
@@ -312,8 +325,13 @@ test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort 
   await page.screenshot({ path: `captures/gamme-accueil-${info.project.name}.png`, fullPage: true })
   await page.getByRole('button', { name: 'Voir un exemple' }).click()
   await expect(page.getByText('Exemple. Rien n’est enregistré.')).toBeVisible()
-  await page.getByRole('checkbox', { name: /^Fait : / }).first().check()
-  await expect(page.getByText(/^1 sur \d+$/)).toBeVisible()
+  // Un changement de meubles se calcule, sans rien enregistrer
+  await page.getByRole('tab', { name: 'Spiritueux', exact: true }).click()
+  await deplier(page)
+  const place = page.getByRole('region', { name: 'Ma place en magasin' }), meubles = place.getByLabel('Nombre de meubles : Meubles spiritueux')
+  await meubles.fill('1')
+  await meubles.press('Enter')
+  await expect(place.getByText('36 références possibles')).toBeVisible()
   // La sortie reste à l'écran en bas de page et sur tous les onglets ; le bouton retour sort aussi
   const quitter = page.getByRole('button', { name: 'Quitter l’exemple' }), depot = page.getByRole('region', { name: /^Dépose les exports de caisse d/ })
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))

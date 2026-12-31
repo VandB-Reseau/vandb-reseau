@@ -478,6 +478,10 @@ const E = (() => {
         .filter((t) => t && !VIDE.has(t) && !/^(19|20)\d\d$/.test(t) && !/^\d+(CL|L|G)$/.test(t)),
     ),
   ]
+  const SANS_REGION = /^(FAMILLE|SEC|NM|CB|VIN|VINS|FRANCE|PAYS|OC|ALSACE|JURA|SAVOIE|BORDEAUX|BOURGOGNE|BEAUJOLAIS|LOIRE|RHONE|LANGUEDOC|ROUSSILLON|PROVENCE|CORSE)$/
+  // un petit chablis n'est pas un chablis
+  const AUTRE_VIN = /^(PETIT|PETITE|VIEILLES|RESERVE|PRESTIGE|1ER|PREMIER)$/
+  const inclus = (x, y) => x.every((t) => y.includes(t)) && !y.some((t) => AUTRE_VIN.test(t) && !x.includes(t))
   const nk = (s) => nz(s).replace(/[^A-Z0-9]/g, '')
   function fusion(d) {
     const P = new Map(),
@@ -557,8 +561,36 @@ const E = (() => {
       p.src = c.src
       p.eqb = 0
     }
-    // mêmes produits sous deux codes : nom identique, puis mots communs (achats directs, millésimes)
     let nf = 0
+    // Un même vin sous plusieurs codes ou millésimes ne compte qu'une fois (Joseph, 30/12/2026) : mêmes mots, sans l'année ni la région,
+    // même couleur. Si un des noms ne dit pas la région, il est rangé avec celui qui la dit, pas en « Vin de France ».
+    // Un mot de plus dans un des noms ne change rien, s'il en reste trois en commun et que le prix d'achat est le même à 25 % près.
+    const vins = {},
+      loin = (a, b, x) => a.pr && b.pr && Math.max(a.pr, b.pr) / Math.min(a.pr, b.pr) > x
+    for (const p of P.values()) {
+      const c = /^(Rouge|Blanc|Rosé) /.exec(p.ub || '')
+      if (!c) continue
+      p.tk = toks(p.nom).filter((x) => !SANS_REGION.test(x))
+      if (p.tk.length > 1) (vins[c[1]] = vins[c[1]] || []).push(p)
+    }
+    const vague = (p) => (p.src === 'corrigé' ? 0 : / Vin de France$/.test(p.ub) ? 3 : p.src === 'réseau' ? 1 : 2)
+    for (const l of Object.values(vins)) {
+      l.sort((x, y) => y.qc + y.qb - (x.qc + x.qb))
+      l.forEach((a, i) => {
+        if (!P.has(a.key)) return
+        for (const b of l.slice(i + 1)) {
+          const [x, y] = a.tk.length < b.tk.length ? [a.tk, b.tk] : [b.tk, a.tk]
+          if (!P.has(b.key) || !inclus(x, y) || (x.length < y.length ? x.length < 3 || loin(a, b, 1.25) : loin(a, b, 1.6))) continue
+          const sur = vague(b) < vague(a) ? b : a,
+            { ub, src } = sur
+          absorbe(P, a, b)
+          a.ub = ub
+          a.src = src
+          nf++
+        }
+      })
+    }
+    // mêmes produits sous deux codes : nom identique, puis mots communs (achats directs, millésimes)
     const L = [...P.values()].filter((p) => p.ub)
     const parNom = new Map()
     for (const p of L) {
@@ -590,7 +622,7 @@ const E = (() => {
           .filter((a) => a !== b && P.has(a.key) && !(loc && local.test(a.key)) && (loc || /20\d\d/.test(a.nom)))
           .filter((a) => {
             const [x, y] = a.tk.length < b.tk.length ? [a.tk, b.tk] : [b.tk, a.tk]
-            return x.length >= (loc ? 2 : 3) && x.every((t) => y.includes(t))
+            return x.length >= (loc ? 2 : 3) && (isV ? inclus(x, y) : x.every((t) => y.includes(t)))
           })
         if (cand.length === 1) {
           const a = cand[0]
@@ -946,7 +978,7 @@ const E = (() => {
   // Unités de besoin qui mêlent plusieurs styles : sans style reconnu des deux côtés, pas d'équivalent (Joseph, 30/12/2026).
   // Pour les bières, le nom passe avant le détail du référentiel, qui range une blonde de 75 cl en IPA.
   const BIERES_MELEES = /^(Bouteilles 75|Magnums 1,5|Mini-f)/,
-    MELEES = /^(Bouteilles 75|Magnums|Mini-f|Vodka|Anis|Cognac|BIB|Liqueurs)/
+    MELEES = /^(Bouteilles 75|Magnums|Mini-f|Craft|Vodka|Anis|Cognac|BIB|Liqueurs)/
   function coeur(A, ref) {
     const R = A.R,
       over = R.cdg || {},

@@ -38,6 +38,12 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : un même vin ne se propose plus deux fois** (deux codes ou millésimes, dont un sans sa région), et plus de
+  « − 1 emplacement ». En crémaillère, plus de remplacement quand le nom ne dit pas le style (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : les priorités à chaque étage**. Cinq au plus à chaque étage, produits nommés dès la région ou le type ; plus de partie
+  à part ni de case à cocher ; titres des listes de produits plus visibles (Joseph, 30/12/2026). Sans migration.
+- Sprint 22 : **Gamme : l'ordre des unités de besoin**. D'abord la famille, puis la région ou le type, puis le niveau de prix, dans la
+  navigation, le calcul et les choses à faire (« Arrête 7 whiskies d'Écosse ») (Joseph, 30/12/2026). Sans migration.
 - Sprint 22 : **Fil d'actualité du téléphone dans les marges**. Les publications de l'Accueil ne vont plus bord à bord :
   mêmes marges à gauche et à droite que le champ Partager et les autres pages, coins arrondis (Joseph, 31/12/2026). PC
   inchangé. Sur la carte des Magasins, la bulle d'un magasin donne aussi le nom du franchisé (ou des associés). Sans

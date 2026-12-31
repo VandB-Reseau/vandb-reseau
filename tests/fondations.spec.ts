@@ -143,9 +143,11 @@ test('Équipe ouvre le groupe Réglages', async ({ page, isMobile }) => {
     // Juste sous le titre « Réglages » ; la partie classique (au-dessus) ne le contient pas
     const titre = menu.locator('li', { hasText: /^Réglages$/ }).first()
     await expect(titre.locator('xpath=following-sibling::*[1]')).toHaveText('Équipe')
-    // 25/11/2026 : Magasins, Visites et Carnet sont dans la barre du bas ; le menu commence par l'Agenda, puis Santé du parc
+    // 25/11/2026 : Magasins, Visites et Carnet sont dans la barre du bas ; le menu commence par l'Agenda, puis Mon journal
+    // (Directeur seul, 30/12/2026) et Santé du parc
     await expect(menu.getByRole('menuitem').nth(0)).toHaveText('Agenda')
-    await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Santé du parc')
+    await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Mon journal')
+    await expect(menu.getByRole('menuitem').nth(2)).toHaveText('Santé du parc')
   } else {
     // 309 (18/11/2026) : la rubrique Réglages est en bas du menu latéral, Équipe en premier
     const reglages = page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('list').filter({ hasText: /^Réglages/ })

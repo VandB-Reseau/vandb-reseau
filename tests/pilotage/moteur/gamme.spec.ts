@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { cartesDe, gestesDe, uniteDe } from '../../../src/gamme/detail'
-import { niveauDe, reequilibre } from '../../../src/gamme/reequilibre'
+import { cartesDe, gestesDe } from '../../../src/gamme/detail'
+import { reequilibre } from '../../../src/gamme/reequilibre'
+import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
 import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, referencesParFamille, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
@@ -320,7 +321,7 @@ test('Saison : une période d’hiver ne condamne pas le rosé, ni ne gonfle le 
   expect(de(hiver, 'SWH1001').fs).toBeLessThan(1)
 })
 
-test('Ma gamme : chaque changement est dans une famille et une seule, les parts font 100 % de l’univers', () => {
+test('Ma gamme : chaque changement est dans une unité de besoin et une seule, famille puis région puis prix', () => {
   const { A, etat } = passe()
   for (const un of ['Vin', 'Spiritueux', 'Bière', 'Sans alcool et softs']) {
     const g = gestesDe(A, etat, un), c = cartesDe(A, etat, un)
@@ -328,7 +329,30 @@ test('Ma gamme : chaque changement est dans une famille et une seule, les parts 
     expect(c.flatMap((x) => x.remplacer.map((y) => y.p.key)).sort(), un).toEqual(g.remplacer.map((x) => x.p.key).sort())
     expect(c.reduce((t, x) => t + x.ajouter, 0), un).toBe(g.ajouter.reduce((t, x) => t + x.ajouter, 0))
     expect(new Set(c.map((x) => x.cle)).size, un).toBe(c.length)
-    for (const zone of new Set(c.filter((x) => x.pr > 0).map((x) => x.zone))) for (const k of ['pr', 'ps', 'pc'] as const) expect(c.filter((x) => x.zone === zone).reduce((t, x) => t + x[k], 0), `${zone} ${k}`).toBeCloseTo(1, 5)
-    expect(c.every((x) => x.produits.every((p) => uniteDe(p))), un).toBe(true)
+    for (const x of c) for (const p of x.produits) expect(cleUb(p, A.prix(p))).toBe(x.cle)
   }
+})
+
+test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite un prix ; dite en une phrase', () => {
+  const p = (ub: string, univ = 'Vin', nom = '') => ({ ub, univ, nom, r: 'vin' })
+  expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Vin|Vins rouges|Bordeaux|4', 'Spiritueux|Whiskies|France|1'])
+  expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB, toutes régions'), dire('Blondes de caractère', '75 cl'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
+})
+
+test('Un même vin sous deux codes ne compte qu’une fois, rangé avec le nom qui dit la région', () => {
+  const vin = (code: string, nom: string, stk: number, pr = 6) => ({ code, nom, stk, val: stk * pr, pr, cat: 'VIN', sc: 'BLANC' })
+  const s = [{ ...exports.stock[0], rows: [...exports.stock[0].rows, vin('VBX1', 'Edelzwicker Blanc 2023 - Domaine Alouette', 5), vin('VBX2', 'Alsace Edelzwicker Blanc 2024 - Domaine Alouette', 7), vin('VBX3', 'Edelzwicker Blanc 2022 - Domaine Brume', 4), vin('VBX4', 'Edelzwicker Blanc 2024 Vieilles Vignes - Domaine Alouette', 3)] }] as unknown as Exports['stock']
+  const l = calculer(depart(), { ...exports, stock: s }, referentielFictif(), jour).A!.P.filter((p) => /Edelzwicker/.test(p.nom))
+  expect(l.map((p) => [p.ub, p.stk]).sort()).toEqual([['Blanc Alsace, Jura et Savoie', 12], ['Blanc Vin de France', 3], ['Blanc Vin de France', 4]])
+})
+
+// BBO4012 : du stock, aucune vente
+test('Crémaillère : sans style lisible dans le nom, aucun remplacement ; le même style, si', () => {
+  const r = referentielFictif(), renomme = (n: string, style: string) => n.replace(/^Mousse /, `Mousse ${style}`), avec = (style: string) => {
+    const l = (rows: unknown[]) => (rows as { nom: string; code: string; stk?: number }[]).map((y) => ({ ...y, nom: renomme(y.nom, style), ...(y.code === 'BBO4012' && 'stk' in y ? { stk: 48 } : {}) })), y = Object.fromEntries(Object.entries(exports).map(([k, F]) => [k, (F as { rows: unknown[] }[]).map((z) => ({ ...z, rows: l(z.rows) }))])) as unknown as Exports
+    const e = depart(), c = calculer(e, y, { ...r, coeur: { ...r.coeur, l: r.coeur.l.map((z) => [z[0], renomme(z[1], style), ...z.slice(2)]) } } as typeof r, jour)
+    return gestesDe(c.A!, c.etat, 'Bière').remplacer.filter((z) => /^Craft/.test(z.p.ub)).length
+  }
+  expect(avec('')).toBe(0)
+  expect(avec('IPA ')).toBeGreaterThan(0)
 })

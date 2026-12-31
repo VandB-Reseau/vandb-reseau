@@ -51,6 +51,8 @@ for (const schema of ['light', 'dark'] as const) {
     expect(await textesTropPetits(page)).toEqual([])
     await page.screenshot({ path: `captures/${info.project.name}-barre-verre-${schema === 'light' ? 'clair' : 'sombre'}.png` })
     // Contenu sous la barre en fin de défilement : la dernière ligne reste accessible au-dessus de la barre
+    // La liste d'abord : arrivée entre le défilement et la mesure, elle allongeait la page
+    await expect(page.getByRole('main').locator('.MuiSkeleton-root')).toHaveCount(0)
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const finMain = await page.getByRole('main').evaluate((m) => m.lastElementChild!.getBoundingClientRect().bottom)
     expect(finMain).toBeLessThanOrEqual(boite.y + 1)
