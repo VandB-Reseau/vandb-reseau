@@ -83,6 +83,21 @@ test('Mon journal : photos jointes à un passage, gardées dans le seau du journ
   await (isMobile ? lyon : page.getByRole('button', { name: 'Noter un passage à Lyon Test' })).click()
   const fenetre = page.getByRole('dialog')
   await expect(fenetre.getByRole('list', { name: 'Passages déjà notés' }).getByRole('img', { name: 'Photo 1' })).toBeVisible()
+  // La photo s'ouvre en grand par-dessus la page, sans nouvel onglet ; Échap ou la croix la referment, la fenêtre reste
+  const onglets = page.context().pages().length
+  await fenetre.getByRole('list', { name: 'Passages déjà notés' }).getByRole('button', { name: 'Voir la photo 1 en grand' }).click()
+  const grande = page.getByRole('dialog', { name: 'Photo 1' })
+  await expect(grande.getByRole('img', { name: 'Photo 1' })).toBeVisible()
+  expect(page.context().pages()).toHaveLength(onglets)
+  await page.keyboard.press('Escape')
+  await expect(grande).toHaveCount(0)
+  await expect(fenetre.getByRole('button', { name: 'Ajouter des photos' })).toBeVisible()
+  await fenetre.getByRole('button', { name: 'Voir la photo 1 en grand' }).click()
+  const croix = page.getByRole('button', { name: 'Fermer la photo' })
+  expect((await croix.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+  await croix.click()
+  await expect(grande).toHaveCount(0)
+  await expect(fenetre).toBeVisible()
 
   // Nouveau passage avec deux photos, l'une retirée avant d'enregistrer
   await fenetre.getByRole('button', { name: 'Ajouter des photos' }).click()

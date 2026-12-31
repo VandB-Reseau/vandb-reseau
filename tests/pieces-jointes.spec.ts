@@ -52,6 +52,10 @@ test('le Directeur joint une photo et un document à une tâche', async ({ page 
   // Dans la liste : la vignette de la photo et le lien du document
   const ligne = page.getByRole('list', { name: 'Tâches à faire' }).getByRole('listitem').filter({ hasText: 'Refaire la vitrine de Noël' })
   await expect(ligne.getByRole('img', { name: 'vitrine.jpg' })).toBeVisible()
+  await ligne.getByRole('button', { name: 'Voir vitrine.jpg en grand' }).click()
+  await expect(page.getByRole('dialog', { name: 'vitrine.jpg' }).getByRole('img')).toBeVisible()
+  await page.getByRole('button', { name: 'Fermer la photo' }).click()
+  await expect(page.getByRole('dialog', { name: 'vitrine.jpg' })).toHaveCount(0)
   await expect(ligne.getByRole('link', { name: /devis\.pdf/ })).toHaveAttribute('href', /token=jeton/)
   await page.screenshot({ path: `captures/${info.project.name}-tache-pieces.png`, fullPage: true })
 })

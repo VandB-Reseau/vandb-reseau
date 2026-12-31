@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import ButtonBase from '@mui/material/ButtonBase'
 import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
 import IconButton from '@mui/material/IconButton'
-import Link from '@mui/material/Link'
 import AttachFileOutlined from '@mui/icons-material/AttachFileOutlined'
 import Cancel from '@mui/icons-material/Cancel'
 import InsertDriveFileOutlined from '@mui/icons-material/InsertDriveFileOutlined'
@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthContext'
 import { formatTaille } from '../lib/photos'
 import { ACCEPTE, envoyerPiece, estImage, lienPiece, messagePiece, NOMBRE_MAX, retirerPiece, type Piece } from '../lib/pieces'
 import { Bulle } from './Outils'
+import VisionneusePhoto from './VisionneusePhoto'
 
 // Choix des fichiers : envoyés aussitôt, ajoutés à la liste une fois en ligne
 function useEnvoiPieces(pieces: Piece[], changer: (p: Piece[]) => void, signaler: (m: string) => void) {
@@ -86,6 +87,7 @@ export function BoutonJoindre({ pieces, changer, signaler }: { pieces: Piece[]; 
 // Lecture : vignettes des photos, liens des documents (liens temporaires demandés à l'affichage)
 export function ListePieces({ pieces, clair = false }: { pieces: Piece[]; clair?: boolean }) {
   const [liens, setLiens] = useState<Record<string, string | null>>({})
+  const [grande, setGrande] = useState<Piece | null>(null)
   const cles = pieces.map((p) => p.chemin).join('|')
   useEffect(() => {
     let actif = true
@@ -102,14 +104,15 @@ export function ListePieces({ pieces, clair = false }: { pieces: Piece[]; clair?
         <Box role="list" aria-label="Photos jointes" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
           {images.map((p) => (
             <Box role="listitem" key={p.chemin}>
-              <Link href={liens[p.chemin] ?? undefined} target="_blank" rel="noopener" aria-label={`Ouvrir ${p.nom}`}
+              <ButtonBase aria-label={`Voir ${p.nom} en grand`} disabled={!liens[p.chemin]} onClick={() => setGrande(p)}
                 sx={{ display: 'block', width: 96, height: 96, borderRadius: 2, overflow: 'hidden', bgcolor: 'action.hover' }}>
                 {liens[p.chemin] && <Box component="img" src={liens[p.chemin]!} alt={p.nom} sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
-              </Link>
+              </ButtonBase>
             </Box>
           ))}
         </Box>
       )}
+      <VisionneusePhoto src={grande ? liens[grande.chemin] ?? null : null} alt={grande?.nom ?? ''} onClose={() => setGrande(null)} />
       {fichiers.length > 0 && (
         <Box role="list" aria-label="Fichiers joints" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
           {fichiers.map((p) => (
