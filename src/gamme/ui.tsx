@@ -27,14 +27,8 @@ import { Aide } from '../pilotage/components/Aide'
 import type { SujetAide } from '../pilotage/lib/aide'
 
 // Formats et petites briques de l'outil « Gamme »
-const espaces = (t: string) => t.replace(/[\u202f ]/g, '\u00a0')
-export const n0 = (x: number) => espaces(Math.round(x).toLocaleString('fr-FR')).replace(/^-0$/, '0')
-export const n1 = (x: number) => (x < 10 ? x.toFixed(1).replace('.', ',') : n0(x))
-export const eur = (x: number) => `${n0(x)}\u00a0€`
-export const eur2 = (x: number) => `${x.toFixed(2).replace('.', ',')}\u00a0€`
-export const pc = (x: number) => `${Math.round(x * 100)}\u00a0%`
-export const signe = (x: number) => (Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : '') + eur(Math.abs(x))
-export const s = (n: number) => (n > 1 ? 's' : '')
+export * from './format'
+import { n0, pc } from './format'
 export const jourMois = (d: number | Date, avecAnnee = false) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(avecAnnee ? { year: 'numeric' } : {}) })
 export const jourEntier = (d: number | Date) => new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 export const plusJours = (d: number, j: number) => { const t = new Date(d); t.setDate(t.getDate() + j); return +t }
@@ -93,12 +87,6 @@ export function Element({ titre, detail, fin, children }: { titre: ReactNode; de
   )
 }
 
-// « 13 vendus en 10 mois, 1,3 par mois » : le rythme, pas seulement un jugement (Joseph, 30/12/2026)
-export const dureeVentes = (jours: number) => (jours < 46 ? `${n0(jours)} jour${s(jours)}` : `${n0(Math.round(jours / 30.4))} mois`)
-export function rythmeVentes(q: number, jours: number) {
-  const n = Math.max(1, Math.round(q)), mois = jours / 30.4, m = q / Math.max(1, mois)
-  return `${n0(n)} vendu${s(n)} en ${mois < 1.5 ? `${n0(jours)} jours` : `${n0(Math.round(mois))} mois`}${mois < 1.5 ? '' : `, ${m < 0.1 ? 'moins de 0,1' : m.toLocaleString('fr-FR', { maximumFractionDigits: m < 10 ? 1 : 0 })} par mois`}`
-}
 
 // ── Visuels : la valeur est toujours écrite à côté de la forme, jamais portée par la couleur seule
 export type TonIcone = 'vert' | 'orange' | 'neutre'

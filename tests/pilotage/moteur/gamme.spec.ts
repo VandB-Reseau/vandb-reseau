@@ -326,6 +326,9 @@ test('Mon récap : la liste dit la même chose que « Ma gamme » et le plan, et
     const reviennent = new Set(reequilibre(A, etat, x.un).retours.map((p) => p.cdg?.code)) // un épuisé qui se vend fait déjà partie de la gamme
     expect(x.coeurApres - x.coeur).toBe(A.plan.aj.filter((a) => a.univ === x.un && !reviennent.has(a.c.code)).length)
   }
+  // Chaque ligne dit pourquoi, et rien de « Ma gamme » ne manque à la liste
+  for (const y of L) expect(y.pourquoi, y.cle).not.toBe('')
+  expect(n('ecarter')).toBe(C.reduce((t, c) => t + c.ecarter.length, 0))
   const [gains, liste] = feuillesRecap(R)
   expect(gains.lignes).toHaveLength(R.length + 2)
   expect(liste.lignes).toHaveLength(L.length + 1)

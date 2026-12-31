@@ -363,7 +363,7 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
 })
 
 test('Mon récap : la trésorerie et les gains en tête, puis la liste à imprimer, sans rien à cocher', async ({ page }, info) => {
-  await page.addInitScript(() => { window.print = () => { document.title = `papier ${document.querySelectorAll('main li').length}` } })
+  await page.addInitScript(() => { window.print = () => { (window as unknown as { papier: unknown }).papier = { titre: document.title, lignes: document.querySelectorAll('[data-papier] li').length } } })
   await seConnecter(page, pret())
   await ouvrir(page, 'suivi')
   const gains = page.getByRole('region', { name: 'Ce que tu gagnes' }), liste = page.getByRole('region', { name: 'Ma liste', exact: true })
@@ -373,15 +373,24 @@ test('Mon récap : la trésorerie et les gains en tête, puis la liste à imprim
   await expect(page.getByRole('button', { name: 'C’est fait' })).toHaveCount(0)
   await gains.getByRole('button', { name: 'D’où vient la trésorerie' }).click()
   await liste.getByRole('button', { name: /^Spiritueux/ }).click()
-  await expect(liste.getByRole('heading', { level: 3 }).first()).toHaveText(/^À /)
+  // Même ordre que « Ma gamme » : les familles, puis chaque produit avec sa raison
+  await expect(liste.getByRole('heading', { name: 'Pourquoi changer' })).toBeVisible()
+  await liste.getByRole('button', { name: /^Whiskies/ }).click()
+  await expect(liste.getByRole('listitem').filter({ hasText: /^(Arrêter|Remplacer|Doubler|Ajouter)/ }).first()).toContainText(/Aucune vente|vendus?|Cœur de gamme|cœur de gamme|des ventes ici/)
   expect(await textesTropPetits(page)).toEqual([])
   if (info.project.name === 'telephone') expect(await zonesTropPetites(page)).toEqual([])
   // Un univers, puis tout : le papier porte la liste entière
-  const papier = async () => { await expect.poll(() => page.title()).toMatch(/^papier/); const n = Number((await page.title()).split(' ')[1]); await page.evaluate(() => { document.title = '' }); return n }
-  await liste.getByRole('button', { name: 'Imprimer Spiritueux' }).click()
-  const un = await papier()
-  await liste.getByRole('button', { name: 'Imprimer', exact: true }).click()
-  expect(await papier()).toBeGreaterThan(un)
+  const papier = async (titre: RegExp) => { const lu = () => page.evaluate(() => (window as unknown as { papier?: { titre: string; lignes: number } }).papier); await expect.poll(async () => (await lu())?.titre ?? '').toMatch(titre); return (await lu())!.lignes }
+  await liste.getByRole('button', { name: 'Spiritueux en PDF' }).click()
+  const un = await papier(/^Gamme .* Spiritueux /)
+  expect(un).toBeGreaterThan(0)
+  await liste.getByRole('button', { name: 'Télécharger en PDF' }).click()
+  expect(await papier(/^Gamme (?!.*Spiritueux)/)).toBeGreaterThan(un)
+  // Sur le papier : la fiche seule, avec le nom du magasin
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('[data-papier]').getByText(NOM, { exact: true })).toBeVisible()
+  await expect(liste).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
   const [fichier] = await Promise.all([page.waitForEvent('download'), liste.getByRole('button', { name: 'Excel' }).click()])
   expect(fichier.suggestedFilename()).toMatch(/^Recap gamme .*\.xlsx$/)
 })

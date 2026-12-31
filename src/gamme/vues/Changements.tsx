@@ -25,18 +25,18 @@ import { Carte, Mesure, Motif, Petit, Repli, Suite, Tuile, eur, grilleTuiles, n0
 // l'unité de besoin, les changements écrits à côté, puis la liste des références. Ni étapes, ni dessins, ni blocs de couleur.
 type Geste = 'arreter' | 'ecarter' | 'remplacer' | 'doubler' | 'ajouter'
 const ORDRE: Geste[] = ['arreter', 'ecarter', 'remplacer', 'doubler', 'ajouter'], TITRES: Record<Geste, string> = { arreter: 'À arrêter', ecarter: 'À ne pas recommander', remplacer: 'À remplacer', doubler: 'À doubler', ajouter: 'À ajouter' }
-interface Ligne { un: string; c: CarteBesoin }
+export interface Ligne { un: string; c: CarteBesoin }
 const nombre = (c: CarteBesoin, k: Geste) => (k === 'ajouter' ? c.ajouter : c[k].length)
 const accorde = (n: number, un: string) => `${n0(n)} ${un}${s(n)}`
-const vers = (a: number, b: number) => (a === b ? n0(a) : `${n0(a)}\u00a0→\u00a0${n0(b)}`)
+export const vers = (a: number, b: number) => (a === b ? n0(a) : `${n0(a)}\u00a0→\u00a0${n0(b)}`)
 const Nom = ({ children }: { children: ReactNode }) => <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{children}</Typography>
 const rang = { py: 1.25, display: 'flex', gap: 1.5, alignItems: 'center' } as const
 const DEUX = '2 places en linéaire'
 // Les changements s'écrivent, en une ligne
-const phrase = (C: CarteBesoin[]) => ORDRE.map((k) => [k, somme(C, (c) => nombre(c, k))] as const).filter(([, n]) => n).map(([k, n]) => `${n0(n)} ${TITRES[k].toLowerCase()}`).join(', ')
+export const phrase = (C: CarteBesoin[]) => ORDRE.map((k) => [k, somme(C, (c) => nombre(c, k))] as const).filter(([, n]) => n).map(([k, n]) => `${n0(n)} ${TITRES[k].toLowerCase()}`).join(', ')
 const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0)
 // Ce qu'on y gagne, à chaque étage : la somme des lignes d'en dessous
-const gains = (m: Total) => [Math.round(m.marge) && `${signe(m.marge)} de marge par an`, Math.round(m.rendu) > 0 && `${eur(m.rendu)} de stock récupéré`].filter(Boolean).join(', ')
+export const gains = (m: Total) => [Math.round(m.marge) && `${signe(m.marge)} de marge par an`, Math.round(m.rendu) > 0 && `${eur(m.rendu)} de stock récupéré`].filter(Boolean).join(', ')
 const liste = { listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: '1px solid', borderColor: 'divider' } } as const
 
 const ARTICLES: Record<string, string> = { Bière: 'la bière', Vin: 'le vin', Spiritueux: 'les spiritueux', 'Sans alcool et softs': 'le sans alcool et les softs' }
@@ -61,8 +61,8 @@ export function Changements({ g, A, univers }: { g: Gamme; A: Analyse; univers: 
 // sous-famille, format ou niveau de prix, produits. À chaque étage la part des références se compare à celle des ventes, et une ligne montre
 // d'avance les lignes que l'on trouve en l'ouvrant, avec les mêmes chiffres. Un étage où il n'y a qu'un choix se passe.
 interface Total { places: number; apres: number; refs: number; refsApres: number; stock: number; ca: number; marge: number; gca: number; rendu: number; coeur: number; coeurApres: number }
-const total = (l: Ligne[]): Total => { const t = (f: (c: CarteBesoin) => number) => somme(l, (x) => f(x.c)); return { places: t((c) => c.avant), apres: t((c) => c.apres), refs: t((c) => c.refs), refsApres: t((c) => c.refsApres), stock: t((c) => somme(c.produits, (p) => p.val)), ca: t((c) => c.ca), marge: t((c) => c.marge), gca: t((c) => c.gca), rendu: t((c) => c.stock), coeur: t((c) => c.coeur), coeurApres: t((c) => c.coeurApres) } }
-interface Rang { cle: string; nom: string; detail: string; m: Total; C: CarteBesoin[]; l: Ligne[]; part: { pr: number; pa: number; ps: number; pc: number } | null; sens: 'trop' | 'peu' | null; avis: string; cave: boolean }
+export const total = (l: Ligne[]): Total => { const t = (f: (c: CarteBesoin) => number) => somme(l, (x) => f(x.c)); return { places: t((c) => c.avant), apres: t((c) => c.apres), refs: t((c) => c.refs), refsApres: t((c) => c.refsApres), stock: t((c) => somme(c.produits, (p) => p.val)), ca: t((c) => c.ca), marge: t((c) => c.marge), gca: t((c) => c.gca), rendu: t((c) => c.stock), coeur: t((c) => c.coeur), coeurApres: t((c) => c.coeurApres) } }
+export interface Rang { cle: string; nom: string; detail: string; m: Total; C: CarteBesoin[]; l: Ligne[]; part: { pr: number; pa: number; ps: number; pc: number } | null; sens: 'trop' | 'peu' | null; avis: string; cave: boolean }
 type Chemin = (string | null)[]
 const ETAGES: ((x: Ligne) => string)[] = [(x) => x.un, (x) => (x.un === 'Bière' ? x.c.zone : ''), (x) => x.c.famille, (x) => x.c.besoin, (x) => String(x.c.niveau)]
 const FEUILLE = ETAGES.length, nomEtage = (i: number, cle: string) => (i === 4 ? NIVEAUX[Number(cle)] : cle)
@@ -78,7 +78,7 @@ function suivre(l: Ligne[], de: number, voulu: Chemin): [number, Ligne[], [numbe
   return [i, ici, pas]
 }
 // Les lignes d'un étage. Les univers et les rayons de la bière ne se prennent pas de place entre eux : ni trop, ni pas assez
-function rangsDe(ici: Ligne[], etage: number, dessus: string): Rang[] {
+export function rangsDe(ici: Ligne[], etage: number, dessus: string): Rang[] {
   const meubles = ici.filter((x) => x.c.zone !== GRANDS_CRUS), T = total(meubles.length ? meubles : ici)
   const l = [...new Set(ici.map(ETAGES[etage]))].map((cle): Rang => {
     const G = ici.filter((x) => ETAGES[etage](x) === cle), C = G.map((x) => x.c), m = total(G), un = G[0].un, cru = etage === 2 && cle === GRANDS_CRUS, compare = etage > 1 && !cru && T.ca > 0
@@ -94,8 +94,8 @@ function rangsDe(ici: Ligne[], etage: number, dessus: string): Rang[] {
   return etage ? l.sort((a, b) => Number(a.cle === GRANDS_CRUS) - Number(b.cle === GRANDS_CRUS) || Math.abs(b.m.apres - b.m.places) - Math.abs(a.m.apres - a.m.places) || gestes(b.C) - gestes(a.C) || b.m.ca - a.m.ca) : l
 }
 // Ce qu'on trouve en ouvrant une ligne : les 5 premières lignes qui changent, telles quelles ; au dernier étage, les produits
-const gestes = (C: CarteBesoin[]) => somme(ORDRE, (k) => somme(C, (c) => nombre(c, k)))
-const court = (C: CarteBesoin[]) => { const n = gestes(C); return ORDRE.some((k) => somme(C, (c) => nombre(c, k)) === n) ? phrase(C) : accorde(n, 'changement') }
+export const gestes = (C: CarteBesoin[]) => somme(ORDRE, (k) => somme(C, (c) => nombre(c, k)))
+export const court = (C: CarteBesoin[]) => { const n = gestes(C); return ORDRE.some((k) => somme(C, (c) => nombre(c, k)) === n) ? phrase(C) : accorde(n, 'changement') }
 interface Apercu { nom: string; par?: string; fin: string; geste?: Geste }
 function apercu(r: Rang, etage: number): Apercu[] {
   const [e, ici, pas] = suivre(r.l, etage + 1, [])
@@ -108,13 +108,13 @@ const VERBES: Record<Geste, string> = { arreter: 'Arrêter', ecarter: 'Ne pas re
 const nomBref = (nom: string) => nomCourt(nomCourt(nom).replace(/\s*\+\s*(é|e)?(tui|tube)\b/gi, '').replace(/\s*\d+([.,]\d+)?\s?%/g, ''))
 
 // Un écart entre les références et les ventes se voit à la couleur (Joseph, 30/12/2026) : orange, trop de références ; vert, pas assez
-const Barres = ({ x, max }: { x: Rang; max: number }) => x.part && (
+export const Barres = ({ x, max }: { x: Rang; max: number }) => x.part && (
   <Box component="span" sx={{ display: 'grid', gap: 0.5 }}>
     <Mesure nom="Références" part={x.part.pr} vers={x.part.pa} max={max} ton={x.sens === 'trop' ? 'warning.main' : 'text.disabled'} /><Mesure nom={x.cave ? 'Ventes cave (€)' : 'Ventes (€)'} part={x.part.pc} max={max} ton={x.sens === 'peu' ? 'success.main' : 'text.secondary'} /><Mesure nom="Stock (€)" part={x.part.ps} max={max} ton="text.primary" />
     {x.avis && <Box component="span" sx={{ fontSize: '0.875rem', fontWeight: x.sens ? 700 : 400, color: x.sens === 'trop' ? 'warning.dark' : x.sens === 'peu' ? 'success.dark' : 'text.secondary' }}>{x.avis}</Box>}
   </Box>
 )
-const plafond = (l: Rang[]) => Math.max(0.01, ...l.flatMap((x) => (x.part ? [x.part.pr, x.part.pa, x.part.ps, x.part.pc] : [])))
+export const plafond = (l: Rang[]) => Math.max(0.01, ...l.flatMap((x) => (x.part ? [x.part.pr, x.part.pa, x.part.ps, x.part.pc] : [])))
 function Rangee({ x, etage, max, onClick }: { x: Rang; etage: number; max: number; onClick: () => void }) {
   const a = apercu(x, etage), gain = gains(x.m)
   return (
@@ -139,10 +139,10 @@ function Rangee({ x, etage, max, onClick }: { x: Rang; etage: number; max: numbe
   )
 }
 const Fleche = ({ a, b }: { a: string; b: string }) => <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{a === b ? a : `${a}\u00a0→\u00a0${b}`}</Box>
-function Bilan({ m, C }: { m: Total; C: CarteBesoin[] }) {
+export function Bilan({ m, C }: { m: Total; C: CarteBesoin[] }) {
   const avant = mix(C, 'avant'), apres = mix(C, 'apres')
   return (
-    <Box sx={{ ...grilleTuiles, my: 1.5, '& > .large': { gridColumn: { xs: '1 / -1', md: 'auto' } } }}>
+    <Box className="tuiles" sx={{ ...grilleTuiles, my: 1.5, '& > .large': { gridColumn: { xs: '1 / -1', md: 'auto' } } }}>
       {C.length > 1 && avant !== null && apres !== null && <Box className="large" sx={{ display: 'grid' }}><Tuile icone={<BalanceOutlined />} ton="vert" valeur={<Fleche a={pc(avant)} b={pc(apres)} />} libelle="de la gamme suit les ventes" /></Box>}
       <Tuile icone={<EuroOutlined />} ton={m.marge >= -0.5 ? 'vert' : 'orange'} valeur={signe(m.marge) || eur(0)} libelle={Math.round(m.gca) > 0 ? `de marge par an, ${signe(m.gca)} de ventes` : 'de marge par an'} />
       <Tuile icone={<SavingsOutlined />} ton="vert" valeur={eur(m.rendu)} libelle="de stock récupéré" />

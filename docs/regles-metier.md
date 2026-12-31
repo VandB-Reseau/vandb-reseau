@@ -371,6 +371,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   références gagnées, par univers ; dessous, la liste de ce qu'il y a à faire, à imprimer ou à regarder. On ne suit pas chaque action dans l'app :
   la gamme se change au fil du temps. Le déstockage par semaine, la mesure des remplacements et le plan daté ne s'affichent plus. Trésorerie :
   stock moins stock utile, nouveaux produits comptés. Surplus listés (Claude) : 50 € au moins, les 10 plus gros par univers.
+- **Fiche PDF du récap** (Joseph, 31/12/2026, 14 h 03) : « clair, simple, visible », « garder à peu près le même modèle » que l'écran, sans arborescence à ouvrir. Par
+  univers : les gains, pourquoi changer (parts des références et des ventes), puis famille par famille chaque geste avec sa raison. Une seule fiche pour
+  l'écran et le papier (`src/gamme/vues/Fiche.tsx`). Un univers commence toujours sur une nouvelle page.
 - **Stock à vérifier et ruptures** (Joseph, 31/12/2026, 8 h 29) : deux lignes repliées sous « Ma gamme », les ruptures en dernier : le travail de la gamme passe d'abord, le magasin connaît déjà ses ruptures (Joseph, 9 h 02). « En rupture ou presque » : au moins 3 ventes par
   mois et moins de 15 jours de stock, hors craft (seuils de Claude). « À vérifier en rayon » : 1 ou 2 bouteilles sans aucune vente, à pointer présent
   ou absent ; on peut passer et y revenir. Un absent ne compte plus dans l'analyse, jusqu'à un nouveau stock plus grand.
