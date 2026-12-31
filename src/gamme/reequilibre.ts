@@ -45,7 +45,7 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     const Z = [...cases.values()].filter((c) => c.zone === zone), place = A.place.find((x) => x.z === zone), cap = Math.max(place?.cap ?? 0, zones[zone].n)
     const vise = new Map(Z.map((c) => [c.cle, Math.round(cap * c.pc)]))
     // Surreprésentée, sous-représentée : un quart d'écart et au moins 2 références de trop ou de moins que sa part des ventes
-    const S = Z.filter((c) => !inconnue(c.groupe)), trop = S.filter((c) => c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2)
+    const S = Z.filter((c) => !inconnue(c.groupe) && !inconnue(c.besoin)), trop = S.filter((c) => c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2)
     // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé ou qui a déjà son échange
     const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an
     // Grands crus : chaque région garde au moins le sien, celui qui rapporte le plus

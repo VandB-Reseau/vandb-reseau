@@ -182,7 +182,7 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
         <Typography component="h3" sx={{ fontWeight: 800, fontSize: '1.375rem', lineHeight: 1.25 }}>{titre}</Typography>
         {noms.length > 2 && <Petit>{noms.slice(1, -1).join(', ')}</Petit>}
         {feuille && C[0]?.prix && <Petit>{C[0].prix}</Petit>}
-        {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || 'Ta gamme est bien dosée. Rien à changer.'}</Typography>}
+        {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || (etage ? 'Aucun changement proposé' : 'Ta gamme est bien dosée. Rien à changer.')}</Typography>}
         {rangs.length > 0 && <Box component="ul" aria-label={titre} sx={liste}>{vus.map((x) => <li key={x.cle}><Rangee nom={x.nom} detail={x.detail} change={x.change} x={x} max={max} cave={x.cave} onClick={() => aller(jusqua(etage, x.cle))} /></li>)}</Box>}
         {rangs.length > 7 && <ButtonBase onClick={() => setTout((t) => !t)} sx={{ minHeight: 48, fontWeight: 700, fontFamily: 'inherit', fontSize: '1rem' }}>{tout ? 'Voir moins' : `Voir les ${n0(rangs.length - 6)} autres`}</ButtonBase>}
         {feuille && ([['À arrêter', 'warning.main', (p) => arretes.has(p.key)], ['À remplacer', 'primary.main', (p) => remplaces.has(p.key)], ['À ajouter', 'success.main', null], ['À garder', '', (p) => !arretes.has(p.key) && !remplaces.has(p.key)]] as [string, string, ((p: Produit) => boolean) | null][]).map(([nom, ton, est]) => {

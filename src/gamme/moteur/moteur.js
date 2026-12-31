@@ -244,7 +244,7 @@ const E = (() => {
     if (has(s, 'VODKA|TEQUILA|MEZCAL')) return 'Vodka, tequila, mezcal'
     if (has(s, 'ARRANGE|CABRAKAN|TI CED|GWAI|PUNCH|PLANTEUR|ENCORE\\+?|TI PUNCH|MAMA SAMA|FRESQUE')) return 'Rhum Arrangés et punchs'
     if (has(s, 'SPICED|EPICES|KRAKEN|CANEROCK')) return 'Rhum Épicés'
-    if (has(s, 'WHISK|BOURBON|SINGLE MALT|BLENDED')) {
+    if (has(s, 'WHISK|BOURBON|SINGLE MALT|BLENDED|OLD MALT')) {
       return 'Whisky ' + (whis.find((x) => has(s, x[1])) || ['Écosse'])[0]
     }
     if (has(s, 'COGNAC|ARMAGNAC|CALVADOS|EAU DE VIE|PISCO|BRANDY')) return 'Cognac, armagnac, calvados'
@@ -336,7 +336,14 @@ const E = (() => {
     }
     return c.ub ? { ...c, ub: fine(c.ub, p.nom) } : c
   }
+  // Un spiritueux rangé avec les bières par la caisse ou son code (Old Malt Cask, Joseph, 31/12/2026) : son nom ou son degré le dit
+  const fort = (s) => has(s, 'OLD MALT CASK|SINGLE MALT|BLENDED MALT') || [...s.matchAll(/(\d+(?:[.,]\d+)?) ?%/g)].some((m) => parseFloat(m[1].replace(',', '.')) >= 35 && parseFloat(m[1].replace(',', '.')) <= 75)
   function famille(p, dico, over) {
+    const f = rangee(p, dico, over),
+      s = nz(p.nom)
+    return f.ub && f.src !== 'corrigé' && universOf(f.ub) === 'Bière' && fort(s) ? { ub: spi(s), src: 'nom' } : f
+  }
+  function rangee(p, dico, over) {
     const c = p.code || '',
       s = nz(p.nom),
       cat = p.cat || '',

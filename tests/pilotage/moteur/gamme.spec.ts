@@ -336,6 +336,11 @@ test('Ma gamme : chaque changement est dans une unité de besoin et une seule, f
 test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite un prix ; dite en une phrase', () => {
   const p = (ub: string, univ = 'Vin', nom = '') => ({ ub, univ, nom, r: 'vin' })
   expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Vin|Vins rouges|Bordeaux|4', 'Spiritueux|Whiskies|France|1'])
+  // Craft : tous styles réunis, en 33 ou en 44 cl (Joseph, 31/12/2026)
+  const craft = (nom: string) => cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom, r: 'crem' }, 4)
+  expect([craft('Mousse Alba IPA 33cl'), craft('Mousse Boréal Stout 33 cl'), craft('Mousse Cobalt 44cl'), craft('Mousse Delta')]).toEqual(['33 cl', '33 cl', '44 cl et plus', 'Format non précisé'].map((x) => `Bière en crémaillère|Craft|${x}|3`))
+  expect(cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom: 'Mousse Delta', r: 'crem', qc: 10, vc: 4.4 }, 4)).toBe('Bière en crémaillère|Craft|44 cl et plus|3')
+  expect(dire('Craft', '44 cl et plus')).toBe('bières craft en 44 cl et plus')
   expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB, toutes régions'), dire('Blondes de caractère', '75 cl'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
 })
 
@@ -355,4 +360,9 @@ test('Crémaillère : sans style lisible dans le nom, aucun remplacement ; le m�
   }
   expect(avec('')).toBe(0)
   expect(avec('IPA ')).toBeGreaterThan(0)
+})
+
+test('Un whisky rangé avec les bières par la caisse redevient un whisky ; une bière vieillie en fût reste une bière', () => {
+  const ub = (nom: string) => (E as unknown as { classer: (p: object, d: object, o: object) => { ub: string } }).classer({ code: 'BCA9', key: 'BCA9', nom, cat: 'BIERE', sc: 'CREMAILLERE' }, {}, {}).ub
+  expect([ub('OLD MALT CASK ALBA 12 ANS'), ub('Alba Single Malt 46%'), ub('Mousse Bourbon Barrel 11% 33cl')]).toEqual(['Whisky Écosse', 'Whisky Écosse', 'Craft et crémaillère 33-50 cl'])
 })

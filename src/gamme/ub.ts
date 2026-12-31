@@ -17,11 +17,14 @@ const de = (x: string, l: Record<string, string>, sinon: string) => l[x] ?? sino
 const COULEURS = { rouge: 'Vins rouges', blanc: 'Vins blancs', rose: 'Vins rosés', bulles: 'Champagnes et bulles' }
 const STYLES: Record<string, string> = { pils: 'Blondes légères', triple: 'Blondes de caractère', blanche: 'Blanches', rousse: 'Ambrées et rousses', stout: 'Brunes, stouts et porters', ipa: 'IPA et pale ales', fruit: 'Fruitées et sours', cidre: 'Cidres' }
 const maj = (x: string) => x[0].toUpperCase() + x.slice(1)
-export function placeUb(p: { ub: string; nom: string; univ: string }): [famille: string, besoin: string] {
+export function placeUb(p: { ub: string; nom: string; univ: string; qc?: number; vc?: number }): [famille: string, besoin: string] {
   const { ub } = p, d = E.detail(ub, p.nom)
   if (p.univ === 'Bière') {
     const f = /^(.*?) (\d.*cl)$/.exec(ub)
-    if (/^Bouteilles 75/.test(ub) || /^Magnums/.test(ub) || /^Craft/.test(ub)) return [de(d, STYLES, 'Style non précisé'), /^Bouteilles/.test(ub) ? '75 cl' : /^Magnums/.test(ub) ? '1,5 L et plus' : '33 à 50 cl']
+    // Craft : une famille à part en crémaillère, tous styles réunis, en 33 ou en 44 cl (Joseph, 31/12/2026) ;
+    // sans contenance dans le nom, celle des ventes : litres vendus par bouteille
+    if (/^Craft/.test(ub)) { const cl = Number(/(\d+)(?:[.,]\d+)? ?cl\b/i.exec(p.nom)?.[1] ?? (p.qc && p.vc ? (p.vc / p.qc) * 100 : 0)); return ['Craft', !cl ? 'Format non précisé' : cl < 40 ? '33 cl' : '44 cl et plus'] }
+    if (/^Bouteilles 75/.test(ub) || /^Magnums/.test(ub)) return [de(d, STYLES, 'Style non précisé'), /^Bouteilles/.test(ub) ? '75 cl' : '1,5 L et plus']
     return f ? [f[1], f[2].replace('-', ' à ')] : [ub, ub]
   }
   if (ub === 'BIB' || ub === 'Magnums de vin') return [de(d.split(' ')[0], COULEURS, 'Couleur non précisée'), ub === 'BIB' ? 'BIB, toutes régions' : 'Magnums, toutes régions']
@@ -38,7 +41,7 @@ export function placeUb(p: { ub: string; nom: string; univ: string }): [famille:
 const seuil = ([bas, haut]: [number, number], i: number, plafond?: number) => (i === 0 ? `Moins de ${bas}\u00a0€` : i === 1 ? `De ${bas} à ${haut}\u00a0€` : plafond ? `De ${haut} à ${plafond}\u00a0€` : `${haut}\u00a0€ et plus`)
 
 export const TOUS_PRIX = 3
-export const cleUb = (p: { ub: string; nom: string; univ: string; r: string }, prix: number) => [zoneDe(p), ...placeUb(p), niveauDe(p.ub, p.nom, prix)].join('|')
+export const cleUb = (p: { ub: string; nom: string; univ: string; r: string; qc?: number; vc?: number }, prix: number) => [zoneDe(p), ...placeUb(p), niveauDe(p.ub, p.nom, prix)].join('|')
 // Le nom ne dit pas la couleur ou le style : on n'en conclut rien sur la famille
 export const inconnue = (famille: string) => /non précisée?$/.test(famille)
 export function bornes(l: { ub: string; nom: string }[], niveau: number): string {
@@ -57,6 +60,7 @@ export function dire(famille: string, besoin: string): string {
   if (/^(Vins (rouges|blancs|rosés)|Whiskies|Rhums)$/.test(famille)) return `${f} ${LIEUX[besoin] ?? b}`
   if (/^(Bières|Vins|Spiritueux) sans alcool$/.test(famille)) return famille.startsWith('Spi') ? `${ou(b)} sans alcool` : `${f} ${b}`
   if (besoin === 'Autres') return ou(f === 'tequila et mezcal' ? 'tequilas ou mezcals' : f === 'cognac, armagnac, calvados' ? 'cognacs, armagnacs ou calvados' : f)
+  if (famille === 'Craft') return inconnue(besoin) ? 'bières craft' : `bières craft en ${b}`
   if (/\d/.test(besoin)) return `${inconnue(famille) ? 'bières' : ou(f)} en ${b}`
   return PLURIELS[besoin] ?? ou(b)
 }
