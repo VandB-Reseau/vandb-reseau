@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AddOutlined from '@mui/icons-material/AddOutlined'
 import { useCreer, type Choix } from './Creer'
 import { useAuth } from '../auth/AuthContext'
@@ -91,6 +91,18 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
   const avecActions = !!profil && profil.role !== 'franchise' && !franchise
   const simulations = useSimulationsFranchise(franchise ? reseau : null)
   const champ = useRef<HTMLInputElement | null>(null)
+  // Téléphone (Joseph, 31/12/2026, « bizarre visuellement ») : la liste couvre tout l'écran sous l'en-tête, sans laisser voir
+  // la page, la barre du bas ni le « + » ; elle s'arrête au-dessus du clavier (zone visible de l'iPhone) pour défiler jusqu'au bout
+  const [hauteurVisible, setHauteurVisible] = useState<number | null>(null)
+  useEffect(() => {
+    if (!court) return
+    const vv = window.visualViewport
+    const lire = () => setHauteurVisible(vv ? vv.height : window.innerHeight)
+    lire()
+    vv?.addEventListener('resize', lire)
+    window.addEventListener('resize', lire)
+    return () => { vv?.removeEventListener('resize', lire); window.removeEventListener('resize', lire) }
+  }, [court])
   // Messages retrouvés par leur texte (63A) ; en « Voir comme », jamais les échanges privés
   const { messagerie } = useMessagerie()
   const apercu = useApercu()
@@ -209,9 +221,14 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
         </Box>
       )}
       sx={{ width: '100%', maxWidth: 560 }}
-      slotProps={{ paper: { sx: { mt: 1 } }, popper: court ? { sx: { width: 'calc(100vw - 16px) !important' } } : menu ? { placement: 'bottom-start', sx: { width: '420px !important' } } : undefined }}
+      slotProps={court ? {
+        // Collée sous l'en-tête noir (64 px), bord à bord, jusqu'en bas de l'écran
+        popper: { sx: { width: '100vw !important' }, modifiers: [{ name: 'offset', options: { offset: [0, 12] } }] },
+        paper: { 'data-recherche-telephone': '', sx: { mt: 0, borderRadius: 0, boxShadow: 'none', height: 'calc(100dvh - 64px)',
+          '& .MuiAutocomplete-listbox': { maxHeight: hauteurVisible ? `${Math.max(hauteurVisible - 64, 200)}px` : 'calc(100dvh - 64px)', py: 1 } } } as object,
+      } : { paper: { sx: { mt: 1 } }, popper: menu ? { placement: 'bottom-start', sx: { width: '420px !important' } } : undefined }}
       renderInput={(p) => (
-        <Box ref={p.slotProps.input.ref} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: court || menu ? 1.25 : 2, height: menu ? 40 : 44, borderRadius: 2, bgcolor: surFonce ? 'rgba(255,255,255,0.12)' : 'action.hover', border: menu && !surFonce ? '1px solid' : 0, borderColor: 'divider' }}>
+        <Box ref={p.slotProps.input.ref} data-recherche-telephone={court ? '' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: 1, px: court || menu ? 1.25 : 2, height: menu ? 40 : 44, borderRadius: 2, bgcolor: surFonce ? 'rgba(255,255,255,0.12)' : 'action.hover', border: menu && !surFonce ? '1px solid' : 0, borderColor: 'divider' }}>
           <SearchIcon sx={{ color: surFonce ? '#ffffff' : 'text.secondary', fontSize: menu ? 20 : 24 }} />
           <InputBase
             inputRef={champ}

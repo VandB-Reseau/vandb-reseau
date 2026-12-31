@@ -81,3 +81,32 @@ test('recherche globale : favoris et récents proposés dès qu’on touche le c
   await liste.getByRole('option', { name: /^Brest Test/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Brest Test' })).toBeVisible()
 })
+
+// Joseph (31/12/2026, capture iPhone « bizarre visuellement ») : sur téléphone, la liste ouverte couvre l'écran sous l'en-tête,
+// bord à bord ; ni barre du bas ni « + » par-dessus pendant la recherche, ils reviennent en quittant le champ
+test('recherche du téléphone : liste plein écran, sans barre du bas ni « + »', async ({ page, isMobile }, info) => {
+  test.skip(!isMobile, 'téléphone seulement')
+  await seConnecter(page)
+  await page.goto('./#/magasins/Brest%20Test')
+  await expect(page.getByRole('heading', { level: 1, name: 'Brest Test' })).toBeVisible()
+  await page.goto('./#/')
+  const barre = page.getByRole('navigation', { name: 'Navigation principale' })
+  await expect(barre).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ajouter' })).toBeVisible()
+  await page.getByLabel('Recherche globale').click()
+  const liste = page.getByRole('listbox')
+  await expect(liste.getByText('Consultés récemment', { exact: true })).toBeVisible()
+  await expect(barre).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ajouter' })).toHaveCount(0)
+  const papier = page.locator('[data-recherche-telephone].MuiPaper-root')
+  const boite = (await papier.boundingBox())!
+  const ecran = page.viewportSize()!
+  expect(boite.x).toBe(0)
+  expect(boite.width).toBeCloseTo(ecran.width, 0)
+  expect(Math.round(boite.y)).toBe(64)
+  expect(Math.round(boite.y + boite.height)).toBe(ecran.height)
+  await page.screenshot({ path: `captures/${info.project.name}-recherche-plein-ecran.png` })
+  await page.keyboard.press('Escape')
+  await page.locator('main').click({ position: { x: 10, y: 300 } })
+  await expect(barre).toBeVisible()
+})

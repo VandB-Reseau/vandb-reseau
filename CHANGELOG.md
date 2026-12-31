@@ -41,6 +41,23 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Franchisé : Concurrence et Prospection s'ouvrent sur place**. Depuis le menu, plus de renvoi vers la
   fiche du magasin (le menu restait sur « Mon magasin ») : la page garde son titre et le menu reste sur sa ligne. Avec
   plusieurs magasins, une puce par magasin pour choisir lequel (avant : toujours le premier). Sans migration.
+- Sprint 22 : **Photos en grand sans quitter la page**. Une photo (compte rendu de visite, audit, Mon journal, pièces
+  jointes des tâches et du carnet) s'ouvre en grand par-dessus la page au lieu d'un nouvel onglet ; la croix en haut à
+  droite, Échap ou un clic à côté la referment. Sans migration.
+- Sprint 22 : **Mon journal : vus et pas vus bien distincts sur la carte**. Avec « Magasins que j'ai vus », les magasins vus
+  passent en bulle verte pleine, plus grande et au-dessus, ceux pas encore vus en bulle blanche cerclée de gris ; les zones
+  colorées et les pictos des Coachs et des RR se retirent pendant ce mode (Joseph, 31/12/2026). Sans migration.
+- Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
+  s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
+  capture iPhone). Sans migration.
+- Sprint 22 : **Gamme : une fiche PDF claire**. Dans « Mon récap », la liste suit le même ordre et les mêmes chiffres que « Ma gamme » : par univers et par famille,
+  ce qu'il faut arrêter, remplacer, doubler, ajouter, et pourquoi. Le PDF reprend cette fiche, tout ouvert, une case à cocher au stylo par ligne, en
+  entier ou par univers. L'Excel gagne la colonne « Pourquoi » (Joseph, 31/12/2026). Sans migration.
+- Sprint 22 : **Gamme : le bon mix, de haut en bas**. À chaque étage de l'arbre des unités de besoin (famille, sous-famille, format ou niveau de
+  prix), la part des références suit la part des ventes ; des ventes tenues par 1 ou 2 produits les font doubler, sans rien ajouter. Une ligne
+  annonce ce qu'on trouve en l'ouvrant, avec les mêmes chiffres, et le gain se lit partout : mix, marge, stock, cœur de gamme. Les produits
+  sont rangés comme dans le « Diagnostic cœur de gamme », portos et vins doux avec les liqueurs. Une référence ajoutée compte pour ses
+  ventes, plus seulement pour sa place (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Mon journal : des photos à chaque passage**. Jusqu'à 12 photos par passage, ajoutées depuis le téléphone
   ou l'ordinateur, réduites avant l'envoi ; elles se revoient dans les passages déjà notés et leur nombre s'affiche dans
   la liste. Rangées dans un espace à part, lu par mon seul compte (Joseph, 31/12/2026).
