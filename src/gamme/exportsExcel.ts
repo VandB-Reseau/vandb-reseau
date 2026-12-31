@@ -30,8 +30,8 @@ export function feuillesRecap(l: RecapUnivers[]): Feuille[] {
       ...l.map((x): Cellule[] => [x.un, euros(x.tresorerie), euros(x.marge), euros(x.ca), x.refs, x.refsApres, x.coeur, x.coeurApres]),
       ['Total', total('B', T('tresorerie'), 'euros'), total('C', T('marge'), 'euros'), total('D', T('ca'), 'euros'), total('E', T('refs')), total('F', T('refsApres')), total('G', T('coeur')), total('H', T('coeurApres'))],
     ], [26, 20, 16, 14, 14, 18, 16, 22]),
-    feuille('À faire', ['Univers', 'À faire', 'Rayon', 'Produit', 'Par, ou objectif', 'Stock', 'Valeur du stock (HT)', 'Fait'],
-      l.flatMap((x) => x.lignes.map((y): Cellule[] => [x.un, GESTES[y.geste], y.rayon, y.nom, y.vers ?? '', y.stock ?? '', y.valeur === undefined ? '' : euros(y.valeur), ''])), [22, 22, 34, 52, 46, 10, 20, 10]),
+    feuille('À faire', ['Univers', 'À faire', 'Rayon', 'Produit', 'Par, ou objectif', 'Pourquoi', 'Stock', 'Valeur du stock (HT)', 'Fait'],
+      l.flatMap((x) => x.lignes.map((y): Cellule[] => [x.un, GESTES[y.geste], y.rayon, y.nom, y.vers ?? '', y.pourquoi, y.stock ?? '', y.valeur === undefined ? '' : euros(y.valeur), ''])), [22, 22, 34, 52, 46, 52, 10, 20, 10]),
   ]
 }
 export const telechargerRecap = (A: Analyse, l: RecapUnivers[], magasin: string) => telecharger(nomFichier(`Récap gamme ${magasin} ${iso(A.auj)}`), classeur(feuillesRecap(l)))
