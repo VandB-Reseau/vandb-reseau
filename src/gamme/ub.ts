@@ -9,7 +9,9 @@ export const NIVEAUX = ['Entrée de gamme', 'Milieu de gamme', 'Haut de gamme', 
 export const niveauDe = E.niveau, prixDe = E.prixDe, enRayon = E.enRayon
 export const seuils = (ub: string, nom: string) => { const t = E.seuils(ub, nom); return t.length ? (t as [number, number]) : undefined }
 
-export const zoneDe = (p: { univ: string; r: string }) => (p.univ !== 'Bière' ? p.univ : p.r === 'sol' ? 'Bière au sol' : p.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère')
+// Les grands crus ont leur propre meuble (Joseph, 31/12/2026) : à part des meubles vin, sans notion de place
+export const GRANDS_CRUS = 'Grands crus'
+export const zoneDe = (p: { univ: string; r: string; gc?: boolean }) => (p.gc ? GRANDS_CRUS : p.univ !== 'Bière' ? p.univ : p.r === 'sol' ? 'Bière au sol' : p.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère')
 
 // La construction des unités de besoin de Joseph (référentiel « Diagnostic cœur de gamme ») : univers, famille, région ou type, format,
 // niveau de prix. Le classement de l'app mélange parfois deux familles : la couleur d'un BIB, un porto, une vodka se lisent dans le nom.
@@ -41,7 +43,11 @@ export function placeUb(p: { ub: string; nom: string; univ: string; qc?: number;
 const seuil = ([bas, haut]: [number, number], i: number, plafond?: number) => (i === 0 ? `Moins de ${bas}\u00a0€` : i === 1 ? `De ${bas} à ${haut}\u00a0€` : plafond ? `De ${haut} à ${plafond}\u00a0€` : `${haut}\u00a0€ et plus`)
 
 export const TOUS_PRIX = 3
-export const cleUb = (p: { ub: string; nom: string; univ: string; r: string; qc?: number; vc?: number }, prix: number) => [zoneDe(p), ...placeUb(p), niveauDe(p.ub, p.nom, prix)].join('|')
+export const cleUb = (p: { ub: string; nom: string; univ: string; r: string; qc?: number; vc?: number }, prix: number) => {
+  const [famille, besoin] = placeUb(p), k = niveauDe(p.ub, p.nom, prix)
+  // Une unité de besoin de grands crus par couleur et région : « Bordeaux, rouges »
+  return (k === 4 ? [GRANDS_CRUS, GRANDS_CRUS, /^Vins /.test(famille) ? `${besoin}, ${famille.slice(5)}` : besoin, k] : [zoneDe({ univ: p.univ, r: p.r }), famille, besoin, k]).join('|')
+}
 // Le nom ne dit pas la couleur ou le style : on n'en conclut rien sur la famille
 export const inconnue = (famille: string) => /non précisée?$/.test(famille)
 export function bornes(l: { ub: string; nom: string }[], niveau: number): string {
@@ -56,6 +62,7 @@ const LIEUX: Record<string, string> = { Bordeaux: 'de Bordeaux', Bourgogne: 'de 
 const PLURIELS: Record<string, string> = { Gin: 'gins', Vodka: 'vodkas', Mezcal: 'mezcals', Tequila: 'tequilas', Cognac: 'cognacs', Armagnac: 'armagnacs', Champagne: 'champagnes', 'Cocktails sans alcool prêts à boire': 'cocktails sans alcool' }
 export function dire(famille: string, besoin: string): string {
   const bas = (x: string) => (/^[A-Z]{2}/.test(x) ? x : x[0].toLowerCase() + x.slice(1)), f = bas(famille), b = bas(besoin), ou = (x: string) => x.replace(/ et /g, ' ou ')
+  if (famille === GRANDS_CRUS) return `grands crus (${besoin})`
   if (/^(BIB|Magnums),/.test(besoin)) return `${besoin.startsWith('BIB') ? 'BIB' : 'magnums'} ${inconnue(famille) ? 'de vin' : f.startsWith('champ') ? 'de bulles' : f.replace(/^vins /, 'de vins ')}`
   if (/^(Vins (rouges|blancs|rosés)|Whiskies|Rhums)$/.test(famille)) return `${f} ${LIEUX[besoin] ?? b}`
   if (/^(Bières|Vins|Spiritueux) sans alcool$/.test(famille)) return famille.startsWith('Spi') ? `${ou(b)} sans alcool` : `${f} ${b}`
