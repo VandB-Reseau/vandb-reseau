@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Mon journal : vus et pas vus bien distincts sur la carte**. Avec « Magasins que j'ai vus », les magasins vus
+  passent en bulle verte pleine, plus grande et au-dessus, ceux pas encore vus en bulle blanche cerclée de gris ; les zones
+  colorées et les pictos des Coachs et des RR se retirent pendant ce mode (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
   s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
   capture iPhone). Sans migration.
