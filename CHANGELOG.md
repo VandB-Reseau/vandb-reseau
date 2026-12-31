@@ -39,7 +39,7 @@ Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à pass
 rangée sous son sprint quand le sprint se termine.
 
 - Sprint 22 : **Gamme : les références visées suivent la place saisie**, rayon par rayon. Le minimum en rayon et un carton entamé ne comptent plus
-  comme du surplus. Une période de ventes trop courte ou un produit récent ne font plus sortir personne (Joseph, 31/12/2026). Sans migration.
+  comme du surplus. Avec peu de mois de ventes, les propositions sont à confirmer ; un produit récent n'est pas jugé (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : « Mon récap » remplace « Mon suivi »**. La trésorerie, la marge et les références gagnées par univers, puis une liste à
   imprimer ou à ouvrir dans Excel ; plus rien à cocher ni à suivre (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : le cœur de gamme visé selon la place**. L'objectif à un an ne compte que les références qui tiennent dans le magasin

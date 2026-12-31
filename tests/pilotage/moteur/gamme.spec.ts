@@ -71,7 +71,7 @@ test('Sans cœur de gamme, sans ventes déposées ou sur une période trop court
   expect(X(depart(), exports, sans).filter((p) => p.r === 'soft')).toEqual([])
   const ote = (l: Exports['cave']) => l.map((y) => ({ ...y, rows: y.rows.filter((r) => !r.code.startsWith('S')) }))
   expect(X(depart(), { ...exports, cave: ote(exports.cave), bar: ote(exports.bar) }).filter((p) => p.univ === 'Spiritueux')).toEqual([])
-  expect(X({ ...depart(), deb: '2026-09-01' }).filter((p) => p.q <= 0)).toEqual([])
+  expect(X({ ...depart(), deb: iso(+deIso(depart().fin) - 20 * 864e5) }).filter((p) => p.q <= 0)).toEqual([])
 })
 
 test('La gamme se choisit sur les ventes de la cave, la commande compte aussi le bar', () => {
@@ -362,10 +362,16 @@ test('Références visées : la place saisie, rayon par rayon, dans la gamme, le
   for (const u of U) for (const r of reequilibre(libre.A, libre.etat, u).rayons) expect(Math.abs(r.refsApres - r.refs)).toBeLessThanOrEqual(Math.max(5, r.refs * 0.1))
 })
 
-test('Un mois de ventes ou un produit récent : on ne juge pas, et les ventes se comptent depuis l’arrivée', () => {
+test('Un mois de ventes ou un produit récent : des propositions prudentes, et les ventes comptées depuis l’arrivée', () => {
   const court = calculer({ ...depart(), deb: iso(+deIso(depart().fin) - 29 * 864e5) }, exports, referentielFictif(), jour), U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs']
   expect(court.A!.jours).toBe(30)
-  for (const u of U) { const g = gestesDe(court.A!, court.etat, u); expect(g.arreter, u).toEqual([]); expect(g.remplacer, u).toEqual([]); expect(g.ajouter.reduce((t, c) => t + c.doubler.length, 0), u).toBe(0) }
+  // On propose quand même (Joseph, 31/12/2026, 9 h 32), mais seul ce qui n'a rien vendu sort, et rien n'est sûr
+  const G = U.map((u) => gestesDe(court.A!, court.etat, u)), partent = G.flatMap((g) => [...g.arreter, ...g.remplacer.map((r) => r.p)])
+  expect(partent.length).toBeGreaterThan(0)
+  expect(partent.filter((p) => p.q > 0 || p.cdg || court.A!.sur(p)).map((p) => p.nom)).toEqual([])
+  // Une semaine de ventes ne dit rien
+  const semaine = calculer({ ...depart(), deb: iso(+deIso(depart().fin) - 6 * 864e5) }, exports, referentielFictif(), jour)
+  for (const u of U) { const g = gestesDe(semaine.A!, semaine.etat, u); expect([...g.arreter, ...g.remplacer], u).toEqual([]) }
   // Un spiritueux demande 9 mois, une bière 3
   expect([E.aJuger('spi', etatNeuf()), E.aJuger('vin', etatNeuf()), E.aJuger('craft', etatNeuf()), E.aJuger('biere', etatNeuf())]).toEqual([270, 180, 90, 90])
   // Deux dépôts du stock à un mois d'écart : ce qui apparaît vient d'arriver

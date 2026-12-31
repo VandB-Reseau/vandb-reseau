@@ -329,10 +329,11 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   compris. De la place : cœur de gamme absent d'abord, puis selon les ventes. Trop peu : ce qui rapporte le moins sort ou ne revient pas, puis on
   ajoute moins, puis les ventes moyennes. Jamais un cœur de gamme en rayon ni une meilleure vente : l'outil dit alors combien il en reste de trop.
   Sans place saisie, à peu près le nombre d'aujourd'hui.
-- **Période de ventes courte, produits récents** (Joseph, 31/12/2026, 9 h 19) : « si on sort un mois, ça biaise ». On ne juge un produit (arrêt ou
-  remplacement) qu'avec autant de mois de ventes que le stock maximum de sa famille, 3 au moins et 9 au plus (Claude) : bière, craft, sans alcool
-  3 mois, vin 6, spiritueux 9. Un produit apparu entre deux dépôts du stock se mesure depuis son arrivée, et n'est pas jugé pendant 3 mois. Au
-  premier dépôt, l'outil ne connaît pas les dates d'arrivée : motif « Vient d'arriver ». Avec moins de 3 mois, pas de rééquilibrage non plus.
+- **Période de ventes courte, produits récents** (Joseph, 31/12/2026, 9 h 19) : « si on sort un mois, ça biaise ». Mais « il faut tout de même faire
+  des propositions » (9 h 32) : l'outil propose dès un mois de ventes. Tant que la période est courte pour la famille (Claude : moins de 3 mois en bière,
+  craft, sans alcool, 6 en vin, 9 en spiritueux), les propositions sont « à confirmer » et seul ce qui n'a rien vendu sort, sauf place saisie
+  insuffisante. Un produit apparu entre deux dépôts du stock se mesure depuis son arrivée, et n'est pas jugé pendant 3 mois. Au
+  premier dépôt, l'outil ne connaît pas les dates d'arrivée : motif « Vient d'arriver ».
 - **Mon récap** (Joseph, 31/12/2026, 9 h 03) : l'onglet « Mon suivi » devient un récap, pas un suivi. En tête la trésorerie, puis la marge et les
   références gagnées, par univers ; dessous, la liste de ce qu'il y a à faire, à imprimer ou à regarder. On ne suit pas chaque action dans l'app :
   la gamme se change au fil du temps. Le déstockage par semaine, la mesure des remplacements et le plan daté ne s'affichent plus. Trésorerie :

@@ -10,7 +10,7 @@ import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
 import { Pastille } from '../../components/Social'
 import { MIXTE, cartesDe, type CarteBesoin } from '../detail'
-import { moteur as E, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Produit } from '../etat'
+import { moteur as E, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Etat, type Produit } from '../etat'
 import { reequilibre, surDeux } from '../reequilibre'
 import { NIVEAUX, dire } from '../ub'
 import type { Gamme } from '../useGamme'
@@ -110,13 +110,18 @@ function priorites(C: CarteBesoin[]): Priorite[] {
 }
 
 const ARTICLES: Record<string, string> = { Bière: 'la bière', Vin: 'le vin', Spiritueux: 'les spiritueux', 'Sans alcool et softs': 'le sans alcool et les softs' }
+// Une période courte trompe (Joseph, 31/12/2026) : on propose quand même, et on dit que c'est à confirmer
+export function PeriodeCourte({ A, e, univers }: { A: Analyse; e: Etat; univers: string[] }) {
+  const courts = univers.map((u) => [u, E.aJuger(u === 'Vin' ? 'vin' : u === 'Spiritueux' ? 'spi' : u === 'Bière' ? 'biere' : 'sa', e)] as const).filter(([u, j]) => u !== 'Épicerie' && A.un[u] && A.jours < j)
+  if (!courts.length) return null
+  const debut = `Tes ventes couvrent ${dureeVentes(A.jours)}.`
+  return <Alert severity="warning">{A.jours < 28 ? `${debut} Il en faut au moins un mois pour proposer des changements.` : `${debut} Propositions à confirmer pour ${courts.map(([u, j]) => `${ARTICLES[u]} (${n0(j / 30)} mois conseillés)`).join(', ')}.`}</Alert>
+}
 export function Changements({ g, A, univers, suite }: { g: Gamme; A: Analyse; univers: string[]; suite: ReactNode }) {
   const e = g.calcul.etat, L = useMemo(() => univers.flatMap((un) => cartesDe(A, e, un).map((c): Ligne => ({ un, c }))), [A, e, univers])
-  // Une période courte trompe (Joseph, 31/12/2026) : on le dit, et on n'arrête rien dans ces univers
-  const courts = univers.map((u) => [u, E.aJuger(u === 'Vin' ? 'vin' : u === 'Spiritueux' ? 'spi' : u === 'Bière' ? 'biere' : 'sa', e)] as const).filter(([u, j]) => u !== 'Épicerie' && A.jours < j)
   return (
     <>
-      {courts.length > 0 && <Alert severity="warning">{`Tes ventes couvrent ${dureeVentes(A.jours)}. C’est trop court pour juger ${courts.map(([u, j]) => `${ARTICLES[u]} (${n0(j / 30)} mois au moins)`).join(', ')} : aucun produit n’y est arrêté ni remplacé. L’idéal est 12 mois.`}</Alert>}
+      <PeriodeCourte A={A} e={e} univers={univers} />
       <Explorer g={g} A={A} univers={univers} L={L} />
       <Repli carte titre="Place et réglages"><Stack spacing={2}>{suite}</Stack></Repli>
     </>
@@ -175,7 +180,7 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
         {rangs.length > 7 && <ButtonBase onClick={() => setTout((t) => !t)} sx={{ minHeight: 48, fontWeight: 700, fontFamily: 'inherit', fontSize: '1rem' }}>{tout ? 'Voir moins' : `Voir les ${n0(rangs.length - 6)} autres`}</ButtonBase>}
         {feuille && ([['À arrêter', 'warning.main', (p) => arretes.has(p.key)], ['À remplacer', 'primary.main', (p) => remplaces.has(p.key)], ['À doubler', 'success.main', (p) => doubles.has(p.key)], ['À ajouter', 'success.main', null], ['À garder', '', (p) => !arretes.has(p.key) && !remplaces.has(p.key) && !doubles.has(p.key)]] as [string, string, ((p: Produit) => boolean) | null][]).map(([nom, ton, est]) => {
           const l = est ? produits.filter(est) : [], n = est ? l.length : C.reduce((t, c) => t + c.ajouter, 0)
-          const L = est && <Suite label={`${nom} : ${titre}`} lignes={l.map((p) => <Reference key={p.key} g={g} A={A} p={p} par={remplaces.get(p.key)} double={doubles.has(p.key)} />)} />
+          const L = est && <Suite label={`${nom} : ${titre}`} lignes={l.map((p) => <Reference key={p.key} g={g} A={A} p={p} par={remplaces.get(p.key)} arrete={arretes.has(p.key)} double={doubles.has(p.key)} />)} />
           // Ce qui reste ne demande rien : une ligne repliée, le détail si besoin (Joseph, 30/12/2026)
           if (nom === 'À garder') return n > 0 && <Box key={nom} sx={{ pt: 3 }}><Repli titre={`${nom} (${n0(n)})`}>{L}</Repli></Box>
           return n > 0 && <Box key={nom} sx={{ pt: 3 }}><Section nom={nom} n={n} ton={ton} />{L || <Ajouts C={C} />}</Box>
@@ -211,7 +216,7 @@ export function nomCourt(nom: string): string {
 const uneLigne = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 
 // Une référence : une ligne ; ouverte, ses ventes, son remplaçant en entier, et le dernier mot au magasin
-function Reference({ g, A, p, par, double }: { g: Gamme; A: Analyse; p: Produit; par?: string; double?: boolean }) {
+function Reference({ g, A, p, par, arrete, double }: { g: Gamme; A: Analyse; p: Produit; par?: string; arrete?: boolean; double?: boolean }) {
   const [ouvert, setOuvert] = useState(false), signee = estSignature(g.calcul.etat, p.key), deux = surDeux(g.calcul.etat, p)
   const garder = (m: string) => g.agir((n) => { if (m === 'Ta signature') signer(A, n, p); else if (p.bas && !p.trop && ['now', 'tour', 'ecoule'].includes(p.bas.st)) garderAncien(A, n, p.bas, m); else n.destNon[p.key] = { m, d: A.auj } }, { message: `${nomCourt(p.nom)} reste dans ta gamme.` })
   return (
@@ -228,7 +233,7 @@ function Reference({ g, A, p, par, double }: { g: Gamme; A: Analyse; p: Produit;
         <Box sx={{ pb: 1.5, pl: 0 }}>
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{p.nom}</Typography>
           <Petit>{p.q > 0 ? rythmeVentes(p.q, p.jours) : `Aucune vente en ${dureeVentes(p.jours)}`}, {n0(p.stk)} en stock</Petit>
-          {!p.cdg && (p.recent ? <Petit>Arrivé récemment, trop tôt pour le juger</Petit> : !A.juge(p) && <Petit>Pas assez de ventes déposées pour le juger</Petit>)}
+          {!p.cdg && (p.recent ? <Petit>Arrivé récemment, trop tôt pour le juger</Petit> : (arrete || par) && !A.sur(p) && <Petit>À confirmer avec plus de mois de ventes</Petit>)}
           {par && <Typography variant="body2" sx={{ overflowWrap: 'anywhere', mt: 0.5 }}>Remplacé par <b>{par}</b></Typography>}
           {g.ecriture && double && <Button variant="outlined" size="small" onClick={() => g.agir((n) => { n.empl[p.key] = 2 }, { message: `${nomCourt(p.nom)} : ${DEUX}.` })} sx={{ minHeight: 48, mt: 1 }}>Déjà 2 places</Button>}
           {g.ecriture && deux && <Button size="small" onClick={() => g.agir((n) => { delete n.empl[p.key] }, { message: `${nomCourt(p.nom)} : 1 place.` })} sx={{ minHeight: 48 }}>Revenir à une place</Button>}

@@ -67,13 +67,14 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     // Une référence déjà sur deux places compte pour deux
     const vise = new Map(Z.map((c) => [c.cle, Math.round(cap * c.pc) - c.produits.filter((p) => surDeux(e, p)).length]))
     // Surreprésentée, sous-représentée : un quart d'écart et au moins 2 références de trop ou de moins que sa part des ventes
-    const S = Z.filter((c) => !inconnue(c.groupe) && !inconnue(c.besoin)), trop = S.filter((c) => c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = A.jours < 90 ? [] : S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2)
+    const S = Z.filter((c) => !inconnue(c.groupe) && !inconnue(c.besoin)), trop = S.filter((c) => c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = A.jours < 28 ? [] : S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2)
     // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé ou qui a déjà son échange
     const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an
     // Grands crus : chaque région garde au moins le sien, celui qui rapporte le plus
     const garde = new Map<string, Produit>()
     for (const p of P) if (rang(p) === 4) { const x = garde.get(p.ub); if (!x || gain(p) > gain(x) || (gain(p) === gain(x) && p.val < x.val)) garde.set(p.ub, p) }
-    const partant = (p: Produit) => arretable(p) && !p.fort && !(p.r === 'spi' && p.q * an >= SPI_LENT)
+    // Période courte (Joseph, 31/12/2026) : on propose quand même, mais seulement ce qui n'a rien vendu
+    const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
     const arretable = (p: Produit) => !p.cdg && garde.get(p.ub) !== p && !p.trop && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
     for (const p of P) if (zoneDe(p) === zone && arretable(p)) { if (partant(p)) partants.add(p.key); else if (p.cl !== 'A' && p.cl !== 'B' && !P.every((x) => x === p || x.ub !== p.ub || x.cg < p.cg)) moyens.add(p.key) }
     const quitte = trop.flatMap((c) => P.filter((p) => cleUb(p, prix(p)) === c.cle && partant(p))

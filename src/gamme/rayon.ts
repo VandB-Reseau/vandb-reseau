@@ -13,7 +13,7 @@ export function ruptures(A: Analyse, e: Etat, univers: string[]): Rupture[] {
 // À vérifier en rayon : 1 ou 2 bouteilles à la cave et aucune vente sur la période, souvent un reste d'inventaire. Dans l'ordre du rayon.
 export function aVerifier(A: Analyse, e: Etat, x: Exports, univers: string[]): Produit[] {
   const faits = new Set(verifies(e, x).map(([k]) => k)), cave = (p: Produit) => p.stk - p.stb
-  return A.P.filter((p) => univers.includes(p.univ) && p.univ !== 'Épicerie' && p.r !== 'cof' && cave(p) > 0 && cave(p) <= 2 && p.q <= 0 && A.juge(p) && !faits.has(p.key))
+  return A.P.filter((p) => univers.includes(p.univ) && p.univ !== 'Épicerie' && p.r !== 'cof' && cave(p) > 0 && cave(p) <= 2 && p.q <= 0 && A.sur(p) && !faits.has(p.key))
     .sort((a, b) => univers.indexOf(a.univ) - univers.indexOf(b.univ) || a.ub.localeCompare(b.ub, 'fr') || a.nom.localeCompare(b.nom, 'fr'))
 }
 export function pointer(e: Etat, p: Produit, la: boolean) {

@@ -1171,12 +1171,15 @@ const E = (() => {
       rang = (p, x) => p.ub + '|' + niveau(p.ub, p.nom, x)
     A.prix = (p) => (prix[p.univ] = prix[p.univ] || prixDe(enRayon(A, p.univ)))(p)
     // Places à prendre par unité de besoin et niveau de prix : une par référence cœur de gamme absente. Les produits sans aucune vente les
-    // cèdent d'abord ; un produit qui se vend, même peu, n'est remplacé que s'il en reste. Moins de 3 mois de ventes, ou un
-    // univers sans fichier de ventes : rien à en conclure.
+    // cèdent d'abord ; un produit qui se vend, même peu, n'est remplacé que s'il en reste. Univers sans fichier de ventes : rien à en conclure.
     // Sans alcool et softs : un seul univers, mais deux catégories de la caisse, donc deux fichiers possibles
     const fichier = (p) => (p.r === 'sa' || p.r === 'soft' ? p.r : p.univ),
       vend = new Set(A.P.filter((p) => p.q > 0).map(fichier))
-    A.juge = (p) => p.jours >= aJuger(familleDe(p), R) && p.sd >= 60 && !p.recent && vend.has(fichier(p))
+    // Dès un mois de ventes, l'outil propose (Joseph, 31/12/2026, 9 h 32). « Sûr » : assez de mois pour la famille ; sinon la proposition est à
+    // confirmer, et un produit qui s'est vendu sur cette courte période ne part pas pour un autre.
+    // Hors saison, une courte période ne dit rien : un rosé ne se juge pas sur l'hiver.
+    A.juge = (p) => p.jours >= 28 && p.sd >= Math.min(60, p.jours / 2) && !p.recent && vend.has(fichier(p))
+    A.sur = (p) => A.juge(p) && p.jours >= aJuger(familleDe(p), R) && p.sd >= 60
     C.forEach((c) => !enR(c) && (places[rang(c, c.pvc)] = (places[rang(c, c.pvc)] || 0) + 1))
     L.forEach((b) => (b.choisi || (b.st === 'dort' && b.p.stk > b.p.stb && A.juge(b.p))) && places[rang(b.p, A.prix(b.p))]--)
     // Place fixée par le magasin (Joseph, 30/12/2026) : tant qu'il reste de la place, faire entrer ne fait rien sortir
@@ -1192,8 +1195,8 @@ const E = (() => {
             .filter((c) => !enR(c) && !pris.has(c.code) && (b.st === 'avis' || Math.abs(Math.log(c.pvc / b.p.pvc)) <= tol))
             .filter((c) => gainB(A, b.p, c, ta).m > (b.st === 'avis' ? 5 : -5))
             .sort((x, y) => gainB(A, b.p, y, ta).m - gainB(A, b.p, x, ta).m)[0]
-        // Période de ventes trop courte ou produit récent : on ne remplace pas ce qui se vend
-        if (!x || !A.juge(b.p) || !(places[rang(b.p, b.p.pvc)] > 0)) {
+        // Produit récent : on attend. Période courte : on ne remplace pas ce qui s'est vendu
+        if (!x || !(b.p.q > 0 ? A.sur(b.p) : A.juge(b.p)) || !(places[rang(b.p, b.p.pvc)] > 0)) {
           b.st = 'libre'
           return
         }
@@ -1318,7 +1321,7 @@ const E = (() => {
   // Stock maximum, en mois de ventes, durées de Joseph (31/12/2026, 9 h 02), réglé par famille : un spiritueux vendu 2 fois par an « peut être ok », une IPA non.
   // Jamais au-delà de la durée de vie. Coffrets : 2 mois.
   const STOCK = { biere: 2, craft: 3, vin: 6, spi: 12, sa: 2, epi: 2 }
-  // Jours de ventes à avoir avant de juger un produit (Joseph, 31/12/2026 : « si on sort un mois, ça biaise ») : autant que le stock maximum de
+  // Jours de ventes à avoir pour qu'une proposition soit sûre (Joseph, 31/12/2026 : « si on sort un mois, ça biaise ») : autant que le stock maximum de
   // sa famille, 3 mois au moins, 9 au plus. Un spiritueux vendu 2 fois par an ne se juge pas sur un trimestre.
   const aJuger = (k, R) => {
     const v = (R.stock || {})[k],
@@ -1667,7 +1670,7 @@ const E = (() => {
           vite = l.filter((p) => p.q > 0 && p.cj < 90).length / Math.max(1, l.length)
         // Signal, à part du conseil du moment : réduire si un cinquième des références ne se vend pas, ouvrir si presque tout
         // se vend et part en moins de 3 mois (seuils proposés par Claude, à confirmer)
-        const sens = !l.some((p) => A.juge(p)) ? '' : dort.length >= 0.2 * l.length && reste ? 'reduire' : dort.length <= 0.05 * l.length && vite >= 0.6 ? 'ouvrir' : '',
+        const sens = !l.some((p) => A.sur(p)) ? '' : dort.length >= 0.2 * l.length && reste ? 'reduire' : dort.length <= 0.05 * l.length && vite >= 0.6 ? 'ouvrir' : '',
           de = sens === 'reduire' ? reste : sens === 'ouvrir' ? Math.min(Math.ceil(cap / 10), Math.max(0, entrer - sortir) + double) : 0
         return { z, n, cap, dort: dort.length, dortVal: dort.reduce((s, p) => s + p.val, 0), vite, entrer, sortir, sens: de ? sens : '', de }
       })

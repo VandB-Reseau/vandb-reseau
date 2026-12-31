@@ -528,14 +528,15 @@ test('Choisir le magasin : la liste reste lisible quand le clavier réduit l’�
   await expect(champ).toHaveValue(nom)
 })
 
-test('Un seul mois de ventes déposé : l’outil le dit, et n’arrête ni ne remplace rien', async ({ page }) => {
+test('Un seul mois de ventes déposé : l’outil propose, et dit que c’est à confirmer', async ({ page }) => {
   const g = enBase(), fin = g.suivi.fin as string
-  await seConnecter(page, pret({ gammes: [{ ...g, suivi: { ...g.suivi, deb: `${fin.slice(0, 7)}-01` } }] }))
+  await seConnecter(page, pret({ gammes: [{ ...g, suivi: { ...g.suivi, deb: new Date(Date.parse(fin) - 40 * 864e5).toISOString().slice(0, 10) } }] }))
   await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
-  await expect(page.getByText(/^Tes ventes couvrent .+ C’est trop court pour juger le vin \(6 mois au moins\)/)).toBeVisible()
+  await expect(page.getByText(/^Tes ventes couvrent .+ Propositions à confirmer pour le vin \(6 mois conseillés\)\.$/)).toBeVisible()
   const gamme = page.getByRole('region', { name: 'Ma gamme', exact: true })
   await expect(gamme.getByText(/^\d+ références aujourd’hui/)).toBeVisible()
-  await expect(gamme.getByText('Arrêter', { exact: true })).toHaveCount(0)
-  await expect(gamme.getByText('Remplacer', { exact: true })).toHaveCount(0)
+  await expect(gamme.getByText(/^(Arrêter|Remplacer)$/).first()).toBeVisible()
   expect(await textesTropPetits(page)).toEqual([])
+  await ouvrir(page, 'suivi')
+  await expect(page.getByText(/^Tes ventes couvrent .+ Propositions à confirmer pour /)).toBeVisible()
 })

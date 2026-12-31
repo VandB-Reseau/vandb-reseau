@@ -14,7 +14,7 @@ import { moteur as E, type Analyse } from '../etat'
 import { telechargerRecap } from '../exportsExcel'
 import { GESTES, recap, type GesteRecap, type LigneRecap, type RecapUnivers } from '../recap'
 import type { Gamme } from '../useGamme'
-import { nomCourt } from './Changements'
+import { nomCourt, PeriodeCourte } from './Changements'
 import { Carte, Liste, Petit, Repli, Suite, Tableau, Tuile, eur, grilleTuiles, n0, s, signe } from '../ui'
 
 // Le récap (Joseph, 31/12/2026) : la trésorerie, la marge et les références gagnées, puis la liste à imprimer ou à regarder. Rien à cocher.
@@ -31,6 +31,7 @@ export function Recap({ g, A, magasin }: { g: Gamme; A: Analyse; magasin: string
   }, [papier])
   return (
     <Stack spacing={2}>
+      <PeriodeCourte A={A} e={e} univers={l.map((x) => x.un)} />
       {(!papier || papier === TOUT) && <Gains l={l} />}
       <Carte titre="Ma liste" action={(
         <Box className="pas-a-l-impression" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>

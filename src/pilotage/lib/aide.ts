@@ -739,7 +739,7 @@ export const AIDE = {
     titre: 'Mes exports de caisse',
     quoi: 'L’export du stock du jour et ceux du chiffre d’affaires des produits, pour la cave et pour le bar. Ils sont enregistrés dans l’app : ton Coach, ton Responsable Régional et la direction du réseau les voient aussi, jamais les autres franchisés.',
     remplir: 'Dépose un fichier par catégorie, tous en même temps si tu veux, ou un seul avec tout. Un fichier plus récent remplace l’ancien de la même catégorie. Le stock du bar se dépose avec celui de la cave : les deux s’additionnent. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début. L’idéal est 12 mois de ventes.',
-    calcul: 'Un produit absent de l’export du stock est compté comme épuisé. Une quantité négative compte pour zéro. Au bar, un fût est compté d’après ses litres. Un produit ne se juge qu’avec assez de ventes : 3 mois en bière, craft, sans alcool et softs, 6 en vin, 9 en spiritueux. Un produit apparu dans le stock depuis moins de 3 mois n’est ni arrêté ni remplacé, et ses ventes se comptent depuis son arrivée.',
+    calcul: 'Un produit absent de l’export du stock est compté comme épuisé. Une quantité négative compte pour zéro. Au bar, un fût est compté d’après ses litres. L’outil propose dès un mois de ventes. Les propositions sont à confirmer en dessous de 3 mois en bière, craft, sans alcool et softs, 6 en vin, 9 en spiritueux : seul ce qui n’a rien vendu sort alors, sauf si la place saisie ne suffit pas. Un produit apparu dans le stock depuis moins de 3 mois n’est ni arrêté ni remplacé, et ses ventes se comptent depuis son arrivée.',
   },
   gammeCommande: {
     titre: 'Quantités proposées',

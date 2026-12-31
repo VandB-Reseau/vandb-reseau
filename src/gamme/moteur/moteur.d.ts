@@ -40,7 +40,8 @@ export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; places?: Produ
 // Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
 export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }
 export interface Analyse {
-  juge: (p: Produit) => boolean // assez de ventes déposées pour juger ce produit
+  juge: (p: Produit) => boolean // un mois de ventes au moins, produit pas récent : on peut proposer
+  sur: (p: Produit) => boolean // assez de mois de ventes pour sa famille ; sinon la proposition est à confirmer
   place: ZonePlace[]
   prix: (p: Produit) => number // prix de vente, estimé pour un produit jamais vendu
   P: Produit[]; ubs: UniteBesoin[]; un: Record<string, { refs: number; ca: number; val: number }>; futs: StyleFut[]
