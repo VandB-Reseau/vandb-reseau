@@ -376,7 +376,8 @@ export function AppShell({ children, franchise, bandeau, sansParametres = false,
     const suivre = () => {
       const actif = document.activeElement as HTMLElement | null
       // Le champ ouvre le clavier ; un bouton de la saisie (envoi, destinataire) le garde ouvert sans l'ouvrir
-      setSaisie((avant) => !!actif?.closest('[data-composeur]') && (avant || actif.tagName === 'TEXTAREA'))
+      // La recherche du haut (31/12/2026) : ni barre du bas ni « + » au-dessus du clavier pendant qu'on cherche
+      setSaisie((avant) => !!actif?.closest('[data-recherche-telephone]') || (!!actif?.closest('[data-composeur]') && (avant || actif.tagName === 'TEXTAREA')))
     }
     const sortie = () => requestAnimationFrame(suivre)
     document.addEventListener('focusin', suivre)

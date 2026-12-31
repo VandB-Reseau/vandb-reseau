@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
+  s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
+  capture iPhone). Sans migration.
 - Sprint 22 : **Mon journal : des photos à chaque passage**. Jusqu'à 12 photos par passage, ajoutées depuis le téléphone
   ou l'ordinateur, réduites avant l'envoi ; elles se revoient dans les passages déjà notés et leur nombre s'affiche dans
   la liste. Rangées dans un espace à part, lu par mon seul compte (Joseph, 31/12/2026).
