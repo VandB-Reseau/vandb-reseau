@@ -298,6 +298,26 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
 - **Les choses à faire d'abord** (Joseph, 30/12/2026, 22 h 05) : l'analyse seule est « trop compliquée pour expliquer au franchisé, et lui
   présenter les choses à faire ». Une seule façon de faire pour le coach et le franchisé. En tête, cinq actions au plus : une phrase, le
   pourquoi, le gain, une case à cocher. Deux arrêts, deux ajouts, un remplacement au plus, les plus gros (dosage de Claude).
+- **Le bon mix, de haut en bas** (Joseph, 31/12/2026, 12 h 41, 12 h 42 et 12 h 49). La règle qui commande toutes les autres : à chaque étage, la part
+  des références suit la part des ventes. « La part de whisky bonne par rapport au rhum, la part de whisky français bonne par rapport à
+  l'écossais, la part de blanc versus rouge, de bordeaux versus Loire, d'entrée, milieu et haut de gamme. » Buts : meilleur mix, meilleure
+  rentabilité, meilleur cœur de gamme.
+  - Les étages sont l'arbre des unités de besoin du « Diagnostic cœur de gamme » (V7 du 23/11/2026, 223 unités) : univers, famille,
+    sous-famille, format ou niveau de prix. Craft par style ; BIB 3 L, 5 L et magnums par couleur ; portos et vins doux avec les vins ; gins
+    classiques ou aromatisés. Un produit hors centrale se range par le nom, puis par le début de son code. Restent des choix de Claude :
+    les grands crus à part (Joseph, 11 h 20) et les bières en 75 cl sans style lisible avec la craft.
+  - La cible descend : le total du rayon se partage entre familles, chaque famille entre ses sous-familles, et ainsi de suite. La somme
+    des lignes fait la ligne du dessus, en références comme en euros.
+  - Ventes tenues par un ou deux produits : eux seuls sont doublés, spiritueux compris, et rien ne s'ajoute à côté.
+  - Bonne part : écart d'un dixième ou d'une référence et demie au plus (Claude). Rien ne change, sauf si l'étage du dessus bouge.
+  - Trop de références : jamais de hausse ; une sous-famille ne reçoit alors aucun ajout. Pas assez : jamais de baisse, sauf place saisie
+    trop petite. Une unité de besoin grossit ou se réduit, jamais les deux ; elle n'est jamais vidée si elle se vend (Claude).
+  - Un produit vendu ne s'arrête que s'il rapporte moins qu'une référence de plus là où il en manque (Claude).
+  - À l'écran, les priorités sont remplacées par les lignes de l'étage d'en dessous, mêmes noms et mêmes chiffres, et le gain se lit à
+    chaque étage : part de la gamme qui suit les ventes, marge par an, stock récupéré, cœur de gamme.
+  - Origine d'un whisky absente du nom : « whiskey » va en Irlande, 10 ans d'âge et plus en Écosse (Claude) ; sinon le magasin la choisit sur
+    le produit.
+  Remplace les priorités, le quart d'écart, « doubler jamais en spiritueux » et « craft tous styles réunis » décrits plus bas.
 - **Une analyse simple à parcourir** (Joseph, 30/12/2026, 22 h 07) : un étage à la fois, du magasin à l'unité de besoin puis aux produits.
   À chaque étage, les barres références, stock et ventes, et ce qui est à arrêter, à remplacer, à ajouter, sans descendre au bout. Écartés
   par Joseph : les étapes, l'équilibre des places, les blocs de couleur, les verres et bouteilles dessinés, décider produit par produit.

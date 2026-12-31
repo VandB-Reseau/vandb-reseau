@@ -32,7 +32,7 @@ export const n0 = (x: number) => espaces(Math.round(x).toLocaleString('fr-FR')).
 export const n1 = (x: number) => (x < 10 ? x.toFixed(1).replace('.', ',') : n0(x))
 export const eur = (x: number) => `${n0(x)}\u00a0€`
 export const eur2 = (x: number) => `${x.toFixed(2).replace('.', ',')}\u00a0€`
-export const pc = (x: number) => `${Math.round(x * 100)} %`
+export const pc = (x: number) => `${Math.round(x * 100)}\u00a0%`
 export const signe = (x: number) => (Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : '') + eur(Math.abs(x))
 export const s = (n: number) => (n > 1 ? 's' : '')
 export const jourMois = (d: number | Date, avecAnnee = false) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(avecAnnee ? { year: 'numeric' } : {}) })
@@ -214,12 +214,13 @@ export function Motif({ libelle, nom, motifs, onChoisir }: { libelle: string; no
 }
 
 // Une part : son nom, sa barre, son pourcentage
-export function Mesure({ nom, part, max, ton }: { nom: string; part: number; max: number; ton: string }) {
+// `vers` : la part après les changements proposés
+export function Mesure({ nom, part, vers, max, ton }: { nom: string; part: number; vers?: number; max: number; ton: string }) {
   return (
-    <Box component="span" sx={{ display: 'grid', gridTemplateColumns: '104px minmax(0, 1fr) 44px', gap: 1, alignItems: 'center', fontSize: '0.8125rem', lineHeight: 1.4, fontWeight: 400 }}>
+    <Box component="span" sx={{ display: 'grid', gridTemplateColumns: '104px minmax(0, 1fr) 96px', gap: 1, alignItems: 'center', fontSize: '0.8125rem', lineHeight: 1.4, fontWeight: 400 }}>
       <span>{nom}</span>
       <Box component="span" aria-hidden sx={{ display: 'block', height: 8, borderRadius: 1, bgcolor: 'action.hover' }}><Box component="span" sx={{ display: 'block', height: 8, minWidth: 2, borderRadius: 1, bgcolor: ton, width: `${Math.min(100, (part / max) * 100)}%` }} /></Box>
-      <Box component="span" sx={{ textAlign: 'right', fontWeight: 600 }}>{pc(part)}</Box>
+      <Box component="span" sx={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{pc(part)}{vers !== undefined && pc(vers) !== pc(part) ? ` → ${pc(vers)}` : ''}</Box>
     </Box>
   )
 }

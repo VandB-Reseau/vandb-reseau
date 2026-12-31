@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { cartesDe, gestesDe } from '../../../src/gamme/detail'
+import { cartesDe, gestesDe, mix } from '../../../src/gamme/detail'
 import { aVerifier, pointer, ruptures } from '../../../src/gamme/rayon'
 import { recap } from '../../../src/gamme/recap'
 import { feuillesRecap } from '../../../src/gamme/exportsExcel'
-import { reequilibre } from '../../../src/gamme/reequilibre'
+import { penche, reequilibre } from '../../../src/gamme/reequilibre'
 import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
 import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, deIso, iso, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, nomRef, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
@@ -229,10 +229,10 @@ test('Place du magasin : libre, rien ne sort ; dépassée, les invendus sortent 
   const spi = (A: ReturnType<typeof avec>) => ({ z: A.place.find((x) => x.z === 'Spiritueux')!, sort: A.plan.X.filter((p) => p.univ === 'Spiritueux') })
   const base = spi(avec())
   expect(base.z.cap).toBe(base.z.n)
-  expect(spi(avec(base.z.n + 50)).sort.filter((p) => p.laisse || p.trop)).toEqual([])
+  expect(spi(avec(base.z.n + 50)).sort.filter((p) => p.laisse || p.note?.[1] === 'Trop de références')).toEqual([])
   const petit = avec(1), P = petit.P, serre = spi(petit)
   expect(serre.sort.length).toBeGreaterThan(base.sort.length)
-  expect(serre.sort.some((p) => p.trop)).toBe(true)
+  expect(serre.sort.some((p) => p.note?.[1] === 'Trop de références')).toBe(true)
   // Ni une des meilleures ventes, ni la première de son unité de besoin
   expect(serre.sort.filter((p) => p.cl === 'A' || p.cl === 'B' || (p.cg > 0 && P.every((x) => x === p || x.ub !== p.ub || x.stk <= 0 || x.cg < p.cg)))).toEqual([])
 })
@@ -268,7 +268,7 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   expect(r.arreter.every((c) => c.tranche === 'Haut de gamme')).toBe(true) // 20 à 35 €
   const arretes = r.arreter.flatMap((c) => c.arreter)
   expect(arretes.some((p) => p.cdg || p.fort)).toBe(false)
-  expect(r.renforcer.every((c) => c.tranche !== 'Haut de gamme' && c.ajouter <= Math.max(2, c.n))).toBe(true)
+  expect(r.renforcer.every((c) => !c.arreter.length && c.ajouter + c.doubler.length <= Math.max(2, c.avant))).toBe(true)
   // Meubles pleins : autant de places données, en référence de plus ou en double, que de références arrêtées
   expect(r.renforcer.reduce((t, c) => t + c.ajouter + c.doubler.length, 0)).toBe(arretes.length)
   expect(r.margeGagnee).toBeGreaterThan(r.margePerdue)
@@ -288,8 +288,8 @@ test('Aucune règle ne contredit les autres : un produit, un seul conseil, le m�
   expect(partent.length).toBeGreaterThan(0)
   expect(new Set(cles).size).toBe(cles.length)
   expect(C.flatMap((c) => c.arreter).some((p) => p.cdg || p.fort)).toBe(false)
-  // La référence jamais vendue de l'unité qui manque de choix laisse sa place
-  expect(C.flatMap((c) => c.arreter).map((p) => p.code)).toContain('VLR1004')
+  // Une unité de besoin grossit ou se réduit, jamais les deux
+  expect(C.filter((c) => c.arreter.length + c.ecarter.length && c.ajouter + c.doubler.length)).toEqual([])
   const commande = E.besoin(A!, 21).l.filter((l) => !l.p.neuf && !l.p.entre).map((l) => l.p.key), rupture = ruptures(A!, etat, U).map((r) => r.p)
   for (const k of cles) { expect(doubles.map((p) => p.key), k).not.toContain(k); expect(commande, k).not.toContain(k); expect(rupture.map((p) => p.key), k).not.toContain(k) }
   // Ce qui s'arrête compte partout, et n'est jamais « à garder »
@@ -321,7 +321,8 @@ test('Mon récap : la liste dit la même chose que « Ma gamme » et le plan, et
   expect(new Set(L.map((x) => x.cle.split('|').slice(1).join('|'))).size).toBe(L.length)
   for (const x of R) {
     expect(x.sort + x.trop - x.rachat).toBeCloseTo(x.tresorerie, 6)
-    expect(x.coeurApres - x.coeur).toBe(A.plan.aj.filter((a) => a.univ === x.un).length)
+    const reviennent = new Set(reequilibre(A, etat, x.un).retours.map((p) => p.cdg?.code)) // un épuisé qui se vend fait déjà partie de la gamme
+    expect(x.coeurApres - x.coeur).toBe(A.plan.aj.filter((a) => a.univ === x.un && !reviennent.has(a.c.code)).length)
   }
   const [gains, liste] = feuillesRecap(R)
   expect(gains.lignes).toHaveLength(R.length + 2)
@@ -442,10 +443,10 @@ test('Deux places en linéaire : quand 1 ou 2 références font les ventes, elle
     const { A, etat } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s4', [...chers, ...rouges])], cave: [...exports.cave, ...f('c4', [vente(chers[0], 1, 22), ...rouges.map((p, i) => vente(p, q[i], 7))])] } as unknown as Exports, ref, jour)
     return reequilibre(A!, { ...etat, empl }, 'Vin').renforcer.find((c) => c.besoin === 'Languedoc-Roussillon')
   }
-  // Une seule vend vraiment : elle seule est doublée, et le reste s'ajoute
+  // Une seule vend vraiment : elle seule est doublée, et rien d'autre ne s'ajoute (Joseph, 31/12/2026, 12 h 41)
   const un = avec([900, 3, 2, 1])!
   expect(un.doubler.map((p) => p.code)).toEqual(['VLR1000'])
-  expect(un.ajouter).toBeGreaterThan(0)
+  expect(un.ajouter).toBe(0)
   // Deux font l'essentiel : les deux ; ventes réparties : aucune, seulement des références de plus
   expect(avec([450, 400, 3, 2])!.doubler.map((p) => p.code)).toEqual(['VLR1000', 'VLR1001'])
   const partage = avec([225, 225, 225, 225])!
@@ -513,12 +514,11 @@ test('Ma gamme : chaque changement est dans une unité de besoin et une seule, f
 test('Unité de besoin : d’abord un bordeaux ou un whisky français, ensuite un prix ; dite en une phrase', () => {
   const p = (ub: string, univ = 'Vin', nom = '') => ({ ub, univ, nom, r: 'vin' })
   expect([cleUb(p('Rouge Bordeaux'), 12), cleUb(p('Rouge Bordeaux'), 60), cleUb(p('Whisky France', 'Spiritueux'), 45)]).toEqual(['Vin|Vins rouges|Bordeaux|1', 'Grands crus|Grands crus|Bordeaux, rouges|4', 'Spiritueux|Whiskies|France|1'])
-  // Craft : tous styles réunis, en 33 ou en 44 cl (Joseph, 31/12/2026)
+  // Craft : une famille, un style par unité de besoin (référentiel des unités de besoin)
   const craft = (nom: string) => cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom, r: 'crem' }, 4)
-  expect([craft('Mousse Alba IPA 33cl'), craft('Mousse Boréal Stout 33 cl'), craft('Mousse Cobalt 44cl'), craft('Mousse Delta')]).toEqual(['33 cl', '33 cl', '44 cl et plus', 'Format non précisé'].map((x) => `Bière en crémaillère|Craft|${x}|3`))
-  expect(cleUb({ ub: 'Craft et crémaillère 33-50 cl', univ: 'Bière', nom: 'Mousse Delta', r: 'crem', qc: 10, vc: 4.4 }, 4)).toBe('Bière en crémaillère|Craft|44 cl et plus|3')
-  expect(dire('Craft', '44 cl et plus')).toBe('bières craft en 44 cl et plus')
-  expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB, toutes régions'), dire('Blondes de caractère', '75 cl'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
+  expect([craft('Mousse Alba IPA 33cl'), craft('Mousse Boréal Stout 33 cl'), craft('Mousse Cobalt 44cl'), craft('Mousse Delta')]).toEqual(['IPA et pale ales', 'Brunes, stouts et porters', 'Autres styles', 'Autres styles'].map((x) => `Bière en crémaillère|Craft|${x}|3`))
+  expect(dire('Craft', 'IPA et pale ales')).toBe('bières craft, IPA et pale ales')
+  expect([dire('Vins rouges', 'Bordeaux'), dire('Whiskies', 'Écosse'), dire('Rhums', 'Agricole'), dire('Vins blancs', 'BIB 5 L et plus'), dire('Bouteilles 75 cl', 'Blondes de caractère'), dire('Bières sans alcool', 'IPA')]).toEqual(['vins rouges de Bordeaux', 'whiskies d’Écosse', 'rhums agricoles', 'BIB 5 L de vins blancs', 'blondes de caractère en 75 cl', 'bières sans alcool IPA'])
 })
 
 test('Un même vin sous deux codes ne compte qu’une fois, rangé avec le nom qui dit la région', () => {
@@ -594,4 +594,51 @@ test('Bordeaux à peu près à sa part : le haut de gamme qui dort laisse sa pla
   expect(de(2).arreter.length).toBeGreaterThan(0)
   // Bordeaux ne grossit pas
   expect(C.reduce((t, c) => t + c.ajouter + c.doubler.length - c.arreter.length, 0)).toBeLessThanOrEqual(0)
+})
+
+test('Le bon mix, de haut en bas : la part des références se rapproche de celle des ventes, et chaque étage est la somme du suivant', () => {
+  const U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], x = whiskies()
+  const cas = [passe(), ...[whiskiesEtRhums(), x].map((y) => { const c = calculer(depart(), y, referentielFictif(), jour); return { A: c.A!, etat: c.etat } })]
+  for (const { A, etat } of cas) for (const u of U.filter((v) => A.un[v])) {
+    const C = cartesDe(A, etat, u), meubles = C.filter((c) => c.zone !== 'Grands crus' && c.ca >= 0), avant = mix(C, 'avant'), apres = mix(C, 'apres')
+    if (avant !== null) expect(apres!, u).toBeGreaterThanOrEqual(avant - 0.02)
+    expect(C.reduce((t, c) => t + c.marge, 0), u).toBeGreaterThanOrEqual(-0.01)
+    // Trop de références pour ses ventes : ne monte pas. Pas assez : ne baisse pas. À chaque étage
+    const etages: ((c: (typeof C)[number]) => string)[] = [(c) => c.zone, (c) => c.famille, (c) => c.besoin, (c) => String(c.niveau)]
+    const descendre = (l: typeof C, i: number) => {
+      if (i === etages.length) return
+      const T = l.reduce((t, c) => t + c.avant, 0), V = l.reduce((t, c) => t + c.ca, 0)
+      for (const k of new Set(l.map(etages[i]))) {
+        const g = l.filter((c) => etages[i](c) === k), a = g.reduce((t, c) => t + c.avant, 0), b = g.reduce((t, c) => t + c.apres, 0), sens = i && V ? penche(a, T, g.reduce((t, c) => t + c.ca, 0) / V) : null
+        if (sens === 'trop') { expect(b, `${u} ${k}`).toBeLessThanOrEqual(a); if (i > 1) expect(g.reduce((t, c) => t + c.ajouter + c.doubler.length, 0), `${u} ${k}`).toBe(0) }
+        if (sens === 'peu') expect(b, `${u} ${k}`).toBeGreaterThanOrEqual(a)
+        descendre(g, i + 1)
+      }
+    }
+    descendre(meubles, 0)
+    // Les places suivent les gestes, produit par produit
+    for (const c of C) expect(c.apres, c.cle).toBe(c.avant - c.arreter.length - c.ecarter.length + c.ajouter + c.doubler.length)
+  }
+})
+// Autant de rhums que de whiskies en rayon, trois fois moins de ventes, et la moitié des rhums qui dorment
+const whiskiesEtRhums = () => {
+  const x = whiskies() as unknown as Record<'stock' | 'cave', { rows: Record<string, unknown>[] }[]>
+  const l = Array.from({ length: 40 }, (_, i) => ({ code: `SRH8${String(i).padStart(3, '0')}`, nom: `Rhum essai ${i}`, stk: 2, val: 40, pr: 20, cat: 'SPIRITUEUX', sc: 'RHUMS', q: i % 2 ? 0 : 8, v: 0, ca: i % 2 ? 0 : 260, mb: i % 2 ? 0 : 90 }))
+  x.stock[0].rows.push(...l); x.cave[0].rows.push(...l.filter((y) => y.q))
+  return x as unknown as Exports
+}
+test('Whiskies contre rhums : la famille se décide avant l’origine', () => {
+  const c = calculer(depart(), whiskiesEtRhums(), referentielFictif(), jour), C = cartesDe(c.A!, c.etat, 'Spiritueux'), d = (f: string) => C.filter((k) => k.famille === f).reduce((t, k) => t + k.apres - k.avant, 0)
+  expect(d('Rhums')).toBeLessThan(0)
+  expect(d('Whiskies')).toBeGreaterThanOrEqual(0)
+})
+
+test('Unités de besoin du réseau : sans nom qui le dise, le code de la centrale et l’appellation rangent le produit', () => {
+  const ou = (nom: string, code: string, ub: string, univ = 'Spiritueux', r = 'spi') => cleUb({ nom, code, ub, univ, r }, 25).split('|').slice(1, 3).join(' > ')
+  expect([ou('Maison Essai VS', 'SCO1', 'Cognac, armagnac, calvados'), ou('Maison Essai 8 ans', 'SAR1', 'Cognac, armagnac, calvados'), ou('Essai Quebranta', 'SEA1', 'Cognac, armagnac, calvados'), ou('Essai Elemental', 'SME1', 'Vodka, tequila, mezcal'), ou('Gin essai pêche', 'SGI1', 'Gin')])
+    .toEqual(['Cognac, armagnac et brandies > Cognac', 'Cognac, armagnac et brandies > Armagnac', 'Cognac, armagnac et brandies > Eaux-de-vie de fruits', 'Tequila et mezcal > Mezcal', 'Gin > Aromatisé et contemporain'])
+  expect([ou('Magnum Saint Emilion essai', 'VBO1', 'Magnums de vin', 'Vin', 'vinf'), ou('BIB 5L Cabernet d’Anjou essai', 'VBB1', 'BIB', 'Vin', 'vinf'), ou('BIB 3L Chablis essai', 'VBB2', 'BIB', 'Vin', 'vinf')]).toEqual(['Vins rouges > Magnums et grands formats', 'Vins rosés > BIB 5 L et plus', 'Vins blancs > BIB 3 L'])
+  // Un porto est un vin muté ; une bière en 75 cl sans style lisible, une craft
+  expect((E as unknown as { fine: (u: string, n: string, c?: string) => string }).fine('Anisés, vermouths, portos', 'Essai Tawny 10 ans')).toBe('Vins mutés')
+  expect(ou('Mousse Delta 75 cl', 'BBO1', 'Bouteilles 75 cl', 'Bière', 'b75')).toBe('Craft > Bouteilles 75 cl')
 })

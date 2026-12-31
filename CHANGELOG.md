@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : le bon mix, de haut en bas**. À chaque étage de l'arbre des unités de besoin (famille, sous-famille, format ou niveau de
+  prix), la part des références suit la part des ventes ; des ventes tenues par 1 ou 2 produits les font doubler, sans rien ajouter. Une ligne
+  annonce ce qu'on trouve en l'ouvrant, avec les mêmes chiffres, et le gain se lit partout : mix, marge, stock, cœur de gamme. Les produits
+  sont rangés comme dans le « Diagnostic cœur de gamme » (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : les grands crus à part**. Ils ne comptent plus dans la place des meubles vin, ni dans les références visées.
   « Place et réglages » devient un sous-onglet. Le milieu de gamme qui se vend reçoit la place du haut de gamme qui dort, dans la même région
   (Joseph, 31/12/2026). Sans migration.

@@ -74,7 +74,10 @@ const E = (() => {
   const noms = (f) => new Set(FINES[f].map((x) => x[0])),
     SOFTS = noms('Softs et mixers'),
     EPI = noms('Épicerie')
-  const fine = (ub, nom) => {
+  // Portos et vins doux naturels : des vins, une famille à part (référentiel des unités de besoin de Joseph)
+  const MUTES = 'PORTO\\b|TAWNY|RUBY\\b|PINEAU(?! D AUNIS)|MACVIN|BANYULS|MAURY\\b|RIVESALTES'
+  const fine = (ub, nom, code) => {
+    if (/^Anisés/.test(ub) && (/^(V|SPO)/.test(code || '') || has(nz(nom), MUTES))) return 'Vins mutés'
     if (!FINES[ub]) return ub
     const s = nz(nom)
     if (ub !== 'Épicerie' && has(s, 'COFFRET|BOURRICHE')) return 'Coffrets et compositions sans alcool'
@@ -88,7 +91,7 @@ const E = (() => {
     if (/^(Bouteilles 75|Magnums 1,5)/.test(ub)) return 'b75'
     if (/(25-33 cl|50 cl)$/.test(ub)) return 'sol'
     if (/^(BIB|Magnums de vin)/.test(ub)) return 'vinf'
-    if (/^(Rouge|Blanc |Rosé|Moelleux|Champagne|Crémants|Bulles)/.test(ub)) return 'vin'
+    if (/^(Rouge|Blanc |Rosé|Moelleux|Vins mutés|Champagne|Crémants|Bulles)/.test(ub)) return 'vin'
     if (SOFTS.has(ub)) return 'soft'
     if (/sans alcool/.test(ub)) return 'sa'
     if (EPI.has(ub)) return 'epi'
@@ -130,7 +133,7 @@ const E = (() => {
     if (/^(Champagne|Crémants|Bulles)/.test(ub)) return 'bulles'
     if (/^Coffrets/.test(ub)) return 'cadeau'
     if (/^Rouge/.test(ub) || ub === 'Magnums de vin') return 'rouge'
-    if (/^Moelleux/.test(ub)) return 'moel'
+    if (/^(Moelleux|Vins mutés)/.test(ub)) return 'moel'
     if (ub === 'BIB') return 'bib'
     if (/^Blondes légères|^Cidres|^Fût : Pils/.test(ub)) return 'blonde'
     if (/^Blanches|^Fût : Blanches/.test(ub)) return 'blanche'
@@ -164,24 +167,24 @@ const E = (() => {
   const reg = [
     [
       'Bourgogne',
-      'BOURGOGNE|CHABLIS|MACON|BEAUNE|MEURSAULT|POMMARD|VOLNAY|GEVREY|NUITS|MERCUREY|GIVRY|RULLY|MONTAGNY|POUILLY FUISSE|SAINT VERAN|ST VERAN|MARSANNAY|SAVIGNY|SANTENAY|CHASSAGNE|PULIGNY|VIRE CLESSE|ALOXE|FIXIN|IRANCY|ALIGOTE',
+      'BOURGOGNE|CHABLIS|MACON|BEAUNE|MEURSAULT|POMMARD|VOLNAY|GEVREY|NUITS|MERCUREY|GIVRY|RULLY|MONTAGNY|POUILLY FUISSE|SAINT VERAN|ST VERAN|MARSANNAY|SAVIGNY|SANTENAY|CHASSAGNE|PULIGNY|VIRE CLESSE|ALOXE|FIXIN|IRANCY|ALIGOTE|LADOIX|BOUZERON|POUILLY VINZELLES|AUXEY|MONTHELIE|VOSNE|CHAMBOLLE|MOREY|CORTON|COTEAUX BOURGUIGNONS',
     ],
-    ['Beaujolais', 'BEAUJOLAIS|MORGON|FLEURIE|BROUILLY|CHENAS|JULIENAS|MOULIN A VENT|CHIROUBLES|REGNIE|SAINT AMOUR'],
+    ['Beaujolais', 'BEAUJOLAIS|MORGON|FLEURIE|BROUILLY|CHENAS|JULIENAS|MOULIN A VENT|LYONNAIS|CHIROUBLES|REGNIE|SAINT AMOUR'],
     [
       'Bordeaux',
       'BORDEAUX|MEDOC|GRAVES|EMILION|POMEROL|BLAYE|COTES DE BOURG|PAUILLAC|MARGAUX|FRONSAC|CASTILLON|PESSAC|ESTEPHE|JULIEN|MOULIS|LISTRAC|LUSSAC|PUISSEGUIN|HAUT MEYREAU|ENTRE DEUX MERS',
     ],
     [
       'Vallée du Rhône',
-      'RHONE|CHATEAUNEUF|GIGONDAS|VACQUEYRAS|CAIRANNE|RASTEAU|CROZES|HERMITAGE|CORNAS|SAINT JOSEPH|ST JOSEPH|CONDRIEU|VENTOUX|LUBERON|LIRAC|TAVEL|ARDECHE|VIOGNIER|COSTIERES|VINSOBRES|GRIGNAN',
+      'RHONE|CHATEAUNEUF|GIGONDAS|VACQUEYRAS|CAIRANNE|RASTEAU|CROZES|HERMITAGE|CORNAS|SAINT JOSEPH|ST JOSEPH|CONDRIEU|VENTOUX|LUBERON|LIRAC|TAVEL|ARDECHE|VIOGNIER|COSTIERES|VINSOBRES|GRIGNAN|BEAUMES|RHODANIENNES|SEGURET|SABLET',
     ],
     [
       'Loire',
-      'LOIRE|MUSCADET|CHINON|BOURGUEIL|SAUMUR|SANCERRE|MENETOU|QUINCY|TOURAINE|CHEVERNY|ANJOU|VOUVRAY|MONTLOUIS|SAVENNIERES|REUILLY|POUILLY FUME|FIEFS|VALENCAY',
+      'LOIRE|MUSCADET|CHINON|BOURGUEIL|SAUMUR|SANCERRE|MENETOU|QUINCY|TOURAINE|CHEVERNY|ANJOU|VOUVRAY|MONTLOUIS|SAVENNIERES|REUILLY|POUILLY FUME|FIEFS|VALENCAY|AUVERGNE|AUNIS|COTE ROANNAISE',
     ],
     [
       'Languedoc-Roussillon',
-      'LANGUEDOC|ROUSSILLON|MINERVOIS|CORBIERES|FAUGERES|FITOU|PIC SAINT LOUP|PIC ST LOUP|TERRASSES DU LARZAC|CHINIAN|PAYS D OC|IGP OC|HERAULT|THONGUE|LIMOUX|PICPOUL|COLLIOURE|CLAPE|CEVENNES|THAU|AUDE',
+      'LANGUEDOC|ROUSSILLON|MINERVOIS|CORBIERES|FAUGERES|FITOU|PIC SAINT LOUP|PIC ST LOUP|TERRASSES DU LARZAC|CHINIAN|PAYS D OC|IGP OC|HERAULT|THONGUE|LIMOUX|PICPOUL|COLLIOURE|CLAPE|CEVENNES|THAU|AUDE|CATALANES|\\bGARD\\b|SAINT GUILHEM|CABARDES',
     ],
     [
       'Sud-Ouest',
@@ -191,7 +194,7 @@ const E = (() => {
     ['Alsace, Jura et Savoie', 'ALSACE|RIESLING|GEWURZ|JURA|ARBOIS|SAVOIE|SYLVANER|CHIGNIN|APREMONT|SAVAGNIN'],
     [
       'Vins du monde',
-      'ITALI|ESPAGN|CHILI|ARGENTIN|AUSTRAL|PORTUGA|RIOJA|CHIANTI|PRIMITIVO|MALBEC|PUGLIA|TOSCAN|SICIL|MONTEPULCIANO|VALPOLICELLA|DOURO|AFRIQUE|ZELANDE|CALIFORNI|VINHO|TERRE SICILIANE|MENDOZA|NERO D AVOLA|RIBERA|RUEDA|ALLEMAG|GRECE|LIBAN|HONGRI',
+      'ITALI|ESPAGN|CHILI|ARGENTIN|AUSTRAL|PORTUGA|RIOJA|CHIANTI|PRIMITIVO|MALBEC|PUGLIA|TOSCAN|SICIL|MONTEPULCIANO|VALPOLICELLA|DOURO|AFRIQUE|ZELANDE|CALIFORNI|VINHO|TERRE SICILIANE|MENDOZA|NERO D AVOLA|RIBERA|RUEDA|ALLEMAG|GRECE|LIBAN|HONGRI|BARDOLINO|BARBERA|BAROLO|LANGHE|CATALOGNE|PRIORAT|ALENTEJO',
     ],
   ]
   // Un whisky se range par son nom : pays par pays, l'Écosse par ses distilleries et ses embouteilleurs. Un nom inconnu n'est plus compté
@@ -199,32 +202,36 @@ const E = (() => {
   const whis = [
     [
       'France',
-      'AIKAN|ARMORIK|ARLETT|BELLEVOYE|BRAME|1107|EVADE|EDDU|FONTAGARD|ROZELIEUR|BREUIL|HAUTES GLACES|COUVREUR|SOLIGNY|LAFERT|OFFRIAN|TWENTY|GWALARN|FRENCH(?! OAK)|FRANCAIS|WARENGHEM|KORNOG|GLANN AR MOR|YEUN ELEZ|BLACK MOUNTAIN|NAGUELANN|MOON HARBOUR|UBERACH|BERCLOUX|ALFRED GIRAUD|KUENTZ|VILANOVA|TERRE DE CERES|TERRE DE SILENE|POINTE BLANCHE|ROUGET DE L|LEHMANN|P ?&? ?M SINGLE|NINKASI|CASTAN\\b|DOMAINE MAVELA|MICHARD',
+      'AIKAN|ARMORIK|ARLETT|BELLEVOYE|BRAME|1107|EVADE|EDDU|FONTAGARD|ROZELIEUR|BREUIL|HAUTES GLACES|COUVREUR|SOLIGNY|LAFERT|OFFRIAN|TWENTY|GWALARN|FRENCH(?! OAK)|FRANCAIS|WARENGHEM|KORNOG|GLANN AR MOR|YEUN ELEZ|BLACK MOUNTAIN|NAGUELANN|MOON HARBOUR|UBERACH|BERCLOUX|ALFRED GIRAUD|KUENTZ|VILANOVA|TERRE DE CERES|TERRE DE SILENE|POINTE BLANCHE|ROUGET DE L|LEHMANN|P ?&? ?M SINGLE|NINKASI|CASTAN\\b|DOMAINE MAVELA|MICHARD|MENHIR|DREUM|GRAND SOLAGE|\\bHEPP\\b|MEYER|WOLFBERGER|ELSASS|ALSAC|BRETON|BRETAGNE|\\bBZH\\b|LORRAINE|CORSE|ALTORE|VERCORS|SEQUOIA|JEAN BOYER|GALAAD|BM SIGNATURE|BORNICHE|ERGASTER|DISTILLERIE|DOMAINE|CHATEAU|OUCHE NANON|GOUDALE|HAGMEYER|BASTILLE|HEXAGON|BRENNE|JULHES|NORTHMAEN|KAERILIS|AR LOCH|CELTIC WHISKY',
     ],
     [
       'Irlande',
-      'BUSHMILLS|GLENDALOUGH|JAMESON|LAMBAY|CONNELL|REDBREAST|TEELING|WHISTLER|WEST CORK|DUBLINER|CONNEMARA|(GREEN|YELLOW|BLUE|RED) SPOT|NATTERJACK|POGUES|SEXTON|WATERFORD|IRISH|TULLAMORE|KILBEGGAN|MIDLETON|SLANE\\b|WRITERS|KNAPPOGUE|CLONAKILTY|DINGLE|DUNVILLE|\\bPOWERS\\b',
+      'BUSHMILLS|GLENDALOUGH|JAMESON|LAMBAY|CONNELL|REDBREAST|TEELING|WHISTLER|WEST CORK|DUBLINER|CONNEMARA|(GREEN|YELLOW|BLUE|RED) SPOT|NATTERJACK|POGUES|SEXTON|WATERFORD|IRISH|TULLAMORE|KILBEGGAN|MIDLETON|SLANE\\b|WRITERS|KNAPPOGUE|CLONAKILTY|DINGLE|DUNVILLE|\\bPOWERS\\b|DUBLIN|IRLANDE|IRELAND|PADDY|TYRCONNELL|\\bHYDE\\b|DRUMSHANBO|PROPER (NO )?TWELVE|ROE (& |AND )?CO\\b|GREENORE|SILKIE|CLONTARF|CORRY|METHOD (& |AND )?MADNESS|BUSKER|\\bEGAN.?S?\\b|KINAHAN|FERCULLEN',
     ],
     [
       'Japon',
-      'HAKUSHU|ICHIRO|NIKKA|TOTTORI|AKASHI|HATOZAKI|MARS |TOGOUCHI|YAMAZAK|KURAYOSHI|HIBIKI|JAPON|JAPAN|KARUIZAWA|CHICHIBU|HANYU|YOICHI|MIYAGIKYO|KANOSUKE|TENJAKU|KAIYO|AMAHAGAN|AKKESHI|SAKURAO|KUJIRA|SUNTORY|FUJI\\b|FUJIMI|FUJI-SANROKU',
+      'HAKUSHU|ICHIRO|NIKKA|TOTTORI|AKASHI|HATOZAKI|MARS |TOGOUCHI|YAMAZAK|KURAYOSHI|HIBIKI|JAPON|JAPAN|KARUIZAWA|CHICHIBU|HANYU|YOICHI|MIYAGIKYO|KANOSUKE|TENJAKU|KAIYO|AMAHAGAN|AKKESHI|SAKURAO|KUJIRA|SUNTORY|FUJI\\b|FUJIMI|FUJI-SANROKU|SHINSHU|KOMAGATAKE|\\bIWAI\\b|TOKINOKA|\\bENSO\\b|SHIZUOKA|NAGAHAMA|KENSEI|KAMIKI|YAMAZAKURA|SHIBUI|UMIKI|\\bFUYU\\b|YAMATO|HOKKAIDO|NOBUSHI|\\bKIRIN\\b',
     ],
-    ['Reste du monde', 'KAVALAN|KYRO|PENDERYN|COTSWOLDS|MACKMYRA|PAUL JOHN|\\bLAKES\\b|TAIWAN|AMRUT|INDRI\\b|RAMPUR|STARWARD|STAUNING|HIGH COAST|SMOGEN|SLYRS|\\bPUNI\\b|\\bOMAR\\b|CANADIAN|CROWN ROYAL|BIMBER|MILLSTONE|BELGIAN OWL'],
+    ['Reste du monde', 'KAVALAN|KYRO|PENDERYN|COTSWOLDS|MACKMYRA|PAUL JOHN|\\bLAKES\\b|TAIWAN|AMRUT|INDRI\\b|RAMPUR|STARWARD|STAUNING|HIGH COAST|SMOGEN|SLYRS|\\bPUNI\\b|\\bOMAR\\b|CANADIAN|CROWN ROYAL|BIMBER|MILLSTONE|BELGIAN OWL|INDIAN?\\b|\\bINDE\\b|ISRAEL|MILK (& |AND )?HONEY|SWED|SUEDE|FINLAND|NORVEGE|DANEMARK|DANISH|TASMANIA|SULLIVAN|AUSTRALI|ZELANDE|ZEALAND|SOUTH AFRICA|THREE SHIPS|CANADA|ITALI|ESPAGN|ALLEMA|GERMAN|SUISSE|SWISS|BELG|GOLDLYS|FILLIERS|HOLLAND|ZUIDAM|WELSH|GALLES|ENGLISH|ANGLETERRE|FILEY BAY|NANTOU|TEERENPELI'],
     [
       'Écosse',
-      'GLEN|ARDBEG|CAOL ?ILA|LAGAVULIN|TALISKER|LAPHROAIG|BOWMORE|MACALLAN|DALMORE|ISLAY|\\bOBAN\\b|\\bARRAN\\b|\\bJURA\\b|BENRO|BENRIACH|BENRINNES|BEN NEVIS|BRUICH|OCTOMORE|PORT CHARLOTTE|SMOKEHEAD|BALVENIE|ABERLOUR|ABERFELDY|ALLT|ANCNOC|ARDMORE|ARDNA|AUCHENTOSHAN|AUCHROISK|AULTMORE|AILSA BAY|BALBLAIR|BALLANTINE|BIG PEAT|MISTER PEAT|PEAT MONSTER|BLACK BOTTLE|BLADNOCH|BLAIR ATHOL|\\bBRORA\\b|BUNNAHABHAIN|CAMERONBRIDGE|CARDHU|CHIVAS|CLYNELISH|COMPASS BOX|COPPER DOG|CRAGGANMORE|CRAIGELLACHIE|CUTTY SARK|DAILUAINE|DALWHINNIE|DEANSTON|DEWAR|DOUGLAS LAING|DUNCAN TAYLOR|EDRADOUR|FAMOUS GROUSE|FETTERCAIRN|GORDON (& |ET )?MACPHAIL|HIGHLAND|HUNTER LAING|INVERGORDON|JOHNNIE WALKER|KILCHOMAN|KILKERRAN|KNOCKANDO|LABEL 5|LEDAIG|LINKWOOD|LOCH LOMOND|LOCHLEA|LONGMORN|LONGROW|HAZELBURN|MANNOCHMORE|MONKEY SHOULDER|MORTLACH|NAKED MALT|NAKED GROUSE|OLD MALT CASK|OLD PARTICULAR|PULTENEY|PORT ELLEN|RAASAY|ROCK ISLAND|ROYAL BRACKLA|SAMAROLI|SCALLYWAG|\\bSCAPA\\b|SCOTCH|SIGNATORY|SINGLETON|SPEYSIDE|SPEYBURN|SPRINGBANK|STRATHISLA|TAMDHU|TAMNAVULIN|TIMOROUS|TOBERMORY|TOMATIN|TOMINTOUL|TORABHAIG|TULLIBARDINE|WEMYSS|WOLFBURN|CAMPBELTOWN|LOWLAND|WILLIAM LAWSON|CLAN CAMPBELL|ELEMENT FUSION',
+      'GLEN|ARDBEG|CAOL ?ILA|LAGAVULIN|TALISKER|LAPHROAIG|BOWMORE|MACALLAN|DALMORE|ISLAY|\\bOBAN\\b|\\bARRAN\\b|\\bJURA\\b|BENRO|BENRIACH|BENRINNES|BEN NEVIS|BRUICH|OCTOMORE|PORT CHARLOTTE|SMOKEHEAD|BALVENIE|ABERLOUR|ABERFELDY|ALLT|ANCNOC|ARDMORE|ARDNA|AUCHENTOSHAN|AUCHROISK|AULTMORE|AILSA BAY|BALBLAIR|BALLANTINE|BIG PEAT|MISTER PEAT|PEAT MONSTER|BLACK BOTTLE|BLADNOCH|BLAIR ATHOL|\\bBRORA\\b|BUNNAHABHAIN|CAMERONBRIDGE|CARDHU|CHIVAS|CLYNELISH|COMPASS BOX|COPPER DOG|CRAGGANMORE|CRAIGELLACHIE|CUTTY SARK|DAILUAINE|DALWHINNIE|DEANSTON|DEWAR|DOUGLAS LAING|DUNCAN TAYLOR|EDRADOUR|FAMOUS GROUSE|FETTERCAIRN|GORDON (& |ET )?MACPHAIL|HIGHLAND|HUNTER LAING|INVERGORDON|JOHNNIE WALKER|KILCHOMAN|KILKERRAN|KNOCKANDO|LABEL 5|LEDAIG|LINKWOOD|LOCH LOMOND|LOCHLEA|LONGMORN|LONGROW|HAZELBURN|MANNOCHMORE|MONKEY SHOULDER|MORTLACH|NAKED MALT|NAKED GROUSE|OLD MALT CASK|OLD PARTICULAR|PULTENEY|PORT ELLEN|RAASAY|ROCK ISLAND|ROYAL BRACKLA|SAMAROLI|SCALLYWAG|\\bSCAPA\\b|SCOTCH|SIGNATORY|SINGLETON|SPEYSIDE|SPEYBURN|SPRINGBANK|STRATHISLA|TAMDHU|TAMNAVULIN|TIMOROUS|TOBERMORY|TOMATIN|TOMINTOUL|TORABHAIG|TULLIBARDINE|WEMYSS|WOLFBURN|CAMPBELTOWN|LOWLAND|WILLIAM LAWSON|CLAN CAMPBELL|ELEMENT FUSION|ECOSSE|ECOSSAIS|SCOTLAND|CADENHEAD|ADELPHI|BERRY BRO|PORT ASKAIG|LOCHNAGAR|STRATHMILL|STRATHCLYDE|TEANINICH|TORMORE|INCHGOWER|INCHMURRIN|CROFTENGEA|CAPERDONICH|DUFFTOWN|GIRVAN|KININVIE|LITTLEMILL|MACDUFF|MILTONDUFF|NORTH BRITISH|ROSEBANK|SPEYMALT|HEBRID|\\bSKYE\\b|WHYTE (& |AND )?MACKAY|\\bJ ?& ?B\\b|\\bGRANT.?S?\\b|TEACHER|\\bBELL.?S\\b|VAT 69|BOUTIQUE.?Y|MURRAY MCDAVID|CARN MOR|JAMES EADIE|NC.?NEAN|DAFTMILL|KINGSBARNS|LINDORES|\\bLAGG\\b|MACHRIE|FINLAGGAN|SHEEP DIP|SPICE TREE|HEDONISM|SCOTS\\b',
     ],
     [
       'États-Unis',
-      'BLANTON|BULLEIT|EAGLE RARE|ELIJAH|PLATTE|WOODFORD|WELLER|WILLETT|YELLOWSTONE|BUFFALO TRACE|MAKER|FOUR ROSES|JACK DANIEL|MICHTER|SAZERAC|WILD TURKEY|KNOB CREEK|BASIL HAYDEN|JIM BEAM|OLD FORESTER|EVAN WILLIAMS|HEAVEN HILL|RITTENHOUSE|PIKESVILLE|TENNESSEE|KENTUCKY|UNCLE NEAREST|BOURBON',
+      'BLANTON|BULLEIT|EAGLE RARE|ELIJAH|PLATTE|WOODFORD|WELLER|WILLETT|YELLOWSTONE|BUFFALO TRACE|MAKER|FOUR ROSES|JACK DANIEL|MICHTER|SAZERAC|WILD TURKEY|KNOB CREEK|BASIL HAYDEN|JIM BEAM|OLD FORESTER|EVAN WILLIAMS|HEAVEN HILL|RITTENHOUSE|PIKESVILLE|TENNESSEE|KENTUCKY|UNCLE NEAREST|BOURBON|NOAH.?S MILL|ROWAN.?S CREEK|OLD GRAND|OLD CROW|VAN WINKLE|BOOKER|\\b1792\\b|ANGEL.?S ENVY|HUDSON|WESTLAND|BALCONES|WIDOW JANE|HIGH WEST|DICKEL|GENTLEMAN JACK|EARLY TIMES|\\bRYE\\b|STRAIGHT|\\bCORN\\b|AMERICAN|\\bUSA\\b|TEXAS|LARCENY|REBEL YELL',
     ],
   ]
   const ORIGINE_INCONNUE = 'Whisky Origine non précisée'
   const whisky = (s) => {
     const w = whis.find((x) => has(s, x[1]))
-    return w ? 'Whisky ' + w[0] : ORIGINE_INCONNUE
+    if (w) return 'Whisky ' + w[0]
+    // Sans pays ni distillerie connue, on déduit (Joseph, 31/12/2026, 12 h 42) : « whiskey » s'écrit ainsi en Irlande, et un âge d'au moins
+    // 10 ans est presque toujours écossais. Le reste se précise dans l'app, sur le produit.
+    return has(s, 'WHISKEY') ? 'Whisky Irlande' : has(s, '\\b([1-4]\\d) ?(ANS|YO|Y\\.O|YEARS?)\\b') ? 'Whisky Écosse' : ORIGINE_INCONNUE
   }
   function vin(s) {
+    if (has(s, 'MAGNUM|JEROBOAM|MATHUSALEM|MATUSALEM|BALTHAZAR|SALMANAZAR|NABUCHODONOSOR')) return 'Magnums de vin'
     if (has(s, 'BIB\\b|\\b(3|5|10) ?L\\b|BAG IN')) return 'BIB'
     if (has(s, 'MAGNUM|150 ?CL|1[.,]5 ?L|JEROBOAM')) return 'Magnums de vin'
     if (has(s, 'COFFRET|BOURRICHE|CALENDRIER|VALISETTE')) return 'Coffrets vin'
@@ -232,6 +239,7 @@ const E = (() => {
     if (has(s, 'CREMANT|BLANC DE BLANCS BRUT|METHODE TRAD|FINES BULLES|SAUMUR BRUT|BLANQUETTE')) return 'Crémants et bulles de France'
     if (has(s, 'PROSECCO|CAVA\\b|MOSCATO|LAMBRUSCO|SPUMANTE|FRIZZANTE')) return 'Bulles du monde'
     if (has(s, 'EFFERVESCENT|PETILLANT|BULLES|MOUSSEUX')) return 'Crémants et bulles de France'
+    if (has(s, MUTES)) return 'Vins mutés'
     if (has(s, 'MOELLEUX|LIQUOREUX|DOUX|SAUTERNES|LAYON|MONBAZILLAC|LOUPIAC|CADILLAC|PACHERENC|GROS MANSENG|VENDANGES? TARD|MUSCAT|COTEAUX DE L AUBANCE|N°4'))
       return 'Moelleux et liquoreux'
     let r = (reg.find((x) => has(s, x[1])) || ['Vin de France'])[0]
@@ -304,14 +312,15 @@ const E = (() => {
       )
     )
       return 'fruit'
+    if (has(s, 'HOUBLON CHOUFFE')) return 'ipa'
     if (has(s, 'BLANCHE|WEIZEN|WEISS|WITBIER|\\bWIT\\b|HEFE|VITUS|HERMINE|WHITE')) return 'blanche'
-    if (has(s, 'STOUT|PORTER|BRUNE|DUBBEL|GUINNESS|SERPENT|QUADRUPEL|BLEUE|DUNKEL')) return 'stout'
+    if (has(s, 'STOUT|PORTER|BRUNE|DUBBEL|GUINNESS|SERPENT|QUADRUPEL|BLEUE|DUNKEL|GULDEN DRAAK|CHIMAY ROUGE')) return 'stout'
     if (has(s, '\\bIPA\\b|NEIPA|PALE ALE|\\bAPA\\b|VEDETT|HAZY')) return 'ipa'
     if (has(s, 'ROUSSE|AMBREE|AMBER|RED ALE|CHRISTMAS|NOEL|MARZEN|QUEUE DE CHARRUE AMB')) return 'rousse'
     if (
       has(
         s,
-        'TRIPLE|TRIPEL|STRAFFE|ZOT|TROLLS|GIFLE|GRAND CRU|KAPITTEL|KARMELIET|CHOUFFE|TRAPPE|COUP DE CLOCHE|CHIMAY|DUVEL|LEFFE|KWAK|ABBAYE|FEUILLIEN|PAIX DIEU|DELIRIUM',
+        'TRIPLE|TRIPEL|STRAFFE|ZOT|TROLLS|GIFLE|GRAND CRU|KAPITTEL|KARMELIET|CHOUFFE|TRAPPE|COUP DE CLOCHE|CHIMAY|DUVEL|LEFFE|KWAK|ABBAYE|FEUILLIEN|PAIX DIEU|DELIRIUM|\\bDEUS\\b',
       )
     )
       return 'triple'
@@ -349,7 +358,7 @@ const E = (() => {
         k = { Bière: 'Coffrets et compositions bière', Vin: 'Coffrets vin', Spiritueux: 'Coffrets spiritueux', 'Sans alcool et softs': 'Coffrets et compositions sans alcool' }[u]
       if (k) return { ...c, ub: k }
     }
-    return c.ub ? { ...c, ub: fine(c.ub, p.nom) } : c
+    return c.ub ? { ...c, ub: c.src === 'corrigé' ? c.ub : fine(c.ub, p.nom, p.code) } : c
   }
   // Un spiritueux rangé avec les bières par la caisse ou son code (Old Malt Cask, Joseph, 31/12/2026) : son nom ou son degré le dit
   const fort = (s) => has(s, 'OLD MALT CASK|SINGLE MALT|BLENDED MALT') || [...s.matchAll(/(\d+(?:[.,]\d+)?) ?%/g)].some((m) => parseFloat(m[1].replace(',', '.')) >= 35 && parseFloat(m[1].replace(',', '.')) <= 75)
@@ -861,7 +870,7 @@ const E = (() => {
     ),
   ]
   const couleur = (s) =>
-    has(s, 'ROSE\\b')
+    has(s, 'ROSE\\b|\\bRSE\\b|CABERNET D? ?ANJOU')
       ? 'rose'
       : has(s, 'BLANC')
         ? 'blanc'
@@ -901,7 +910,12 @@ const E = (() => {
     return false
   }
   const ans = (s) => (nz(s).match(/(\d+) ?ANS/) || [])[1] || ''
-  function detail(ub, nom) {
+  // Le début du code centrale dit la sous-famille quand le nom ne la dit pas (Joseph, 31/12/2026, 12 h 42 : « ça doit suivre les catégories »)
+  const PREFIXES = { SVO: 'vodka', STE: 'tequila', SME: 'mezcal', SPO: 'porto', SVE: 'vermouth', SAB: 'anis', SCO: 'cognac', SAR: 'armagnac', SCA: 'calvados', SEA: 'fruits' }
+  function detail(ub, nom, code) {
+    return lireDetail(ub, nom) || (/^(Vodka|Anis|Cognac)/.test(ub) && PREFIXES[String(code || '').slice(0, 3)]) || ''
+  }
+  function lireDetail(ub, nom) {
     const s = nz(nom),
       t = (...l) => (l.find((x) => has(s, x[1])) || [''])[0]
     if (/^Vodka/.test(ub)) return t(['mezcal', 'MEZCAL'], ['tequila', 'TEQUILA'], ['vodka', 'VODKA'])
@@ -943,6 +957,7 @@ const E = (() => {
         ['plantes', 'ST GERMAIN|GENEPI|SAPIN|CHARTREUSE|SUREAU|VERVEINE|GENTIANE|PLANTES'],
         ['noix', 'NOISETTE|AMARETTO|AMANDE|NOIX'],
       )
+    if (ub === 'Gin') return has(s, 'PINK|ROSE\\b|FRUIT|PECHE|FRAISE|FRAMBOISE|CERISE|AGRUME|CITRON|ORANGE|PAMPLEMOUSSE|YUZU|MANGUE|BASILIC|SLOE|PRUNELLE|MIEL|VIOLETTE|SUREAU|FIGUE|FLEUR|FLORAL|OLD TOM|BARREL|AGED|EPICE') ? 'aroma' : 'classique'
     if (/^Rhum Arr/.test(ub)) return has(s, 'PUNCH|PLANTEUR') ? 'punch' : 'arrange'
     return ''
   }
@@ -956,6 +971,7 @@ const E = (() => {
     [/^Champagne/, 32, 45],
     [/^(Crémants|Bulles)/, 10, 15],
     [/^Moelleux/, 10, 17],
+    [/^Vins mutés/, 15, 30],
     [/^Whisky /, 40, 60],
     [/^Rhum Arrangés/, 25, 35],
     [/^Rhum Épicés/, 30, 40],
@@ -1021,9 +1037,9 @@ const E = (() => {
     const C = ref.l.map(([code, nom, ub, pvc, d]) => ({
         code,
         nom,
-        ub: fine(ub, nom + (ub === 'Vins sans alcool' && d ? ' ' + { rose: 'ROSE', blanc: 'BLANC', rouge: 'ROUGE', bulles: 'BRUT' }[d] : '')),
+        ub: fine(ub, nom + (ub === 'Vins sans alcool' && d ? ' ' + { rose: 'ROSE', blanc: 'BLANC', rouge: 'ROUGE', bulles: 'BRUT' }[d] : ''), code),
         pvc,
-        d: FINES[ub] ? '' : (BIERES_MELEES.test(ub) && detail(ub, nom)) || d || detail(ub, nom),
+        d: FINES[ub] ? '' : (BIERES_MELEES.test(ub) && detail(ub, nom)) || d || detail(ub, nom, code),
         t: mots(nom),
         a: ans(nom),
         p: null,
@@ -1052,7 +1068,7 @@ const E = (() => {
       p.cdg = null
       p.bas = null
       p.t = mots(p.nom)
-      p.d = estFine(p.ub) ? '' : (BIERES_MELEES.test(p.ub) && detail(p.ub, p.nom)) || p.codes.map((c) => dk[c]).find((x) => x) || detail(p.ub, p.nom)
+      p.d = estFine(p.ub) ? '' : (BIERES_MELEES.test(p.ub) && detail(p.ub, p.nom)) || p.codes.map((c) => dk[c]).find((x) => x) || detail(p.ub, p.nom, p.codes[0])
       const c = p.codes.map((x) => parCode[x]).find((x) => x)
       if (c && over[p.key] !== 0) {
         p.cdg = c
@@ -1639,19 +1655,8 @@ const E = (() => {
           p.note = ['arreter', 'Jamais vendu']
         } else p.note = ['garder', A.juge(p) ? 'Jamais vendu' : 'Ton choix']
       })
-    // Plus de références que de place : les invendus sortent, puis ce qui se vend le moins, jamais ce qui se vend bien
+    // Trop de références pour la place : src/gamme/reequilibre.ts en décide, du rayon vers les niveaux de prix, selon les ventes
     const Z = zones(A)
-    for (const z in Z) {
-      let d = Z[z].n - capDe(A, z, Z[z].n)
-      V.filter((p) => zoneDe(p) === z && p.note[0] === 'garder' && ['Ton choix', 'Jamais vendu'].includes(p.note[1]) && A.juge(p))
-        .sort((a, b) => (a.q > 0) - (b.q > 0) || a.qg - b.qg || b.val - a.val)
-        .forEach((p) => {
-          if (d <= 0) return
-          d -= place(p, A.R)
-          p.trop = true
-          p.note = ['arreter', 'Trop de références']
-        })
-    }
     V.forEach((p) => {
       if (p.note[0] === 'arreter' && !p.rep) p.tampon = 0
     }) // pas de minimum en rayon pour ce qui doit sortir
@@ -2440,6 +2445,7 @@ const E = (() => {
     coeur,
     bascule,
     detail,
+    vin: (nom) => vin(nz(nom)),
     seuils,
     niveau,
     GRAND_CRU,

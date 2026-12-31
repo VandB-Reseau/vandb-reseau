@@ -1,13 +1,16 @@
-// Rééquilibrer un univers (Joseph, 30/12/2026) : arrêter des références là où l'on est surreprésenté (trop de vins haut de gamme),
-// en ajouter là où les clients achètent (pas assez en entrée de gamme). Ce n'est pas un échange un pour un dans la même unité de besoin,
-// mais un transfert de places entre unités de besoin (région ou type, niveau de prix), dans le même rayon : le sol avec le sol, un meuble avec son meuble.
+// Le bon mix, de haut en bas (Joseph, 31/12/2026, 12 h 41) : dans chaque rayon, la part des références suit la part des ventes, d'abord entre
+// familles (whiskies, rhums, reste), puis entre origines (France, Écosse, Irlande), puis entre niveaux de prix. La cible d'un étage se partage à
+// l'étage d'en dessous : la somme des lignes fait toujours la ligne du dessus. Une référence sur deux places compte pour deux.
 import { estSignature, type Analyse, type Entree, type Etat, type Produit } from './etat'
-import { GRANDS_CRUS, NIVEAUX, TOUS_PRIX, cleUb, enRayon, inconnue, niveauDe, placeUb, prixDe, zoneDe } from './ub'
+import { GRANDS_CRUS, NIVEAUX, TOUS_PRIX, cleUb, enRayon, inconnue, prixDe, zoneDe } from './ub'
 
-export interface Case { cle: string; zone: string; groupe: string; besoin: string; tranche: string; n: number; ca: number; marge: number; pr: number; pc: number; sans: number; produits: Produit[]; arreter: Produit[]; doubler: Produit[]; ajouter: number; idees: Entree[]; quand: string; gca: number; gm: number }
-// Un rayon : les places prises aujourd'hui, celles d'après, et les références (une référence peut tenir deux places)
+// Une unité de besoin : places d'aujourd'hui (épuisés qui reviennent compris) et d'après, et ce qui y mène
+export interface Case {
+  cle: string; zone: string; groupe: string; besoin: string; tranche: string; produits: Produit[]; avant: number; apres: number; ca: number; marge: number
+  arreter: Produit[]; ecarter: Produit[]; doubler: Produit[]; ajouter: number; idees: Entree[]; quand: string; gca: number; gm: number
+}
 export interface Rayon { zone: string; places: number; apres: number; refs: number; refsApres: number; cap: number; fixe: boolean }
-export interface Reequilibre { rayons: Rayon[]; retours: Produit[]; ecartes: Produit[]; arreter: Case[]; renforcer: Case[]; libre: number; perdu: number; gagne: number; margePerdue: number; margeGagnee: number; stock: number }
+export interface Reequilibre { cases: Case[]; rayons: Rayon[]; retours: Produit[]; ecartes: Produit[]; arreter: Case[]; renforcer: Case[]; perdu: number; gagne: number; margePerdue: number; margeGagnee: number; stock: number }
 
 // Saison d'un ensemble de produits (Joseph, 30/12/2026) : 12 indices, 1 = un mois moyen, pesés par leurs ventes
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
@@ -23,8 +26,8 @@ function moment(A: Analyse, x: number[]): string {
   return ''
 }
 
-// Deux places en linéaire (Joseph, 31/12/2026 : « peut-être mettre 2 des meilleures références en linéaire ») : quand les 2 premières font
-// l'essentiel des ventes de l'unité de besoin, elles passent avant une référence de plus. Jamais en spiritueux, où une bouteille suffit.
+// Des ventes tenues par un ou deux produits : ce sont eux qu'on met sur deux places, sans rien ajouter d'autre (Joseph, 31/12/2026, 8 h 06 et
+// 12 h 41). Les 2 premiers font 65 % des ventes, et le produit part au moins 3 fois par mois.
 export const DOUBLER = { part: 0.65, parMois: 3, refs: 3 }
 // Un spiritueux vendu 2 fois par an est normal (Joseph, 31/12/2026) : il ne s'arrête pas pour rendre sa place
 const SPI_LENT = 2
@@ -35,141 +38,124 @@ function meilleures(P: Produit[]): Produit[] {
 }
 
 const placesDe = (e: Etat, p: Produit) => (p.r === 'sol' ? Math.max(0, e.empl[p.key] ?? 1) : surDeux(e, p) ? 2 : 1)
-// Épuisés qui se vendent : ils reprennent leur place. Dans un rayon dont le magasin a saisi la place, tous ceux que la commande reprendrait comptent.
-const retoursDe = (A: Analyse, e: Etat, un: string, fixe: (zone: string) => boolean) => {
+// Épuisés que la commande reprendrait : ils font partie de la gamme d'aujourd'hui, leur place les attend
+const retoursDe = (A: Analyse, e: Etat, un: string) => {
   const arrivent = new Set(A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'fait'].includes(b.st) && b.e).map((b) => b.e.code))
-  return A.P.filter((p) => p.univ === un && p.r !== 'cof' && p.r !== 'mini' && !p.gc && p.stk <= 0 && p.q > 0 && !e.stop[p.key] && (p.cdg ? p.actif || p.p30 >= 3 : p.actif && !/^Craft/.test(p.ub) && (p.p30 >= 3 || fixe(zoneDe(p)))) && !(p.cdg && arrivent.has(p.cdg.code)) && !['now', 'tour', 'ecoule', 'fait'].includes(p.bas?.st ?? ''))
+  return A.P.filter((p) => p.univ === un && p.r !== 'cof' && p.r !== 'mini' && !p.gc && p.stk <= 0 && p.q > 0 && !e.stop[p.key] && (p.cdg ? p.actif || p.p30 >= 3 : p.actif && !/^Craft/.test(p.ub)) && !(p.cdg && arrivent.has(p.cdg.code)) && !['now', 'tour', 'ecoule', 'fait'].includes(p.bas?.st ?? ''))
+}
+
+// Un écart se corrige au-delà d'un dixième de la cible, et d'une référence et demie : en dessous, la part est bonne
+export const tolerance = (cible: number) => Math.max(1.5, cible * 0.1)
+export const penche = (places: number, total: number, part: number): 'trop' | 'peu' | null => { const d = places - total * part, t = tolerance(total * part); return d > t ? 'trop' : -d > t ? 'peu' : null }
+
+interface Noeud { avant: number; ca: number; bas: number; haut: number; x: number; enfants: Noeud[]; feuille?: Case }
+const cumul = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0)
+// Une ligne qui a trop de références ne grossit pas. Une sous-famille (l'Écosse) ne reçoit alors rien, dans aucun de ses niveaux de prix ; une
+// famille (les vins rouges) peut encore passer des places d'une région à l'autre
+function fermer(n: Noeud) {
+  if (n.enfants.every((c) => c.feuille)) n.enfants.forEach(fermer)
+  n.haut = Math.max(n.bas, Math.min(n.haut, n.avant, n.enfants.length ? cumul(n.enfants, (c) => c.haut) : Infinity))
+}
+// Une ligne au-dessus de sa part ne monte pas, une ligne en dessous ne baisse pas : vrai dès le calcul des bornes de l'étage du dessus
+function noeud(enfants: Noeud[], borner: { haut: boolean; bas: boolean }): Noeud {
+  const total = cumul(enfants, (n) => n.avant), ventes = cumul(enfants, (n) => n.ca)
+  if (ventes > 0) for (const n of enfants) { const sens = penche(n.avant, total, n.ca / ventes); if (sens === 'trop' && borner.haut) fermer(n); if (sens === 'peu' && borner.bas) n.bas = Math.max(n.bas, n.avant) }
+  return { avant: cumul(enfants, (n) => n.avant), ca: cumul(enfants, (n) => n.ca), bas: cumul(enfants, (n) => n.bas), haut: cumul(enfants, (n) => n.haut), x: 0, enfants }
+}
+// Partager une cible entre les lignes d'un étage, selon leurs ventes, puis recommencer dans chacune. Une ligne à sa part garde son nombre ; une
+// ligne au-dessus de sa part ne reçoit rien, une ligne en dessous ne perd rien, sauf si l'étage du dessus l'impose. `exact` : la cible du
+// dessus se tient à l'unité près ; sinon (rayon sans place saisie) on n'ajoute pas pour remplir.
+function partager(n: Noeud, exact: boolean) {
+  const L = n.enfants, ventes = cumul(L, (c) => c.ca), base = cumul(L, (c) => c.avant)
+  if (!L.length) return
+  const M = L.map((c) => {
+    const t = ventes > 0 ? (n.x * c.ca) / ventes : base ? (n.x * c.avant) / base : 0, sens = ventes > 0 ? penche(c.avant, base, c.ca / ventes) : null
+    const bas = sens === 'peu' ? Math.max(c.bas, Math.min(c.avant, c.haut)) : c.bas, haut = sens === 'trop' ? Math.min(c.haut, c.avant) : c.haut
+    c.x = Math.min(haut, Math.max(bas, Math.abs(c.avant - t) <= tolerance(t) ? c.avant : Math.round(t)))
+    return { c, t, bas, haut, peu: sens === 'peu' || n.x > base }
+  })
+  const bouger = (sens: 1 | -1, peut: (m: (typeof M)[number]) => boolean) => {
+    for (let d = sens * (n.x - cumul(L, (c) => c.x)); d > 0; d--) {
+      const m = M.filter(peut).sort((a, b) => sens * (b.t - b.c.x - (a.t - a.c.x)) || b.c.ca - a.c.ca)[0]
+      if (!m) return
+      m.c.x += sens
+    }
+  }
+  // Trop : d'abord moins d'ajouts, puis ce qui dépasse sa part, puis le reste. Pas assez : ce qui manque, puis moins
+  // d'arrêts, puis le reste. Une ligne à sa part ne reçoit rien tant que son étage ne grossit pas (Joseph, 31/12/2026, 12 h 41)
+  bouger(-1, (m) => m.c.x > m.c.avant && m.c.x > m.bas)
+  bouger(-1, (m) => m.c.x > m.bas)
+  bouger(-1, (m) => m.c.x > m.c.bas)
+  bouger(1, (m) => m.peu && m.c.x < m.haut && m.t - m.c.x > 0.5)
+  if (exact) { bouger(1, (m) => m.c.x < m.haut && m.c.x < m.c.avant); bouger(1, (m) => m.c.x < m.haut && m.t - m.c.x > 0.5); bouger(1, (m) => m.c.x < m.haut); bouger(1, (m) => m.c.x < m.c.haut) }
+  for (const c of L) partager(c, true)
 }
 
 export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
-  const an = 365 / A.jours, el = e.elast / 100, sortants = new Set((A.plan.places ?? A.plan.X).map((p) => p.key))
-  const P = enRayon(A, un)
-  const prix = prixDe(P), rang = (p: Produit) => niveauDe(p.ub, p.nom, prix(p))
-  const cases = new Map<string, Case>(), zones: Record<string, { n: number; ca: number }> = {}
-  const caseDe = (zone: string, p: Produit, t: number) => {
-    const cle = cleUb(p, prix(p)), [, groupe, besoin] = cle.split('|')
-    if (!cases.has(cle)) cases.set(cle, { cle, zone, groupe, besoin, tranche: t !== TOUS_PRIX ? NIVEAUX[t] : '', n: 0, ca: 0, marge: 0, pr: 0, pc: 0, sans: 0, produits: [], arreter: [], doubler: [], ajouter: 0, idees: [], quand: '', gca: 0, gm: 0 })
+  const an = 365 / A.jours, el = e.elast / 100, sortants = new Set((A.plan.places ?? A.plan.X).map((p) => p.key)), P = enRayon(A, un), prix = prixDe(P), retours = retoursDe(A, e, un), ecartes: Produit[] = []
+  const cases = new Map<string, Case>(), caseDe = (cle: string, zone: string) => {
+    const [, groupe, besoin, k] = cle.split('|')
+    if (!cases.has(cle)) cases.set(cle, { cle, zone, groupe, besoin, tranche: Number(k) !== TOUS_PRIX ? NIVEAUX[Number(k)] : '', produits: [], avant: 0, apres: 0, ca: 0, marge: 0, arreter: [], ecarter: [], doubler: [], ajouter: 0, idees: [], quand: '', gca: 0, gm: 0 })
     return cases.get(cle)!
   }
-  for (const p of P) {
-    const zone = zoneDe(p), t = rang(p), c = caseDe(zone, p, t), z = (zones[zone] ??= { n: 0, ca: 0 })
-    if (p.trop && sortants.has(p.key)) continue // déjà à sortir, faute de place
-    c.n++; z.n++; c.produits.push(p)
-    if (p.q <= 0) c.sans++
-    c.ca += p.cg * an; z.ca += p.cg * an
-    c.marge += p.ca > 0 ? (p.marge * p.cg * an) / p.ca : 0
-  }
-  for (const c of cases.values()) { const z = zones[c.zone]; c.pr = z?.n ? c.n / z.n : 0; c.pc = z?.ca ? c.ca / z.ca : 0 }
-  const fixe = (zone: string) => zone !== 'Mini-fûts' && (e.places[zone] ?? 0) > 0, retours = retoursDe(A, e, un, fixe), ecartes: Produit[] = [], rayons: Rayon[] = [], partants = new Set<string>(), moyens = new Set<string>(), etats = new Map<string, { pleine: (c: Case) => boolean; enPlus: (c: Case) => boolean }>()
-  let perdu = 0, gagne = 0, margePerdue = 0, margeGagnee = 0, stock = 0, libre = 0
-  // Les grands crus ont leur meuble : ni place à remplir, ni place à rendre
-  const comptees = Object.keys(zones).filter((z) => z !== GRANDS_CRUS)
-  for (const zone of comptees) {
-    const Z = [...cases.values()].filter((c) => c.zone === zone), place = A.place.find((x) => x.z === zone), cap = Math.max(place?.cap ?? 0, zones[zone].n)
-    // Une référence déjà sur deux places compte pour deux
-    const vise = new Map(Z.map((c) => [c.cle, Math.round(cap * c.pc) - c.produits.filter((p) => surDeux(e, p)).length]))
-    // « C'est d'abord un whisky français avant d'être haut ou bas de gamme » : l'origine (région, type, format) passe avant le niveau de prix.
-    // Une origine qui tient un quart de places de plus que sa part des ventes (orange à l'écran) n'en reçoit aucune, même si un de ses niveaux
-    // de prix se vend bien : la place va aux origines qui en manquent (Joseph, 31/12/2026, 10 h 55). À peu près à sa part, elle échange en
-    // interne : ce qui dort en haut de gamme laisse sa place au milieu de gamme qui se vend (Joseph, 11 h 23). Ce qui s'arrête se déduit.
-    const origine = (c: Case) => `${c.groupe}|${c.besoin}`, tenues = new Map<string, number>(), parts = new Map<string, number>()
-    for (const c of Z) { tenues.set(origine(c), (tenues.get(origine(c)) ?? 0) + c.produits.reduce((t, p) => t + placesDe(e, p), 0)); parts.set(origine(c), (parts.get(origine(c)) ?? 0) + c.pc) }
-    for (const p of retours) if (zoneDe(p) === zone) { const o = placeUb(p).join('|'); tenues.set(o, (tenues.get(o) ?? 0) + 1) }
-    const cible = (c: Case) => cap * parts.get(origine(c))!, net = (c: Case) => Z.reduce((t, x) => (origine(x) === origine(c) ? t + x.ajouter + x.doubler.length - x.arreter.reduce((u, p) => u + placesDe(e, p), 0) : t), tenues.get(origine(c))!)
-    const enPlus = (c: Case) => net(c) + 0.5 > cible(c), pleine = (c: Case) => enPlus(c) && net(c) + 1 > 1.25 * cible(c)
-    etats.set(zone, { pleine, enPlus })
-    // Surreprésentée, sous-représentée : un quart d'écart et au moins 2 références de trop ou de moins que sa part des ventes
-    // Un whisky dont le nom ne dit pas l'origine : on n'en conclut rien, sauf s'il ne s'est jamais vendu
-    const muet = (c: Case) => c.groupe === 'Whiskies' && inconnue(c.besoin)
-    const S = Z.filter((c) => !inconnue(c.groupe) && !inconnue(c.besoin)), trop = Z.filter((c) => (S.includes(c) || muet(c)) && c.pr >= 1.25 * c.pc && c.n - vise.get(c.cle)! >= 2), peu = A.jours < 28 ? [] : S.filter((c) => c.n > 0 && c.ca > 0 && c.pr <= 0.8 * c.pc && vise.get(c.cle)! - c.n >= 2)
-    // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé ou qui a déjà son échange
-    const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an
-    // Période courte (Joseph, 31/12/2026) : on propose quand même, mais seulement ce qui n'a rien vendu
-    const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
-    const arretable = (p: Produit) => !p.cdg && !p.trop && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
-    for (const p of P) if (zoneDe(p) === zone && arretable(p)) { if (partant(p)) partants.add(p.key); else if (p.cl !== 'A' && p.cl !== 'B' && !P.every((x) => x === p || x.ub !== p.ub || x.cg < p.cg)) moyens.add(p.key) }
-    const quitte = trop.flatMap((c) => P.filter((p) => cleUb(p, prix(p)) === c.cle && partant(p) && (!muet(c) || p.q <= 0))
-      .sort((a, b) => gain(a) - gain(b) || b.val - a.val).slice(0, Math.max(0, c.n - Math.max(1, vise.get(c.cle)!))).map((p) => ({ c, p }))).sort((a, b) => gain(a.p) - gain(b.p) || b.p.val - a.p.val)
-    // La part des ventes gagnée par une place de plus : prudente, elle décroît à chaque ajout ; deux fois plus de références au plus
-    const plus = (c: Case, x: number) => x * (Math.pow((c.n + c.ajouter + 1) / c.n, el) - Math.pow((c.n + c.ajouter) / c.n, el))
-    const prises = Z.reduce((t, c) => t + c.produits.reduce((u, p) => u + placesDe(e, p), 0), 0), reviennent = retours.filter((p) => zoneDe(p) === zone)
-    let vides = Math.max(0, cap - prises - (fixe(zone) ? reviennent.length : 0))
-    // Une origine déjà à sa part ne prend que la place d'un de ses propres produits
-    const cede = (c: Case) => quitte.find((s) => !enPlus(c) || origine(s.c) === origine(c)), prend = (c: Case) => !enPlus(c) || !!dortDe(c) || (cede(c) && plus(c, c.marge) > gain(cede(c)!.p))
-    const dortDe = (c: Case) => c.produits.find((p) => p.q <= 0 && partant(p) && !c.arreter.includes(p))
-    while (peu.length) {
-      const c = peu.filter((x) => !pleine(x) && prend(x) && x.ajouter < Math.max(2, x.n) && x.n + x.ajouter - x.arreter.length < vise.get(x.cle)!).sort((a, b) => Number(enPlus(a)) - Number(enPlus(b)) || plus(b, b.marge) - plus(a, a.marge))[0]
-      if (!c) break
-      // D'abord ce qui dort dans la même unité de besoin : une référence jamais vendue y laisse sa place
-      const dort = dortDe(c)
-      if (dort) { c.arreter.push(dort); stock += dort.val } else if (vides > 0 && !enPlus(c)) { vides--; libre++ } else {
-        const s = cede(c)
-        if (!s || plus(c, c.marge) <= gain(s.p)) break // jamais à perte, même en comptant perdues toutes les ventes du produit arrêté
-        quitte.splice(quitte.indexOf(s), 1); s.c.arreter.push(s.p); s.c.gca -= s.p.ca * s.p.fs * an; s.c.gm -= gain(s.p)
-        perdu += s.p.ca * s.p.fs * an; margePerdue += gain(s.p); stock += s.p.val
-      }
-      const ca = plus(c, c.ca), m = plus(c, c.marge)
-      gagne += ca; margeGagnee += m; c.gca += ca; c.gm += m; c.ajouter++
-    }
-  }
-  // Les places gagnées vont d'abord aux meilleures, quand elles font l'essentiel des ventes ; le reste en références de plus
-  for (const c of cases.values()) if (c.ajouter && un !== 'Spiritueux') {
-    c.doubler = meilleures(c.produits).filter((p) => !surDeux(e, p) && !sortants.has(p.key) && !['now', 'tour', 'ecoule'].includes(p.bas?.st ?? '')).slice(0, c.ajouter)
-    c.ajouter -= c.doubler.length
-  }
-  // Idées pour les places gagnées : le cœur de gamme absent, dans la même unité de besoin, au même niveau de prix. Un épuisé qui se vend revient déjà.
+  for (const p of [...P, ...retours]) { const c = caseDe(cleUb(p, prix(p)), zoneDe(p)); c.produits.push(p); c.avant += placesDe(e, p) }
+  // Les ventes d'une unité de besoin sont toutes ses ventes à la cave, celles des épuisés comprises
+  const zones = new Set([...cases.values()].map((c) => c.zone))
+  for (const p of A.P) if (p.univ === un && p.r !== 'cof' && p.cg > 0 && zones.has(zoneDe(p))) { const c = caseDe(cleUb(p, prix(p)), zoneDe(p)); c.ca += p.cg * an; c.marge += p.ca > 0 ? (p.marge * p.cg * an) / p.ca : 0 }
+  // Le cœur de gamme absent, dans la même unité de besoin et au même prix : ce qu'un ajout prend d'abord. Un épuisé qui se vend revient déjà
   const pris = new Set([...P.filter((p) => sortants.has(p.key)).map((p) => (p.laisse ?? p.bas?.e)?.code), ...retours.map((p) => p.cdg?.code)])
-  for (const x of A.plan.absents ?? A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) {
-    const q = { ub: x.ub, nom: x.c.nom, univ: x.univ, r: x.r, gc: x.gc }, cle = cleUb(q, x.c.pvc), zone = zoneDe(q)
-    if (!cases.has(cle) && fixe(zone) && zones[zone]) {
-      const [, groupe, besoin] = cle.split('|'), t = Number(cle.split('|').at(-1))
-      cases.set(cle, { cle, zone, groupe, besoin, tranche: t !== TOUS_PRIX ? NIVEAUX[t] : '', n: 0, ca: 0, marge: 0, pr: 0, pc: 0, sans: 0, produits: [], arreter: [], doubler: [], ajouter: 0, idees: [], quand: '', gca: 0, gm: 0 })
+  for (const x of A.plan.absents ?? A.plan.aj) if (x.univ === un && !pris.has(x.c.code)) { const q = { ub: x.ub, nom: x.c.nom, univ: x.univ, r: x.r, gc: x.gc, code: x.c.code }, zone = zoneDe(q); if (zones.has(zone)) caseDe(cleUb(q, x.c.pvc), zone).idees.push(x) }
+
+  const gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an, plus = (c: Case, k: number) => Math.pow(Math.max(1, c.avant) + k, el) / Math.pow(Math.max(1, c.avant), el) - 1
+  // Ce qui peut s'arrêter : jamais le cœur de gamme, ce qui se vend bien, une signature, un produit gardé, récent ou qui a déjà son échange
+  const arretable = (p: Produit) => p.stk > 0 && !p.cdg && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
+  const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
+  const moyen = (p: Produit) => arretable(p) && p.cl !== 'A' && p.cl !== 'B' && !A.P.every((x) => x === p || x.ub !== p.ub || x.stk <= 0 || x.cg < p.cg)
+  const rayons: Rayon[] = []
+  for (const zone of zones) if (zone !== GRANDS_CRUS && zone !== 'Mini-fûts') {
+    const Z = [...cases.values()].filter((c) => c.zone === zone), avant = cumul(Z, (c) => c.avant), saisie = Math.round(e.places[zone] ?? 0), cap = saisie > 0 ? saisie : avant, ventes = cumul(Z, (c) => c.ca)
+    const muet = (c: Case) => inconnue(c.groupe) || inconnue(c.besoin)
+    // Jamais à perte : un produit vendu ne sort que s'il rapporte moins qu'une référence de plus là où il en manque
+    const manques = Z.filter((c) => c.ca > 0 && !muet(c) && (cap * c.ca) / ventes - c.avant > 1.5).map((c) => c.marge * plus(c, 1)).sort((a, b) => a - b), seuil = manques[Math.floor(manques.length / 2)] ?? 0
+    // De la place saisie trop petite : on descend d'un cran seulement s'il le faut
+    const CRANS: ((p: Produit) => boolean)[] = [(p) => partant(p) && (p.q <= 0 || gain(p) < seuil), (p) => partant(p) || (p.stk <= 0 && !p.cdg), (p) => moyen(p) || (p.stk <= 0 && p.cl !== 'A' && p.cl !== 'B')]
+    const cran = (c: Case, p: Produit) => { const k = CRANS.findIndex((f) => f(p)); return k > 0 && muet(c) && cap >= avant ? -1 : k }
+    const sorties = new Map(Z.map((c) => [c, c.produits.map((p) => ({ p, k: cran(c, p) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k || Number(a.p.q > 0) - Number(b.p.q > 0) || gain(a.p) - gain(b.p) || b.p.val - a.p.val)]))
+    const partants = (c: Case, max: number) => sorties.get(c)!.filter((x) => x.k <= max).map((x) => x.p), minimum = (max: number) => avant - cumul(Z, (c) => cumul(partants(c, max), (p) => placesDe(e, p)))
+    const max = cap >= avant || minimum(0) <= cap ? 0 : minimum(1) <= cap ? 1 : 2
+    const doublables = (c: Case) => meilleures(c.produits).filter((p) => !surDeux(e, p) && !sortants.has(p.key) && !['now', 'tour', 'ecoule'].includes(p.bas?.st ?? ''))
+    const feuille = (c: Case, large: boolean): Noeud => {
+      const tenue = meilleures(c.produits).length > 0, bas = Math.max(c.ca > 0 && max < 2 ? Math.min(1, c.avant) : 0, c.avant - cumul(partants(c, max), (p) => placesDe(e, p))) // une unité de besoin qui se vend n'est jamais vidée
+      const haut = muet(c) || A.jours < 28 ? c.avant : large && c.ca > 0 ? c.avant + cap : tenue ? c.avant + doublables(c).length : c.ca > 0 ? Math.max(c.avant + 2, 2 * c.avant) : c.avant + (cap > avant ? c.idees.length : 0)
+      return { avant: c.avant, ca: c.ca, bas, haut, x: 0, enfants: [], feuille: c }
     }
-    cases.get(cle)?.idees.push(x)
-  }
-  for (const zone of comptees) {
-    const Z = [...cases.values()].filter((c) => c.zone === zone), cap = A.place.find((x) => x.z === zone)?.cap ?? zones[zone].n, gain = (p: Produit) => Math.max(0, p.marge) * p.fs * an, somme = (f: (c: Case) => number) => Z.reduce((t, c) => t + f(c), 0)
-    const prises = somme((c) => c.produits.reduce((t, p) => t + placesDe(e, p), 0)), reviennent = () => retours.filter((p) => zoneDe(p) === zone).length
-    const apres = () => prises + reviennent() - somme((c) => c.arreter.reduce((t, p) => t + placesDe(e, p), 0)) + somme((c) => c.ajouter + c.doubler.length)
-    // Le nombre visé est la place saisie par le magasin (Joseph, 31/12/2026, 9 h 18) : ni plus, ni moins
-    if (fixe(zone)) {
-      const manque = (c: Case) => cap * c.pc - (c.n + c.ajouter - c.arreter.length), effet = (c: Case, x: number, de: number) => (c.n && c.ca ? x * (Math.pow((c.n + de + 1) / c.n, el) - Math.pow((c.n + de) / c.n, el)) : 0)
-      const compter = (c: Case, de: number, sens: 1 | -1) => { const ca = sens * effet(c, c.ca, de), m = sens * effet(c, c.marge, de); gagne += ca; margeGagnee += m; c.gca += ca; c.gm += m }
-      // De la place : le cœur de gamme absent d'abord, puis ce que les clients achètent, dans les origines qui en manquent
-      const { pleine, enPlus } = etats.get(zone)!, premier = (f: (c: Case) => boolean) => Z.filter(f).sort((a, b) => Number(enPlus(a)) - Number(enPlus(b)) || manque(b) - manque(a))[0], vend = (c: Case) => c.ca > 0 && !inconnue(c.groupe) && !inconnue(c.besoin)
-      for (let d = cap - apres(); d > 0; d--) {
-        const c = premier((x) => x.idees.length > x.ajouter && !pleine(x)) ?? premier((x) => vend(x) && !pleine(x) && manque(x) > 0 && x.ajouter < Math.max(2, x.n)) ?? premier((x) => vend(x) && !pleine(x)) ?? premier((x) => x.idees.length > x.ajouter) ?? premier(vend)
-        if (!c) break
-        compter(c, c.ajouter + c.doubler.length, 1); c.ajouter++
-      }
-      // Pas assez : ce qui rapporte le moins s'arrête ou ne revient pas ; puis on ajoute moins ; en dernier, les ventes moyennes et le cœur de
-      // gamme épuisé. Jamais un cœur de gamme en rayon, une des meilleures ventes ni un produit que le magasin garde : le rayon reste alors trop plein.
-      const reduire = (enRayon: (p: Produit) => boolean, epuise: (p: Produit) => boolean) => {
-        const l = [...Z.flatMap((c) => c.produits.filter((p) => enRayon(p) && !c.arreter.includes(p)).map((p) => ({ c, p }))), ...retours.filter((p) => zoneDe(p) === zone && epuise(p)).map((p) => ({ c: null, p }))]
-        for (const { c, p } of l.sort((a, b) => gain(a.p) - gain(b.p) || b.p.val - a.p.val)) {
-          if (apres() <= cap) return
-          if (!c) { retours.splice(retours.indexOf(p), 1); ecartes.push(p); continue }
-          c.arreter.push(p); c.gca -= p.ca * p.fs * an; c.gm -= gain(p); perdu += p.ca * p.fs * an; margePerdue += gain(p); stock += p.val
-        }
-      }
-      reduire((p) => partants.has(p.key), (p) => !p.cdg)
-      while (apres() > cap) {
-        const c = Z.filter((x) => x.ajouter + x.doubler.length > 0).sort((a, b) => manque(a) - manque(b))[0]
-        if (!c) break
-        if (c.ajouter) c.ajouter--
-        else c.doubler.pop()
-        compter(c, c.ajouter + c.doubler.length, -1)
-      }
-      reduire((p) => moyens.has(p.key), (p) => !!p.cdg && p.cl !== 'A' && p.cl !== 'B')
+    const par = (l: Case[], f: (c: Case) => string) => [...new Set(l.map(f))].map((k) => l.filter((c) => f(c) === k))
+    const arbre = (borner: { haut: boolean; bas: boolean }) => noeud(par(Z, (c) => c.groupe).map((G) => noeud(par(G, (c) => c.besoin).map((B) => noeud(B.map((c) => feuille(c, !borner.haut)), borner)), borner)), borner)
+    // Une place saisie hors de portée des bornes : elle prime
+    let racine = arbre({ haut: true, bas: true })
+    if (saisie > 0 && cap < racine.bas) racine = arbre({ haut: true, bas: false })
+    else if (saisie > 0 && cap > racine.haut) racine = arbre({ haut: false, bas: true })
+    racine.x = ventes > 0 && A.jours >= 28 ? Math.min(racine.haut, Math.max(racine.bas, cap)) : avant
+    partager(racine, saisie > 0)
+    const poser = (n: Noeud) => {
+      n.enfants.forEach(poser)
+      const c = n.feuille
+      if (!c) return
+      let d = c.avant - n.x
+      for (const p of partants(c, max)) { if (d <= 0) break; d -= placesDe(e, p); (p.stk > 0 ? c.arreter : c.ecarter).push(p) }
+      if (d < 0) { c.doubler = doublables(c).slice(0, -d); c.ajouter = Math.max(0, -d - c.doubler.length) }
+      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter]
+      c.gca = k ? c.ca * plus(c, k) : -cumul(sort, (p) => p.ca * p.fs * an); c.gm = k ? c.marge * plus(c, k) : -cumul(sort, gain)
+      c.apres = c.avant - cumul(sort, (p) => placesDe(e, p)) + k
+      ecartes.push(...c.ecarter)
+      if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
     }
-    const refs = somme((c) => c.produits.length)
-    const enTrop = P.filter((p) => p.trop && sortants.has(p.key) && zoneDe(p) === zone)
-    rayons.push({ zone, cap, fixe: fixe(zone), places: prises + enTrop.reduce((t, p) => t + placesDe(e, p), 0), apres: apres(), refs: refs + enTrop.length, refsApres: refs + reviennent() - somme((c) => c.arreter.length) + somme((c) => c.ajouter) })
-  }
-  const L = [...cases.values()]
-  for (const c of L) if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
+    poser(racine)
+    rayons.push({ zone, cap, fixe: saisie > 0, places: avant, apres: cumul(Z, (c) => c.apres), refs: cumul(Z, (c) => c.produits.length), refsApres: cumul(Z, (c) => c.produits.length - c.arreter.length - c.ecarter.length + c.ajouter) })
+  } else for (const c of cases.values()) if (c.zone === zone) c.apres = c.avant
+  const L = [...cases.values()].filter((c) => c.produits.length || c.ajouter), part = new Set(ecartes.map((p) => p.key))
   return {
-    arreter: L.filter((c) => c.arreter.length).sort((a, b) => b.arreter.length - a.arreter.length), renforcer: L.filter((c) => c.ajouter || c.doubler.length).sort((a, b) => b.ajouter + b.doubler.length - a.ajouter - a.doubler.length),
-    rayons, retours, ecartes, libre, perdu, gagne, margePerdue, margeGagnee, stock,
+    cases: L, rayons, ecartes, retours: retours.filter((p) => !part.has(p.key)), arreter: L.filter((c) => c.arreter.length), renforcer: L.filter((c) => c.ajouter || c.doubler.length),
+    perdu: -cumul(L, (c) => Math.min(0, c.gca)), gagne: cumul(L, (c) => Math.max(0, c.gca)), margePerdue: -cumul(L, (c) => Math.min(0, c.gm)), margeGagnee: cumul(L, (c) => Math.max(0, c.gm)), stock: cumul(L, (c) => cumul(c.arreter, (p) => p.val)),
   }
 }
