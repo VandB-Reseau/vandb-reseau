@@ -42,6 +42,9 @@ rangée sous son sprint quand le sprint se termine.
   temps actif et ses ouvertures, rien d'autre ; le Directeur lit dans Réglages › Utilisateurs › Usage les jours actifs,
   le temps par jour actif et les rubriques les plus utilisées, sur 7 ou 30 jours (Joseph, 31/12/2026). Migration
   **0073_mesure_usage à passer**.
+- Sprint 22 : **Magasins d'un franchisé modifiables depuis son accès**. Dans Réglages › Utilisateurs › Franchisés, la
+  fiche du compte liste ses magasins, chacun menant aux associés du magasin ; le Directeur rattache un autre magasin ou
+  en retire un, ce qui inscrit la personne parmi les associés ou pose sa sortie au jour. Sans migration.
 - Sprint 22 : **Photos en grand sans quitter la page**. Une photo (compte rendu de visite, audit, Mon journal, pièces
   jointes des tâches et du carnet) s'ouvre en grand par-dessus la page au lieu d'un nouvel onglet ; la croix en haut à
   droite, Échap ou un clic à côté la referment. Sans migration.

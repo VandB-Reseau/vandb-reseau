@@ -102,6 +102,10 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   lecture seule, sans la liste des autres magasins. Impact : évolution du CA face à l'an passé, 3 mois avant contre 3
   mois après la fin (mois de la fin écarté), comparée aux magasins ouverts qui ne l'ont pas ; affiché à partir de 3
   magasins mesurés, c'est une comparaison, pas une preuve.
+- **Magasins d'un accès franchisé** (Joseph, 31/12/2026) : ils suivent les associés en place de chaque magasin (sans
+  date de sortie ou sortie à venir), jamais les mandats, qui ne servent qu'aux alertes de renouvellement. Depuis la fiche
+  du compte, chaque magasin ouvre ses associés ; le Directeur y rattache un magasin (la personne entre dans ses associés
+  au jour) ou en retire un (sa sortie est posée au jour, l'historique reste). Pas de liste de magasins tenue à part.
 
 ## Carnet, comptes rendus et commentaires
 
