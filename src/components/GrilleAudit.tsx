@@ -7,7 +7,7 @@ import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
 import Skeleton from '@mui/material/Skeleton'
 import IconButton from '@mui/material/IconButton'
-import Link from '@mui/material/Link'
+import ButtonBase from '@mui/material/ButtonBase'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
@@ -19,9 +19,11 @@ import PhotoCameraOutlined from '@mui/icons-material/PhotoCameraOutlined'
 import ImageNotSupportedOutlined from '@mui/icons-material/ImageNotSupportedOutlined'
 import { ecarts, parTheme, resultatGrille, type EtatPoint, type Photo, type ReponsePoint, type Reponses } from '../data/grilles'
 import { envoyerPhoto, lienPhoto, messagePhoto } from '../lib/photos'
+import VisionneusePhoto from './VisionneusePhoto'
 
 export function MiniaturePhoto({ chemin, numero, onRetirer, seau }: { chemin: string; numero: number; onRetirer?: () => void; seau?: string }) {
   const [lien, setLien] = useState<string | null | undefined>(undefined)
+  const [grand, setGrand] = useState(false)
   useEffect(() => {
     let actif = true
     lienPhoto(chemin, seau).then((l) => { if (actif) setLien(l) })
@@ -31,8 +33,9 @@ export function MiniaturePhoto({ chemin, numero, onRetirer, seau }: { chemin: st
   return (
     <Box sx={{ position: 'relative' }}>
       {lien
-        ? <Link href={lien} target="_blank" rel="noopener" aria-label={`Ouvrir la photo ${numero}`} sx={cadre}><Box component="img" src={lien} alt={`Photo ${numero}`} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /></Link>
+        ? <ButtonBase aria-label={`Voir la photo ${numero} en grand`} onClick={() => setGrand(true)} sx={cadre}><Box component="img" src={lien} alt={`Photo ${numero}`} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /></ButtonBase>
         : <Box sx={cadre}>{lien === undefined ? <Skeleton variant="rectangular" width={72} height={72} aria-label="Chargement de la photo" /> : <Tooltip title="Photo indisponible"><ImageNotSupportedOutlined color="disabled" /></Tooltip>}</Box>}
+      <VisionneusePhoto src={grand && lien ? lien : null} alt={`Photo ${numero}`} onClose={() => setGrand(false)} />
       {onRetirer && (
         <IconButton aria-label={`Retirer la photo ${numero}`} onClick={onRetirer} size="small"
           sx={{ position: 'absolute', top: -14, right: -14, width: 48, height: 48, '& svg': { bgcolor: 'background.paper', borderRadius: '50%', boxShadow: 1 } }}>
