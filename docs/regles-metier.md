@@ -307,6 +307,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   des noms ne dit pas la région, il suit celui qui la dit. Mêmes mots, même couleur, prix d'achat proches (critères de Claude).
 - **Craft** (Joseph, 31/12/2026, 7 h 55) : une famille à part de la bière en crémaillère, tous styles réunis, en 33 ou en 44 cl (les 50 cl vont
   avec les 44). Un spiritueux rangé avec les bières par la caisse (Old Malt Cask) est reclassé d'après son nom ou son degré.
+- **Doubler avant d'ajouter** (Joseph, 31/12/2026, 8 h 06) : là où les ventes dépassent la part de références, ajouter n'est pas la seule réponse ;
+  les meilleures peuvent prendre 2 places en linéaire. Critères de Claude : les 2 premières font au moins 65 % des ventes de l'unité de besoin
+  (3 références au moins) et la référence vend au moins 3 bouteilles par mois. Jamais en spiritueux. Une fois fait, elle compte pour deux places.
+- **Arrêts dans le craft** (31/12/2026) : possibles, seulement pour rendre des places à ce qui rapporte plus dans la crémaillère.
 - **Crémaillère sans style** (Joseph, 30/12/2026, 23 h 48) : si le nom ne dit pas le style des deux bières, aucun remplacement proposé.
 - **Emplacements** (Joseph, 30/12/2026, 23 h 40) : plus de « − 1 emplacement » dans « Ma gamme », la demande n'était pas claire. Les bières à
   doubler au sol restent dans « Emplacements au sol ».

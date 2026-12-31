@@ -268,13 +268,33 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   const arretes = r.arreter.flatMap((c) => c.arreter)
   expect(arretes.some((p) => p.cdg || p.fort)).toBe(false)
   expect(r.renforcer.every((c) => c.tranche !== 'Grands crus' && c.ajouter <= Math.max(2, c.n))).toBe(true)
-  // Meubles pleins : autant de références ajoutées que d'arrêtées
-  expect(r.renforcer.reduce((t, c) => t + c.ajouter, 0)).toBe(arretes.length)
+  // Meubles pleins : autant de places données, en référence de plus ou en double, que de références arrêtées
+  expect(r.renforcer.reduce((t, c) => t + c.ajouter + c.doubler.length, 0)).toBe(arretes.length)
   expect(r.margeGagnee).toBeGreaterThan(r.margePerdue)
   expect(r.gagne).toBeGreaterThan(r.perdu)
   // Une signature du magasin ne s'arrête jamais
   const garde = { ...etat, destNon: { ...etat.destNon, [arretes[0].key]: { m: 'Ta signature', d: 0 } } }
   expect(reequilibre(A!, garde, 'Vin').arreter.flatMap((c) => c.arreter).map((p) => p.key)).not.toContain(arretes[0].key)
+})
+
+test('Deux places en linéaire : quand 1 ou 2 références font les ventes, elles passent avant une référence de plus', () => {
+  const vin = (code: string, nom: string, pr: number) => ({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' }), vente = (p: { code: string; nom: string }, q: number, prix: number) => ({ code: p.code, nom: p.nom, q, v: 0, ca: q * prix, mb: q * prix * 0.3 })
+  const chers = Array.from({ length: 8 }, (_, i) => vin(`VBO3${String(i).padStart(3, '0')}`, `Grand cru essai ${PRENOM[i]} 75 cl`, 40)), rouges = ['Alba', 'Boréal', 'Cobalt', 'Delta'].map((x, i) => vin(`VLR100${i}`, `Languedoc essai ${x} 75 cl`, 4))
+  const ref = { ...referentielFictif(), classement: { ...referentielFictif().classement, ...Object.fromEntries([...rouges.map((p) => [p.code, 'Rouge Languedoc-Roussillon']), ...chers.map((p) => [p.code, 'Rouge Bordeaux'])]) } }
+  const avec = (q: number[], empl: Record<string, number> = {}) => {
+    const { A, etat } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s4', [...chers, ...rouges])], cave: [...exports.cave, ...f('c4', [vente(chers[0], 1, 60), ...rouges.map((p, i) => vente(p, q[i], 7))])] } as unknown as Exports, ref, jour)
+    return reequilibre(A!, { ...etat, empl }, 'Vin').renforcer.find((c) => c.besoin === 'Languedoc-Roussillon')
+  }
+  // Une seule vend vraiment : elle seule est doublée, et le reste s'ajoute
+  const un = avec([900, 3, 2, 1])!
+  expect(un.doubler.map((p) => p.code)).toEqual(['VLR1000'])
+  expect(un.ajouter).toBeGreaterThan(0)
+  // Deux font l'essentiel : les deux ; ventes réparties : aucune, seulement des références de plus
+  expect(avec([450, 400, 3, 2])!.doubler.map((p) => p.code)).toEqual(['VLR1000', 'VLR1001'])
+  const partage = avec([225, 225, 225, 225])!
+  expect([partage.doubler.length, partage.ajouter > 0]).toEqual([0, true])
+  // Déjà sur deux places : plus rien à lui demander
+  expect(avec([900, 3, 2, 1], { VLR1000: 2 })?.doubler ?? []).toEqual([])
 })
 
 test('Coffrets, caissettes, valisettes et bourriches hors gamme : repérés par leur nom, comptés à part ; une bouteille dans son coffret reste', () => {

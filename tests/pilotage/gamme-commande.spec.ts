@@ -208,7 +208,7 @@ test('Mes références en stock : le compte par famille, dans Ma gamme et dans M
 test('Priorités : cinq au plus à chaque étage, sans case à cocher, puis le détail au fur et à mesure', async ({ page }) => {
   await seConnecter(page, pret())
   await ouvrir(page)
-  const gamme = page.getByRole('region', { name: 'Ma gamme', exact: true }), rangs = gamme.getByRole('list', { name: 'Tout le magasin' }).getByRole('listitem'), geste = /^(Arrêter|Remplacer|Ajouter)$/
+  const gamme = page.getByRole('region', { name: 'Ma gamme', exact: true }), rangs = gamme.getByRole('list', { name: 'Tout le magasin' }).getByRole('listitem'), geste = /^(Arrêter|Remplacer|Doubler|Ajouter)$/
   await expect(rangs.first()).toBeVisible()
   await expect(page.getByRole('region', { name: /à faire$/ })).toHaveCount(0)
   await expect(gamme.getByRole('checkbox')).toHaveCount(0)
@@ -235,6 +235,41 @@ test('Priorités : cinq au plus à chaque étage, sans case à cocher, puis le d
   await expect(gamme.getByRole('list', { name: /^À remplacer : / }).getByRole('button', { name: nom, exact: true })).toHaveCount(0)
 })
 
+test('À doubler : la référence qui fait les ventes prend deux places en linéaire, « C’est fait » la range et se reprend', async ({ page }, info) => {
+  const m = enBase(), ref = referentielFictif(), x = m.exports as unknown as Record<'stock' | 'cave', { rows: unknown[] }[]>
+  const vin = (code: string, nom: string, pr: number, q: number, prix: number) => {
+    x.stock[0].rows.push({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' })
+    if (q) x.cave[0].rows.push({ code, nom, q, v: 0, ca: q * prix, mb: q * prix * 0.3 })
+  }
+  const crus = ['Alba', 'Boréal', 'Cobalt', 'Delta', 'Ébène', 'Fjord', 'Granit', 'Havre'], q = [900, 3, 2, 1]
+  crus.forEach((c, i) => vin(`VBO300${i}`, `Grand cru essai ${c} 75 cl`, 40, i ? 0 : 1, 60))
+  q.forEach((n, i) => vin(`VLR100${i}`, `Languedoc essai ${crus[i]} 75 cl`, 4, n, 7))
+  const classement = { ...ref.classement, ...Object.fromEntries([...crus.map((_, i) => [`VBO300${i}`, 'Rouge Bordeaux']), ...q.map((_, i) => [`VLR100${i}`, 'Rouge Languedoc-Roussillon'])]) }
+  const o = pret({ gammes: [m], gammeReferentiel: { ...ref, classement } })
+  await seConnecter(page, o)
+  await ouvrir(page)
+  const carte = page.getByRole('region', { name: 'Ma gamme', exact: true })
+  await carte.getByRole('button', { name: 'Vin', exact: true }).click()
+  await carte.getByRole('button', { name: 'Vins rouges', exact: true }).click()
+  const region = carte.getByRole('button', { name: 'Languedoc-Roussillon', exact: true })
+  await expect(region.getByText('Doubler', { exact: true })).toBeVisible()
+  await region.click()
+  const liste = carte.getByRole('list', { name: /^À doubler : / }), nom = 'Languedoc essai Alba 75 cl'
+  await expect(liste.getByRole('listitem')).toHaveCount(1)
+  await expect(liste.getByText('→ 2 places en linéaire, 3 en stock')).toBeVisible()
+  await liste.getByRole('button', { name: nom, exact: true }).click()
+  expect(await textesTropPetits(page)).toEqual([])
+  if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
+  await liste.getByRole('button', { name: 'C’est fait' }).click()
+  await expect(liste).toHaveCount(0)
+  await expect.poll(() => (o.gammes![0].suivi as { empl?: Record<string, number> }).empl).toEqual({ VLR1000: 2 })
+  // Elle reste dans la gamme, sur deux places, et peut revenir à une
+  await carte.getByRole('button', { name: /^À garder/ }).click()
+  await carte.getByRole('button', { name: nom, exact: true }).click()
+  await carte.getByRole('button', { name: 'Revenir à une place' }).click()
+  await expect(liste.getByRole('listitem')).toHaveCount(1)
+})
+
 test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arrière', async ({ page }, info) => {
   // Un whisky sur deux vient de France
   const ref = referentielFictif(), classement = Object.fromEntries(Object.entries(ref.classement).map(([code, ub], i) => [code, ub === 'Whisky Écosse' && i % 2 ? 'Whisky France' : ub]))
@@ -249,7 +284,7 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
   await biere.click()
   await expect(titre('Bière')).toBeVisible()
   // Ce qui change le plus est en haut, et se lit sans descendre
-  await expect(carte.getByRole('list', { name: 'Bière' }).getByRole('button').first().getByText(/^(Arrêter|Remplacer|Ajouter)$/).first()).toBeVisible()
+  await expect(carte.getByRole('list', { name: 'Bière' }).getByRole('button').first().getByText(/^(Arrêter|Remplacer|Doubler|Ajouter)$/).first()).toBeVisible()
   await carte.getByRole('button', { name: 'Revenir à Tout le magasin' }).click()
   // Dans l'ordre des unités de besoin : la famille, la région ou le type, puis le prix ; un choix unique se passe
   const descendu = ['Tout le magasin', 'Spiritueux'], etage = () => carte.getByRole('list', { name: descendu.at(-1)!, exact: true })
@@ -264,7 +299,7 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
     suivant = (await etage().count()) ? (await etage().getByRole('button').first().getAttribute('aria-label'))! : ''
   }
   expect(descendu[3]).toMatch(/^(Écosse|France)$/)
-  await expect(carte.getByRole('heading', { level: 4 }).first()).toHaveText(/^(À arrêter|À remplacer|À ajouter)$/)
+  await expect(carte.getByRole('heading', { level: 4 }).first()).toHaveText(/^(À arrêter|À remplacer|À doubler|À ajouter)$/)
   expect(await textesTropPetits(page)).toEqual([])
   if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
   for (const x of descendu.slice(0, -1).reverse()) {

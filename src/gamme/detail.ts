@@ -21,14 +21,14 @@ export function gestesDe(A: Analyse, e: Etat, un: string): Gestes {
 // Une unité de besoin : un bordeaux rouge d'entrée de gamme. Toutes y sont, même quand rien ne change.
 export interface CarteBesoin {
   cle: string; zone: string; famille: string; besoin: string; niveau: number; prix: string; produits: Produit[]
-  arreter: Produit[]; remplacer: { p: Produit; par: string }[]; ajouter: number; idees: Case['idees']; quand: string; gain: number
+  arreter: Produit[]; remplacer: { p: Produit; par: string }[]; doubler: Produit[]; ajouter: number; idees: Case['idees']; quand: string; gain: number
 }
 export function cartesDe(A: Analyse, e: Etat, un: string): CarteBesoin[] {
   const g = gestesDe(A, e, un), P = enRayon(A, un), prix = prixDe(P), cleDe = (p: Produit) => cleUb(p, prix(p))
   const cles = new Set([...P.map(cleDe), ...g.arreter.map(cleDe), ...g.remplacer.map((x) => cleDe(x.p)), ...g.ajouter.map((c) => c.cle)])
   return [...cles].map((cle): CarteBesoin => {
     const [zone, famille, besoin, k] = cle.split('|'), l = P.filter((p) => cleDe(p) === cle), c = g.ajouter.find((x) => x.cle === cle), arreter = g.arreter.filter((p) => cleDe(p) === cle), remplacer = g.remplacer.filter((x) => cleDe(x.p) === cle), ajouter = c?.ajouter ?? 0
-    return { cle, zone, famille, besoin, niveau: Number(k), prix: bornes(l.length ? l : [...arreter, ...remplacer.map((x) => x.p)], Number(k)), produits: l, arreter, remplacer, ajouter, idees: c?.idees.slice(0, ajouter) ?? [], quand: c?.quand ?? '', gain: c?.gca ?? 0 }
+    return { cle, zone, famille, besoin, niveau: Number(k), prix: bornes(l.length ? l : [...arreter, ...remplacer.map((x) => x.p)], Number(k)), produits: l, arreter, remplacer, doubler: c?.doubler ?? [], ajouter, idees: c?.idees.slice(0, ajouter) ?? [], quand: c?.quand ?? '', gain: c?.gca ?? 0 }
   }).sort((a, b) => enjeu(b) - enjeu(a))
 }
 const enjeu = (c: CarteBesoin) => c.gain + [...c.arreter, ...c.remplacer.map((x) => x.p)].reduce((t, p) => t + p.val, 0)

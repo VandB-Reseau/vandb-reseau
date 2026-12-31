@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : doubler avant d'ajouter**. Quand 1 ou 2 références font l'essentiel des ventes, l'outil propose de les mettre sur
+  2 places en linéaire avant d'ajouter une référence ; des craft peu vendues peuvent s'arrêter (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : la famille Craft**. En crémaillère, tous les styles réunis, en 33 ou en 44 cl ; un whisky rangé avec les bières par la
   caisse (Old Malt Cask) redevient un whisky (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : un même vin ne se propose plus deux fois** (deux codes ou millésimes, dont un sans sa région), et plus de
