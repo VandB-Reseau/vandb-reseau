@@ -277,6 +277,18 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   expect(reequilibre(A!, garde, 'Vin').arreter.flatMap((c) => c.arreter).map((p) => p.key)).not.toContain(arretes[0].key)
 })
 
+test('Stock visé : jamais plus de 3 mois de ventes, 6 en spiritueux ; le minimum d’une référence lente dure un an au plus', () => {
+  const vin = (code: string, nom: string) => ({ code, nom, stk: 3, val: 12, pr: 4, cat: 'VIN', sc: 'ROUGE' }), l = [vin('VLR2000', 'Languedoc essai Alba 75 cl'), vin('VLR2001', 'Languedoc essai Boréal 75 cl')]
+  const ventes = [900, 1].map((q, i) => ({ code: l[i].code, nom: l[i].nom, q, v: 0, ca: q * 9, mb: q * 3 })), ref = referentielFictif()
+  const { A } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s5', l)], cave: [...exports.cave, ...f('c5', ventes)] } as unknown as Exports, { ...ref, classement: { ...ref.classement, VLR2000: 'Rouge Languedoc-Roussillon', VLR2001: 'Rouge Languedoc-Roussillon' } }, jour)
+  for (const p of A!.P as unknown as { key: string; r: string; tampon: number; actif: boolean; q: number; prev: (a: number, n: number) => number }[]) if (p.actif && p.q > 0 && p.tampon > 1) {
+    expect(p.tampon, p.key).toBeLessThanOrEqual(Math.max(1, Math.ceil(p.prev(A!.auj, 365))))
+    if (p.r === 'vin' && p.tampon > 2) expect(p.tampon, p.key).toBeLessThanOrEqual(p.prev(A!.auj, 90))
+  }
+  // Un vin qui vend une bouteille en dix mois : 2 en rayon au plus
+  expect(A!.P.find((p) => p.code === 'VLR2001')!.tampon).toBeLessThanOrEqual(2)
+})
+
 test('Deux places en linéaire : quand 1 ou 2 références font les ventes, elles passent avant une référence de plus', () => {
   const vin = (code: string, nom: string, pr: number) => ({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' }), vente = (p: { code: string; nom: string }, q: number, prix: number) => ({ code: p.code, nom: p.nom, q, v: 0, ca: q * prix, mb: q * prix * 0.3 })
   const chers = Array.from({ length: 8 }, (_, i) => vin(`VBO3${String(i).padStart(3, '0')}`, `Grand cru essai ${PRENOM[i]} 75 cl`, 40)), rouges = ['Alba', 'Boréal', 'Cobalt', 'Delta'].map((x, i) => vin(`VLR100${i}`, `Languedoc essai ${x} 75 cl`, 4))

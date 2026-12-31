@@ -217,7 +217,7 @@ export function RechercheGlobale({ surFonce, court, menu }: { surFonce?: boolean
             inputRef={champ}
             inputProps={{ ...p.slotProps.htmlInput, 'aria-label': 'Recherche globale', 'aria-keyshortcuts': menu ? 'Control+K' : undefined }}
             placeholder={court ? 'Rechercher' : menu ? (franchise ? 'Rechercher' : 'Rechercher ou agir') : 'Rechercher un magasin, une personne, une ville'}
-            sx={{ flex: 1, fontSize: '0.875rem', color: surFonce ? '#ffffff' : 'text.primary', '& input::placeholder': { color: surFonce ? 'rgba(255,255,255,0.78)' : 'text.secondary', opacity: 1 } }}
+            sx={{ flex: 1, fontSize: menu ? '0.875rem' : '1rem' /* sous 16 px, l'iPhone agrandit la page */, color: surFonce ? '#ffffff' : 'text.primary', '& input::placeholder': { color: surFonce ? 'rgba(255,255,255,0.78)' : 'text.secondary', opacity: 1 } }}
           />
           {menu && <Box component="kbd" aria-hidden sx={{ fontFamily: 'inherit', fontSize: '0.75rem', color: surFonce ? 'rgba(255,255,255,0.78)' : 'text.secondary', border: '1px solid', borderColor: surFonce ? 'rgba(255,255,255,0.3)' : 'divider', borderRadius: 1, px: 0.5, whiteSpace: 'nowrap' }}>Ctrl K</Box>}
         </Box>

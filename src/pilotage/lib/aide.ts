@@ -786,7 +786,7 @@ export const AIDE = {
   gammeTresorerie: {
     titre: 'Stock utile',
     quoi: 'Le stock minimum des références qui restent, plus les ventes entre deux livraisons. Hors coffrets et fûts, au prix d’achat hors taxes.',
-    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, jamais plus de 3 mois de ventes.',
+    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, jamais plus de 3 mois de ventes, 6 mois en spiritueux. Le minimum d’une référence lente peut durer plus longtemps, jamais plus d’un an.',
   },
   gammeDestock: {
     titre: 'À déstocker ce mois-ci',

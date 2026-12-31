@@ -226,6 +226,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   6 mois, cœur de gamme complet à 1 an.
 - **Minimum en rayon**, même si ça tourne peu : 24 par bière au sol, 6 en crémaillère, 6 par vin, 2 par vin qui tourne
   peu. Au-delà, 2 à 3 mois de ventes de bière, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
+- **Jamais plus de 3 mois de ventes en stock** (Joseph, 31/12/2026, 8 h 24), plus long possible en spiritueux (6 mois, choix de Claude) ; « certaines
+  références peuvent être à l'année » : le minimum en rayon d'une référence lente peut dépasser 3 mois, jamais un an. Un vin qui vend moins de
+  6 bouteilles en 3 mois a un minimum de 2 et se commande par 2.
 - **Remplacement** par un produit du cœur de gamme de la même unité de besoin, du même style, à 15 % de prix près, et
   seulement s'il manque dans le magasin ; 10 au plus par commande. Le franchisé peut toujours garder l'ancien, avec un motif.
 - Le franchisé est convaincu par ses gains : CA, marge, trésorerie, volume en rayon. Il ne voit aucune comparaison avec

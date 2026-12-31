@@ -1021,10 +1021,11 @@ const E = (() => {
       const t = tDe(p, R),
         w = Math.max(1, place(p, R)),
         bon = p.cl === 'A' || p.cl === 'B',
-        mi = (bon ? Math.min(t[0], BASE[p.r] || t[1]) : t[1]) * w
+        cap = Math.floor(p.prev(auj, Math.min(90, vieJ(p, R)))),
+        mi = miniAn((bon ? Math.max(t[1], Math.min(t[0], BASE[p.r] || t[1], cap)) : t[1]) * w, p.prev(auj, 365))
       p.mini = mi
-      p.tampon = bon ? Math.max(mi, Math.min(t[0] * w, Math.floor(p.prev(auj, Math.min(90, vieJ(p, R)))))) : mi
-    }) // le minimum en rayon prime ; au-delà, jamais plus de 3 mois de ventes
+      p.tampon = bon ? Math.max(mi, Math.min(t[0] * w, cap)) : mi
+    }) // le minimum en rayon prime, au-delà jamais plus de 3 mois de ventes ; celui des références lentes peut durer jusqu'à un an
     for (const p of S) {
       p.cdg = null
       p.bas = null
@@ -1283,7 +1284,7 @@ const E = (() => {
     return A
   }
   // un vin qui tourne peu se commande par 2, pas par carton entier
-  const lotDe = (p, T) => (p.r === 'vin' && p.cl === 'C' ? Math.max(1, Math.min(T.vin.lot, T.vin.t[1] || 1)) : T[p.r].lot)
+  const lotDe = (p, T) => (p.r === 'vin' && (p.cl === 'C' || p.mini < T.vin.lot) ? Math.max(1, Math.min(T.vin.lot, T.vin.t[1] || 1)) : T[p.r].lot)
   const bascule = (A, p) => A.C && A.R.bascule !== false && p.bas && ['now', 'ecoule', 'fait'].includes(p.bas.st)
   /* ---- Durée de vie : temps maxi en rayon avant de perdre en qualité ou de dépasser la date (mois, 0 = pas de limite) ---- */
   const BASE = { sol: 24, crem: 6, b75: 6, mini: 1, vin: 6, vinf: 1, spi: 1, sa: 6, soft: 12, epi: 6 }
@@ -1333,6 +1334,9 @@ const E = (() => {
   }
   /* ---- Plan : quelles références gardent leur place ? ---- */
   // la bière au sol se compte en emplacements de caisses, à part de la crémaillère et des mini-fûts
+  // Joseph, 31/12/2026 : jamais plus de 3 mois de ventes en stock, plus long possible en spiritueux, à l'année pour certaines références
+  const plafondJ = (p) => (p.r === 'spi' ? 180 : 90)
+  const miniAn = (n, an) => Math.min(n, Math.max(1, Math.ceil(an)))
   const tDe = (p, R) => R.rayons[p.auSol ? 'sol' : p.r].t // stock minimum [normal, tourne peu]
   const zoneDe = (x) =>
     x.r === 'cof' ? 'cof' : x.univ !== 'Bière' ? x.univ : x.r === 'sol' ? 'Bière au sol' : x.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère'
@@ -1455,8 +1459,12 @@ const E = (() => {
         te = garde ? p.tampon || tDe(p, A.R)[1] : 0,
         mi = te * (p.cout || 0)
       x.mi = (x.mi || 0) + mi
-      const jc = Math.min((A.R.n || 21) + A.R.delai, vieJ(p, A.R))
-      x.ut += mi + a * jc
+      const jc = Math.min((A.R.n || 21) + A.R.delai, vieJ(p, A.R)),
+        vj = Math.max(0, p.q) / A.jours,
+        // le minimum et les ventes d'ici la livraison, sans dépasser le plafond ; le minimum seul peut le dépasser
+        cible = Math.max(te, Math.min(te + vj * jc, vj * plafondJ(p))),
+        ut = mi + (vj * jc > 0 ? (a * jc * (cible - te)) / (vj * jc) : 0)
+      x.ut += ut
       // les mêmes montants, en nombre de bouteilles et canettes
       if (p.univ !== 'Épicerie') {
         const k = p.r === 'sol' ? 'Bière au sol' : p.univ === 'Bière' ? 'Autres bières' : p.univ,
@@ -1466,13 +1474,10 @@ const E = (() => {
           b.e0 += p.val
           b.n0++
         }
-        if (garde) {
-          b.q1 += te
-          b.n1++
-        }
-        b.vj += Math.max(0, p.q) / A.jours
-        b.q1 += (Math.max(0, p.q) / A.jours) * jc
-        b.e1 += mi + a * jc
+        if (garde) b.n1++
+        b.vj += vj
+        b.q1 += cible
+        b.e1 += ut
       }
     }
     for (const x of A.plan.aj) {

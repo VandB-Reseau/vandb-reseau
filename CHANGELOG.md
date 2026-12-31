@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : jamais plus de 3 mois de ventes en stock**, 6 en spiritueux ; seul le minimum d'une référence lente peut durer plus
+  longtemps, un an au plus. Sur iPhone, la recherche n'agrandit plus la page (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : doubler avant d'ajouter**. Quand 1 ou 2 références font l'essentiel des ventes, l'outil propose de les mettre sur
   2 places en linéaire avant d'ajouter une référence ; des craft peu vendues peuvent s'arrêter (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : la famille Craft**. En crémaillère, tous les styles réunis, en 33 ou en 44 cl ; un whisky rangé avec les bières par la
