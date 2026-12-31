@@ -1,6 +1,6 @@
 // Mon journal (Joseph, 30/12/2026) : les magasins où le Directeur est passé, la date et un commentaire général, pour
 // le souvenir et pour voir ceux qu'il n'a pas encore vus. Lu par son seul compte (migration 0071), jamais en « Voir comme ».
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
@@ -17,6 +17,9 @@ import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import AddOutlined from '@mui/icons-material/AddOutlined'
+import AddAPhotoOutlined from '@mui/icons-material/AddAPhotoOutlined'
+import PhotoCameraOutlined from '@mui/icons-material/PhotoCameraOutlined'
+import Alert from '@mui/material/Alert'
 import AutoStoriesOutlined from '@mui/icons-material/AutoStoriesOutlined'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import IconButton from '@mui/material/IconButton'
@@ -33,7 +36,10 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import { useAuth } from '../auth/AuthContext'
 import { useApercu } from '../auth/Apercu'
-import { derniersPassages, enregistrerPassage, supprimerPassage, useJournalPerso, type DernierPassage, type Passage } from '../data/journalPerso'
+import { derniersPassages, enregistrerPassage, PHOTOS_MAX, supprimerPassage, useJournalPerso, type DernierPassage, type Passage } from '../data/journalPerso'
+import { MiniaturePhoto } from '../components/GrilleAudit'
+import { envoyerPhotoJournal, messagePhoto, SEAU_JOURNAL, supprimerPhotos } from '../lib/photos'
+import type { Photo } from '../data/grilles'
 import { dateCourte } from '../lib/format'
 import type { Reseau } from '../data/modele'
 
@@ -49,7 +55,8 @@ export function JournalPerso() {
 }
 
 function Journal({ reseau }: { reseau: Reseau }) {
-  const { liste, recharger } = useJournalPerso()
+  const { liste, recharger, photosActives } = useJournalPerso()
+  const compte = useAuth().profil?.id ?? ''
   const [params, setParams] = useSearchParams()
   const filtre: Filtre = (['vus', 'pasvus'] as const).find((f) => f === params.get('filtre')) ?? 'tous'
   const [recherche, setRecherche] = useState('')
@@ -98,7 +105,12 @@ function Journal({ reseau }: { reseau: Reseau }) {
                 <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{l.nom}</Typography>
                 <Typography variant="body2" sx={{ color: l.dernier ? 'text.primary' : 'text.secondary', fontWeight: l.dernier ? 600 : 400 }}>{l.dernier ? `Vu le ${dateCourte(l.dernier.le)}` : 'Pas encore vu'}</Typography>
               </Box>
-              {l.dernier?.commentaire && <Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.dernier.commentaire}</Typography>}
+              {(l.dernier?.commentaire || !!l.dernier?.photos) && (
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.dernier.commentaire}</Typography>
+                  {!!l.dernier.photos && <NombrePhotos n={l.dernier.photos} />}
+                </Box>
+              )}
             </Box>
           ))}
         </Box>
@@ -114,7 +126,7 @@ function Journal({ reseau }: { reseau: Reseau }) {
                   <TableRow key={l.nom} hover onClick={() => ouvrir(l.nom)} sx={{ cursor: 'pointer' }}>
                     <TableCell onClick={(e) => e.stopPropagation()}><NomMagasin reseau={reseau} nom={l.nom} /></TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap', color: l.dernier ? undefined : 'text.secondary' }}>{l.dernier ? dateCourte(l.dernier.le) : 'Pas encore vu'}</TableCell>
-                    <TableCell sx={{ maxWidth: 520 }}><Typography variant="body2" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.dernier?.commentaire || '—'}</Typography></TableCell>
+                    <TableCell sx={{ maxWidth: 520 }}><Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}><Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.dernier?.commentaire || '—'}</Typography>{!!l.dernier?.photos && <NombrePhotos n={l.dernier.photos} />}</Box></TableCell>
                     <TableCell align="right">{l.dernier?.passages ?? 0}</TableCell>
                     <TableCell align="right" sx={{ width: 64 }}><IconButton aria-label={`Noter un passage à ${l.nom}`} onClick={(e) => { e.stopPropagation(); ouvrir(l.nom) }} sx={{ width: 48, height: 48 }}><AddOutlined /></IconButton></TableCell>
                   </TableRow>
@@ -124,7 +136,7 @@ function Journal({ reseau }: { reseau: Reseau }) {
           </TableContainer>
         </Card>
       )}
-      {saisie && <DialogPassage reseau={reseau} liste={liste} magasins={lignes.map((l) => l.nom).sort((a, b) => a.localeCompare(b, 'fr'))} depart={saisie}
+      {saisie && <DialogPassage reseau={reseau} liste={liste} compte={photosActives ? compte : ''} magasins={lignes.map((l) => l.nom).sort((a, b) => a.localeCompare(b, 'fr'))} depart={saisie}
         onFermer={(m) => { setSaisie(null); if (m) { setMessage(m); void recharger() } }} />}
       <Snackbar open={!!message} autoHideDuration={5000} onClose={() => setMessage('')} message={message} />
     </>
@@ -132,18 +144,52 @@ function Journal({ reseau }: { reseau: Reseau }) {
 }
 
 // Un passage à noter ou à modifier ; les passages déjà notés du magasin sont listés au-dessus
-function DialogPassage({ reseau, liste, magasins, depart, onFermer }: { reseau: Reseau; liste: Passage[]; magasins: string[]; depart: { magasin: string; passage?: Passage }; onFermer: (m?: string) => void }) {
+// Photos (0072) : envoyées dès le choix dans le seau du journal ; celles ajoutées puis abandonnées (Annuler) et celles
+// retirées d'un passage enregistré sont effacées du seau. Sans compte (base d'avant 0072), pas de photos.
+function DialogPassage({ reseau, liste, compte, magasins, depart, onFermer }: { reseau: Reseau; liste: Passage[]; compte: string; magasins: string[]; depart: { magasin: string; passage?: Passage }; onFermer: (m?: string) => void }) {
   const [edite, setEdite] = useState<Passage | undefined>(depart.passage)
   const [magasin, setMagasin] = useState(depart.magasin)
   const [le, setLe] = useState(depart.passage?.le ?? reseau.jour)
   const [commentaire, setCommentaire] = useState(depart.passage?.commentaire ?? '')
+  const [photos, setPhotos] = useState<Photo[]>(depart.passage?.photos ?? [])
+  const ajoutees = useRef<string[]>([])
+  const [envoi, setEnvoi] = useState(false)
+  const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
+  const entree = useRef<HTMLInputElement>(null)
   const anciens = liste.filter((p) => p.magasin === magasin && p.id !== edite?.id)
-  const modifier = (p: Passage) => { setEdite(p); setLe(p.le); setCommentaire(p.commentaire) }
+  const abandonner = () => { void supprimerPhotos(ajoutees.current, SEAU_JOURNAL); ajoutees.current = [] }
+  const modifier = (p: Passage) => { abandonner(); setEdite(p); setLe(p.le); setCommentaire(p.commentaire); setPhotos(p.photos); setErreurPhoto(null) }
+  const ajouter = async (fichiers: FileList | null) => {
+    if (!fichiers?.length) return
+    setEnvoi(true); setErreurPhoto(null)
+    const place = PHOTOS_MAX - photos.length
+    const choisis = Array.from(fichiers).slice(0, Math.max(0, place))
+    const nouvelles: Photo[] = []
+    try {
+      for (const f of choisis) { const ph = await envoyerPhotoJournal(f, compte); ajoutees.current.push(ph.chemin); nouvelles.push(ph) }
+      if (fichiers.length > choisis.length) setErreurPhoto(`${PHOTOS_MAX} photos au plus par passage.`)
+    } catch (e) { setErreurPhoto(messagePhoto(e)) } finally {
+      setPhotos((l) => [...l, ...nouvelles]); setEnvoi(false)
+      if (entree.current) entree.current.value = ''
+    }
+  }
+  const fermer = (m?: string) => { if (!m) abandonner(); onFermer(m) }
   return (
-    <Fenetre titre={edite ? `Passage du ${dateCourte(edite.le)}` : depart.magasin ? `Passage à ${depart.magasin}` : 'Noter un passage'} ouvert onFermer={onFermer} sansRechargement
-      valide={!!magasin && /^\d{4}-\d{2}-\d{2}$/.test(le)}
-      enregistrer={async () => { await enregistrerPassage({ id: edite?.id, magasin, le, commentaire }); return edite ? 'Passage modifié.' : 'Passage noté dans ton journal.' }}
-      supprimer={edite ? async () => { await supprimerPassage(edite.id); return 'Passage supprimé.' } : undefined}
+    <Fenetre titre={edite ? `Passage du ${dateCourte(edite.le)}` : depart.magasin ? `Passage à ${depart.magasin}` : 'Noter un passage'} ouvert onFermer={fermer} sansRechargement
+      valide={!!magasin && /^\d{4}-\d{2}-\d{2}$/.test(le) && !envoi}
+      enregistrer={async () => {
+        await enregistrerPassage({ id: edite?.id, magasin, le, commentaire, ...(compte ? { photos } : {}) })
+        const gardees = new Set(photos.map((ph) => ph.chemin))
+        void supprimerPhotos([...(edite?.photos ?? []).map((ph) => ph.chemin), ...ajoutees.current].filter((c) => !gardees.has(c)), SEAU_JOURNAL)
+        ajoutees.current = []
+        return edite ? 'Passage modifié.' : 'Passage noté dans ton journal.'
+      }}
+      supprimer={edite ? async () => {
+        await supprimerPassage(edite.id)
+        void supprimerPhotos([...new Set([...edite.photos.map((ph) => ph.chemin), ...ajoutees.current])], SEAU_JOURNAL)
+        ajoutees.current = []
+        return 'Passage supprimé.'
+      } : undefined}
       libelleSuppression="Supprimer ce passage de ton journal ?">
       {!depart.magasin && !edite && (
         <Autocomplete options={magasins} value={magasin || null} onChange={(_e, v) => setMagasin(v ?? '')} autoHighlight
@@ -151,6 +197,22 @@ function DialogPassage({ reseau, liste, magasins, depart, onFermer }: { reseau: 
       )}
       <ChampDate label="Vu le" value={le} onChange={(e) => setLe(e.target.value)} />
       <TextField label="Commentaire" value={commentaire} onChange={(e) => setCommentaire(e.target.value)} multiline minRows={3} autoFocus={!!depart.magasin} slotProps={{ htmlInput: { maxLength: 5000 } }} />
+      {compte && (
+        <Box component="section" aria-label="Photos du passage">
+          {photos.length > 0 && (
+            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 1.5, ml: 0.5, mt: 1 }}>
+              {photos.map((ph, i) => <MiniaturePhoto key={ph.chemin} chemin={ph.chemin} numero={i + 1} seau={SEAU_JOURNAL} onRetirer={() => setPhotos((l) => l.filter((x) => x.chemin !== ph.chemin))} />)}
+            </Box>
+          )}
+          {photos.length < PHOTOS_MAX && (
+            <Button startIcon={<AddAPhotoOutlined />} onClick={() => entree.current?.click()} disabled={envoi} sx={{ minHeight: 48 }}>
+              {envoi ? 'Envoi des photos…' : photos.length ? 'Ajouter d’autres photos' : 'Ajouter des photos'}
+            </Button>
+          )}
+          <input ref={entree} type="file" accept="image/*" multiple hidden onChange={(e) => void ajouter(e.target.files)} data-testid="photos-journal" />
+          {erreurPhoto && <Alert severity="error" sx={{ mt: 1 }}>{erreurPhoto}</Alert>}
+        </Box>
+      )}
       {anciens.length > 0 && (
         <Box>
           <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Déjà noté</Typography>
@@ -159,7 +221,12 @@ function DialogPassage({ reseau, liste, magasins, depart, onFermer }: { reseau: 
               <Box component="li" key={p.id} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="body2" sx={{ fontWeight: 700 }}>{dateCourte(p.le)}</Typography>
-                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.commentaire || 'Sans commentaire'}</Typography>
+                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{p.commentaire || (p.photos.length ? '' : 'Sans commentaire')}</Typography>
+                  {p.photos.length > 0 && (
+                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1 }}>
+                      {p.photos.map((ph, k) => <MiniaturePhoto key={ph.chemin} chemin={ph.chemin} numero={k + 1} seau={SEAU_JOURNAL} />)}
+                    </Box>
+                  )}
                 </Box>
                 <IconButton aria-label={`Modifier le passage du ${dateCourte(p.le)}`} onClick={() => modifier(p)} sx={{ width: 48, height: 48 }}><EditOutlined /></IconButton>
               </Box>
@@ -168,5 +235,13 @@ function DialogPassage({ reseau, liste, magasins, depart, onFermer }: { reseau: 
         </Box>
       )}
     </Fenetre>
+  )
+}
+
+function NombrePhotos({ n }: { n: number }) {
+  return (
+    <Box component="span" aria-label={`${n} photo${n > 1 ? 's' : ''}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', flexShrink: 0 }}>
+      <PhotoCameraOutlined sx={{ fontSize: 18 }} /><Typography variant="body2" component="span">{n}</Typography>
+    </Box>
   )
 }
