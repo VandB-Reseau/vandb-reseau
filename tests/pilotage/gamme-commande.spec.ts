@@ -17,8 +17,8 @@ const enBase = (nom = NOM): GammeSimulee => {
 }
 const ouvrir = (page: Page, vue?: string, nom = NOM) => page.goto(`./#/gamme?magasin=${encodeURIComponent(nom)}${vue ? `&vue=${vue}` : ''}`)
 const pret = (o: Partial<OptionsSimulation> = {}): OptionsSimulation => ({ gammeReferentiel: referentielFictif(), gammes: [enBase()], ...o })
-const deplier = (page: Page) => page.getByRole('tab', { name: 'Place et réglages' }).click()
-const surUnivers = (page: Page, u: string) => page.getByRole('tablist', { name: 'Univers' }).getByRole('tab', { name: u, exact: true }).click()
+const deplier = (page: Page) => page.getByRole('tab', { name: /^Place/ }).click()
+const surUnivers = async (page: Page, u: string) => { await page.getByRole('tab', { name: 'Ma gamme' }).click(); await page.getByRole('tablist', { name: 'Univers' }).getByRole('tab', { name: u, exact: true }).click() }
 const passer = (page: Page) => page.getByRole('button', { name: 'Commande passée' })
 
 test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la réouverture', async ({ page }) => {
@@ -109,7 +109,7 @@ test('Garder l’ancien produit : le refus se retrouve dans « À garder » et s
   await page.getByRole('menuitem', { name: 'Produit local' }).click()
   const garde = page.getByRole('button', { name: /^Gardés à ta demande \(1\)/ }), univers = page.getByRole('tablist', { name: 'Univers' }).getByRole('tab')
   await ouvrir(page)
-  for (let i = 1; i < (await univers.count()) - 1 && !(await garde.count()); i++) { await univers.nth(i).click(); await page.getByRole('button', { name: 'Mes choix et repères' }).click() }
+  for (let i = 1; i < (await univers.count()) && !(await garde.count()); i++) { await univers.nth(i).click(); await page.getByRole('button', { name: 'Mes choix et repères' }).click() }
   await garde.click()
   await page.getByRole('button', { name: 'Reproposer un équivalent' }).click()
   await expect(garde).toHaveCount(0)
@@ -187,7 +187,7 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
   await seConnecter(page, pret())
   await ouvrir(page)
   const onglets = page.getByRole('tablist', { name: 'Gamme' })
-  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Ma gamme', 'Mon récap', 'Ma commande'])
+  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Place et réglages', 'Ma gamme', 'Mon récap', 'Ma commande'])
   await expect(onglets.getByRole('tab', { name: 'Ma gamme' })).toHaveAttribute('aria-selected', 'true')
   const univers = page.getByRole('tablist', { name: 'Univers' })
   await expect(univers).toBeVisible()
@@ -197,7 +197,10 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
   await expect(page.getByText(/^Recommande tes/)).toHaveCount(0)
   expect(await page.locator('main section h2').allInnerTexts()).toEqual(expect.arrayContaining(['Ma place en magasin', 'Stock minimum en rayon', 'Emplacements au sol']))
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true })).toHaveCount(0)
-  const noms = (await univers.getByRole('tab').allInnerTexts()).slice(0, -1)
+  await expect(univers).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Ma gamme' }).click()
+  await expect(univers).toBeVisible()
+  const noms = await univers.getByRole('tab').allInnerTexts()
   expect(noms.length).toBeGreaterThan(4)
   for (const u of noms) {
     await univers.getByRole('tab', { name: u, exact: true }).click()
@@ -209,7 +212,7 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
   }
 })
 
-test('Mes références en stock : le compte par famille, dans Ma gamme et dans Mes fichiers', async ({ page }) => {
+test('Mes références en stock : le compte par famille, dans Place et réglages et dans Mes fichiers', async ({ page }) => {
   await seConnecter(page, pret())
   for (const vue of [undefined, 'fichiers']) {
     await ouvrir(page, vue)
@@ -229,7 +232,7 @@ test('Ma gamme : une ligne annonce ce qu’on trouve en l’ouvrant, avec les m�
   await expect(page.getByRole('region', { name: /à faire$/ })).toHaveCount(0)
   await expect(gamme.getByRole('checkbox')).toHaveCount(0)
   // Le gain se lit en haut, à chaque étage
-  for (const x of [/^de marge par an/, /^de stock récupéré$/, /^références cœur de gamme$/]) await expect(gamme.getByText(x)).toBeVisible()
+  for (const x of [/^de marge par an, \+.+ de CA \(\+[\d,]+\s%\)$/, /^de stock récupéré$/, /^références cœur de gamme$/]) await expect(gamme.getByText(x)).toBeVisible()
   // On descend en suivant ce qu'il y a à remplacer, jusqu'aux produits
   const refs = /\d+(?: → \d+)? références?/, texte = async (l: Locator) => (await l.innerText()).replace(/\u00a0/g, ' ')
   const suivant = () => gamme.getByRole('listitem').filter({ hasText: /remplacer/i }).first().getByRole('button')
@@ -495,7 +498,7 @@ test('Franchisé : ses magasins seulement, sans les réglages du réseau', async
   await ouvrir(page, 'fichiers', 'Annecy Test')
   await expect(page.getByRole('region', { name: 'Mes exports de caisse' })).toBeVisible()
   await expect(page.getByText('Reprendre une sauvegarde')).toHaveCount(0)
-  await expect(page.locator('main').getByRole('tab', { name: 'Réglages' })).toHaveCount(0)
+  await expect(page.locator('main').getByRole('tab', { name: 'Réglages', exact: true })).toHaveCount(0)
   await expect(page.getByText('Annecy Test')).toHaveCount(0)
   await page.goto('./#/parametres/reglages?rubrique=commandes')
   await expect(page.getByLabel(/^Franco de la centrale/)).toHaveCount(0)

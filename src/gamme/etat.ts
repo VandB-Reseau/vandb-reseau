@@ -57,7 +57,7 @@ export const exportsVides = (): Exports => ({ stock: [], cave: [], bar: [] })
 export function etatNeuf(): Etat {
   const e: Etat = {
     region: '', deb: `${new Date().getFullYear()}-01-01`, fin: '', n: 21, franco: 3000, delai: 7, seuil: 5, perte: 7, tamponFut: 20, sec: { A: 30, B: 15 }, promoTx: 20,
-    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, neuf: 40, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
+    dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, neuf: 20, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
     vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])), stock: { ...E.STOCK },
     promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, rayon: {}, arrives: {}, plan: null, traj: [],
   }

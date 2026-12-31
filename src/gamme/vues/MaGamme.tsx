@@ -27,44 +27,39 @@ import { References } from './References'
 import { Remplacement } from './Remplacement'
 
 // Le travail de la gamme (Joseph, 30/12/2026), le même pour le coach et le franchisé, pour tout le magasin comme pour un univers : ce
-// qu'il y a à faire et l'analyse un étage à la fois. La place et les réglages ont leur sous-onglet (Joseph, 31/12/2026, 11 h 25).
+// qu'il y a à faire et l'analyse un étage à la fois. La place et les réglages ont leur onglet, au même niveau (Joseph, 31/12/2026, 16 h 08).
 const bouton = { minHeight: { xs: 48, md: 36 } }
-const TOUT = 'tout', PLACE = 'place'
+const TOUT = 'tout'
 const deux = { display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } } as const
 
-export function MaGamme({ g, A, referentiel, univers, ouvrir, aller }: { g: Gamme; A: Analyse; referentiel: Referentiel; univers: string | null; ouvrir: (u: string | null) => void; aller: (v: Vue) => void }) {
-  const liste = Object.keys(E.UNIV).filter((u) => A.un[u]), un = univers && liste.includes(univers) ? univers : null, place = univers === PLACE, cle = un ?? liste.filter((u) => u !== 'Épicerie').join('|')
+export function MaGamme({ g, A, univers, ouvrir, aller }: { g: Gamme; A: Analyse; univers: string | null; ouvrir: (u: string | null) => void; aller: (v: Vue) => void }) {
+  const liste = Object.keys(E.UNIV).filter((u) => A.un[u]), un = univers && liste.includes(univers) ? univers : null, cle = un ?? liste.filter((u) => u !== 'Épicerie').join('|')
   const vus = useMemo(() => cle.split('|'), [cle])
   return (
     <Stack spacing={2}>
-      <Tabs value={place ? PLACE : un ?? TOUT} onChange={(_, v: string) => ouvrir(v === TOUT ? null : v)} variant="scrollable" scrollButtons="auto" aria-label="Univers" className="pas-a-l-impression" sx={styleSousNavigation}>
+      <Tabs value={un ?? TOUT} onChange={(_, v: string) => ouvrir(v === TOUT ? null : v)} variant="scrollable" scrollButtons="auto" aria-label="Univers" className="pas-a-l-impression" sx={styleSousNavigation}>
         <Tab value={TOUT} label="Tout le magasin" />
         {liste.map((u) => <Tab key={u} value={u} label={u} />)}
-        <Tab value={PLACE} label="Place et réglages" />
       </Tabs>
-      {place ? <Reglages g={g} A={A} referentiel={referentiel} aller={aller} /> : (
-        <>
-          <Changements key={cle} g={g} A={A} univers={vus} />
-          {/* Après le travail de la gamme (Joseph, 31/12/2026) : les ruptures, le magasin les connaît déjà */}
-          <AVerifier g={g} A={A} univers={vus} />
-          <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
-          {un && <Repli key={`choix-${un}`} carte titre="Mes choix et repères"><Stack spacing={2}><Reste g={g} A={A} un={un} /></Stack></Repli>}
-        </>
-      )}
+      <Changements key={cle} g={g} A={A} univers={vus} />
+      {/* Après le travail de la gamme (Joseph, 31/12/2026) : les ruptures, le magasin les connaît déjà */}
+      <AVerifier g={g} A={A} univers={vus} />
+      <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
+      {un && <Repli key={`choix-${un}`} carte titre="Mes choix et repères"><Stack spacing={2}><Reste g={g} A={A} un={un} /></Stack></Repli>}
     </Stack>
   )
 }
 
-function Reglages({ g, A, referentiel, aller }: { g: Gamme; A: Analyse; referentiel: Referentiel; aller: (v: Vue) => void }) {
+export function Reglages({ g, A, referentiel, aller }: { g: Gamme; A: Analyse; referentiel: Referentiel; aller: (v: Vue) => void }) {
   return (
-    <>
+    <Stack spacing={2}>
       <MaPlace g={g} A={A} />
       <StockMinimum g={g} />
       <Emplacements g={g} A={A} />
       <References g={g} classement={referentiel.classement} />
       <Actions g={g} A={A} pour="gamme" aller={aller} />
       <Classement g={g} A={A} referentiel={referentiel} />
-    </>
+    </Stack>
   )
 }
 

@@ -6,6 +6,8 @@ export const eur = (x: number) => `${n0(x)}\u00a0€`
 export const eur2 = (x: number) => `${x.toFixed(2).replace('.', ',')}\u00a0€`
 export const pc = (x: number) => `${Math.round(x * 100)}\u00a0%`
 export const signe = (x: number) => (Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : '') + eur(Math.abs(x))
+// Le CA gagné, en euros et en part de ce que la même ligne vend aujourd'hui (Joseph, 31/12/2026, 16 h 10 : « à toi de me dire de combien »)
+export const gainCa = (gain: number, ca: number) => { const t = ca > 0 ? (gain / ca) * 100 : 0; return `${signe(gain) || eur(0)} de CA${t >= 0.05 ? ` (+${t.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}\u00a0%)` : ''}` }
 export const s = (n: number) => (n > 1 ? 's' : '')
 
 // « 13 vendus en 10 mois, 1,3 par mois » : le rythme, pas seulement un jugement (Joseph, 30/12/2026)

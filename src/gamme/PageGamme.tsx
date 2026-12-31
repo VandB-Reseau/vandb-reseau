@@ -14,6 +14,7 @@ import CloudDoneOutlined from '@mui/icons-material/CloudDoneOutlined'
 import FolderOpenOutlined from '@mui/icons-material/FolderOpenOutlined'
 import LiquorOutlined from '@mui/icons-material/LiquorOutlined'
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined'
+import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined'
 import { useAuth } from '../auth/AuthContext'
@@ -29,7 +30,7 @@ import { useGamme, type Depart, type Gamme } from './useGamme'
 import type { Vue } from './vues/AFaire'
 import { Commande } from './vues/Commande'
 import { Fichiers } from './vues/Fichiers'
-import { MaGamme } from './vues/MaGamme'
+import { MaGamme, Reglages } from './vues/MaGamme'
 import { Recap } from './vues/Recap'
 
 // Gamme (Joseph, 29/12/2026) : l'outil HTML des franchisés, dans l'app. Un magasin, ses exports de caisse, et
@@ -39,6 +40,7 @@ import { Recap } from './vues/Recap'
 // et (30/12/2026) le dépôt des fichiers en tête : c'est l'accueil tant qu'il en manque un
 const RUBRIQUES: Rubrique<Vue>[] = [
   { vue: 'fichiers', libelle: 'Mes fichiers', court: 'Fichiers', icone: <FolderOpenOutlined /> },
+  { vue: 'place', libelle: 'Place et réglages', court: 'Place', icone: <ViewModuleOutlined /> },
   { vue: 'gamme', libelle: 'Ma gamme', court: 'Gamme', icone: <LiquorOutlined /> },
   { vue: 'suivi', libelle: 'Mon récap', court: 'Récap', icone: <FactCheckOutlined /> },
   { vue: 'commande', libelle: 'Ma commande', court: 'Commande', icone: <ShoppingCartOutlined /> },
@@ -164,7 +166,8 @@ function Outil({ nom, referentiel, ecriture, changer, depart, recharger }: Props
       )}
       <ContenuOnglet>
         {nom && <Incomplet g={g} ouvrir={vue === 'fichiers' ? undefined : () => aller('fichiers')} />}
-        {vue === 'gamme' && A && <MaGamme g={g} A={A} referentiel={referentiel} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
+        {vue === 'gamme' && A && <MaGamme g={g} A={A} univers={params.get('univers')} ouvrir={(u) => { changer({ vue: null, univers: u }); window.scrollTo({ top: 0 }) }} aller={aller} />}
+        {vue === 'place' && A && <Reglages g={g} A={A} referentiel={referentiel} aller={aller} />}
         {vue === 'suivi' && A && <Recap g={g} A={A} magasin={magasin} />}
         {vue === 'fichiers' && <Fichiers g={g} classement={referentiel.classement} aller={aller} accueil={pret ? null : magasin} exemple={() => { changer({ exemple: '1', vue: null, univers: null }); window.scrollTo({ top: 0 }) }} />}
         {vue === 'commande' && A && verdict && <Commande g={g} A={A} verdict={verdict} aller={aller} magasin={magasin} />}

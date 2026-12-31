@@ -675,10 +675,14 @@ test('Vendu au bar, jamais à la cave : hors des rayons de la cave, jamais arrê
   }
 })
 
-test('Un arrêt compte comme un ajout dans l’autre sens : les voisines reprennent une part des ventes', () => {
+test('Un arrêt ne fait perdre aucune vente, un ajout en apporte 20 %', () => {
   const U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], libre = passe(), places = Object.fromEntries(U.flatMap((u) => reequilibre(libre.A, libre.etat, u).rayons.map((r) => [r.zone, Math.round(r.places / 2)])))
-  const c = passe({ ...depart(), places }), an = 365 / c.A.jours
-  const l = U.flatMap((u) => cartesDe(c.A, c.etat, u)).filter((k) => k.arreter.some((p) => p.ca > 0) && !k.remplacer.length)
-  expect(l.length).toBeGreaterThan(0)
-  for (const k of l) { const sort = [...k.arreter, ...k.ecarter]; expect(k.gca, k.cle).toBeCloseTo(-(sort.length < k.produits.length ? 0.4 : 1) * sort.reduce((t, p) => t + p.ca * p.fs * an, 0), 4) }
+  for (const c of [libre, passe({ ...depart(), places })]) {
+    const l = U.flatMap((u) => reequilibre(c.A, c.etat, u).cases)
+    expect(l.filter((k) => k.arreter.length).length).toBeGreaterThan(0)
+    for (const k of l) {
+      if (k.doubler.length) expect(k.gca, k.cle).toBeGreaterThanOrEqual(0)
+      else { expect(k.gca, k.cle).toBeCloseTo((k.ca * k.ajouter * 0.2) / Math.max(1, k.avant), 4); expect(k.gm, k.cle).toBeCloseTo((k.marge * k.ajouter * 0.2) / Math.max(1, k.avant), 4) }
+    }
+  }
 })

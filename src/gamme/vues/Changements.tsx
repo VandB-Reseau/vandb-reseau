@@ -19,7 +19,7 @@ import { moteur as E, estSignature, garderAncien, nomRef, retirerSignature, sign
 import { penche, surDeux } from '../reequilibre'
 import { AU_BAR, GRANDS_CRUS, NIVEAUX, dire, horsRayon } from '../ub'
 import type { Gamme } from '../useGamme'
-import { Carte, Mesure, Motif, Petit, Repli, Suite, Tuile, eur, grilleTuiles, n0, pc, rythmeVentes, dureeVentes, s, signe } from '../ui'
+import { Carte, Mesure, Motif, Petit, Repli, Suite, Tuile, eur, grilleTuiles, n0, pc, rythmeVentes, dureeVentes, gainCa, s, signe } from '../ui'
 
 // Ce qui change dans la gamme, en une page (Joseph, 30/12/2026) : les barres références, stock et ventes à chaque étage, du magasin à
 // l'unité de besoin, les changements écrits à côté, puis la liste des références. Ni étapes, ni dessins, ni blocs de couleur.
@@ -36,7 +36,7 @@ const DEUX = '2 places en linéaire'
 export const phrase = (C: CarteBesoin[]) => ORDRE.map((k) => [k, somme(C, (c) => nombre(c, k))] as const).filter(([, n]) => n).map(([k, n]) => `${n0(n)} ${TITRES[k].toLowerCase()}`).join(', ')
 const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0)
 // Ce qu'on y gagne, à chaque étage : la somme des lignes d'en dessous
-export const gains = (m: Total) => [Math.round(m.marge) && `${signe(m.marge)} de marge par an`, Math.round(m.rendu) > 0 && `${eur(m.rendu)} de stock récupéré`].filter(Boolean).join(', ')
+export const gains = (m: Total) => [Math.round(m.gca) > 0 && gainCa(m.gca, m.ca), Math.round(m.marge) && `${signe(m.marge)} de marge par an`, Math.round(m.rendu) > 0 && `${eur(m.rendu)} de stock récupéré`].filter(Boolean).join(', ')
 const liste = { listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: '1px solid', borderColor: 'divider' } } as const
 
 const ARTICLES: Record<string, string> = { Bière: 'la bière', Vin: 'le vin', Spiritueux: 'les spiritueux', 'Sans alcool et softs': 'le sans alcool et les softs' }
@@ -144,7 +144,7 @@ export function Bilan({ m, C }: { m: Total; C: CarteBesoin[] }) {
   return (
     <Box className="tuiles" sx={{ ...grilleTuiles, my: 1.5, '& > .large': { gridColumn: { xs: '1 / -1', md: 'auto' } } }}>
       {C.length > 1 && avant !== null && apres !== null && <Box className="large" sx={{ display: 'grid' }}><Tuile icone={<BalanceOutlined />} ton="vert" valeur={<Fleche a={pc(avant)} b={pc(apres)} />} libelle="de la gamme suit les ventes" /></Box>}
-      <Tuile icone={<EuroOutlined />} ton={m.marge >= -0.5 ? 'vert' : 'orange'} valeur={signe(m.marge) || eur(0)} libelle={Math.round(m.gca) > 0 ? `de marge par an, ${signe(m.gca)} de ventes` : 'de marge par an'} />
+      <Tuile icone={<EuroOutlined />} ton={m.marge >= -0.5 ? 'vert' : 'orange'} valeur={signe(m.marge) || eur(0)} libelle={Math.round(m.gca) > 0 ? `de marge par an, ${gainCa(m.gca, m.ca)}` : 'de marge par an'} />
       <Tuile icone={<SavingsOutlined />} ton="vert" valeur={eur(m.rendu)} libelle="de stock récupéré" />
       <Box className="large" sx={{ display: 'grid' }}><Tuile icone={<VerifiedOutlined />} ton="vert" valeur={<Fleche a={n0(m.coeur)} b={n0(m.coeurApres)} />} libelle="références cœur de gamme" /></Box>
     </Box>

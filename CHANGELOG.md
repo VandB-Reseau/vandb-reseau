@@ -42,8 +42,9 @@ rangée sous son sprint quand le sprint se termine.
   s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
   capture iPhone). Sans migration.
 - Sprint 22 : **Gamme : la marge du bar n'est plus comptée comme perdue**. Un produit vendu au bar et jamais à la cave sort des rayons de la cave : une ligne « Au bar », rien à
-  arrêter. Un produit épuisé qui se vend bien ne s'écarte plus faute de place. Un arrêt compte comme un ajout dans l'autre sens : 40 % de ses ventes sont
-  perdues, le reste passe aux voisines (Joseph, 31/12/2026). Sans migration.
+  arrêter. Un produit épuisé qui se vend bien ne s'écarte plus faute de place. Un arrêt ne fait perdre aucune vente, et le CA
+  gagné se lit en euros et en pourcentage à chaque étage. « Place et réglages » devient un onglet, au même niveau que « Ma gamme »
+  (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : une fiche PDF claire**. Dans « Mon récap », la liste suit le même ordre et les mêmes chiffres que « Ma gamme » : par univers et par famille,
   ce qu'il faut arrêter, remplacer, doubler, ajouter, et pourquoi. Le PDF reprend cette fiche, tout ouvert, une case à cocher au stylo par ligne, en
   entier ou par univers. L'Excel gagne la colonne « Pourquoi » (Joseph, 31/12/2026). Sans migration.

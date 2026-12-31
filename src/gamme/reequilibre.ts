@@ -147,10 +147,9 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
       let d = c.avant - n.x
       for (const p of partants(c, max)) { if (d <= 0) break; d -= placesDe(e, p); (p.stk > 0 ? c.arreter : c.ecarter).push(p) }
       if (d < 0) { c.doubler = doublables(c).slice(0, -d); c.ajouter = Math.max(0, -d - c.doubler.length) }
-      // Un arrêt se compte comme un ajout, dans l'autre sens : les voisines reprennent ce qu'elles auraient cédé, sauf s'il n'en reste aucune
-      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter], perte = sort.length < c.produits.length ? e.neuf / 100 : 1
-      const f = plus(c, c.doubler.length, c.ajouter)
-      c.gca = k ? c.ca * f : -perte * cumul(sort, (p) => p.ca * p.fs * an); c.gm = k ? c.marge * f : -perte * cumul(sort, gain)
+      // Un arrêt ne fait perdre aucune vente (Joseph, 31/12/2026, 16 h 10) : on enlève ce qui ne marche pas, les clients prennent les voisines
+      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter], f = plus(c, c.doubler.length, c.ajouter)
+      c.gca = c.ca * f; c.gm = c.marge * f
       c.apres = c.avant - cumul(sort, (p) => placesDe(e, p)) + k
       ecartes.push(...c.ecarter)
       if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
