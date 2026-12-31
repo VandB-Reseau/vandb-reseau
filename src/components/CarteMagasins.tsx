@@ -46,9 +46,10 @@ const vueDuJour: VueCarte = { coachDe: (m) => m.coach, rrDe: (m) => m.rr, statut
 interface Zone { cle: string; nom: string; couleur: string; magasins: (Magasin & Point)[]; rr: boolean }
 
 const GRIS = '#6b6b73'
-// Mon journal (0071) : magasins vus par le Directeur en vert, pas encore vus en orange V and B
-const VU = '#2e7d32'
-const PAS_VU = '#c24119'
+// Mon journal (0071) : magasins vus en bulle verte pleine, plus grande et au-dessus ; pas encore vus en bulle vide
+// cerclée de gris foncé (vert et orange se confondaient à la taille des bulles, Joseph 31/12/2026)
+const VU = '#1e9e3e'
+const PAS_VU = '#4a4a52'
 
 // Pictos des personnes (tracés des icônes Material Person et SupervisorAccount)
 const TRACE_COACH = 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4m0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4'
@@ -65,20 +66,24 @@ function htmlPicto(type: TypePicto, couleur: string, taille: number) {
 }
 // Magasin : bulle vide inspirée du logo V and B (cartouche penché, pointe en bas à gauche posée sur le magasin),
 // à la couleur de son Coach ou de son RR ; cerclée de noir quand un plan d'affectation la modifie
-function htmlBulle(couleur: string, modifie: boolean, avenir: boolean, l: number) {
+function htmlBulle(couleur: string, modifie: boolean, avenir: boolean, l: number, vide = false) {
   const h = Math.round(l * 0.8)
+  if (vide) {
+    return `<svg viewBox="0 0 25 20" width="${l}" height="${h}" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 0.5px 1px rgba(0,0,0,.35))">`
+      + `<path d="M1 1.5 L24 0 L23 13.5 L8.5 14.5 L1.5 19.5 L4 14 L2 13.8 Z" fill="#ffffff" stroke="${couleurSure(couleur)}" stroke-width="2.5" stroke-linejoin="round"/></svg>`
+  }
   return `<svg viewBox="0 0 25 20" width="${l}" height="${h}" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 0.5px 1px rgba(0,0,0,.35));opacity:${avenir ? 0.55 : 1}">`
     + `<path d="M1 1.5 L24 0 L23 13.5 L8.5 14.5 L1.5 19.5 L4 14 L2 13.8 Z" fill="${couleurSure(couleur)}" stroke="${modifie ? '#1d1d1b' : '#ffffff'}" stroke-width="${modifie ? 3.5 : 2}" stroke-linejoin="round"${avenir ? ' stroke-dasharray="2.5 2"' : ''}/></svg>`
 }
 const bulles = new Map<string, ReturnType<typeof divIcon>>()
 // La bulle grandit avec le zoom, pour garder sa place à l'écran face à la carte qui s'agrandit (Joseph, 23/10/2026)
 const echelleZoom = (zoom: number) => (zoom <= 6 ? 1 : zoom === 7 ? 1.3 : zoom === 8 ? 1.6 : zoom === 9 ? 1.9 : 2.2)
-const iconeBulle = (couleur: string, modifie: boolean, avenir: boolean, petit: boolean, zoom: number) => {
-  const cle = `${couleur}${modifie}${avenir}${petit}${echelleZoom(zoom)}`
+const iconeBulle = (couleur: string, modifie: boolean, avenir: boolean, petit: boolean, zoom: number, journal?: 'vu' | 'pasvu') => {
+  const cle = `${couleur}${modifie}${avenir}${petit}${echelleZoom(zoom)}${journal ?? ''}`
   if (!bulles.has(cle)) {
     // Petite bulle sur la France entière, à la taille des anciens points : la carte reste lisible sous 300 magasins
-    const l = Math.round((modifie ? 15 : petit ? 9 : 11) * echelleZoom(zoom))
-    bulles.set(cle, divIcon({ html: htmlBulle(couleur, modifie, avenir, l), className: 'picto-magasin', iconSize: [l, Math.round(l * 0.8)], iconAnchor: [Math.round(l * 0.06), Math.round(l * 0.78)], popupAnchor: [Math.round(l * 0.45), -Math.round(l * 0.7)] }))
+    const l = Math.round((journal === 'vu' ? 19 : journal === 'pasvu' ? 11 : modifie ? 15 : petit ? 9 : 11) * echelleZoom(zoom))
+    bulles.set(cle, divIcon({ html: journal ? htmlBulle(couleur, false, false, l, journal === 'pasvu') : htmlBulle(couleur, modifie, avenir, l), className: 'picto-magasin', iconSize: [l, Math.round(l * 0.8)], iconAnchor: [Math.round(l * 0.06), Math.round(l * 0.78)], popupAnchor: [Math.round(l * 0.45), -Math.round(l * 0.7)] }))
   }
   return bulles.get(cle)!
 }
@@ -183,7 +188,8 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
     .filter((p): p is PersonneCarte & { position: Point } => p.position !== null)
   const personnesSansVille = listePersonnes.filter((p) => !p.domicile && !p.ville && !p.codePostal).length
 
-  const zonesVisibles = zones.filter((z) => (z.rr ? zonesRR : zonesCoachs))
+  // Magasins vus : zones colorées et pictos des personnes se retirent, seules restent les bulles vues / pas vues
+  const zonesVisibles = vus ? [] : zones.filter((z) => (z.rr ? zonesRR : zonesCoachs))
   const legende = zonesCoachs
     ? zones.filter((z) => !z.rr).map((z) => ({ cle: z.cle, nom: z.nom, couleur: z.couleur }))
     : rrs.filter((r) => places.some((m) => vue.rrDe(m)?.id === r.id)).map((r) => ({ cle: r.id, nom: r.nom, couleur: r.couleur }))
@@ -286,7 +292,8 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
               <Marker
                 key={m.nom}
                 position={[m.lat, m.lon]}
-                icon={iconeBulle(couleurPoint(m), avant !== undefined, statut === 'avenir', statut === 'avenir' || statut === 'preouverture', zoom)}
+                icon={iconeBulle(couleurPoint(m), avant !== undefined, statut === 'avenir', statut === 'avenir' || statut === 'preouverture', zoom, vus ? (vus.has(m.nom) ? 'vu' : 'pasvu') : undefined)}
+                zIndexOffset={vus?.has(m.nom) ? 500 : 0}
                 title={m.nom} alt={m.nom}
               >
                 <Popup>
@@ -304,7 +311,7 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
               </Marker>
             )
           })}
-          {voirPersonnes && personnesPlacees.map((p) => (
+          {voirPersonnes && !vus && personnesPlacees.map((p) => (
             <Marker key={p.cle} position={[p.position.lat, p.position.lon]} icon={iconePicto(p.type, p.couleur)} title={`${p.role} : ${p.nom}`} alt={`${p.role} : ${p.nom}`} zIndexOffset={p.type === 'rr' ? 200 : 100}>
               <Popup>
                 <Typography variant="subtitle2" component="div">{p.nom}</Typography>
@@ -318,9 +325,9 @@ export function CarteMagasins({ magasins, rrs, equipe = [], personnes = {}, rest
         </Box>
       </Box>
       <Box ref={legendeRef} sx={{ display: 'flex', flexWrap: { xs: 'nowrap', sm: 'wrap' }, overflowX: { xs: 'auto', sm: 'visible' }, columnGap: 2, rowGap: 1, mt: 1.5, pb: { xs: 0.5, sm: 0 }, alignItems: 'center', '& > *': { flexShrink: 0, whiteSpace: 'nowrap' } }} aria-label="Légende de la carte">
-        {vus && [{ cle: 'vu', nom: `Vus · ${places.filter((m) => vus.has(m.nom)).length}`, couleur: VU }, { cle: 'pasvu', nom: `Pas encore vus · ${places.filter((m) => !vus.has(m.nom)).length}`, couleur: PAS_VU }].map((l) => (
+        {vus && [{ cle: 'vu', nom: `Vus · ${places.filter((m) => vus.has(m.nom)).length}`, vide: false }, { cle: 'pasvu', nom: `Pas encore vus · ${places.filter((m) => !vus.has(m.nom)).length}`, vide: true }].map((l) => (
           <Box key={l.cle} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-            <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: l.couleur, flexShrink: 0 }} />
+            <Box sx={{ width: 14, height: 14, borderRadius: '50%', boxSizing: 'border-box', bgcolor: l.vide ? '#ffffff' : VU, border: l.vide ? `2.5px solid ${PAS_VU}` : 'none', flexShrink: 0 }} />
             <Typography variant="body2" sx={{ fontWeight: 600 }}>{l.nom}</Typography>
           </Box>
         ))}

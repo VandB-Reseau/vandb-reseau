@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Mon journal : vus et pas vus bien distincts sur la carte**. Avec « Magasins que j'ai vus », les magasins vus
+  passent en bulle verte pleine, plus grande et au-dessus, ceux pas encore vus en bulle blanche cerclée de gris ; les zones
+  colorées et les pictos des Coachs et des RR se retirent pendant ce mode (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : une fiche PDF claire**. Dans « Mon récap », la liste suit le même ordre et les mêmes chiffres que « Ma gamme » : par univers et par famille,
   ce qu'il faut arrêter, remplacer, doubler, ajouter, et pourquoi. Le PDF reprend cette fiche, tout ouvert, une case à cocher au stylo par ligne, en
   entier ou par univers. L'Excel gagne la colonne « Pourquoi » (Joseph, 31/12/2026). Sans migration.
