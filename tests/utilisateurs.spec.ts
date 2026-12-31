@@ -288,3 +288,34 @@ test('le franchisé est prévenu d’un compte rendu de visite publié et l’ou
   await expect(page.getByRole('button', { name: 'Télécharger en PDF' })).toBeVisible()
   expect(await textesTropPetits(page)).toEqual([])
 })
+
+// Joseph, 31/12/2026 : les magasins d'un accès franchisé suivent ses associés ; la fiche du compte y mène et permet au
+// Directeur d'en rattacher ou d'en retirer un, ce qui l'inscrit ou le fait sortir des associés du magasin
+test('le Directeur rattache et retire un magasin depuis la fiche du compte d’un franchisé', async ({ page, isMobile }) => {
+  const ecritures: Ecriture[] = []
+  const utilisateurs = comptes().map((u) => (u.user_id === 'u-paul' ? { ...u, magasins: ['Annecy Test', 'Rennes Test'] } : u))
+  await seConnecter(page, { ecritures, persister: true, utilisateurs, accesFranchises: [{ user_id: 'u-paul', email: 'paul@exemple.test', franchise: 'Paul MULTI', magasins: ['Annecy Test', 'Rennes Test'] }] })
+  await page.goto('./#/parametres/utilisateurs?vue=franchises')
+  if (isMobile) await page.getByRole('button', { name: 'Gérer l’accès de Paul MULTI' }).click()
+  else await page.getByRole('table', { name: 'Franchisés' }).getByRole('button', { name: 'Gérer l’accès de Paul MULTI' }).click()
+  const bloc = page.getByRole('dialog', { name: 'Paul MULTI' }).getByRole('region', { name: 'Magasins de l’accès' })
+  await expect(bloc.getByRole('link', { name: 'Rennes Test' })).toHaveAttribute('href', /Rennes%20Test\?infos=1$/)
+  await bloc.getByLabel('Rattacher un autre magasin').click()
+  await page.getByRole('option', { name: 'Nantes Test' }).click()
+  await bloc.getByRole('button', { name: 'Rattacher' }).click()
+  await expect(bloc.getByText('Nantes Test est rattaché')).toBeVisible()
+  await expect(bloc.getByRole('link', { name: 'Nantes Test' })).toBeVisible()
+  const maj = () => ecritures.filter((e) => e.table === 'rpc/maj_acces_franchise').map((e) => e.corps)
+  expect([...maj().at(-1)!.p_magasins as string[]].sort()).toEqual(['Annecy Test', 'Nantes Test', 'Rennes Test'])
+  const associes = () => JSON.parse((ecritures.filter((x) => x.table === 'app_config' && ((x.corps as { key?: string }).key === 'associes' || x.filtre.includes('key=eq.associes'))).at(-1)!.corps as { value: string }).value)
+  expect(associes()['Nantes Test'].map((a: { nom: string }) => a.nom)).toContain('Paul MULTI')
+  await bloc.getByRole('button', { name: 'Retirer Rennes Test' }).click()
+  await expect(bloc.getByText('Rennes Test est retiré')).toBeVisible()
+  await expect(bloc.getByRole('link', { name: 'Rennes Test' })).toHaveCount(0)
+  expect([...maj().at(-1)!.p_magasins as string[]].sort()).toEqual(['Annecy Test', 'Nantes Test'])
+  expect(associes()['Rennes Test'].find((a: { nom: string }) => a.nom === 'Paul MULTI').sortie).toBe('2026-10-27')
+  expect(await textesTropPetits(page)).toEqual([])
+  // Le lien ouvre la fiche du magasin sur ses associés
+  await bloc.getByRole('link', { name: 'Nantes Test' }).click()
+  await expect(page.getByRole('dialog', { name: 'Infos du magasin' }).getByText('Paul MULTI').first()).toBeVisible()
+})

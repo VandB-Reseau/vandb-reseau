@@ -224,7 +224,8 @@ function Fiche({ m, reseau }: { m: Magasin; reseau: Reseau }) {
   const [saisieChiffres, setSaisieChiffres] = useState<string | null | undefined>(undefined)
   const [confirmation, setConfirmation] = useState('')
   const [situation, setSituation] = useState(false)
-  const [infos, setInfos] = useState(false)
+  // Lien « ?infos=1 » (fiche d'un compte franchisé) : la fiche s'ouvre sur ses associés
+  const [infos, setInfos] = useState(() => params.get('infos') === '1')
   useEffect(() => { noterRecent(m.nom) }, [m.nom])
   const coach = m.coach ? reseau.coachs[m.coach] ?? { nom: m.coach } : null
   const adresseComplete = [m.adresse || [m.codePostal, m.ville].filter(Boolean).join(' '), m.pays].filter(Boolean).join(', ')

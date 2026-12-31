@@ -4,7 +4,8 @@ import { normaliserPlans, type Priorite } from './planAction'
 import { lireMenusCaches, lireProcessNotifications } from './process'
 import { supabase } from '../lib/supabase'
 import { couperSelonBase } from './accesEquipe'
-import { assemblerReseau, ErreurChargement, type Tables } from './chargement'
+import { assemblerReseau, ErreurChargement, modifierAssociesMagasin, type Tables } from './chargement'
+import { enPlace } from './associes'
 import { franchises } from './personnes'
 import type { Reseau } from './modele'
 import type { Piece } from '../lib/pieces'
@@ -225,6 +226,20 @@ export async function synchroniserAcces(reseau: Reseau): Promise<void> {
     if (!magasins || (magasins.length === a.magasins.length && magasins.every((m) => a.magasins.includes(m)))) continue
     await majAcces(a.userId, a.franchise, magasins).catch(() => undefined)
   }
+}
+
+// Fiche du compte d'un franchisé (Joseph, 31/12/2026) : rattacher ou retirer un magasin passe par ses associés,
+// pour que la synchronisation ne défasse jamais le changement. Retirer pose sa sortie au jour (historique gardé).
+export async function changerMagasinAcces(reseau: Reseau, a: { userId: string; franchise: string; magasins: string[] }, magasin: string, rattacher: boolean): Promise<string[]> {
+  const nom = a.franchise
+  await modifierAssociesMagasin(reseau, magasin, (l) => {
+    if (!rattacher) return l.map((x) => (x.nom === nom && enPlace(x, reseau.jour) ? { ...x, sortie: reseau.jour } : x))
+    return l.some((x) => x.nom === nom) ? l.map((x) => (x.nom === nom ? { ...x, sortie: '' } : x)) : [...l, { id: '', nom, entree: reseau.jour, sortie: '', mandats: [] }]
+  })
+  const voulus = new Set(rattacher ? [...a.magasins, magasin] : a.magasins.filter((x) => x !== magasin))
+  const magasins = reseau.magasins.map((m) => m.nom).filter((x) => voulus.has(x))
+  await majAcces(a.userId, nom, magasins)
+  return magasins
 }
 
 // Un franchisé renommé dans l'app : son accès suit
