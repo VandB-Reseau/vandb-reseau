@@ -23,7 +23,7 @@ export interface Bascule {
 export interface Produit {
   key: string; code: string; codes: string[]; nom: string; ub: string; univ: string; r: Rayon; g: string
   stk: number; val: number; cout: number; pvc: number; q: number; qc: number; ca: number; cac: number; marge: number; mu: number
-  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
+  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; jours: number; recent: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
   tm0: number | null; tm1: number | null; promo?: boolean; neuf?: boolean; entre?: number
   cdg: RefCoeur | null; bas: Bascule | null; rep?: Produit[]; note?: ['garder' | 'arreter', string] | null
   prev: (depuis: number, jours: number) => number
@@ -93,6 +93,7 @@ declare const E: {
   VOL: Record<NiveauVolume, Record<Exclude<Rayon, 'cof'>, [number, number]>>
   VIE: Record<string, [string, number]>
   FAMILLES: Record<string, string>
+  aJuger: (famille: string, r: { stock: Record<string, number> }) => number
   STOCK: Record<string, number>
   classer: (p: { key?: string; code: string; nom: string; cat?: string; sc?: string }, dico: Record<string, string>, over?: Record<string, string>) => { ub: string | null }
   universOf: (ub: string) => string

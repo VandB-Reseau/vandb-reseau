@@ -1,6 +1,5 @@
 import E from './moteur/moteur'
 import { reequilibre } from './reequilibre'
-import { zoneDe } from './ub'
 import type { Analyse, Coeur, Destock, Entree, LigneBesoin, Lecture, LigneStock, LigneVente, Mesure, NiveauVolume, Photo, Produit, Rayons, RefCoeur, Suivi, Bascule, Verdict, Besoin } from './moteur/moteur'
 
 // État de l'outil pour un magasin et calcul de l'analyse. Repris de l'outil HTML, mêmes noms. Les exports de la caisse sont rangés à part (lourds, changés seulement au dépôt d'un fichier).
@@ -24,6 +23,7 @@ export interface Etat {
   vol: string; rayons: Rayons; saisons: Record<string, number[]> | null; vie: Record<string, number>; stock: Record<string, number>
   promo: Record<string, number>; sans: Record<string, boolean>; stop: Record<string, number>; over: Record<string, string>; lots: Record<string, number>
   fait: Record<string, string>; cdg: Record<string, number>; garde: Record<string, string>; empl: Record<string, number>
+  arrives: Record<string, [depuis: number, vu: number]> // produits arrivés entre deux dépôts du stock
   suivi: Record<string, Suivi>; photos: Record<string, Photo>; refus: Record<string, { d: number; n: string; ub: string; eq: string; m: string }>
   cmds: { d: number; ph: string; n: number }[]
   dest: { d: number; n: number; l: ProduitDestock[] } | null
@@ -59,7 +59,7 @@ export function etatNeuf(): Etat {
     region: '', deb: `${new Date().getFullYear()}-01-01`, fin: '', n: 21, franco: 3000, delai: 7, seuil: 5, perte: 7, tamponFut: 20, sec: { A: 30, B: 15 }, promoTx: 20,
     dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
     vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])), stock: { ...E.STOCK },
-    promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, rayon: {}, plan: null, traj: [],
+    promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, rayon: {}, arrives: {}, plan: null, traj: [],
   }
   appliquerVolume(e, 'fort')
   return e
@@ -109,6 +109,15 @@ function remplacer<L extends { code: string }>(anciens: Fichier<L>[], rows: L[],
   return { gardes, remplace }
 }
 
+// Un produit en stock absent du stock et des ventes d'avant vient d'arriver : entre le dépôt précédent et celui-ci
+function arrivees(e: Etat, x: Exports, avant: { le?: string; rows: { code: string }[] }[], rows: LigneStock[], le: string) {
+  const codes = new Set(rows.map((l) => l.code)), memes = avant.filter((f) => f.le && f.le < le && f.rows.filter((l) => codes.has(l.code)).length >= 0.6 * Math.min(f.rows.length, rows.length))
+  if (!memes.length) return
+  const connus = new Set([...x.stock, ...[...x.cave, ...x.bar].filter((f) => !f.le || f.le < le)].flatMap((f) => f.rows.map((l) => l.code))), jour = +deIso(le), depuis = Math.max(...memes.map((f) => +deIso(f.le!)))
+  e.arrives = Object.fromEntries(Object.entries(e.arrives ?? {}).filter(([, a]) => jour - a[1] < 400 * JOUR))
+  for (const l of rows) if (l.stk > 0 && !connus.has(l.code)) e.arrives[l.code] = [depuis, jour]
+}
+
 // Range le fichier dans la bonne case ; renvoie ce qu'il faut dire à la personne, ou rien
 export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: string, lu: Lecture, le = iso(new Date())): string | null {
   if (!lu.type || !lu.rows.length) return `« ${nom} » n’est pas un export reconnu. Il faut l’export du stock ou celui du chiffre d’affaires des produits.`
@@ -122,6 +131,7 @@ export function ranger(etat: Etat, exports: Exports, zone: ZoneExport, nom: stri
       exports.stock = [...autres, ...gardes, { nom, fam: 'Bar', sig: `bar|${signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0))}`, n: lu.rows.length, le, lieu: 'bar', ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
       return zone === 'stock' ? null : 'Le stock du bar a été rangé dans le stock.'
     }
+    arrivees(etat, exports, memes, lu.rows, le)
     const c = compter(lu.rows), fam = c.length && c[0][1] >= 0.8 * lu.rows.length ? c[0][0] : 'Tout le stock'
     exports.stock = [...autres, ...remplacer(memes, lu.rows, (l) => `${l.cat}|${l.sc}`).gardes, { nom, fam, sig: signature(lu.rows, lu.rows.reduce((s, x) => s + x.val, 0)), n: lu.rows.length, le, ...(lu.neg ? { neg: lu.neg } : {}), rows: lu.rows }]
     return zone === 'stock' ? null : 'Le fichier du stock a été rangé dans le stock.'
@@ -232,14 +242,14 @@ function memoriser(A: Analyse, e: Etat, nouvelleListe: boolean) {
   A.plan.places = A.plan.X
   const R = Object.keys(E.UNIV).filter((u) => u !== 'Épicerie').map((u) => reequilibre(A, e, u)), arrets = R.flatMap((r) => r.arreter.flatMap((c) => c.arreter)), ajouts = R.flatMap((r) => r.renforcer)
   for (const p of arrets) p.note = ['arreter', 'Trop de références']
+  for (const p of R.flatMap((r) => r.ecartes)) p.note = ['arreter', 'Épuisé, pas de place'] // la commande ne le reprend pas
   A.plan.X = [...A.plan.X, ...arrets]
   // Le cœur de gamme visé est celui qui tient dans la place (Joseph, 31/12/2026) : ce qui remplace un produit, ce que « Ma gamme » ajoute, ce
-  // qui se vend et manque, les mini-fûts, et ce qui remplit la place libre du magasin
+  // qui se vend et manque, et les mini-fûts. « Ma gamme » remplit déjà la place que le magasin a saisie
   const venus = new Set([...A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'fait'].includes(b.st) && b.e).map((b) => b.e.code), ...A.plan.X.flatMap((p) => (p.laisse ? [p.laisse.code] : [])), ...ajouts.flatMap((c) => c.idees.slice(0, c.ajouter).map((x) => x.c.code))])
-  const libre = Object.fromEntries(A.place.map((z) => [z.z, z.cap - z.n + arrets.filter((p) => zoneDe(p) === z.z).length - ajouts.filter((c) => c.zone === z.z).reduce((t, c) => t + c.ajouter + c.doubler.length, 0)]))
   A.plan.absents = A.plan.aj
   A.plan.libres = ajouts.reduce((t, c) => t + c.ajouter - Math.min(c.ajouter, c.idees.length), 0)
-  const vise = A.plan.aj.filter((x) => venus.has(x.c.code) || x.r === 'mini' || x.univ === 'Épicerie' || (x.c.p && (x.c.p.actif || x.c.p.p30 >= 3)) || (libre[zoneDe(x as unknown as Produit)] ?? 0) > 0 && libre[zoneDe(x as unknown as Produit)]-- > 0)
+  const vise = A.plan.aj.filter((x) => venus.has(x.c.code) || x.r === 'mini' || x.univ === 'Épicerie' || (x.c.p && (x.c.p.actif || x.c.p.p30 >= 3) && x.c.p.note?.[0] !== 'arreter'))
   E.entrees(A, vise)
   A.plan.aj = vise
   if (e.dest?.d === A.auj) e.dest = null

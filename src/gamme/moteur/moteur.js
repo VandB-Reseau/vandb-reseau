@@ -706,7 +706,13 @@ const E = (() => {
       p.mu = p.q > 0 ? p.marge / p.q : 0
       p.pvc = p.qc ? (p.cac / p.qc) * TVA(p.univ) : 0
       p.direct = /^(SPI-|ALI-|BIE-|VIN-|D\d)/.test(p.code)
-      const sd = SJ(+R.deb, jours, p.g, '')
+      // Un produit arrivé en cours de période se mesure depuis son arrivée, pas sur toute la période (Joseph, 31/12/2026)
+      const ar = R.arrives && p.codes.every((c) => R.arrives[c]) ? p.codes.map((c) => R.arrives[c]).sort((a, b) => b[1] - a[1])[0] : null,
+        deb = ar ? Math.min(Math.max(+R.deb, ar[0]), +R.fin - 13 * 864e5) : +R.deb,
+        jp = deb > +R.deb ? Math.round((R.fin - deb) / 864e5) + 1 : jours
+      p.jours = Math.min(jp, jours)
+      p.recent = ar && +R.fin - ar[1] < 90 * 864e5 ? ar[1] : 0
+      const sd = SJ(jp < jours ? deb : +R.deb, p.jours, p.g, '')
       // Saison (Joseph, 30/12/2026) : les ventes de la période deviennent celles d'une période moyenne, du rosé compté l'hiver comme du
       // whisky compté en décembre. Correction du simple au double au plus. sd : jours de vente ordinaires contenus dans la période.
       p.sd = sd
@@ -1170,7 +1176,7 @@ const E = (() => {
     // Sans alcool et softs : un seul univers, mais deux catégories de la caisse, donc deux fichiers possibles
     const fichier = (p) => (p.r === 'sa' || p.r === 'soft' ? p.r : p.univ),
       vend = new Set(A.P.filter((p) => p.q > 0).map(fichier))
-    A.juge = (p) => A.jours >= 90 && p.sd >= 60 && vend.has(fichier(p))
+    A.juge = (p) => p.jours >= aJuger(familleDe(p), R) && p.sd >= 60 && !p.recent && vend.has(fichier(p))
     C.forEach((c) => !enR(c) && (places[rang(c, c.pvc)] = (places[rang(c, c.pvc)] || 0) + 1))
     L.forEach((b) => (b.choisi || (b.st === 'dort' && b.p.stk > b.p.stb && A.juge(b.p))) && places[rang(b.p, A.prix(b.p))]--)
     // Place fixée par le magasin (Joseph, 30/12/2026) : tant qu'il reste de la place, faire entrer ne fait rien sortir
@@ -1186,7 +1192,8 @@ const E = (() => {
             .filter((c) => !enR(c) && !pris.has(c.code) && (b.st === 'avis' || Math.abs(Math.log(c.pvc / b.p.pvc)) <= tol))
             .filter((c) => gainB(A, b.p, c, ta).m > (b.st === 'avis' ? 5 : -5))
             .sort((x, y) => gainB(A, b.p, y, ta).m - gainB(A, b.p, x, ta).m)[0]
-        if (!x || !(places[rang(b.p, b.p.pvc)] > 0)) {
+        // Période de ventes trop courte ou produit récent : on ne remplace pas ce qui se vend
+        if (!x || !A.juge(b.p) || !(places[rang(b.p, b.p.pvc)] > 0)) {
           b.st = 'libre'
           return
         }
@@ -1311,6 +1318,13 @@ const E = (() => {
   // Stock maximum, en mois de ventes, durées de Joseph (31/12/2026, 9 h 02), réglé par famille : un spiritueux vendu 2 fois par an « peut être ok », une IPA non.
   // Jamais au-delà de la durée de vie. Coffrets : 2 mois.
   const STOCK = { biere: 2, craft: 3, vin: 6, spi: 12, sa: 2, epi: 2 }
+  // Jours de ventes à avoir avant de juger un produit (Joseph, 31/12/2026 : « si on sort un mois, ça biaise ») : autant que le stock maximum de
+  // sa famille, 3 mois au moins, 9 au plus. Un spiritueux vendu 2 fois par an ne se juge pas sur un trimestre.
+  const aJuger = (k, R) => {
+    const v = (R.stock || {})[k],
+      m = v === undefined ? STOCK[k] : v
+    return Math.round(30 * Math.min(9, Math.max(3, m || 9)))
+  }
   const maxJ = (p, R) => {
     if (p.r === 'cof') return 60
     const k = familleDe(p),
@@ -1323,7 +1337,7 @@ const E = (() => {
   const tDe = (p, R) => R.rayons[p.auSol ? 'sol' : p.r].t // stock minimum [normal, tourne peu]
   const zoneDe = (x) =>
     x.r === 'cof' ? 'cof' : x.univ !== 'Bière' ? x.univ : x.r === 'sol' ? 'Bière au sol' : x.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère'
-  const place = (p, R) => (p.r === 'sol' ? Math.max(0, (R.empl || {})[p.key] === undefined ? 1 : +R.empl[p.key]) : 1)
+  const place = (p, R) => (p.r === 'sol' ? Math.max(0, (R.empl || {})[p.key] === undefined ? 1 : +R.empl[p.key]) : (R.empl || {})[p.key] >= 2 ? 2 : 1)
   // place disponible dans une zone : celle fixée par le magasin, sinon celle d'aujourd'hui
   const capDe = (A, z, n) => (z !== 'Mini-fûts' && Math.round((A.R.places || {})[z] || 0)) || n
   function zones(A) {
@@ -1609,7 +1623,7 @@ const E = (() => {
     const Z = zones(A)
     for (const z in Z) {
       let d = Z[z].n - capDe(A, z, Z[z].n)
-      V.filter((p) => zoneDe(p) === z && p.note[0] === 'garder' && ['Ton choix', 'Jamais vendu'].includes(p.note[1]) && (p.q > 0 || A.juge(p)))
+      V.filter((p) => zoneDe(p) === z && p.note[0] === 'garder' && ['Ton choix', 'Jamais vendu'].includes(p.note[1]) && A.juge(p))
         .sort((a, b) => (a.q > 0) - (b.q > 0) || a.qg - b.qg || b.val - a.val)
         .forEach((p) => {
           if (d <= 0) return
@@ -2420,6 +2434,7 @@ const E = (() => {
     sol,
     VIE,
     FAMILLES,
+    aJuger,
     STOCK,
     vieDe,
     vieJ,

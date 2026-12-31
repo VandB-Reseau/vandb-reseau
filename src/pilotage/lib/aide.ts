@@ -738,8 +738,8 @@ export const AIDE = {
   gammeFichiers: {
     titre: 'Mes exports de caisse',
     quoi: 'L’export du stock du jour et ceux du chiffre d’affaires des produits, pour la cave et pour le bar. Ils sont enregistrés dans l’app : ton Coach, ton Responsable Régional et la direction du réseau les voient aussi, jamais les autres franchisés.',
-    remplir: 'Dépose un fichier par catégorie, tous en même temps si tu veux, ou un seul avec tout. Un fichier plus récent remplace l’ancien de la même catégorie. Le stock du bar se dépose avec celui de la cave : les deux s’additionnent. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début.',
-    calcul: 'Un produit absent de l’export du stock est compté comme épuisé. Une quantité négative compte pour zéro. Au bar, un fût est compté d’après ses litres.',
+    remplir: 'Dépose un fichier par catégorie, tous en même temps si tu veux, ou un seul avec tout. Un fichier plus récent remplace l’ancien de la même catégorie. Le stock du bar se dépose avec celui de la cave : les deux s’additionnent. Mets exactement les dates choisies dans tes exports. Magasin ouvert en cours d’année : mets la date d’ouverture. Ensuite, garde toujours la même date de début. L’idéal est 12 mois de ventes.',
+    calcul: 'Un produit absent de l’export du stock est compté comme épuisé. Une quantité négative compte pour zéro. Au bar, un fût est compté d’après ses litres. Un produit ne se juge qu’avec assez de ventes : 3 mois en bière, craft, sans alcool et softs, 6 en vin, 9 en spiritueux. Un produit apparu dans le stock depuis moins de 3 mois n’est ni arrêté ni remplacé, et ses ventes se comptent depuis son arrivée.',
   },
   gammeCommande: {
     titre: 'Quantités proposées',
@@ -766,7 +766,7 @@ export const AIDE = {
     titre: 'Ma place en magasin',
     quoi: 'Combien de références, ou d’emplacements au sol, tes rayons et tes meubles peuvent recevoir. Tant qu’il reste de la place, faire entrer un produit n’en fait sortir aucun.',
     remplir: 'Compte tes meubles : le nombre de références possibles s’en déduit. Vin : 5 niveaux, 2 à 4 références chacun. Spiritueux : 4 niveaux, 8 à 10 chacun. Sans alcool et softs : 5 niveaux de 5, plus les bières posées au sol. Pour la bière, mets le nombre d’emplacements au sol et de références en crémaillère. Mets 0 pour revenir à la place d’aujourd’hui.',
-    calcul: 'La place est partagée entre les unités de besoin selon les ventes de la cave, au moins une par unité vendue. Au-dessus de la place, les produits sans vente sortent d’abord, puis ceux qui se vendent le moins. Réduire est possible quand au moins 20 % des références ne se vendent pas. Ajouter est conseillé quand presque tout se vend et que 60 % des références partent en moins de 3 mois.',
+    calcul: 'Références visées : exactement ta place, une fois saisie, épuisés à recommander compris. De la place en plus : le cœur de gamme absent d’abord, puis ce que les clients achètent. Pas assez de place : ce qui rapporte le moins sort, jamais le cœur de gamme en rayon ni les meilleures ventes. Sans place saisie : à peu près le nombre d’aujourd’hui. Réduire est possible quand au moins 20 % des références ne se vendent pas. Ajouter est conseillé quand presque tout se vend et que 60 % des références partent en moins de 3 mois.',
   },
   gammePresence: {
     titre: 'La place de chaque unité de besoin',

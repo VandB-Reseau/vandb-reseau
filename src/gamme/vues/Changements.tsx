@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
@@ -9,11 +10,11 @@ import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined'
 import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined'
 import { Pastille } from '../../components/Social'
 import { MIXTE, cartesDe, type CarteBesoin } from '../detail'
-import { estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Produit } from '../etat'
-import { surDeux } from '../reequilibre'
+import { moteur as E, estSignature, garderAncien, nomRef, retirerSignature, signer, type Analyse, type Produit } from '../etat'
+import { reequilibre, surDeux } from '../reequilibre'
 import { NIVEAUX, dire } from '../ub'
 import type { Gamme } from '../useGamme'
-import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, s } from '../ui'
+import { Carte, Mesure, Motif, Petit, Repli, Suite, eur, n0, rythmeVentes, dureeVentes, s } from '../ui'
 
 // Ce qui change dans la gamme, en une page (Joseph, 30/12/2026) : les barres références, stock et ventes à chaque étage, du magasin à
 // l'unité de besoin, les changements écrits à côté, puis la liste des références. Ni étapes, ni dessins, ni blocs de couleur.
@@ -108,10 +109,14 @@ function priorites(C: CarteBesoin[]): Priorite[] {
   return ORDRE.flatMap((k) => de(k).filter((p) => gardes.has(p)))
 }
 
+const ARTICLES: Record<string, string> = { Bière: 'la bière', Vin: 'le vin', Spiritueux: 'les spiritueux', 'Sans alcool et softs': 'le sans alcool et les softs' }
 export function Changements({ g, A, univers, suite }: { g: Gamme; A: Analyse; univers: string[]; suite: ReactNode }) {
   const e = g.calcul.etat, L = useMemo(() => univers.flatMap((un) => cartesDe(A, e, un).map((c): Ligne => ({ un, c }))), [A, e, univers])
+  // Une période courte trompe (Joseph, 31/12/2026) : on le dit, et on n'arrête rien dans ces univers
+  const courts = univers.map((u) => [u, E.aJuger(u === 'Vin' ? 'vin' : u === 'Spiritueux' ? 'spi' : u === 'Bière' ? 'biere' : 'sa', e)] as const).filter(([u, j]) => u !== 'Épicerie' && A.jours < j)
   return (
     <>
+      {courts.length > 0 && <Alert severity="warning">{`Tes ventes couvrent ${dureeVentes(A.jours)}. C’est trop court pour juger ${courts.map(([u, j]) => `${ARTICLES[u]} (${n0(j / 30)} mois au moins)`).join(', ')} : aucun produit n’y est arrêté ni remplacé. L’idéal est 12 mois.`}</Alert>}
       <Explorer g={g} A={A} univers={univers} L={L} />
       <Repli carte titre="Place et réglages"><Stack spacing={2}>{suite}</Stack></Repli>
     </>
@@ -154,6 +159,7 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
     else if (etage) rangs.sort((a, b) => b.poids - a.poids || b.pr - a.pr)
   }
   const noms = pas.map(([i, v]) => nomEtage(i, v)), racine = univers.length > 1, titre = noms.at(-1) ?? 'Tout le magasin', dessus = pas.length > 1 ? noms.at(-2)! : racine && pas.length ? 'Tout le magasin' : null
+  const visees = useMemo(() => univers.filter((u) => u !== 'Épicerie' && (!un || u === un)).flatMap((u) => reequilibre(A, g.calcul.etat, u).rayons).reduce((t, r) => ({ refs: t.refs + r.refs, apres: t.apres + r.refsApres }), { refs: 0, apres: 0 }), [A, g, univers, un])
   const max = plafond(rangs), vus = tout || rangs.length < 8 ? rangs : rangs.slice(0, 6), C = ici.map((x) => x.c), feuille = etage === ETAGES.length
   const remplaces = new Map(C.flatMap((c) => c.remplacer.map((x) => [x.p.key, x.par] as const))), arretes = new Set(C.flatMap((c) => c.arreter.map((p) => p.key))), doubles = new Set(C.flatMap((c) => c.doubler.map((p) => p.key))), produits = [...new Map(C.flatMap((c) => [...c.produits, ...c.arreter, ...c.remplacer.map((x) => x.p)]).map((p) => [p.key, p])).values()].sort((a, b) => b.cg - a.cg || b.val - a.val)
   return (
@@ -161,6 +167,7 @@ function Explorer({ g, A, univers, L }: { g: Gamme; A: Analyse; univers: string[
       <Carte titre="Ma gamme" aide="gammeAnalyse">
         {dessus && <ButtonBase onClick={() => aller(jusqua(pas.at(-1)![0]))} aria-label={`Revenir à ${dessus}`} sx={{ minHeight: 48, gap: 0.5, fontFamily: 'inherit', fontSize: '1rem', fontWeight: 600 }}><ArrowBackOutlined aria-hidden fontSize="small" />{dessus}</ButtonBase>}
         <Typography component="h3" sx={{ fontWeight: 800, fontSize: '1.375rem', lineHeight: 1.25 }}>{titre}</Typography>
+        {etage < 2 && pas.length < 2 && visees && <Petit>{`${n0(visees.refs)} références aujourd’hui, ${n0(visees.apres)} visées`}</Petit>}
         {noms.length > 2 && <Petit>{noms.slice(1, -1).join(', ')}</Petit>}
         {feuille && C[0]?.prix && <Petit>{C[0].prix}</Petit>}
         {!feuille && <Typography sx={{ fontWeight: 600 }}>{phrase((k) => C.reduce((t, c) => t + nombre(c, k), 0)) || (etage ? 'Aucun changement proposé' : 'Ta gamme est bien dosée. Rien à changer.')}</Typography>}
@@ -220,7 +227,8 @@ function Reference({ g, A, p, par, double }: { g: Gamme; A: Analyse; p: Produit;
       {ouvert && (
         <Box sx={{ pb: 1.5, pl: 0 }}>
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{p.nom}</Typography>
-          <Petit>{p.q > 0 ? rythmeVentes(p.q, A.jours) : `Aucune vente en ${n0(Math.round(A.jours / 30.4))} mois`}, {n0(p.stk)} en stock</Petit>
+          <Petit>{p.q > 0 ? rythmeVentes(p.q, p.jours) : `Aucune vente en ${dureeVentes(p.jours)}`}, {n0(p.stk)} en stock</Petit>
+          {!p.cdg && (p.recent ? <Petit>Arrivé récemment, trop tôt pour le juger</Petit> : !A.juge(p) && <Petit>Pas assez de ventes déposées pour le juger</Petit>)}
           {par && <Typography variant="body2" sx={{ overflowWrap: 'anywhere', mt: 0.5 }}>Remplacé par <b>{par}</b></Typography>}
           {g.ecriture && double && <Button variant="outlined" size="small" onClick={() => g.agir((n) => { n.empl[p.key] = 2 }, { message: `${nomCourt(p.nom)} : ${DEUX}.` })} sx={{ minHeight: 48, mt: 1 }}>Déjà 2 places</Button>}
           {g.ecriture && deux && <Button size="small" onClick={() => g.agir((n) => { delete n.empl[p.key] }, { message: `${nomCourt(p.nom)} : 1 place.` })} sx={{ minHeight: 48 }}>Revenir à une place</Button>}

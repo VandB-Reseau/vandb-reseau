@@ -396,6 +396,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await place.getByRole('combobox', { name: 'Références par niveau : Meubles spiritueux' }).click()
   await page.getByRole('option', { name: '10' }).click()
   await expect(place.getByText('40 références possibles')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText(/^\d+ références aujourd’hui, 40 visées$/)).toBeVisible()
   await champ.fill('0')
   await champ.press('Enter')
   await expect(place.getByText(/^Tes \d+ références remplissent/)).toBeVisible()
@@ -417,7 +418,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await expect(place.getByText('Mini-fûts')).toHaveCount(0) // à part : ni sol ni crémaillère (Joseph, 30/12/2026)
   await crem.fill('1')
   await crem.press('Enter')
-  await expect(place.getByText(/^\d+ de trop$/)).toBeVisible()
+  await expect(place.getByText(/^\d+ de trop( après les changements)?$/)).toBeVisible()
   // Tu as plus de bières que de place : la liste dit quoi arrêter
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText('Arrêter', { exact: true }).first()).toBeVisible()
 })
@@ -525,4 +526,16 @@ test('Choisir le magasin : la liste reste lisible quand le clavier réduit l’�
   const choix = liste.getByRole('option').nth(1), nom = await choix.innerText()
   await choix.click()
   await expect(champ).toHaveValue(nom)
+})
+
+test('Un seul mois de ventes déposé : l’outil le dit, et n’arrête ni ne remplace rien', async ({ page }) => {
+  const g = enBase(), fin = g.suivi.fin as string
+  await seConnecter(page, pret({ gammes: [{ ...g, suivi: { ...g.suivi, deb: `${fin.slice(0, 7)}-01` } }] }))
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
+  await expect(page.getByText(/^Tes ventes couvrent .+ C’est trop court pour juger le vin \(6 mois au moins\)/)).toBeVisible()
+  const gamme = page.getByRole('region', { name: 'Ma gamme', exact: true })
+  await expect(gamme.getByText(/^\d+ références aujourd’hui/)).toBeVisible()
+  await expect(gamme.getByText('Arrêter', { exact: true })).toHaveCount(0)
+  await expect(gamme.getByText('Remplacer', { exact: true })).toHaveCount(0)
+  expect(await textesTropPetits(page)).toEqual([])
 })

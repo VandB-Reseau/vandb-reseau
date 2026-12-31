@@ -324,6 +324,15 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
 - **Cœur de gamme : viser ce qui tient en place** (Joseph, 31/12/2026, 8 h 46) : l'objectif à 1 an n'est plus tout le cœur de gamme, mais ce que la
   place permet : les remplacements, les ajouts de « Ma gamme », ce qui se vend et manque, les mini-fûts, et la place libre. Le même
   chiffre dans la gamme, le récap et la commande ; il change d'un magasin à l'autre. Remplace « cœur de gamme complet à 1 an ».
+- **Références visées = place saisie** (Joseph, 31/12/2026, 9 h 18) : « si on met à jour nos places au sol, nos étagères, c'est censé proposer cette
+  cible-là ». Rayon par rayon, le nombre visé est la place saisie, une référence sur 2 places comptant pour deux et les épuisés à recommander
+  compris. De la place : cœur de gamme absent d'abord, puis selon les ventes. Trop peu : ce qui rapporte le moins sort ou ne revient pas, puis on
+  ajoute moins, puis les ventes moyennes. Jamais un cœur de gamme en rayon ni une meilleure vente : l'outil dit alors combien il en reste de trop.
+  Sans place saisie, à peu près le nombre d'aujourd'hui.
+- **Période de ventes courte, produits récents** (Joseph, 31/12/2026, 9 h 19) : « si on sort un mois, ça biaise ». On ne juge un produit (arrêt ou
+  remplacement) qu'avec autant de mois de ventes que le stock maximum de sa famille, 3 au moins et 9 au plus (Claude) : bière, craft, sans alcool
+  3 mois, vin 6, spiritueux 9. Un produit apparu entre deux dépôts du stock se mesure depuis son arrivée, et n'est pas jugé pendant 3 mois. Au
+  premier dépôt, l'outil ne connaît pas les dates d'arrivée : motif « Vient d'arriver ». Avec moins de 3 mois, pas de rééquilibrage non plus.
 - **Mon récap** (Joseph, 31/12/2026, 9 h 03) : l'onglet « Mon suivi » devient un récap, pas un suivi. En tête la trésorerie, puis la marge et les
   références gagnées, par univers ; dessous, la liste de ce qu'il y a à faire, à imprimer ou à regarder. On ne suit pas chaque action dans l'app :
   la gamme se change au fil du temps. Le déstockage par semaine, la mesure des remplacements et le plan daté ne s'affichent plus. Trésorerie :

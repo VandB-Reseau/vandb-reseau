@@ -94,6 +94,7 @@ export function Element({ titre, detail, fin, children }: { titre: ReactNode; de
 }
 
 // « 13 vendus en 10 mois, 1,3 par mois » : le rythme, pas seulement un jugement (Joseph, 30/12/2026)
+export const dureeVentes = (jours: number) => (jours < 46 ? `${n0(jours)} jour${s(jours)}` : `${n0(Math.round(jours / 30.4))} mois`)
 export function rythmeVentes(q: number, jours: number) {
   const n = Math.max(1, Math.round(q)), mois = jours / 30.4, m = q / Math.max(1, mois)
   return `${n0(n)} vendu${s(n)} en ${mois < 1.5 ? `${n0(jours)} jours` : `${n0(Math.round(mois))} mois`}${mois < 1.5 ? '' : `, ${m < 0.1 ? 'moins de 0,1' : m.toLocaleString('fr-FR', { maximumFractionDigits: m < 10 ? 1 : 0 })} par mois`}`

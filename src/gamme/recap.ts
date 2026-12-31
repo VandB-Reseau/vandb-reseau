@@ -32,17 +32,18 @@ export function recap(A: Analyse, e: Etat, univers: string[]): RecapUnivers[] {
     const sort = somme(partent, (p) => p.val), trop = somme(restent, (p) => p.exces), tresorerie = (T.l.find((x) => x.u === un)?.d ?? 0) - libres
     // Le reste du cœur de gamme qui a sa place : épuisé alors qu'il se vend, ou qui remplit la place libre
     const nommes = new Set([...C.flatMap((c) => c.idees.map((x) => x.c.code)), ...A.C.L.filter((x) => ['now', 'tour', 'ecoule', 'fait'].includes(x.st) && x.e).map((x) => x.e.code), ...partent.flatMap((p) => (p.laisse ? [p.laisse.code] : []))])
-    const autres = A.plan.aj.filter((x) => x.univ === un && !nommes.has(x.c.code)).sort((a, z) => a.ub.localeCompare(z.ub, 'fr'))
+    const retours = new Set(r.retours.map((p) => p.cdg?.code)), autres = A.plan.aj.filter((x) => x.univ === un && !nommes.has(x.c.code) && !retours.has(x.c.code)).sort((a, z) => a.ub.localeCompare(z.ub, 'fr'))
     const produit = (c: CarteBesoin, geste: GesteRecap, p: Produit, vers?: string): LigneRecap => ({ cle: `${geste}|${p.key}`, geste, nom: p.nom, vers, rayon: lieu(c), stock: p.stk, valeur: p.val })
     const lignes = [
       ...C.flatMap((c) => c.arreter.map((p) => produit(c, 'arreter', p))), ...C.flatMap((c) => c.remplacer.map((x) => produit(c, 'remplacer', x.p, x.par))), ...C.flatMap((c) => c.doubler.map((p) => produit(c, 'doubler', p, '2 places en linéaire'))),
       ...C.flatMap((c): LigneRecap[] => [...c.idees.map((x): LigneRecap => ({ cle: `ajouter|${x.c.code}`, geste: 'ajouter', nom: nomRef(x.c), rayon: lieu(c) })),
         ...(c.ajouter > c.idees.length ? [{ cle: `ajouter|${c.cle}`, geste: 'ajouter' as const, nom: `${c.ajouter - c.idees.length} référence${c.ajouter - c.idees.length > 1 ? 's' : ''} à ton choix`, rayon: [lieu(c), c.prix].filter(Boolean).join(', ') }] : [])]),
-      ...autres.map((x): LigneRecap => ({ cle: `autre|${x.c.code}`, geste: (x.c.p?.q ?? 0) > 0 ? 'recommander' : 'ajouter', nom: nomRef(x.c), rayon: x.ub })),
+      ...autres.map((x): LigneRecap => ({ cle: `ajouter|${x.c.code}`, geste: 'ajouter', nom: nomRef(x.c), rayon: x.ub })),
+      ...r.retours.map((p): LigneRecap => ({ cle: `recommander|${p.key}`, geste: 'recommander', nom: p.nom, rayon: p.ub })),
       ...surplus.map((p): LigneRecap => ({ cle: `baisser|${p.key}`, geste: 'baisser', nom: p.nom, vers: `${Math.max(0, Math.round(p.stk - p.exces / p.cout))} au plus`, rayon: ouP.get(p.key) ?? p.ub, stock: p.stk, valeur: p.exces })),
     ]
     return {
-      un, refs: b.refs, refsApres: b.refs - somme(C, (c) => c.arreter.length) + somme(C, (c) => c.ajouter) + autres.length, coeur: b.coeur, coeurApres: b.coeurTotal,
+      un, refs: b.refs, refsApres: b.refs - somme(C, (c) => c.arreter.length) + somme(C, (c) => c.ajouter) + autres.length + r.retours.length, coeur: b.coeur, coeurApres: b.coeurTotal,
       ca: r.gagne - r.perdu + somme(echanges, (x) => x.ca), marge: r.margeGagnee - r.margePerdue + somme(echanges, (x) => x.m), sort, trop, rachat: sort + trop - tresorerie, tresorerie, lignes,
     }
   })
