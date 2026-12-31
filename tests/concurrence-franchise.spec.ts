@@ -44,9 +44,10 @@ async function connecterFranchise(page: Page, options: OptionsSimulation = {}) {
 test('Concurrence : le franchisé voit ses concurrents et les prix des enseignes dans sa région et en France', async ({ page, isMobile }) => {
   const ecritures: Ecriture[] = []
   await connecterFranchise(page, { ecritures })
-  // Le menu mène à l'onglet de la fiche de son magasin
+  // Le menu ouvre la concurrence de son magasin sur place, sans renvoi vers la fiche (Joseph, 31/12/2026)
   await page.goto('./#/concurrence')
-  await expect(page).toHaveURL(/vue=concurrence/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Concurrence' })).toBeVisible()
+  await expect(page).toHaveURL(/#\/concurrence$/)
   await expect(page.getByRole(isMobile ? 'list' : 'table', { name: 'Concurrents suivis' }).getByText('Nicolas Fictif')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ajouter un concurrent' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Chercher les concurrents' }).or(page.getByText('Le magasin n’est pas encore placé'))).toBeVisible()
@@ -114,4 +115,22 @@ test('Concurrence : l’équipe voit aussi les prix des enseignes relevés aille
   await page.goto(fiche)
   const prix = page.getByRole('region', { name: 'Prix des enseignes dans le réseau' }).getByRole(isMobile ? 'list' : 'table', { name: 'Prix Nicolas dans le réseau' })
   await expect(prix.getByText('−7,5 %')).toBeVisible()
+})
+
+// Plusieurs magasins (Joseph, 31/12/2026) : Concurrence et Prospection restent sur leur page, une puce par magasin
+test('Concurrence et Prospection : avec plusieurs magasins, le franchisé choisit le magasin sur place', async ({ page }) => {
+  await connecterFranchise(page, { acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: [NOM, 'Lyon Test'] } })
+  await page.goto('./#/concurrence')
+  const choix = page.getByRole('group', { name: 'Choisir le magasin' })
+  await expect(choix.getByRole('button', { name: NOM })).toHaveAttribute('aria-pressed', 'true')
+  await choix.getByRole('button', { name: 'Lyon Test' }).click()
+  await expect(page).toHaveURL(/#\/concurrence\?magasin=Lyon/)
+  await expect(choix.getByRole('button', { name: 'Lyon Test' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Cave Lyonnaise Fictive').first()).toBeVisible()
+  await page.goto('./#/marche-exterieur')
+  await expect(page.getByRole('heading', { level: 1, name: 'Prospection' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Choisir le magasin' }).getByRole('button')).toHaveCount(2)
+  await expect(page.getByRole('navigation', { name: 'Étapes du plan marché extérieur' })).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
+  expect(await zonesTropPetites(page)).toEqual([])
 })
