@@ -70,7 +70,7 @@ export function Actions({ g, A, pour, aller }: { g: Gamme; A: Analyse; pour: 'ga
           <Rond icone={fait ? <CheckOutlined /> : ICONES[a.id] ?? <InsightsOutlined />} ton={fait ? 'vert' : TONS[a.id]} />
           <Typography component="h3" sx={{ fontWeight: 700, flex: '1 1 220px', minWidth: 0 }}>{a.t}</Typography>
           <Box sx={{ textAlign: { md: 'right' }, flex: { xs: '1 1 100%', md: '0 0 220px' }, pl: { xs: 6, md: 0 } }}><Typography component="span" sx={{ fontWeight: 700, fontSize: '1.125rem' }}>{eur(a.e)}</Typography><Petit>{a.g}</Petit></Box>
-          {g.ecriture && <Button variant={fait ? 'text' : 'outlined'} onClick={() => g.agir((n) => { if (fait) delete n.fait[a.id]; else n.fait[a.id] = cle })} sx={{ minHeight: 48, ml: { xs: 6, md: 1 }, minWidth: 132 }}>{fait ? 'Remettre à faire' : 'C’est fait'}</Button>}
+          {g.ecriture && pour === 'commande' && <Button variant={fait ? 'text' : 'outlined'} onClick={() => g.agir((n) => { if (fait) delete n.fait[a.id]; else n.fait[a.id] = cle })} sx={{ minHeight: 48, ml: { xs: 6, md: 1 }, minWidth: 132 }}>{fait ? 'Remettre à faire' : 'C’est fait'}</Button>}
         </Box>
         <Box sx={{ pl: { md: 5 } }}>
           <Repli titre={`Voir la liste (${a.l.length})`}>
@@ -81,7 +81,7 @@ export function Actions({ g, A, pour, aller }: { g: Gamme; A: Analyse; pour: 'ga
                   fin={x.promo && x.key && g.ecriture ? <Button size="small" onClick={() => g.agir((n) => { n.promo[x.key!] = 1 }, { message: 'Noté : acheté en promo.' })} sx={{ minHeight: { xs: 48, md: 36 } }}>C’était une promo</Button> : undefined} />
               ))}
             </Liste>
-            {a.go === 'suivi' && <Button onClick={() => aller('suivi')} sx={{ minHeight: 48 }}>Mon suivi</Button>}
+            {a.go === 'suivi' && <Button onClick={() => aller('suivi')} sx={{ minHeight: 48 }}>Mon récap</Button>}
           </Repli>
         </Box>
       </Box>

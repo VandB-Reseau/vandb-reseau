@@ -12,17 +12,17 @@ const E = (() => {
   const has = (s, r) => new RegExp(r).test(s)
   /* ---- Rayons : règles de tampon, de carton et de durée maxi ---- */
   const RAYONS = {
-    sol: { n: 'Bière au sol', t: [24, 24], lot: 12, max: 90 },
-    crem: { n: 'Bière en crémaillère', t: [2, 2], lot: 12, max: 90 },
-    b75: { n: 'Bière 75 cl et plus', t: [2, 2], lot: 6, max: 90 },
-    mini: { n: 'Mini-fûts', t: [1, 0], lot: 1, max: 90 },
-    vin: { n: 'Vin 75 cl', t: [3, 1], lot: 6, max: 90 },
-    vinf: { n: 'BIB et magnums', t: [1, 0], lot: 1, max: 90 },
-    spi: { n: 'Spiritueux', t: [1, 0], lot: 1, max: 180 },
-    sa: { n: 'Sans alcool', t: [6, 2], lot: 12, max: 90 },
-    soft: { n: 'Softs', t: [12, 6], lot: 24, max: 90 },
-    epi: { n: 'Épicerie et saucissons', t: [6, 0], lot: 12, max: 90 },
-    cof: { n: 'Coffrets et compositions', t: [0, 0], lot: 1, max: 60 },
+    sol: { n: 'Bière au sol', t: [24, 24], lot: 12 },
+    crem: { n: 'Bière en crémaillère', t: [2, 2], lot: 12 },
+    b75: { n: 'Bière 75 cl et plus', t: [2, 2], lot: 6 },
+    mini: { n: 'Mini-fûts', t: [1, 0], lot: 1 },
+    vin: { n: 'Vin 75 cl', t: [3, 1], lot: 6 },
+    vinf: { n: 'BIB et magnums', t: [1, 0], lot: 1 },
+    spi: { n: 'Spiritueux', t: [1, 0], lot: 1 },
+    sa: { n: 'Sans alcool', t: [6, 2], lot: 12 },
+    soft: { n: 'Softs', t: [12, 6], lot: 24 },
+    epi: { n: 'Épicerie et saucissons', t: [6, 0], lot: 12 },
+    cof: { n: 'Coffrets et compositions', t: [0, 0], lot: 1 },
   }
   const UNIV = { Bière: ['sol', 'crem', 'b75', 'mini'], Vin: ['vin', 'vinf'], Spiritueux: ['spi'], 'Sans alcool et softs': ['sa', 'soft'], Épicerie: ['epi'] }
   /* ---- Unités de besoin fines du sans alcool, des softs et de l'épicerie (Joseph, 30/12/2026) : l'ancien cœur de gamme n'en
@@ -706,7 +706,13 @@ const E = (() => {
       p.mu = p.q > 0 ? p.marge / p.q : 0
       p.pvc = p.qc ? (p.cac / p.qc) * TVA(p.univ) : 0
       p.direct = /^(SPI-|ALI-|BIE-|VIN-|D\d)/.test(p.code)
-      const sd = SJ(+R.deb, jours, p.g, '')
+      // Un produit arrivé en cours de période se mesure depuis son arrivée, pas sur toute la période (Joseph, 31/12/2026)
+      const ar = R.arrives && p.codes.every((c) => R.arrives[c]) ? p.codes.map((c) => R.arrives[c]).sort((a, b) => b[1] - a[1])[0] : null,
+        deb = ar ? Math.min(Math.max(+R.deb, ar[0]), +R.fin - 13 * 864e5) : +R.deb,
+        jp = deb > +R.deb ? Math.round((R.fin - deb) / 864e5) + 1 : jours
+      p.jours = Math.min(jp, jours)
+      p.recent = ar && +R.fin - ar[1] < 90 * 864e5 ? ar[1] : 0
+      const sd = SJ(jp < jours ? deb : +R.deb, p.jours, p.g, '')
       // Saison (Joseph, 30/12/2026) : les ventes de la période deviennent celles d'une période moyenne, du rosé compté l'hiver comme du
       // whisky compté en décembre. Correction du simple au double au plus. sd : jours de vente ordinaires contenus dans la période.
       p.sd = sd
@@ -747,12 +753,13 @@ const E = (() => {
       const t = T[p.r],
         bas = p.cl === 'A' || p.cl === 'B' ? t.t[0] : t.t[1],
         ind = sais[p.g][new Date(auj).getMonth()]
-      p.duree = t.max
-      p.lent = p.r === 'sol' && bas > (p.bc + p.bb) * t.max
+      p.duree = maxJ(p, R)
+      // trop lente pour le sol : 24 bouteilles durent plus de 6 mois ; jamais une bonne vente ni, plus bas, le cœur de gamme
+      p.lent = p.r === 'sol' && !(p.cl === 'A' || p.cl === 'B') && t.t[1] > (p.bc + p.bb) * 182
       p.tampon = !p.actif || p.q <= 0 ? 0 : ind < 0.6 ? Math.floor(bas / 2) : bas
       if (p.lent && R.lentSansTampon) p.tampon = 0
       p.cj = p.p30 > 0 ? p.stk / (p.p30 / 30) : p.stk > 0 ? 999 : 0
-      p.exces = p.stk > 0 ? Math.max(0, p.stk - Math.max(p.prev(auj, t.max), p.tampon)) * p.cout : 0
+      p.exces = p.stk > 0 ? Math.max(0, p.stk - Math.max(p.prev(auj, p.duree), normal(p, R))) * p.cout : 0
     }
     // UB
     const ubs = {}
@@ -1019,12 +1026,13 @@ const E = (() => {
     S.forEach((p) => {
       if (!p.actif || p.q <= 0 || (p.lent && R.lentSansTampon)) return
       const t = tDe(p, R),
-        w = Math.max(1, place(p, R)),
+        w = p.r === 'sol' ? Math.max(1, place(p, R)) : (R.empl || {})[p.key] >= 2 ? 2 : 1, // deux places en linéaire : deux fois le minimum
         bon = p.cl === 'A' || p.cl === 'B',
-        mi = (bon ? Math.min(t[0], BASE[p.r] || t[1]) : t[1]) * w
+        cap = Math.floor(p.prev(auj, Math.min(90, maxJ(p, R)))),
+        mi = miniAn((bon ? Math.max(t[1], Math.min(t[0], BASE[p.r] || t[1], cap)) : t[1]) * w, p.prev(auj, 365))
       p.mini = mi
-      p.tampon = bon ? Math.max(mi, Math.min(t[0] * w, Math.floor(p.prev(auj, Math.min(90, vieJ(p, R)))))) : mi
-    }) // le minimum en rayon prime ; au-delà, jamais plus de 3 mois de ventes
+      p.tampon = bon ? Math.max(mi, Math.min(t[0] * w, cap)) : mi
+    }) // le minimum en rayon prime, au-delà jamais plus de 3 mois de ventes ; celui des références lentes peut durer jusqu'à un an
     for (const p of S) {
       p.cdg = null
       p.bas = null
@@ -1033,6 +1041,7 @@ const E = (() => {
       const c = p.codes.map((x) => parCode[x]).find((x) => x)
       if (c && over[p.key] !== 0) {
         p.cdg = c
+        p.lent = false
         if (!c.p || p.ca > c.p.ca) c.p = p
         p.d = c.d || p.d
         if (over[p.key] === undefined) p.cdgSrc = 'code'
@@ -1162,12 +1171,15 @@ const E = (() => {
       rang = (p, x) => p.ub + '|' + niveau(p.ub, p.nom, x)
     A.prix = (p) => (prix[p.univ] = prix[p.univ] || prixDe(enRayon(A, p.univ)))(p)
     // Places à prendre par unité de besoin et niveau de prix : une par référence cœur de gamme absente. Les produits sans aucune vente les
-    // cèdent d'abord ; un produit qui se vend, même peu, n'est remplacé que s'il en reste. Moins de 3 mois de ventes, ou un
-    // univers sans fichier de ventes : rien à en conclure.
+    // cèdent d'abord ; un produit qui se vend, même peu, n'est remplacé que s'il en reste. Univers sans fichier de ventes : rien à en conclure.
     // Sans alcool et softs : un seul univers, mais deux catégories de la caisse, donc deux fichiers possibles
     const fichier = (p) => (p.r === 'sa' || p.r === 'soft' ? p.r : p.univ),
       vend = new Set(A.P.filter((p) => p.q > 0).map(fichier))
-    A.juge = (p) => A.jours >= 90 && p.sd >= 60 && vend.has(fichier(p))
+    // Dès un mois de ventes, l'outil propose (Joseph, 31/12/2026, 9 h 32). « Sûr » : assez de mois pour la famille ; sinon la proposition est à
+    // confirmer, et un produit qui s'est vendu sur cette courte période ne part pas pour un autre.
+    // Hors saison, une courte période ne dit rien : un rosé ne se juge pas sur l'hiver.
+    A.juge = (p) => p.jours >= 28 && p.sd >= Math.min(60, p.jours / 2) && !p.recent && vend.has(fichier(p))
+    A.sur = (p) => A.juge(p) && p.jours >= aJuger(familleDe(p), R) && p.sd >= 60
     C.forEach((c) => !enR(c) && (places[rang(c, c.pvc)] = (places[rang(c, c.pvc)] || 0) + 1))
     L.forEach((b) => (b.choisi || (b.st === 'dort' && b.p.stk > b.p.stb && A.juge(b.p))) && places[rang(b.p, A.prix(b.p))]--)
     // Place fixée par le magasin (Joseph, 30/12/2026) : tant qu'il reste de la place, faire entrer ne fait rien sortir
@@ -1183,7 +1195,8 @@ const E = (() => {
             .filter((c) => !enR(c) && !pris.has(c.code) && (b.st === 'avis' || Math.abs(Math.log(c.pvc / b.p.pvc)) <= tol))
             .filter((c) => gainB(A, b.p, c, ta).m > (b.st === 'avis' ? 5 : -5))
             .sort((x, y) => gainB(A, b.p, y, ta).m - gainB(A, b.p, x, ta).m)[0]
-        if (!x || !(places[rang(b.p, b.p.pvc)] > 0)) {
+        // Produit récent : on attend. Période courte : on ne remplace pas ce qui s'est vendu
+        if (!x || !(b.p.q > 0 ? A.sur(b.p) : A.juge(b.p)) || !(places[rang(b.p, b.p.pvc)] > 0)) {
           b.st = 'libre'
           return
         }
@@ -1272,7 +1285,7 @@ const E = (() => {
       q.tampon = q.cl === 'B' ? t.t[0] : t.t[1]
       q.prev = (a, n) => q.rep.reduce((s, o) => s + Math.max(0, o.prev(a, n) - Math.max(0, o.stk)) * ta, 0)
       q.p30 = q.rep.reduce((s, o) => s + o.p30 * ta, 0)
-      q.duree = t.max
+      q.duree = maxJ(q, A.R)
     }
     const dans = S.filter((p) => p.stk > 0 && parUb[p.ub]),
       cg = dans.filter((p) => p.cdg),
@@ -1283,60 +1296,51 @@ const E = (() => {
     return A
   }
   // un vin qui tourne peu se commande par 2, pas par carton entier
-  const lotDe = (p, T) => (p.r === 'vin' && p.cl === 'C' ? Math.max(1, Math.min(T.vin.lot, T.vin.t[1] || 1)) : T[p.r].lot)
+  const lotDe = (p, T) => (p.r === 'vin' && (p.cl === 'C' || p.mini < T.vin.lot) ? Math.max(1, Math.min(T.vin.lot, T.vin.t[1] || 1)) : T[p.r].lot)
   const bascule = (A, p) => A.C && A.R.bascule !== false && p.bas && ['now', 'ecoule', 'fait'].includes(p.bas.st)
-  /* ---- Durée de vie : temps maxi en rayon avant de perdre en qualité ou de dépasser la date (mois, 0 = pas de limite) ---- */
+  /* ---- Familles du stock maximum ---- */
   const BASE = { sol: 24, crem: 6, b75: 6, mini: 1, vin: 6, vinf: 1, spi: 1, sa: 6, soft: 12, epi: 6 }
-  const VIE = {
-    ipa: ['IPA et craft', 3],
-    blanche: ['Bières blanches', 4],
-    blonde: ['Blondes légères et pils', 6],
-    fruit: ['Bières fruitées et sours', 9],
-    hiver: ['Bières de caractère, brunes, 75 cl', 12],
-    mini: ['Mini-fûts', 6],
-    rose: ['Vins rosés', 12],
-    blanc: ['Vins blancs', 24],
-    rouge: ['Vins rouges', 36],
-    bulles: ['Champagnes et bulles', 24],
-    moel: ['Moelleux', 48],
-    bib: ['BIB', 4],
-    liq: ['Crèmes et liqueurs', 18],
-    arr: ['Rhums arrangés et punchs', 24],
-    aper: ['Apéritifs, vermouths, portos', 24],
-    brun: ['Whisky, rhum, gin et autres', 0],
-    sa: ['Sans alcool', 6],
-    soft: ['Softs', 9],
-    epi: ['Épicerie', 4],
+  const FAMILLES = {
+    biere: 'Bières classiques',
+    craft: 'IPA et craft',
+    vin: 'Vins',
+    spi: 'Spiritueux',
+    sa: 'Sans alcool et softs',
+    epi: 'Épicerie',
   }
-  const vieDe = (p) =>
-    /^(sa|soft|epi)$/.test(p.r)
-      ? p.r
-      : /IPA|^Craft/.test(p.ub)
-      ? 'ipa'
-      : p.r === 'mini'
-        ? 'mini'
-        : /^(Blondes légères)/.test(p.ub)
-          ? 'blonde'
-          : /^(Gin|Vodka)/.test(p.ub)
-            ? 'brun'
-            : VIE[p.g]
-              ? p.g
-              : p.univ === 'Bière'
-                ? 'hiver'
-                : p.univ === 'Vin'
-                  ? 'rouge'
-                  : 'brun'
+  const familleDe = (p) =>
+    p.r === 'epi' ? 'epi' : /^(sa|soft)$/.test(p.r) ? 'sa' : p.univ === 'Bière' ? (/IPA|^Craft/.test(p.ub) ? 'craft' : 'biere') : p.univ === 'Vin' ? 'vin' : 'spi'
+  // Durée de vie, en mois (Joseph, 31/12/2026) : seulement la craft, 6 mois, et les bières allemandes en 50 cl, 1 an ; le reste n'en a pas
+  const VIE = { craft: ['IPA et craft', 6], all50: ['Bières allemandes en 50 cl', 12] }
+  const vieDe = (p) => (p.univ !== 'Bière' || p.r === 'cof' ? null : /IPA|^Craft/.test(p.ub) ? 'craft' : /50 cl$/.test(p.ub) ? 'all50' : null)
   const vieJ = (p, R) => {
     const k = vieDe(p),
       v = (R.vie || {})[k]
-    return (v === undefined ? VIE[k][1] : v) * 30.4 || 9999
+    return k ? (v === undefined ? VIE[k][1] : v) * 30.4 || 9999 : 9999
+  }
+  // Stock maximum, en mois de ventes, durées de Joseph (31/12/2026, 9 h 02), réglé par famille : un spiritueux vendu 2 fois par an « peut être ok », une IPA non.
+  // Jamais au-delà de la durée de vie. Coffrets : 2 mois.
+  const STOCK = { biere: 2, craft: 3, vin: 6, spi: 12, sa: 2, epi: 2 }
+  // Jours de ventes à avoir pour qu'une proposition soit sûre (Joseph, 31/12/2026 : « si on sort un mois, ça biaise ») : autant que le stock maximum de
+  // sa famille, 3 mois au moins, 9 au plus. Un spiritueux vendu 2 fois par an ne se juge pas sur un trimestre.
+  const aJuger = (k, R) => {
+    const v = (R.stock || {})[k],
+      m = v === undefined ? STOCK[k] : v
+    return Math.round(30 * Math.min(9, Math.max(3, m || 9)))
+  }
+  const maxJ = (p, R) => {
+    if (p.r === 'cof') return 60
+    const k = familleDe(p),
+      v = (R.stock || {})[k]
+    return Math.min(Math.round((v === undefined ? STOCK[k] : v) * 30.4) || 9999, vieJ(p, R))
   }
   /* ---- Plan : quelles références gardent leur place ? ---- */
   // la bière au sol se compte en emplacements de caisses, à part de la crémaillère et des mini-fûts
+  const miniAn = (n, an) => Math.min(n, Math.max(1, Math.ceil(an)))
   const tDe = (p, R) => R.rayons[p.auSol ? 'sol' : p.r].t // stock minimum [normal, tourne peu]
   const zoneDe = (x) =>
     x.r === 'cof' ? 'cof' : x.univ !== 'Bière' ? x.univ : x.r === 'sol' ? 'Bière au sol' : x.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère'
-  const place = (p, R) => (p.r === 'sol' ? Math.max(0, (R.empl || {})[p.key] === undefined ? 1 : +R.empl[p.key]) : 1)
+  const place = (p, R) => (p.r === 'sol' ? Math.max(0, (R.empl || {})[p.key] === undefined ? 1 : +R.empl[p.key]) : (R.empl || {})[p.key] >= 2 ? 2 : 1)
   // place disponible dans une zone : celle fixée par le magasin, sinon celle d'aujourd'hui
   const capDe = (A, z, n) => (z !== 'Mini-fûts' && Math.round((A.R.places || {})[z] || 0)) || n
   function zones(A) {
@@ -1438,6 +1442,8 @@ const E = (() => {
       .sort((a, b) => b.p30g - a.p30g)
       .map((p) => ({ p, x: p.p30g / m, n: place(p, A.R) }))
   }
+  // Le minimum en rayon et le carton entamé passent avant le stock maximum (Joseph, 31/12/2026, 9 h 17 : « c'est comme ça »)
+  const normal = (p, R) => (p.tampon || 0) + Math.max(1, (R.lots || {})[p.key] || R.rayons[p.r].lot) - 1
   /* ---- Trésorerie : stock actuel contre stock utile, famille par famille ---- */
   function treso(A) {
     const o = {},
@@ -1455,8 +1461,14 @@ const E = (() => {
         te = garde ? p.tampon || tDe(p, A.R)[1] : 0,
         mi = te * (p.cout || 0)
       x.mi = (x.mi || 0) + mi
-      const jc = Math.min((A.R.n || 21) + A.R.delai, vieJ(p, A.R))
-      x.ut += mi + a * jc
+      const jc = Math.min((A.R.n || 21) + A.R.delai, vieJ(p, A.R)),
+        vj = Math.max(0, p.q) / A.jours,
+        // le minimum et les ventes d'ici la livraison, sans dépasser le plafond ; le minimum seul peut le dépasser
+        base = Math.max(te, Math.min(te + vj * jc, vj * maxJ(p, A.R))),
+        // un reste de carton n'est pas de l'argent à libérer
+        cible = garde ? Math.max(base, Math.min(p.stk, te + normal(p, A.R) - (p.tampon || 0))) : base,
+        ut = mi + (vj * jc > 0 ? (a * jc * (cible - te)) / (vj * jc) : (cible - te) * (p.cout || 0))
+      x.ut += ut
       // les mêmes montants, en nombre de bouteilles et canettes
       if (p.univ !== 'Épicerie') {
         const k = p.r === 'sol' ? 'Bière au sol' : p.univ === 'Bière' ? 'Autres bières' : p.univ,
@@ -1466,13 +1478,10 @@ const E = (() => {
           b.e0 += p.val
           b.n0++
         }
-        if (garde) {
-          b.q1 += te
-          b.n1++
-        }
-        b.vj += Math.max(0, p.q) / A.jours
-        b.q1 += (Math.max(0, p.q) / A.jours) * jc
-        b.e1 += mi + a * jc
+        if (garde) b.n1++
+        b.vj += vj
+        b.q1 += cible
+        b.e1 += ut
       }
     }
     for (const x of A.plan.aj) {
@@ -1617,7 +1626,7 @@ const E = (() => {
     const Z = zones(A)
     for (const z in Z) {
       let d = Z[z].n - capDe(A, z, Z[z].n)
-      V.filter((p) => zoneDe(p) === z && p.note[0] === 'garder' && ['Ton choix', 'Jamais vendu'].includes(p.note[1]) && (p.q > 0 || A.juge(p)))
+      V.filter((p) => zoneDe(p) === z && p.note[0] === 'garder' && ['Ton choix', 'Jamais vendu'].includes(p.note[1]) && A.juge(p))
         .sort((a, b) => (a.q > 0) - (b.q > 0) || a.qg - b.qg || b.val - a.val)
         .forEach((p) => {
           if (d <= 0) return
@@ -1661,7 +1670,7 @@ const E = (() => {
           vite = l.filter((p) => p.q > 0 && p.cj < 90).length / Math.max(1, l.length)
         // Signal, à part du conseil du moment : réduire si un cinquième des références ne se vend pas, ouvrir si presque tout
         // se vend et part en moins de 3 mois (seuils proposés par Claude, à confirmer)
-        const sens = !l.some((p) => A.juge(p)) ? '' : dort.length >= 0.2 * l.length && reste ? 'reduire' : dort.length <= 0.05 * l.length && vite >= 0.6 ? 'ouvrir' : '',
+        const sens = !l.some((p) => A.sur(p)) ? '' : dort.length >= 0.2 * l.length && reste ? 'reduire' : dort.length <= 0.05 * l.length && vite >= 0.6 ? 'ouvrir' : '',
           de = sens === 'reduire' ? reste : sens === 'ouvrir' ? Math.min(Math.ceil(cap / 10), Math.max(0, entrer - sortir) + double) : 0
         return { z, n, cap, dort: dort.length, dortVal: dort.reduce((s, p) => s + p.val, 0), vite, entrer, sortir, sens: de ? sens : '', de }
       })
@@ -1704,6 +1713,12 @@ const E = (() => {
       x.cout = x.q * x.cu
       x.i = i
     })
+    entrees(A, aj)
+    return (A.plan = { V, G, X, uv, aj, mix: mix(A, V, uv), mixG: mix(A, G, uv) })
+  }
+  // les références cœur de gamme de la prochaine commande, dans l'ordre d'entrée ; refait quand la liste à faire entrer change
+  function entrees(A, aj) {
+    aj.concat((A.plan || {}).aj || []).forEach((x) => x.c.p && delete x.c.p.entre)
     const pre = new Set(A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'fait'].includes(b.st) && b.e).map((b) => b.e.code)),
       nouv = A.C.L.filter((b) => b.nv).length
     A.entre =
@@ -1750,7 +1765,6 @@ const E = (() => {
                     rep: [],
                   }
             })
-    return (A.plan = { V, G, X, uv, aj, mix: mix(A, V, uv), mixG: mix(A, G, uv) })
   }
   // équilibre du mix : 100 quand chaque unité de besoin pèse autant en références qu'en ventes
   function mix(A, L, Z) {
@@ -2037,7 +2051,7 @@ const E = (() => {
       }
       if (act && p.note && p.note[0] === 'arreter' && !p.rep) continue
       if (p.neuf ? false : bascule(A, p) || (A.dst && A.dst.has(p.key) && !p.rep)) continue
-      if ((!p.neuf && !p.intro && (!p.actif || p.q <= 0)) || p.r === 'cof' || no[p.r] || (p.r === 'crem' && /^Craft/.test(p.ub))) continue
+      if ((!p.neuf && !p.intro && (p.q <= 0 || !(p.actif || (p.cdg && !(R.stop || {})[p.key] && p.p30 >= 3)))) || p.r === 'cof' || no[p.r] || (p.r === 'crem' && /^Craft/.test(p.ub))) continue
       const pl =
         act && !p.neuf && p.rep
           ? (a, m) => p.prev(a, m) + p.rep.reduce((s, o) => s + (Math.max(0, o.prev(a, m) - Math.max(0, o.stk)) * (R.report || 0)) / 100, 0)
@@ -2047,7 +2061,7 @@ const E = (() => {
         f = f0 * (1 + sec),
         stk = Math.max(0, p.stk),
         lot = (R.lots || {})[p.key] || lotDe(p, T),
-        mx = Math.max(pl(auj, Math.min(T[p.r].max, Math.max(p.univ === 'Bière' ? 60 : 0, Math.round(vieJ(p, R) * 0.5)))), n > T[p.r].max ? f : 0)
+        mx = Math.max(pl(auj, maxJ(p, R)), n > maxJ(p, R) ? f : 0)
       const arr = (b) => {
         let q = lot === 1 ? Math.max(0, Math.round(b - 0.001)) : b > 0.4 ? Math.ceil(b / lot - 0.15) * lot : 0
         const lim = p.tampon > 0 || lot === 1 ? Math.max(mx, p.tampon + lot - 1) : p.cl === 'A' && stk <= 0 && mx >= lot * 0.5 ? Math.max(mx, lot) : mx
@@ -2057,6 +2071,8 @@ const E = (() => {
       let tot = arr(f + p.tampon - stk),
         q = p.cl === 'A' ? tot : Math.min(tot, arr(f - stk))
       if (act && p.relais && stk <= 0 && q <= 0) ((q = lot), (tot = Math.max(tot, lot)))
+      // En rupture ou presque : au moins un carton, s'il se vend avant sa date
+      if (q <= 0 && pl(auj, 30) >= 3 && stk < pl(auj, 15) && lot <= pl(auj, Math.min(365, vieJ(p, R)))) ((q = lot), (tot = Math.max(tot, lot)))
       const qt = tot - q // l'équivalent doit être là quand l'ancien disparaît
       if (tot > 0) l.push({ p, q, qt, cout: p.cout, f: f0, sec, lot, direct: p.direct })
     }
@@ -2362,7 +2378,7 @@ const E = (() => {
         e: le.reduce((s, p) => s + p.stk * p.cout, 0) * 0.2,
         ic: 'Gamme',
         t: `Sors du sol ${Math.min(le.length, 10)} bières trop lentes`,
-        d: `${le.length} bières au sol mettent plus de 2 mois à vendre 24 bouteilles. Passe-les en crémaillère ou arrête-les.`,
+        d: `${le.length} bières au sol mettent trop longtemps à vendre 24 bouteilles. Passe-les en crémaillère ou arrête-les.`,
         g: 'de stock allégé (estimation)',
         l: top(
           le.sort((x, y) => x.p30 - y.p30),
@@ -2420,9 +2436,13 @@ const E = (() => {
     zones,
     sol,
     VIE,
+    FAMILLES,
+    aJuger,
+    STOCK,
     vieDe,
     vieJ,
     plan,
+    entrees,
     mix,
     effort,
     projette,

@@ -6,6 +6,7 @@ import WarehouseOutlined from '@mui/icons-material/WarehouseOutlined'
 import { Pastille } from '../../components/Social'
 import { MEUBLES, poserMeubles, type Analyse } from '../etat'
 import type { ZonePlace } from '../moteur/moteur'
+import { reequilibre, type Rayon } from '../reequilibre'
 import type { Gamme } from '../useGamme'
 import { Carte, Nombre, Petit, Rond, Tableau, eur, n0, s } from '../ui'
 
@@ -14,8 +15,10 @@ import { Carte, Nombre, Petit, Rond, Tableau, eur, n0, s } from '../ui'
 const ZONES: [string, string, string][] = [['Bière au sol', 'Bière', 'Bière au sol'], ['Bière en crémaillère', 'Bière', 'Bière en crémaillère'], ['Vin', 'Vin', 'Meubles vin'],
   ['Spiritueux', 'Spiritueux', 'Meubles spiritueux'], ['Sans alcool et softs', 'Sans alcool et softs', 'Rayon sans alcool et softs'], ['Épicerie', 'Épicerie', 'Rayon épicerie']]
 
-function Signal({ x }: { x: ZonePlace }) {
+function Signal({ x, r }: { x: ZonePlace; r?: Rayon }) {
   const libre = x.cap - x.n
+  // Rien d'autre à sortir : le reste est du cœur de gamme, de bonnes ventes, ou pas encore jugé
+  if (r?.fixe && r.apres > r.cap) return <Box><Pastille ton="orange">{`${n0(r.apres - r.cap)} de trop après les changements`}</Pastille><Petit>Cœur de gamme, bonnes ventes ou produits à ne pas juger encore</Petit></Box>
   const conseil = libre > 0 ? <Pastille ton="vert">{`${n0(libre)} place${s(libre)} libre${s(libre)}`}</Pastille> : libre < 0 ? <Pastille ton="orange">{`${n0(-libre)} de trop`}</Pastille> : null
   if (x.sens === 'reduire') return <Box>{conseil} <Pastille ton="orange">Réduire est possible</Pastille><Petit>{n0(x.de)} référence{s(x.de)} sans aucune vente et sans remplaçant</Petit></Box>
   if (x.sens === 'ouvrir') return <Box>{conseil} <Pastille ton="vert">{`Ajouter ${n0(x.de)} place${s(x.de)}`}</Pastille><Petit>{Math.round(x.vite * 100)} % des références partent en moins de 3 mois</Petit></Box>
@@ -43,18 +46,22 @@ function SaisieMeubles({ g, z, nom, n }: { g: Gamme; z: string; nom: string; n: 
 }
 const Champ = ({ nom, children }: { nom: string; children: ReactNode }) => <Box><Petit>{nom}</Petit>{children}</Box>
 
+const visees = (r?: Rayon) => (r ? `${n0(r.refsApres)}${r.apres > r.refsApres ? `, dont ${n0(r.apres - r.refsApres)} sur 2 places` : ''}` : '')
+
 export function MaPlace({ g, A, un }: { g: Gamme; A: Analyse; un?: string }) {
   const e = g.calcul.etat
   const l = ZONES.filter(([, u]) => !un || u === un).flatMap(([z, , nom]) => { const x = A.place.find((p) => p.z === z); return x ? [{ x, nom }] : [] })
   if (!l.length) return null
+  const R = [...new Set(ZONES.map(([, u]) => u))].filter((u) => A.un[u] && (!un || u === un)).flatMap((u) => reequilibre(A, e, u).rayons)
   return (
     <Carte titre="Ma place en magasin" aide="gammePlace" icone={<Rond icone={<WarehouseOutlined />} />}>
-      <Tableau label="Ma place en magasin" colonnes={['Rayon', 'Aujourd’hui', 'Place disponible', 'Sans vente', 'Conseil']} lignes={l.map(({ x, nom }) => ({ cle: x.z, cases: [
+      <Tableau label="Ma place en magasin" colonnes={['Rayon', 'Aujourd’hui', 'Place disponible', 'Références visées', 'Sans vente', 'Conseil']} lignes={l.map(({ x, nom }) => ({ cle: x.z, cases: [
         <><b>{nom}</b><Petit>{x.z === 'Bière au sol' ? 'En emplacements' : 'En références'}</Petit></>,
         n0(x.n),
         MEUBLES[x.z] ? <SaisieMeubles key="m" g={g} z={x.z} nom={nom} n={x.n} /> : <Nombre key="n" label={`Place disponible : ${nom}`} valeur={x.cap} max={5000} desactive={!g.ecriture} onChange={(v) => g.agir((n) => { if (Math.round(v) > 0) n.places[x.z] = Math.round(v); else delete n.places[x.z] }, { message: v > 0 ? `${nom} : ${n0(v)} places.` : `${nom} : comme aujourd’hui.` })} />,
+        visees(R.find((r) => r.zone === x.z)),
         x.dort ? `${n0(x.dort)} (${eur(x.dortVal)})` : '0',
-        <Signal key="s" x={x} />,
+        <Signal key="s" x={x} r={R.find((r) => r.zone === x.z)} />,
       ] }))} />
       {l.some(({ x }) => e.places[x.z] && !MEUBLES[x.z]) && <Petit>Place fixée par le magasin : {l.filter(({ x }) => e.places[x.z] && !MEUBLES[x.z]).map(({ nom }) => nom.toLowerCase()).join(', ')}. 0 pour revenir à la place d’aujourd’hui.</Petit>}
     </Carte>

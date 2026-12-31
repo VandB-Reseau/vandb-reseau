@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined'
-import { REPERE_BOISSONS, boissons, referencesEnStock, referencesParFamille } from '../etat'
+import { REPERE_BOISSONS, boissons, referencesEnStock, referencesParFamille, stockReel } from '../etat'
 import type { Gamme } from '../useGamme'
 import { Barre, Carte, Jauge, Repli, Rond, n0 } from '../ui'
 
 // Combien de références aujourd'hui, par famille, d'après les stocks déposés (Joseph, 30/12/2026)
 export function References({ g, classement }: { g: Gamme; classement: Record<string, string> }) {
-  const l = referencesParFamille(g.exports, classement, g.calcul.etat.over)
+  const reel = stockReel(g.exports, g.calcul.etat), l = referencesParFamille(reel, classement, g.calcul.etat.over)
   if (!l.length) return null
   const b = boissons(l)
   const ligne = (nom: string, n: number, max: number, fort?: boolean) => (
@@ -16,7 +16,7 @@ export function References({ g, classement }: { g: Gamme; classement: Record<str
     </Box>
   )
   return (
-    <Carte titre="Mes références en stock" icone={<Rond icone={<Inventory2Outlined />} />} action={<Typography sx={{ fontWeight: 700 }}>{n0(referencesEnStock(g.exports))} références</Typography>}>
+    <Carte titre="Mes références en stock" icone={<Rond icone={<Inventory2Outlined />} />} action={<Typography sx={{ fontWeight: 700 }}>{n0(referencesEnStock(reel))} références</Typography>}>
       <Box sx={{ mb: 1 }}>
         <Typography><b>{n0(b)}</b> boissons, repère {n0(REPERE_BOISSONS)}</Typography>
         <Jauge part={b / REPERE_BOISSONS} libelle="Boissons en stock, sur le repère" alerte={b > REPERE_BOISSONS} />

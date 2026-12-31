@@ -7,19 +7,22 @@ import Stack from '@mui/material/Stack'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import TextField from '@mui/material/TextField'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import FavoriteBorderOutlined from '@mui/icons-material/FavoriteBorderOutlined'
 import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import { LigneVide } from '../../components/Section'
 import { styleSousNavigation } from '../../components/Onglets'
 import { Pastille } from '../../components/Social'
-import { moteur as E, nomRef, retirerSignature, type Analyse, type Referentiel } from '../etat'
-import type { EtatBascule } from '../moteur/moteur'
+import { moteur as E, nomRef, retirerSignature, volumeActuel, type Analyse, type Referentiel } from '../etat'
+import type { EtatBascule, NiveauVolume } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
 import { Carte, Element, Liste, Nombre, Repli, Rond, Suite, eur, n0, s } from '../ui'
 import { Actions, type Vue } from './AFaire'
 import { MaPlace } from './Place'
 import { Changements } from './Changements'
+import { AVerifier, Ruptures } from './Rayon'
 import { References } from './References'
 import { Remplacement } from './Remplacement'
 
@@ -40,6 +43,9 @@ export function MaGamme({ g, A, referentiel, univers, ouvrir, aller }: { g: Gamm
       </Tabs>
       <Changements key={cle} g={g} A={A} univers={vus}
         suite={un ? <Univers key={un} g={g} A={A} un={un} /> : <Ensemble g={g} A={A} referentiel={referentiel} aller={aller} />} />
+      {/* Après le travail de la gamme (Joseph, 31/12/2026) : les ruptures, le magasin les connaît déjà */}
+      <AVerifier g={g} A={A} univers={vus} />
+      <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
     </Stack>
   )
 }
@@ -49,9 +55,23 @@ function Ensemble({ g, A, referentiel, aller }: { g: Gamme; A: Analyse; referent
     <>
       <References g={g} classement={referentiel.classement} />
       <MaPlace g={g} A={A} />
+      <StockMinimum g={g} />
       <Actions g={g} A={A} pour="gamme" aller={aller} />
       <Classement g={g} A={A} referentiel={referentiel} />
     </>
+  )
+}
+
+// Le stock minimum en rayon, choisi par le magasin
+const NIVEAUX: [NiveauVolume, string, string][] = [['normal', 'Minimum', '24 par bière au sol'], ['fort', 'Plein', '48 par bonne bière'], ['plein', 'Très plein', '72 par bonne bière'], ['maxi', 'Maxi bière', '96 par bonne bière']]
+function StockMinimum({ g }: { g: Gamme }) {
+  return (
+    <Carte titre="Stock minimum en rayon" aide="gammeTresorerie">
+      <ToggleButtonGroup exclusive size="small" value={volumeActuel(g.calcul.etat)} disabled={!g.ecriture} aria-label="Volume en rayon" sx={{ flexWrap: 'wrap' }}
+        onChange={(_, k: NiveauVolume | null) => k && g.agir((e) => { e.volMagasin = k }, { message: 'Stock minimum changé.' })}>
+        {NIVEAUX.map(([k, nom, detail]) => <ToggleButton key={k} value={k} sx={{ minHeight: 56, px: 2, flexDirection: 'column', textTransform: 'none' }}><Box component="span" sx={{ fontWeight: 700 }}>{nom}</Box><Box component="span" sx={{ fontSize: '0.75rem' }}>{detail}</Box></ToggleButton>)}
+      </ToggleButtonGroup>
+    </Carte>
   )
 }
 

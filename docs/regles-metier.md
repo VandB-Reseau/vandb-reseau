@@ -225,7 +225,13 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   fûts (Joseph, 30/12/2026 ; il remplace les 1 000 à 1 300). C'est un plafond à surveiller, pas un nombre à atteindre ; tout le cœur de gamme ; le reste est au libre choix du franchisé. N'avoir que du cœur de gamme n'est pas le but. Mix équilibré à
   6 mois, cœur de gamme complet à 1 an.
 - **Minimum en rayon**, même si ça tourne peu : 24 par bière au sol, 6 en crémaillère, 6 par vin, 2 par vin qui tourne
-  peu. Au-delà, 2 à 3 mois de ventes de bière, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
+  peu. Au-delà, 2 mois de ventes de bière classique, 3 de craft, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
+- **Durée du stock par famille** (Joseph, 31/12/2026, 8 h 24 à 8 h 34) : pas de limite unique de 3 mois ; « la durée de vie est à gérer dans les
+  paramètres par famille ». Paramètres, Règles de commande : stock maximum en mois de ventes pour 6 familles, et la durée de vie de deux familles seulement (Joseph, 8 h 50) : bières allemandes en 50 cl 12 mois, craft 6 mois, rien ailleurs ; remplace le « Stock maxi »
+  par rayon. Durées de Joseph (9 h 02) : spiritueux 12 mois, vin 6, craft 3, bières classiques 2, sans alcool et softs 2, épicerie 2. Un spiritueux vendu 2 fois par an peut être normal : il ne s'arrête pas
+  pour rendre sa place. Le minimum d'une référence lente dure un an au plus ; un vin qui vend moins de 6 bouteilles en 3 mois a un minimum de 2.
+- **Le minimum passe avant le stock maximum** (Joseph, 31/12/2026, 9 h 17) : « on a besoin d'un minimum de stock et ça dépasse, c'est comme ça ». Le
+  minimum en rayon et un carton entamé ne sont jamais du surplus : ni dans le récap, ni dans la trésorerie, ni dans la commande.
 - **Remplacement** par un produit du cœur de gamme de la même unité de besoin, du même style, à 15 % de prix près, et
   seulement s'il manque dans le magasin ; 10 au plus par commande. Le franchisé peut toujours garder l'ancien, avec un motif.
 - Le franchisé est convaincu par ses gains : CA, marge, trésorerie, volume en rayon. Il ne voit aucune comparaison avec
@@ -238,7 +244,7 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   seule recommandation.
 - **Réglages centralisés** (Joseph, 29/12/2026) : franco, délai, stock minimum par rayon, saisonnalité, durées de vie et le
   reste se règlent une fois pour tout le réseau, dans les Réglages de l'app, par le Directeur seul. Un magasin garde sa
-  région, ses dates de ventes et son volume en rayon (Mon suivi).
+  région, ses dates de ventes et son volume en rayon (Ma gamme, Place et réglages).
 - **Plusieurs fichiers** (Joseph, 29/12/2026) : la caisse n'extrait que par catégorie. Stock, ventes de la cave et du bar se
   déposent en autant de fichiers qu'il y a de catégories ; ils s'ajoutent, et un export plus récent ne remplace que sa
   catégorie. Une catégorie vendue sans son stock, ou en stock sans ses ventes, est signalée sur tous les onglets.
@@ -307,6 +313,34 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   des noms ne dit pas la région, il suit celui qui la dit. Mêmes mots, même couleur, prix d'achat proches (critères de Claude).
 - **Craft** (Joseph, 31/12/2026, 7 h 55) : une famille à part de la bière en crémaillère, tous styles réunis, en 33 ou en 44 cl (les 50 cl vont
   avec les 44). Un spiritueux rangé avec les bières par la caisse (Old Malt Cask) est reclassé d'après son nom ou son degré.
+- **Quand deux règles se croisent** (Joseph, 31/12/2026, 8 h 35 : « aucune règle ne contredit les autres règles »), la première gagne :
+  1. ne partent jamais pour rendre une place : le cœur de gamme, ce qui se vend bien, « Ta signature », un spiritueux vendu 2 fois par an ;
+  2. la place du magasin fixe le nombre de références ; 3. dans une unité de besoin trop petite, les meilleures prennent 2 places, ce qui n'a
+  jamais été vendu laisse la sienne, puis on ajoute ; 4. le minimum en rayon passe avant la durée de stock de la famille, qui passe avant le
+  carton ; 5. une rupture commande au moins un carton, s'il se vend avant sa date. Une référence sur 2 places a 2 fois le minimum. Ce qui
+  part dans « Ma gamme » part aussi dans le suivi, le déstockage, le stock visé et la commande. Trop lente pour le sol (plus de 6 mois) : 24 bouteilles
+  dépassent la durée de sa famille, hors cœur de gamme et bonnes ventes. Remplace « 2 à 3 mois de bière, jamais 5 ou 6 » pour les
+  références tenues par leur minimum, et « rien ne sort sans équivalent » (30/12) par « Rééquilibrer ».
+- **Cœur de gamme : viser ce qui tient en place** (Joseph, 31/12/2026, 8 h 46) : l'objectif à 1 an n'est plus tout le cœur de gamme, mais ce que la
+  place permet : les remplacements, les ajouts de « Ma gamme », ce qui se vend et manque, les mini-fûts, et la place libre. Le même
+  chiffre dans la gamme, le récap et la commande ; il change d'un magasin à l'autre. Remplace « cœur de gamme complet à 1 an ».
+- **Références visées = place saisie** (Joseph, 31/12/2026, 9 h 18) : « si on met à jour nos places au sol, nos étagères, c'est censé proposer cette
+  cible-là ». Rayon par rayon, le nombre visé est la place saisie, une référence sur 2 places comptant pour deux et les épuisés à recommander
+  compris. De la place : cœur de gamme absent d'abord, puis selon les ventes. Trop peu : ce qui rapporte le moins sort ou ne revient pas, puis on
+  ajoute moins, puis les ventes moyennes. Jamais un cœur de gamme en rayon ni une meilleure vente : l'outil dit alors combien il en reste de trop.
+  Sans place saisie, à peu près le nombre d'aujourd'hui.
+- **Période de ventes courte, produits récents** (Joseph, 31/12/2026, 9 h 19) : « si on sort un mois, ça biaise ». Mais « il faut tout de même faire
+  des propositions » (9 h 32) : l'outil propose dès un mois de ventes. Tant que la période est courte pour la famille (Claude : moins de 3 mois en bière,
+  craft, sans alcool, 6 en vin, 9 en spiritueux), les propositions sont « à confirmer » et seul ce qui n'a rien vendu sort, sauf place saisie
+  insuffisante. Un produit apparu entre deux dépôts du stock se mesure depuis son arrivée, et n'est pas jugé pendant 3 mois. Au
+  premier dépôt, l'outil ne connaît pas les dates d'arrivée : motif « Vient d'arriver ».
+- **Mon récap** (Joseph, 31/12/2026, 9 h 03) : l'onglet « Mon suivi » devient un récap, pas un suivi. En tête la trésorerie, puis la marge et les
+  références gagnées, par univers ; dessous, la liste de ce qu'il y a à faire, à imprimer ou à regarder. On ne suit pas chaque action dans l'app :
+  la gamme se change au fil du temps. Le déstockage par semaine, la mesure des remplacements et le plan daté ne s'affichent plus. Trésorerie :
+  stock moins stock utile, nouveaux produits comptés. Surplus listés (Claude) : 50 € au moins, les 10 plus gros par univers.
+- **Stock à vérifier et ruptures** (Joseph, 31/12/2026, 8 h 29) : deux lignes repliées sous « Ma gamme », les ruptures en dernier : le travail de la gamme passe d'abord, le magasin connaît déjà ses ruptures (Joseph, 9 h 02). « En rupture ou presque » : au moins 3 ventes par
+  mois et moins de 15 jours de stock, hors craft (seuils de Claude). « À vérifier en rayon » : 1 ou 2 bouteilles sans aucune vente, à pointer présent
+  ou absent ; on peut passer et y revenir. Un absent ne compte plus dans l'analyse, jusqu'à un nouveau stock plus grand.
 - **Doubler avant d'ajouter** (Joseph, 31/12/2026, 8 h 06) : là où les ventes dépassent la part de références, ajouter n'est pas la seule réponse ;
   les meilleures peuvent prendre 2 places en linéaire. Critères de Claude : les 2 premières font au moins 65 % des ventes de l'unité de besoin
   (3 références au moins) et la référence vend au moins 3 bouteilles par mois. Jamais en spiritueux. Une fois fait, elle compte pour deux places.

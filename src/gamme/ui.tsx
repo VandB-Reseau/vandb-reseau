@@ -94,6 +94,7 @@ export function Element({ titre, detail, fin, children }: { titre: ReactNode; de
 }
 
 // « 13 vendus en 10 mois, 1,3 par mois » : le rythme, pas seulement un jugement (Joseph, 30/12/2026)
+export const dureeVentes = (jours: number) => (jours < 46 ? `${n0(jours)} jour${s(jours)}` : `${n0(Math.round(jours / 30.4))} mois`)
 export function rythmeVentes(q: number, jours: number) {
   const n = Math.max(1, Math.round(q)), mois = jours / 30.4, m = q / Math.max(1, mois)
   return `${n0(n)} vendu${s(n)} en ${mois < 1.5 ? `${n0(jours)} jours` : `${n0(Math.round(mois))} mois`}${mois < 1.5 ? '' : `, ${m < 0.1 ? 'moins de 0,1' : m.toLocaleString('fr-FR', { maximumFractionDigits: m < 10 ? 1 : 0 })} par mois`}`
@@ -104,21 +105,6 @@ export type TonIcone = 'vert' | 'orange' | 'neutre'
 export function Rond({ icone, ton = 'neutre', taille = 40 }: { icone: ReactNode; ton?: TonIcone; taille?: number }) {
   return <Box aria-hidden sx={(t) => ({ width: taille, height: taille, borderRadius: '50%', display: 'grid', placeItems: 'center', flexShrink: 0, mr: 1, '& svg': { fontSize: taille * 0.55 }, ...(ton === 'neutre' ? { bgcolor: 'action.selected', color: 'text.primary' } : styleSignal(t, ton === 'vert' ? 'success' : 'warning')) })}>{icone}</Box>
 }
-export function Anneau({ part, titre, detail, taille = 112 }: { part: number; titre: string; detail?: ReactNode; taille?: number }) {
-  const v = Math.max(0, Math.min(1, part || 0)), r = 42, tour = 2 * Math.PI * r
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-      <Box role="img" aria-label={`${titre} : ${pc(v)}`} sx={{ position: 'relative', width: taille, height: taille, flexShrink: 0 }}>
-        <Box component="svg" viewBox="0 0 100 100" sx={{ width: '100%', height: '100%', transform: 'rotate(-90deg)', '& circle': { fill: 'none', strokeWidth: 11 } }}>
-          <Box component="circle" cx="50" cy="50" r={r} sx={{ stroke: 'var(--mui-palette-divider, #e6ddd0)' }} />
-          {v > 0 && <Box component="circle" cx="50" cy="50" r={r} strokeDasharray={`${v * tour} ${tour}`} sx={{ stroke: (t) => (t.vars ?? t).palette.success.main }} />}
-        </Box>
-        <Typography component="span" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: taille > 90 ? '1.5rem' : '1.125rem' }}>{pc(v)}</Typography>
-      </Box>
-      <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: 700 }}>{titre}</Typography>{detail && <Petit>{detail}</Petit>}</Box>
-    </Box>
-  )
-}
 // Chiffre clé avec son icône ; avec onClick, il mène au bloc du même nom
 export function Tuile({ icone, ton, valeur, libelle, onClick }: { icone: ReactNode; ton?: TonIcone; valeur: ReactNode; libelle: string; onClick?: () => void }) {
   const corps = <><Rond icone={icone} ton={ton} /><Box sx={{ minWidth: 0 }}><Typography component="span" sx={{ display: 'block', fontWeight: 700, fontSize: '1.375rem', lineHeight: 1.2 }}>{valeur}</Typography><Typography component="span" variant="body2" color="text.secondary">{libelle}</Typography></Box></>
@@ -126,16 +112,11 @@ export function Tuile({ icone, ton, valeur, libelle, onClick }: { icone: ReactNo
   return onClick ? <ButtonBase onClick={onClick} sx={{ ...forme, '&:hover': { bgcolor: 'action.hover' } }}>{corps}</ButtonBase> : <Box sx={forme}>{corps}</Box>
 }
 export const grilleTuiles = { display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } } as const
-// Barres fines : en gris ce qui est pris (place, stock), en vert ce que ça vend
+
+// Barre fine, sa valeur écrite à côté
 const COULEURS = { gris: 'text.disabled', vert: 'success.main' } as const
 export function Barre({ part, max = 1, ton = 'vert', texte }: { part: number; max?: number; ton?: keyof typeof COULEURS; texte?: string }) {
   return <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 110 }}><Box sx={{ flex: 1, height: 10 }}><Box aria-hidden sx={{ height: 10, borderRadius: '0 4px 4px 0', minWidth: 2, width: `${Math.min(100, (part / Math.max(0.001, max)) * 100)}%`, bgcolor: COULEURS[ton] }} /></Box><Typography component="span" variant="body2" sx={{ minWidth: 40, textAlign: 'right' }}>{texte ?? pc(part)}</Typography></Box>
-}
-export function Compare({ pris, vendu, max }: { pris: number; vendu: number; max: number }) {
-  return <Box sx={{ minWidth: { md: 220 }, display: 'grid', gap: '2px' }}><Barre part={pris} max={max} ton="gris" /><Barre part={vendu} max={max} /></Box>
-}
-export function Legende({ pris }: { pris: string }) {
-  return <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 1 }}>{([['gris', pris], ['vert', 'Part des ventes']] as const).map(([c, t]) => <Box key={t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Box aria-hidden sx={{ width: 12, height: 12, borderRadius: 0.5, bgcolor: COULEURS[c] }} /><Petit>{t}</Petit></Box>)}</Box>
 }
 
 // Listes longues : les 8 premières, puis le reste à la demande

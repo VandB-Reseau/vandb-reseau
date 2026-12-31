@@ -272,7 +272,7 @@ function rubriques(reseau: Reseau): { id: Rubrique; libelle: string; detail: str
     { id: 'hypotheses', libelle: 'Hypothèses du réseau', detail: 'Cibles par univers et par famille', icone: <TuneOutlined /> },
     { id: 'budget', libelle: `Paramètres ${anneeBudget()}`, detail: 'Redevance, publicité, stock cible, congés payés, campagne', icone: <CalculateOutlined /> },
     { id: 'coeur', libelle: 'Cœur de gamme', detail: 'Liste commune à tous les magasins', icone: <LiquorOutlined /> },
-    { id: 'commandes', libelle: 'Règles de commande', detail: 'Franco, stock minimum, saisonnalité, durées de vie', icone: <ShoppingCartOutlined /> },
+    { id: 'commandes', libelle: 'Règles de commande', detail: 'Franco, stock minimum et maximum, saisonnalité', icone: <ShoppingCartOutlined /> },
     { id: 'imports', libelle: 'Imports de caisse', detail: 'Fichiers de la caisse, codes des magasins', icone: <UploadFileOutlined /> },
     { id: 'photos', libelle: 'Espace photos', detail: 'Place occupée', icone: <PhotoLibraryOutlined /> },
     { id: 'historique', libelle: 'Historique des modifications', detail: 'Qui a changé quoi, 90 derniers jours', icone: <HistoryOutlined /> },

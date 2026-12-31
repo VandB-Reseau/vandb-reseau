@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { textesTropPetits } from '../supabase-simule'
 import { seConnecter as connecter, type GammeSimulee, type OptionsSimulation } from './ecrans/outils'
 // La Gamme est cachée par défaut (Joseph, 30/12/2026, 0069) : ces tests la rouvrent à tous les rôles
@@ -17,7 +17,7 @@ const enBase = (nom = NOM): GammeSimulee => {
 }
 const ouvrir = (page: Page, vue?: string, nom = NOM) => page.goto(`./#/gamme?magasin=${encodeURIComponent(nom)}${vue ? `&vue=${vue}` : ''}`)
 const pret = (o: Partial<OptionsSimulation> = {}): OptionsSimulation => ({ gammeReferentiel: referentielFictif(), gammes: [enBase()], ...o })
-const deplier = async (page: Page) => { const b = page.getByRole('button', { name: 'Avant et après, place, réglages' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
+const deplier = async (page: Page) => { const b = page.getByRole('button', { name: 'Place et réglages' }); if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click() }
 const passer = (page: Page) => page.getByRole('button', { name: 'Commande passée' })
 
 test('Déposer ses fichiers : tout se calcule, et le travail se retrouve à la réouverture', async ({ page }) => {
@@ -101,20 +101,24 @@ test('Ma commande : quantité modifiable, Excel, commande passée et annulée', 
   await expect.poll(() => (o.gammes![0].suivi as { cmds?: unknown[] }).cmds?.length).toBe(0)
 })
 
-test('Garder l’ancien produit : le refus se retrouve dans le suivi', async ({ page }) => {
+test('Garder l’ancien produit : le refus se retrouve dans « À garder » et se reprend', async ({ page }) => {
   await seConnecter(page, pret())
   await ouvrir(page, 'commande')
   await page.getByRole('button', { name: /^Garder l’ancien : / }).first().click()
   await page.getByRole('menuitem', { name: 'Produit local' }).click()
-  await ouvrir(page, 'suivi')
-  await page.getByRole('button', { name: /^Remplacements refusés \(1\)/ }).click()
-  await expect(page.getByText(/^Produit local, le 27 octobre/)).toBeVisible()
+  const garde = page.getByRole('button', { name: /^Gardés à ta demande \(1\)/ }), univers = page.getByRole('tablist', { name: 'Univers' }).getByRole('tab')
+  await ouvrir(page)
+  for (let i = 1; i < await univers.count() && !(await garde.count()); i++) { await univers.nth(i).click(); await deplier(page) }
+  await garde.click()
+  await page.getByRole('button', { name: 'Reproposer un équivalent' }).click()
+  await expect(garde).toHaveCount(0)
 })
 
 test('Deux écrans ouverts : le travail de l’autre n’est jamais écrasé', async ({ page }) => {
   const o = pret()
   await seConnecter(page, o)
-  await ouvrir(page, 'suivi')
+  await ouvrir(page)
+  await deplier(page)
   const volume = (nom: RegExp) => page.getByRole('group', { name: 'Volume en rayon' }).getByRole('button', { name: nom })
   await expect(volume(/^Plein/)).toHaveAttribute('aria-pressed', 'true')
   Object.assign(o.gammes![0], { version: 7, suivi: { ...o.gammes![0].suivi, volMagasin: 'maxi' } })
@@ -122,12 +126,15 @@ test('Deux écrans ouverts : le travail de l’autre n’est jamais écrasé', a
   await expect(page.getByText(/modifié depuis un autre écran/)).toBeVisible()
   expect((o.gammes![0].suivi as { volMagasin: string }).volMagasin).toBe('maxi')
   await page.getByRole('button', { name: 'Recharger' }).click()
+  await expect(page.getByText(/modifié depuis un autre écran/)).toHaveCount(0)
+  await deplier(page)
   await expect(volume(/^Maxi/)).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('Enregistrement impossible : c’est dit, et la page garde la saisie', async ({ page }) => {
   await seConnecter(page, pret({ panneEcriture: true }))
-  await ouvrir(page, 'suivi')
+  await ouvrir(page)
+  await deplier(page)
   const minimum = page.getByRole('group', { name: 'Volume en rayon' }).getByRole('button', { name: /^Minimum/ })
   await minimum.click()
   await expect(page.getByText('L’enregistrement n’a pas abouti. Garde cette page ouverte.')).toBeVisible()
@@ -143,9 +150,15 @@ test('Règles de commande dans les Réglages de l’app : le Directeur les chang
   await expect(enregistrer).toBeDisabled()
   await franco.fill('4000')
   await franco.press('Enter')
+  // Le stock maximum se règle par famille
+  const ipa = page.getByLabel('Stock maximum : IPA et craft')
+  await expect(ipa).toHaveValue('3')
+  await ipa.fill('1')
+  await ipa.press('Enter')
   await enregistrer.click()
   await expect(page.getByText('Règles de commande enregistrées pour tous les magasins.')).toBeVisible()
   expect((o.gammeReferentiel!.reglages as { franco: number }).franco).toBe(4000)
+  expect((o.gammeReferentiel!.reglages as { stock: Record<string, number> }).stock).toMatchObject({ craft: 1, spi: 12 })
   // Tous les magasins suivent, même celui qui avait sa propre valeur
   for (const nom of [NOM, 'Annecy Test']) {
     await ouvrir(page, 'commande', nom)
@@ -173,7 +186,7 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
   await seConnecter(page, pret())
   await ouvrir(page)
   const onglets = page.getByRole('tablist', { name: 'Gamme' })
-  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Ma gamme', 'Mon suivi', 'Ma commande'])
+  if (!isMobile) await expect(onglets.getByRole('tab')).toHaveText(['Mes fichiers', 'Ma gamme', 'Mon récap', 'Ma commande'])
   await expect(onglets.getByRole('tab', { name: 'Ma gamme' })).toHaveAttribute('aria-selected', 'true')
   const univers = page.getByRole('tablist', { name: 'Univers' })
   await expect(univers).toBeVisible()
@@ -188,8 +201,8 @@ test('Ma gamme d’abord, la commande à la fin ; même page pour tout le magasi
     await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByRole('heading', { level: 3, name: u, exact: true })).toBeVisible()
     await deplier(page)
     const titres = await page.locator('main section h2').allInnerTexts()
-    expect(titres.slice(0, 2), u).toEqual(['Ma gamme', 'Si tu appliques tout'])
-    if (u !== noms[0]) expect(titres.slice(2), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
+    expect(titres[0], u).toBe('Ma gamme')
+    if (u !== noms[0]) expect(titres.slice(1), u).toEqual([...(u === 'Épicerie' ? [] : ['Ma place en magasin']), ...(u === 'Bière' ? ['Emplacements au sol'] : []), 'À garder'])
   }
 })
 
@@ -235,7 +248,44 @@ test('Priorités : cinq au plus à chaque étage, sans case à cocher, puis le d
   await expect(gamme.getByRole('list', { name: /^À remplacer : / }).getByRole('button', { name: nom, exact: true })).toHaveCount(0)
 })
 
-test('À doubler : la référence qui fait les ventes prend deux places en linéaire, « C’est fait » la range et se reprend', async ({ page }, info) => {
+test('Avant l’analyse : les ruptures, puis ce qu’il y a à vérifier en rayon ; on passe, et on reprend où l’on en était', async ({ page }, info) => {
+  const m = enBase(), ref = referentielFictif(), x = m.exports as unknown as Record<'stock' | 'cave', { rows: unknown[] }[]>, noms = ['Alba', 'Boréal', 'Cobalt'].map((n) => `Bordeaux essai ${n} 75 cl`)
+  noms.forEach((nom, i) => x.stock[0].rows.push({ code: `VBX300${i}`, nom, stk: 1, val: 6, pr: 6, cat: 'VIN', sc: 'ROUGE' }))
+  x.cave[0].rows.push({ code: 'VBX3002', nom: noms[2], q: 200, v: 0, ca: 2000, mb: 700 })
+  const o = pret({ gammes: [m], gammeReferentiel: { ...ref, classement: { ...ref.classement, ...Object.fromEntries(noms.map((_, i) => [`VBX300${i}`, 'Rouge Bordeaux'])) } } })
+  await seConnecter(page, o)
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
+  // Repliées : l'analyse est là sans rien pointer
+  const rupture = page.getByRole('button', { name: /^En rupture ou presque \(\d+\)/ }), verifier = page.getByRole('button', { name: /^À vérifier en rayon \(\d+\)/ })
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true })).toBeVisible()
+  // Le travail de la gamme d'abord, les ruptures en dernier
+  const haut = async (l: Locator) => (await l.boundingBox())!.y
+  expect(await haut(page.getByRole('region', { name: 'Ma gamme', exact: true }))).toBeLessThan(await haut(verifier))
+  expect(await haut(verifier)).toBeLessThan(await haut(rupture))
+  for (const b of [rupture, verifier]) await expect(b).toHaveAttribute('aria-expanded', 'false')
+  await rupture.click()
+  await expect(page.getByRole('list', { name: 'En rupture ou presque' }).getByText(noms[2])).toBeVisible()
+  const combien = async () => Number(/\((\d+)\)/.exec((await verifier.textContent())!)![1]), avant = await combien()
+  await verifier.click()
+  expect(await textesTropPetits(page)).toEqual([])
+  if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
+  await page.getByRole('button', { name: `Absent : ${noms[0]}` }).click()
+  await expect.poll(combien).toBe(avant - 1)
+  await expect.poll(() => Object.values((o.gammes![0].suivi as { rayon?: Record<string, { la: boolean }> }).rayon ?? {}).map((v) => v.la)).toEqual([false])
+  // Plus tard : le reste attend, ce qui est pointé aussi
+  await page.reload()
+  await expect.poll(combien).toBe(avant - 1)
+  await verifier.click()
+  await page.getByRole('button', { name: 'Déjà vérifiés (1)' }).click()
+  await expect(page.getByText(/^1 à corriger dans la caisse/)).toBeVisible()
+  await page.getByRole('button', { name: `Revenir dessus : ${noms[0]}` }).click()
+  await expect.poll(combien).toBe(avant)
+  await rupture.click()
+  await page.getByRole('button', { name: 'Voir la commande' }).click()
+  await expect(page.getByRole('tab', { name: /^(Ma commande|Commande)$/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('À doubler : la référence qui fait les ventes prend deux places en linéaire, « Déjà 2 places » la range et se reprend', async ({ page }, info) => {
   const m = enBase(), ref = referentielFictif(), x = m.exports as unknown as Record<'stock' | 'cave', { rows: unknown[] }[]>
   const vin = (code: string, nom: string, pr: number, q: number, prix: number) => {
     x.stock[0].rows.push({ code, nom, stk: 3, val: pr * 3, pr, cat: 'VIN', sc: 'ROUGE' })
@@ -260,7 +310,7 @@ test('À doubler : la référence qui fait les ventes prend deux places en liné
   await liste.getByRole('button', { name: nom, exact: true }).click()
   expect(await textesTropPetits(page)).toEqual([])
   if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
-  await liste.getByRole('button', { name: 'C’est fait' }).click()
+  await liste.getByRole('button', { name: 'Déjà 2 places' }).click()
   await expect(liste).toHaveCount(0)
   await expect.poll(() => (o.gammes![0].suivi as { empl?: Record<string, number> }).empl).toEqual({ VLR1000: 2 })
   // Elle reste dans la gamme, sur deux places, et peut revenir à une
@@ -306,8 +356,30 @@ test('Ma gamme : un étage à la fois, du magasin aux produits, et retour en arr
     await carte.getByRole('button', { name: `Revenir à ${x}`, exact: true }).click()
     await expect(titre(x)).toBeVisible()
   }
-  await deplier(page)
-  await expect(page.getByRole('region', { name: 'Si tu appliques tout' }).getByText('Chiffre d’affaires par an')).toBeVisible()
+})
+
+test('Mon récap : la trésorerie et les gains en tête, puis la liste à imprimer, sans rien à cocher', async ({ page }, info) => {
+  await page.addInitScript(() => { window.print = () => { document.title = `papier ${document.querySelectorAll('main li').length}` } })
+  await seConnecter(page, pret())
+  await ouvrir(page, 'suivi')
+  const gains = page.getByRole('region', { name: 'Ce que tu gagnes' }), liste = page.getByRole('region', { name: 'Ma liste', exact: true })
+  for (const x of ['de trésorerie, une fois', 'de marge par an', /au total$/]) await expect(gains.getByText(x).first()).toBeVisible()
+  expect(await page.locator('main section h2').allInnerTexts()).toEqual(['Ce que tu gagnes', 'Ma liste'])
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'C’est fait' })).toHaveCount(0)
+  await gains.getByRole('button', { name: 'D’où vient la trésorerie' }).click()
+  await liste.getByRole('button', { name: /^Spiritueux/ }).click()
+  await expect(liste.getByRole('heading', { level: 3 }).first()).toHaveText(/^À /)
+  expect(await textesTropPetits(page)).toEqual([])
+  if (info.project.name === 'telephone') expect(await zonesTropPetites(page)).toEqual([])
+  // Un univers, puis tout : le papier porte la liste entière
+  const papier = async () => { await expect.poll(() => page.title()).toMatch(/^papier/); const n = Number((await page.title()).split(' ')[1]); await page.evaluate(() => { document.title = '' }); return n }
+  await liste.getByRole('button', { name: 'Imprimer Spiritueux' }).click()
+  const un = await papier()
+  await liste.getByRole('button', { name: 'Imprimer', exact: true }).click()
+  expect(await papier()).toBeGreaterThan(un)
+  const [fichier] = await Promise.all([page.waitForEvent('download'), liste.getByRole('button', { name: 'Excel' }).click()])
+  expect(fichier.suggestedFilename()).toMatch(/^Recap gamme .*\.xlsx$/)
 })
 
 test('Ma place : le nombre de meubles donne les références possibles, et ce qui dépasse sort', async ({ page }) => {
@@ -324,6 +396,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await place.getByRole('combobox', { name: 'Références par niveau : Meubles spiritueux' }).click()
   await page.getByRole('option', { name: '10' }).click()
   await expect(place.getByText('40 références possibles')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText(/^\d+ références aujourd’hui, 40 visées$/)).toBeVisible()
   await champ.fill('0')
   await champ.press('Enter')
   await expect(place.getByText(/^Tes \d+ références remplissent/)).toBeVisible()
@@ -345,7 +418,7 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await expect(place.getByText('Mini-fûts')).toHaveCount(0) // à part : ni sol ni crémaillère (Joseph, 30/12/2026)
   await crem.fill('1')
   await crem.press('Enter')
-  await expect(place.getByText(/^\d+ de trop$/)).toBeVisible()
+  await expect(place.getByText(/^\d+ de trop( après les changements)?$/)).toBeVisible()
   // Tu as plus de bières que de place : la liste dit quoi arrêter
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText('Arrêter', { exact: true }).first()).toBeVisible()
 })
@@ -453,4 +526,17 @@ test('Choisir le magasin : la liste reste lisible quand le clavier réduit l’�
   const choix = liste.getByRole('option').nth(1), nom = await choix.innerText()
   await choix.click()
   await expect(champ).toHaveValue(nom)
+})
+
+test('Un seul mois de ventes déposé : l’outil propose, et dit que c’est à confirmer', async ({ page }) => {
+  const g = enBase(), fin = g.suivi.fin as string
+  await seConnecter(page, pret({ gammes: [{ ...g, suivi: { ...g.suivi, deb: new Date(Date.parse(fin) - 40 * 864e5).toISOString().slice(0, 10) } }] }))
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
+  await expect(page.getByText(/^Tes ventes couvrent .+ Propositions à confirmer pour le vin \(6 mois conseillés\)\.$/)).toBeVisible()
+  const gamme = page.getByRole('region', { name: 'Ma gamme', exact: true })
+  await expect(gamme.getByText(/^\d+ références aujourd’hui/)).toBeVisible()
+  await expect(gamme.getByText(/^(Arrêter|Remplacer)$/).first()).toBeVisible()
+  expect(await textesTropPetits(page)).toEqual([])
+  await ouvrir(page, 'suivi')
+  await expect(page.getByText(/^Tes ventes couvrent .+ Propositions à confirmer pour /)).toBeVisible()
 })

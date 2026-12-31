@@ -4,7 +4,7 @@ export interface LigneVente { code: string; nom: string; q: number; v: number; c
 export type Lecture = { type: 'stock'; rows: LigneStock[]; lieu?: 'bar'; neg?: number } | { type: 'ventes'; rows: LigneVente[] } | { type: null }
 
 export type Rayon = 'sol' | 'crem' | 'b75' | 'mini' | 'vin' | 'vinf' | 'spi' | 'sa' | 'soft' | 'epi' | 'cof'
-export interface RegleRayon { n: string; t: [number, number]; lot: number; max: number }
+export interface RegleRayon { n: string; t: [number, number]; lot: number }
 export type Rayons = Record<Rayon, RegleRayon>
 export type NiveauVolume = 'normal' | 'fort' | 'plein' | 'maxi'
 
@@ -23,7 +23,7 @@ export interface Bascule {
 export interface Produit {
   key: string; code: string; codes: string[]; nom: string; ub: string; univ: string; r: Rayon; g: string
   stk: number; val: number; cout: number; pvc: number; q: number; qc: number; ca: number; cac: number; marge: number; mu: number
-  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
+  cl: 'A' | 'B' | 'C' | '—'; p30: number; p30g: number; g: string; fs: number; sd: number; jours: number; recent: number; cg: number; qg: number; stb: number; fort?: boolean; laisse?: RefCoeur; trop?: boolean; cj: number; exces: number; tampon: number; actif: boolean; lent: boolean; direct: boolean
   tm0: number | null; tm1: number | null; promo?: boolean; neuf?: boolean; entre?: number
   cdg: RefCoeur | null; bas: Bascule | null; rep?: Produit[]; note?: ['garder' | 'arreter', string] | null
   prev: (depuis: number, jours: number) => number
@@ -36,11 +36,12 @@ export interface UniteBesoin {
 export interface Fut { key: string; nom: string; stk: number; L: number }
 export interface StyleFut { s: string; n: string; stk: number; lit: number; p30: number; tampon: number; L: Fut[] }
 export interface Entree { ub: string; univ: string; r: Rayon; c: RefCoeur; q: number; cu: number; cout: number }
-export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; aj: Entree[]; mix: number; mixG: number }
+export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; places?: Produit[]; absents?: Entree[]; libres?: number; aj: Entree[]; mix: number; mixG: number }
 // Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
 export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }
 export interface Analyse {
-  juge: (p: Produit) => boolean // assez de ventes déposées pour juger ce produit
+  juge: (p: Produit) => boolean // un mois de ventes au moins, produit pas récent : on peut proposer
+  sur: (p: Produit) => boolean // assez de mois de ventes pour sa famille ; sinon la proposition est à confirmer
   place: ZonePlace[]
   prix: (p: Produit) => number // prix de vente, estimé pour un produit jamais vendu
   P: Produit[]; ubs: UniteBesoin[]; un: Record<string, { refs: number; ca: number; val: number }>; futs: StyleFut[]
@@ -92,6 +93,9 @@ declare const E: {
   UNIV: Record<string, Rayon[]>
   VOL: Record<NiveauVolume, Record<Exclude<Rayon, 'cof'>, [number, number]>>
   VIE: Record<string, [string, number]>
+  FAMILLES: Record<string, string>
+  aJuger: (famille: string, r: { stock: Record<string, number> }) => number
+  STOCK: Record<string, number>
   classer: (p: { key?: string; code: string; nom: string; cat?: string; sc?: string }, dico: Record<string, string>, over?: Record<string, string>) => { ub: string | null }
   universOf: (ub: string) => string
   fine: (ub: string, nom: string) => string
@@ -101,6 +105,7 @@ declare const E: {
   // À appeler avant treso, destock, projette, simule et actions : complète l'analyse en place
   plan: (a: Analyse, gardes: Record<string, { m: string; d: number }>) => Plan
   photo: (a: Analyse) => Photo
+  entrees: (a: Analyse, aj: Entree[]) => void
   projette: (a: Analyse, parMois: number, mois: number[]) => Record<number, { refs: number; mix: number; reste: number; cdg: number; lib: number; rem: number }>
   destock: (a: Analyse) => Destock[]
   choixD: (l: Destock[], n: number) => Destock[]
