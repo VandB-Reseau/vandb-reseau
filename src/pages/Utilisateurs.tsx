@@ -29,6 +29,7 @@ import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined'
 import AdminPanelSettingsOutlined from '@mui/icons-material/AdminPanelSettingsOutlined'
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined'
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined'
+import QueryStatsOutlined from '@mui/icons-material/QueryStatsOutlined'
 import Checkbox from '@mui/material/Checkbox'
 import PersonAddAltOutlined from '@mui/icons-material/PersonAddAltOutlined'
 import KeyOutlined from '@mui/icons-material/KeyOutlined'
@@ -36,6 +37,7 @@ import LockOutlined from '@mui/icons-material/LockOutlined'
 import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined'
 import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined'
 import { PageHeader } from '../components/PageHeader'
+import { UsageApp } from '../components/UsageApp'
 import { AvecReseau } from '../components/EtatDonnees'
 import { EmptyState } from '../components/EmptyState'
 import { Onglets } from '../components/Onglets'
@@ -63,7 +65,7 @@ import { EVENEMENTS_NOTIFICATION, MENUS_DEFAUT, PAGES_MASQUABLES, ROLES_MENU, ty
 // Collaborateurs et franchisés séparés (choix de Joseph), droits du réseau en tableau lisible avec deux interrupteurs
 // généraux (« macro, pas case par case »), journal des accès. Directeur de réseau, ou un Administrateur (0060) qui ne
 // touche ni aux Directeurs ni aux autres Administrateurs. Process (0060) : qui fait, qui valide, qui est prévenu.
-type Vue = 'collaborateurs' | 'franchises' | 'droits' | 'process' | 'journal'
+type Vue = 'collaborateurs' | 'franchises' | 'droits' | 'process' | 'journal' | 'usage'
 const emailValide = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 
 export function Utilisateurs() {
@@ -82,7 +84,7 @@ function PastilleEtat({ u, jour }: { u: Utilisateur; jour: string }) {
 function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) {
   const [params, setParams] = useSearchParams()
   const v = params.get('vue')
-  const vue: Vue = v === 'franchises' || v === 'droits' || v === 'process' || v === 'journal' ? v : 'collaborateurs'
+  const vue: Vue = v === 'franchises' || v === 'droits' || v === 'process' || v === 'journal' || (v === 'usage' && directeur) ? v : 'collaborateurs'
   const [liste, setListe] = useState<Utilisateur[] | null | undefined>(undefined)
   const [ajout, setAjout] = useState(false)
   const [aOuvrir, setAOuvrir] = useState<SansAcces | null>(null)
@@ -104,6 +106,8 @@ function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) 
         { vue: 'droits', libelle: 'Droits', icone: <AdminPanelSettingsOutlined /> },
         { vue: 'process', libelle: 'Process', icone: <AccountTreeOutlined /> },
         { vue: 'journal', libelle: 'Journal', icone: <HistoryOutlined /> },
+        // Usage de l'app (0073) : Directeur seul
+        ...(directeur ? [{ vue: 'usage' as const, libelle: 'Usage', icone: <QueryStatsOutlined /> }] : []),
       ]} />
       <Box sx={{ mt: 2 }}>
         {(vue === 'collaborateurs' || vue === 'franchises') && liste === undefined && <Skeleton variant="rounded" height={240} />}
@@ -117,6 +121,9 @@ function Contenu({ reseau, directeur }: { reseau: Reseau; directeur: boolean }) 
         {vue === 'droits' && <PagesVisibles reseau={reseau} signaler={signaler} />}
         {vue === 'process' && <Process reseau={reseau} signaler={signaler} />}
         {vue === 'journal' && <JournalAcces />}
+        {vue === 'usage' && liste === undefined && <Skeleton variant="rounded" height={240} />}
+        {vue === 'usage' && liste === null && <EmptyState icone={<QueryStatsOutlined />} titre="Gestion des utilisateurs pas encore activée" texte="Elle s’ouvre dès que la mise à jour 0059 de la base est passée." />}
+        {vue === 'usage' && liste && <UsageApp reseau={reseau} comptes={liste} />}
       </Box>
       {ajout && liste && vue === 'collaborateurs' && <AjoutCollaborateur reseau={reseau} directeur={directeur} comptes={liste} onFermer={(m) => { setAjout(false); if (m) { signaler(m); void lire() } }} />}
       {aOuvrir && liste && <AjoutCollaborateur reseau={reseau} directeur={directeur} comptes={liste} initial={aOuvrir} onFermer={(m) => { setAOuvrir(null); if (m) { signaler(m); void lire() } }} />}

@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Usage de l'app, sans espionner**. Chaque compte (franchisés et équipe) note par jour et par rubrique son
+  temps actif et ses ouvertures, rien d'autre ; le Directeur lit dans Réglages › Utilisateurs › Usage les jours actifs,
+  le temps par jour actif et les rubriques les plus utilisées, sur 7 ou 30 jours (Joseph, 31/12/2026). Migration
+  **0073_mesure_usage à passer**.
 - Sprint 22 : **Photos en grand sans quitter la page**. Une photo (compte rendu de visite, audit, Mon journal, pièces
   jointes des tâches et du carnet) s'ouvre en grand par-dessus la page au lieu d'un nouvel onglet ; la croix en haut à
   droite, Échap ou un clic à côté la referment. Sans migration.
