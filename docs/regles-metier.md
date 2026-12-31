@@ -49,6 +49,13 @@ changement ; en cas de doute, lui poser la question plutôt que de trancher seul
   cachée. Le Directeur (ou un Administrateur) ouvre ou retire l'accès à chaque module, rôle par rôle, franchisé compris,
   dans Utilisateurs › Droits. Accueil, Magasins et Réglages restent toujours ouverts. La Gamme est retirée pour l'instant :
   fermée à tous sauf au Directeur de réseau.
+- **Usage de l'app** (Joseph, 31/12/2026, migration 0073 : « combien de temps ils passent et quels onglets ils
+  utilisent le plus, un truc très simple, pas les espionner ») : pour chaque compte (franchisés et équipe), un cumul par
+  jour et par rubrique : temps actif (onglet au premier plan, un geste dans les 2 dernières minutes) et nombre
+  d'ouvertures ; la fiche magasin est comptée par onglet. Ni ce qui est saisi, ni l'heure, ni l'ordre des pages. Rien
+  n'est compté pendant un « Voir comme ». Lu par le Directeur seul (Utilisateurs › Usage : jours actifs, temps par jour
+  actif, rubriques les plus utilisées, sur 7 ou 30 jours). Écartés pour l'instant : la séparation PC/téléphone,
+  l'effacement automatique après 13 mois et la phrase d'information aux franchisés.
 - **Compte rendu de visite et franchisé** (Joseph, 18/12/2026, migration 0064) : le compte rendu de visite officiel et
   son PDF sont accessibles au franchisé ; seuls les annotations et commentaires internes de l'équipe (carnet, notes)
   restent réservés à l'équipe. Le franchisé peut donc être prévenu d'un compte rendu de visite publié (coché par défaut).

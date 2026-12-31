@@ -41,6 +41,10 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Franchisé : Concurrence et Prospection s'ouvrent sur place**. Depuis le menu, plus de renvoi vers la
   fiche du magasin (le menu restait sur « Mon magasin ») : la page garde son titre et le menu reste sur sa ligne. Avec
   plusieurs magasins, une puce par magasin pour choisir lequel (avant : toujours le premier). Sans migration.
+- Sprint 22 : **Usage de l'app, sans espionner**. Chaque compte (franchisés et équipe) note par jour et par rubrique son
+  temps actif et ses ouvertures, rien d'autre ; le Directeur lit dans Réglages › Utilisateurs › Usage les jours actifs,
+  le temps par jour actif et les rubriques les plus utilisées, sur 7 ou 30 jours (Joseph, 31/12/2026). Migration
+  **0073_mesure_usage à passer**.
 - Sprint 22 : **Magasins d'un franchisé modifiables depuis son accès**. Dans Réglages › Utilisateurs › Franchisés, la
   fiche du compte liste ses magasins, chacun menant aux associés du magasin ; le Directeur rattache un autre magasin ou
   en retire un, ce qui inscrit la personne parmi les associés ou pose sa sortie au jour. Sans migration.

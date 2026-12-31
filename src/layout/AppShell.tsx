@@ -50,6 +50,7 @@ import { useCompteursTerrain } from '../data/compteursMenu'
 import { useNouveautesInfos } from '../data/infosVues'
 import { useAuth } from '../auth/AuthContext'
 import { useReprise } from '../lib/reprise'
+import { useMesureUsage } from '../data/usage'
 import { roleLibelle } from '../auth/roles'
 import NotificationsActiveOutlined from '@mui/icons-material/NotificationsActiveOutlined'
 import NotificationsOffOutlined from '@mui/icons-material/NotificationsOffOutlined'
@@ -370,6 +371,9 @@ export function AppShell({ children, franchise, bandeau, sansParametres = false,
   const { profil } = useAuth()
   const visible = usePageVisible(!!franchise)
   useReprise(profil?.id) // 234 : rouvrir là où on s'est arrêté
+  // Mesure de l'usage (0073) : temps actif et rubriques ouvertes, jamais pendant un « Voir comme »
+  const vuComme = useApercu()
+  useMesureUsage(!!profil?.id && !vuComme.apercu && !vuComme.equipe)
   // Téléphone : la barre du bas s'efface dans une conversation et pendant la saisie d'un message, pour laisser la place au clavier
   const [saisie, setSaisie] = useState(false)
   useEffect(() => {

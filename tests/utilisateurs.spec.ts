@@ -115,9 +115,10 @@ test('franchisés à part, droits en tableau avec interrupteurs, journal des acc
   // Le franchisé voit la médiane du réseau sans nom de magasin : le tableau le dit
   await expect(tableau.getByRole('row', { name: /Médianes et comparaisons du réseau/ }).getByRole('cell').nth(6)).toHaveText('Repères anonymes')
   // Le Coach qui valide se règle dans les process (0060)
-  await page.getByRole('tab', { name: 'Process' }).click()
+  // Sur téléphone, avec l'onglet Usage (0073), Process passe sous « Plus » : on y va par l'adresse
+  await page.goto('./#/parametres/utilisateurs?vue=process')
   await page.getByRole('region', { name: 'Budget annuel' }).getByRole('checkbox', { name: 'Coach (ses magasins)' }).check()
-  await page.getByRole('tab', { name: 'Droits' }).click()
+  await page.goto('./#/parametres/utilisateurs?vue=droits')
   await expect(valider.getByRole('cell').nth(3)).toHaveText('Ses magasins')
   expect(ecritures.find((e) => e.table === 'rpc/regler_droit')?.corps).toEqual({ p_cle: 'coach_valide_budget', p_actif: true })
   expect(await textesTropPetits(page)).toEqual([])
