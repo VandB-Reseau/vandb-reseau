@@ -1203,6 +1203,8 @@ const E = (() => {
     A.prix = (p) => (prix[p.univ] = prix[p.univ] || prixDe(enRayon(A, p.univ)))(p)
     // Grands crus : un meuble à part, hors de la place des meubles vin (Joseph, 31/12/2026, 11 h 20)
     A.P.forEach((p) => (p.gc = p.univ === 'Vin' && niveau(p.ub, p.nom, A.prix(p)) === 4))
+    // Vendu au bar et jamais à la cave : il ne prend pas de place dans les rayons de la cave, et rien ne s'arrête là (Joseph, 31/12/2026, 16 h 01)
+    A.P.forEach((p) => (p.auBar = !p.gc && p.r !== 'mini' && p.r !== 'cof' && p.q > 0 && p.qg <= 0))
     // Places à prendre par unité de besoin et niveau de prix : une par référence cœur de gamme absente. Les produits sans aucune vente les
     // cèdent d'abord ; un produit qui se vend, même peu, n'est remplacé que s'il en reste. Univers sans fichier de ventes : rien à en conclure.
     // Sans alcool et softs : un seul univers, mais deux catégories de la caisse, donc deux fichiers possibles
@@ -1372,10 +1374,10 @@ const E = (() => {
   const miniAn = (n, an) => Math.min(n, Math.max(1, Math.ceil(an)))
   const tDe = (p, R) => R.rayons[p.auSol ? 'sol' : p.r].t // stock minimum [normal, tourne peu]
   const zoneDe = (x) =>
-    x.r === 'cof' ? 'cof' : x.gc ? 'Grands crus' : x.univ !== 'Bière' ? x.univ : x.r === 'sol' ? 'Bière au sol' : x.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère'
+    x.r === 'cof' ? 'cof' : x.gc ? 'Grands crus' : x.auBar ? 'Au bar' : x.univ !== 'Bière' ? x.univ : x.r === 'sol' ? 'Bière au sol' : x.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère'
   const place = (p, R) => (p.r === 'sol' ? Math.max(0, (R.empl || {})[p.key] === undefined ? 1 : +R.empl[p.key]) : (R.empl || {})[p.key] >= 2 ? 2 : 1)
   // place disponible dans une zone : celle fixée par le magasin, sinon celle d'aujourd'hui
-  const capDe = (A, z, n) => (z !== 'Mini-fûts' && z !== 'Grands crus' && Math.round((A.R.places || {})[z] || 0)) || n
+  const capDe = (A, z, n) => (z !== 'Mini-fûts' && z !== 'Grands crus' && z !== 'Au bar' && Math.round((A.R.places || {})[z] || 0)) || n
   function zones(A) {
     const Z = {},
       pl = []

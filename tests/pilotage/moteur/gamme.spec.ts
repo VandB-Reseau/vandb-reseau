@@ -353,7 +353,9 @@ test('Références visées : la place saisie, rayon par rayon, dans la gamme, le
       const r = reequilibre(A, etat, u), x = r.rayons[0], places2 = x.apres - x.refsApres
       expect(x.fixe).toBe(true)
       // Trop peu de place : il ne reste de trop que du cœur de gamme, les meilleures ventes et ce qui ne se juge pas
-      if (delta > 0) expect(x.apres, `${u} ${delta}`).toBe(places[u as 'Vin'])
+      // Un épuisé parmi les meilleures ventes garde sa place, même si le rayon déborde (31/12/2026)
+      if (delta > 0 && x.places <= x.cap) expect(x.apres, `${u} ${delta}`).toBe(places[u as 'Vin'])
+      else if (delta > 0) { expect(x.apres, `${u} ${delta}`).toBeGreaterThanOrEqual(x.cap); expect(x.apres - x.cap).toBeLessThanOrEqual(r.retours.length); expect(r.retours.every((p) => p.cl === 'A' || p.cl === 'B' || !!p.cdg)).toBe(true) }
       else { expect(x.apres).toBeLessThanOrEqual(x.places + r.retours.length); expect(r.retours.every((p) => p.cl === 'A' || p.cl === 'B')).toBe(true); expect(x.apres).toBeGreaterThanOrEqual(x.cap) }
       expect(recap(A, etat, [u])[0].refsApres).toBe(x.apres - places2)
       // Un épuisé qui n'a plus de place n'est pas recommandé
@@ -656,4 +658,27 @@ test('Gain d’une référence ajoutée : une part des ventes d’une voisine, a
   for (const c of l) expect(c.gca, c.cle).toBeCloseTo((0.4 * c.ajouter * c.ca) / Math.max(1, c.avant), 4)
   // Aucune vente en plus : l'ajout ne rapporte rien
   for (const c of gain(0)) expect(c.gca, c.cle).toBeCloseTo(0, 6)
+})
+
+test('Vendu au bar, jamais à la cave : hors des rayons de la cave, jamais arrêté, même quand la place manque', () => {
+  const bar = [{ code: 'SOFX001', nom: 'Essai cola 33 cl', q: 3000, v: 990, ca: 9000, mb: 7000 }, { code: 'SOFX002', nom: 'Essai limonade 33 cl', q: 2500, v: 800, ca: 7000, mb: 5300 }]
+  const softs = Array.from({ length: 12 }, (_, i) => ({ code: `SOFY${String(i).padStart(3, '0')}`, nom: `Essai jus de pomme ${i} 1L`, stk: 6, val: 12, pr: 2, cat: 'SOFTS', sc: 'SOFTS' }))
+  // Le premier est épuisé, le second est en stock
+  const x = { ...exports, stock: [...exports.stock, ...f('s8', [...softs, { code: 'SOFX002', nom: 'Essai limonade 33 cl', stk: 24, val: 24, pr: 1, cat: 'SOFTS', sc: 'SOFTS' }])], cave: [...exports.cave, ...f('c8', softs.slice(0, 8).map((y, i) => ({ code: y.code, nom: y.nom, q: 10 + i, v: 0, ca: 40 + i, mb: 15 })))], bar: [...exports.bar, ...f('b8', bar)] } as unknown as Exports
+  for (const place of [0, 6]) {
+    const { A, etat } = calculer({ ...depart(), places: place ? { 'Sans alcool et softs': place } : {} }, x, referentielFictif(), jour), C = cartesDe(A!, etat, 'Sans alcool et softs')
+    const gestes = C.flatMap((c) => [...c.arreter, ...c.ecarter]).map((p) => p.code)
+    expect(gestes.filter((c) => c.startsWith('SOFX')), `place ${place}`).toEqual([])
+    expect(C.filter((c) => c.famille === 'Au bar').flatMap((c) => c.produits.map((p) => p.code))).toEqual(['SOFX002'])
+    // La marge du bar n'est jamais perdue
+    expect(C.reduce((t, c) => t + c.marge, 0)).toBeGreaterThan(-100)
+  }
+})
+
+test('Un arrêt compte comme un ajout dans l’autre sens : les voisines reprennent une part des ventes', () => {
+  const U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], libre = passe(), places = Object.fromEntries(U.flatMap((u) => reequilibre(libre.A, libre.etat, u).rayons.map((r) => [r.zone, Math.round(r.places / 2)])))
+  const c = passe({ ...depart(), places }), an = 365 / c.A.jours
+  const l = U.flatMap((u) => cartesDe(c.A, c.etat, u)).filter((k) => k.arreter.some((p) => p.ca > 0) && !k.remplacer.length)
+  expect(l.length).toBeGreaterThan(0)
+  for (const k of l) { const sort = [...k.arreter, ...k.ecarter]; expect(k.gca, k.cle).toBeCloseTo(-(sort.length < k.produits.length ? 0.4 : 1) * sort.reduce((t, p) => t + p.ca * p.fs * an, 0), 4) }
 })

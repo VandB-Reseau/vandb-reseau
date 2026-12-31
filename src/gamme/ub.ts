@@ -11,7 +11,10 @@ export const seuils = (ub: string, nom: string) => { const t = E.seuils(ub, nom)
 
 // Les grands crus ont leur propre meuble (Joseph, 31/12/2026) : à part des meubles vin, sans notion de place
 export const GRANDS_CRUS = 'Grands crus'
-export const zoneDe = (p: { univ: string; r: string; gc?: boolean }) => (p.gc ? GRANDS_CRUS : p.univ !== 'Bière' ? p.univ : p.r === 'sol' ? 'Bière au sol' : p.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère')
+// Vendu au bar, jamais à la cave (Joseph, 31/12/2026, 16 h 01) : hors des rayons de la cave, rien à arrêter ni à ajouter
+export const AU_BAR = 'Au bar'
+export const horsRayon = (zone: string) => zone === GRANDS_CRUS || zone === AU_BAR
+export const zoneDe = (p: { univ: string; r: string; gc?: boolean; auBar?: boolean }) => (p.gc ? GRANDS_CRUS : p.auBar ? AU_BAR : p.univ !== 'Bière' ? p.univ : p.r === 'sol' ? 'Bière au sol' : p.r === 'mini' ? 'Mini-fûts' : 'Bière en crémaillère')
 
 // L'arbre des unités de besoin de Joseph (référentiel « Diagnostic cœur de gamme », V7 du 23/11/2026, 223 unités ; rappelé le 31/12/2026,
 // 12 h 49) : univers, famille, sous-famille, puis format ou niveau de prix. La couleur d'un BIB, un porto ou une vodka se lisent dans le nom,
@@ -54,8 +57,9 @@ export function placeUb(p: { ub: string; nom: string; univ: string; r?: string; 
 const seuil = ([bas, haut]: [number, number], i: number, plafond?: number) => (i === 0 ? `Moins de ${bas}\u00a0€` : i === 1 ? `De ${bas} à ${haut}\u00a0€` : plafond ? `De ${haut} à ${plafond}\u00a0€` : `${haut}\u00a0€ et plus`)
 
 export const TOUS_PRIX = 3
-export const cleUb = (p: { ub: string; nom: string; univ: string; r: string; code?: string }, prix: number) => {
+export const cleUb = (p: { ub: string; nom: string; univ: string; r: string; code?: string; auBar?: boolean }, prix: number) => {
   const [famille, besoin] = placeUb(p), k = niveauDe(p.ub, p.nom, prix)
+  if (p.auBar) return [AU_BAR, AU_BAR, famille, TOUS_PRIX].join('|')
   // Une unité de besoin de grands crus par couleur et région : « Bordeaux, rouges »
   return (k === 4 ? [GRANDS_CRUS, GRANDS_CRUS, /^Vins /.test(famille) ? `${besoin}, ${famille.slice(5)}` : besoin, k] : [zoneDe({ univ: p.univ, r: p.r }), famille, besoin, k]).join('|')
 }

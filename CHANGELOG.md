@@ -41,6 +41,9 @@ rangée sous son sprint quand le sprint se termine.
 - Sprint 22 : **Recherche du téléphone en plein écran**. Ouverte, la liste couvre l'écran sous l'en-tête, bord à bord, et
   s'arrête au-dessus du clavier ; la barre du bas et le « + » s'effacent le temps de la recherche (Joseph, 31/12/2026,
   capture iPhone). Sans migration.
+- Sprint 22 : **Gamme : la marge du bar n'est plus comptée comme perdue**. Un produit vendu au bar et jamais à la cave sort des rayons de la cave : une ligne « Au bar », rien à
+  arrêter. Un produit épuisé qui se vend bien ne s'écarte plus faute de place. Un arrêt compte comme un ajout dans l'autre sens : 40 % de ses ventes sont
+  perdues, le reste passe aux voisines (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Gamme : une fiche PDF claire**. Dans « Mon récap », la liste suit le même ordre et les mêmes chiffres que « Ma gamme » : par univers et par famille,
   ce qu'il faut arrêter, remplacer, doubler, ajouter, et pourquoi. Le PDF reprend cette fiche, tout ouvert, une case à cocher au stylo par ligne, en
   entier ou par univers. L'Excel gagne la colonne « Pourquoi » (Joseph, 31/12/2026). Sans migration.

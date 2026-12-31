@@ -413,7 +413,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   bières sans alcool blondes, IPA, fruitées… Découpage proposé par Claude, à confirmer ; un produit se reclasse à la main.
 - **Cave et bar** (Joseph, 30/12/2026) : le choix de la gamme et la place se font sur les ventes de la cave ; la commande, les
   quantités et le stock comptent la cave et le bar (extérieurs compris dans le bar). Un produit vendu seulement au bar ne
-  passe jamais pour invendu.
+  passe jamais pour invendu. Vendu au bar et jamais à la cave (Joseph, 31/12/2026, 16 h 01 : « pourquoi on met une marge négative ») : il ne prend pas de place dans les
+  rayons de la cave, n'est ni arrêté ni écarté, et se lit à part, ligne « Au bar ».
+- **Marge d'un arrêt** (31/12/2026, choix de Claude, à confirmer) : comme un ajout, dans l'autre sens. 40 % des ventes du produit arrêté sont perdues, les voisines de
+  l'unité de besoin reprennent le reste ; tout est perdu s'il n'y a plus de voisine. Avec moins de place qu'aujourd'hui, la marge peut donc baisser un peu.
 - **Spiritueux en rayon** (Joseph, 30/12/2026) : 1 bouteille par petite référence, 6 pour celles qui tournent bien, dans la
   limite de 3 mois de ventes.
 - **Références par famille** (Joseph, 30/12/2026) : le nombre de références en stock se voit par famille et par unité de besoin,

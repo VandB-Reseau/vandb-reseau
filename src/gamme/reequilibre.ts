@@ -2,7 +2,7 @@
 // familles (whiskies, rhums, reste), puis entre origines (France, Écosse, Irlande), puis entre niveaux de prix. La cible d'un étage se partage à
 // l'étage d'en dessous : la somme des lignes fait toujours la ligne du dessus. Une référence sur deux places compte pour deux.
 import { estSignature, type Analyse, type Entree, type Etat, type Produit } from './etat'
-import { GRANDS_CRUS, NIVEAUX, TOUS_PRIX, cleUb, enRayon, inconnue, prixDe, zoneDe } from './ub'
+import { NIVEAUX, TOUS_PRIX, cleUb, enRayon, horsRayon, inconnue, prixDe, zoneDe } from './ub'
 
 // Une unité de besoin : places d'aujourd'hui (épuisés qui reviennent compris) et d'après, et ce qui y mène
 export interface Case {
@@ -41,7 +41,7 @@ const placesDe = (e: Etat, p: Produit) => (p.r === 'sol' ? Math.max(0, e.empl[p.
 // Épuisés que la commande reprendrait : ils font partie de la gamme d'aujourd'hui, leur place les attend
 const retoursDe = (A: Analyse, e: Etat, un: string) => {
   const arrivent = new Set(A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'fait'].includes(b.st) && b.e).map((b) => b.e.code))
-  return A.P.filter((p) => p.univ === un && p.r !== 'cof' && p.r !== 'mini' && !p.gc && p.stk <= 0 && p.q > 0 && !e.stop[p.key] && (p.cdg ? p.actif || p.p30 >= 3 : p.actif && !/^Craft/.test(p.ub)) && !(p.cdg && arrivent.has(p.cdg.code)) && !['now', 'tour', 'ecoule', 'fait'].includes(p.bas?.st ?? ''))
+  return A.P.filter((p) => p.univ === un && p.r !== 'cof' && p.r !== 'mini' && !p.gc && !p.auBar && p.stk <= 0 && p.q > 0 && !e.stop[p.key] && (p.cdg ? p.actif || p.p30 >= 3 : p.actif && !/^Craft/.test(p.ub)) && !(p.cdg && arrivent.has(p.cdg.code)) && !['now', 'tour', 'ecoule', 'fait'].includes(p.bas?.st ?? ''))
 }
 
 // Un écart se corrige au-delà d'un dixième de la cible, et d'une référence et demie : en dessous, la part est bonne
@@ -115,13 +115,13 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
   const partant = (p: Produit) => arretable(p) && !p.fort && (p.q <= 0 || A.sur(p)) && !(p.r === 'spi' && p.q * an >= SPI_LENT)
   const moyen = (p: Produit) => arretable(p) && p.cl !== 'A' && p.cl !== 'B' && !A.P.every((x) => x === p || x.ub !== p.ub || x.stk <= 0 || x.cg < p.cg)
   const rayons: Rayon[] = []
-  for (const zone of zones) if (zone !== GRANDS_CRUS && zone !== 'Mini-fûts') {
+  for (const zone of zones) if (!horsRayon(zone) && zone !== 'Mini-fûts') {
     const Z = [...cases.values()].filter((c) => c.zone === zone), avant = cumul(Z, (c) => c.avant), saisie = Math.round(e.places[zone] ?? 0), cap = saisie > 0 ? saisie : avant, ventes = cumul(Z, (c) => c.ca)
     const muet = (c: Case) => inconnue(c.groupe) || inconnue(c.besoin)
     // Jamais à perte : un produit vendu ne sort que s'il rapporte moins qu'une référence de plus là où il en manque
     const manques = Z.filter((c) => c.ca > 0 && !muet(c) && (cap * c.ca) / ventes - c.avant > 1.5).map((c) => c.marge * plus(c, 0, 1)).sort((a, b) => a - b), seuil = manques[Math.floor(manques.length / 2)] ?? 0
     // De la place saisie trop petite : on descend d'un cran seulement s'il le faut
-    const CRANS: ((p: Produit) => boolean)[] = [(p) => partant(p) && (p.q <= 0 || gain(p) < seuil), (p) => partant(p) || (p.stk <= 0 && !p.cdg), (p) => moyen(p) || (p.stk <= 0 && p.cl !== 'A' && p.cl !== 'B')]
+    const CRANS: ((p: Produit) => boolean)[] = [(p) => partant(p) && (p.q <= 0 || gain(p) < seuil), (p) => partant(p) || (p.stk <= 0 && !p.cdg && p.cl !== 'A' && p.cl !== 'B'), (p) => moyen(p) || (p.stk <= 0 && p.cl !== 'A' && p.cl !== 'B')]
     const cran = (c: Case, p: Produit) => { const k = CRANS.findIndex((f) => f(p)); return k > 0 && muet(c) && cap >= avant ? -1 : k }
     const sorties = new Map(Z.map((c) => [c, c.produits.map((p) => ({ p, k: cran(c, p) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k || Number(a.p.q > 0) - Number(b.p.q > 0) || gain(a.p) - gain(b.p) || b.p.val - a.p.val)]))
     const partants = (c: Case, max: number) => sorties.get(c)!.filter((x) => x.k <= max).map((x) => x.p), minimum = (max: number) => avant - cumul(Z, (c) => cumul(partants(c, max), (p) => placesDe(e, p)))
@@ -147,9 +147,10 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
       let d = c.avant - n.x
       for (const p of partants(c, max)) { if (d <= 0) break; d -= placesDe(e, p); (p.stk > 0 ? c.arreter : c.ecarter).push(p) }
       if (d < 0) { c.doubler = doublables(c).slice(0, -d); c.ajouter = Math.max(0, -d - c.doubler.length) }
-      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter]
+      // Un arrêt se compte comme un ajout, dans l'autre sens : les voisines reprennent ce qu'elles auraient cédé, sauf s'il n'en reste aucune
+      const k = c.doubler.length + c.ajouter, sort = [...c.arreter, ...c.ecarter], perte = sort.length < c.produits.length ? e.neuf / 100 : 1
       const f = plus(c, c.doubler.length, c.ajouter)
-      c.gca = k ? c.ca * f : -cumul(sort, (p) => p.ca * p.fs * an); c.gm = k ? c.marge * f : -cumul(sort, gain)
+      c.gca = k ? c.ca * f : -perte * cumul(sort, (p) => p.ca * p.fs * an); c.gm = k ? c.marge * f : -perte * cumul(sort, gain)
       c.apres = c.avant - cumul(sort, (p) => placesDe(e, p)) + k
       ecartes.push(...c.ecarter)
       if (c.ajouter) c.quand = moment(A, saison(A, c.produits))
