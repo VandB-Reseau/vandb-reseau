@@ -473,6 +473,9 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   ou moins, 4 à −5 %, 3 sous 0, 2 sous +5 %, 1 au-delà. Panier de référence commun (10 à 15 produits, marque et format
   précisés par le Directeur) pour comparer les magasins ; proposition de départ de 12 produits à préciser. Équipe seule.
   Note Google écartée (clé payante). Réservée à l'équipe, comme l'ancien bloc.
+- **Concurrence et Prospection du franchisé sur place** (Joseph, 31/12/2026) : depuis son menu, elles s'ouvrent sur leur
+  propre page, sans renvoi vers la fiche du magasin (« pas user friendly, même si ça arrive au même endroit »). Avec
+  plusieurs magasins, il choisit le magasin par une puce en tête de page.
 - **Concurrence depuis le menu, un magasin au choix** (Joseph, 30/12/2026) : comme la Prospection, la page Concurrence de
   l'équipe s'ouvre sur un magasin choisi (dernier choix gardé), avec la même saisie que l'onglet de la fiche (concurrents,
   notes, relevés de prix). Les rapports du réseau viennent après, en onglets.

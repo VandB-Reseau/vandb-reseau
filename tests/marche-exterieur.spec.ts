@@ -363,7 +363,7 @@ test('Marché extérieur depuis le menu : on choisit le magasin, puis son plan',
   if (isMobile) expect(await zonesTropPetites(page)).toEqual([])
 })
 
-test('Marché extérieur depuis le menu du franchisé : ouvre le plan de son magasin', async ({ page }) => {
+test('Marché extérieur depuis le menu du franchisé : ouvre le plan de son magasin sur place', async ({ page }) => {
   await simulerSupabase(page, { acces: { role: 'franchise', franchise: 'Paul MULTI', magasins: [NOM] } })
   await page.goto('./')
   await page.getByLabel('Email').fill(COMPTE.email)
@@ -371,7 +371,10 @@ test('Marché extérieur depuis le menu du franchisé : ouvre le plan de son mag
   await page.getByRole('button', { name: 'Se connecter' }).click()
   await page.getByRole('heading', { level: 1 }).first().waitFor()
   await page.goto('./#/marche-exterieur')
-  await expect(page).toHaveURL(/vue=exterieur/)
+  // Sur place, sans renvoi vers la fiche du magasin (Joseph, 31/12/2026)
+  await expect(page).toHaveURL(/#\/marche-exterieur$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Prospection' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Choisir le magasin' })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Étapes du plan marché extérieur' }).getByRole('button')).toHaveCount(6)
 })
 
