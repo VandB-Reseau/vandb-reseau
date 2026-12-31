@@ -786,7 +786,7 @@ export const AIDE = {
   gammeTresorerie: {
     titre: 'Stock utile',
     quoi: 'Le stock minimum des références qui restent, plus les ventes entre deux livraisons. Hors coffrets et fûts, au prix d’achat hors taxes.',
-    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, jamais plus de 3 mois de ventes, 6 mois en spiritueux. Le minimum d’une référence lente peut durer plus longtemps, jamais plus d’un an.',
+    calcul: 'Partout au moins 24 par bière au sol, 6 en crémaillère, 6 par vin et 2 par vin qui tourne peu. Au-delà, la durée de stock réglée pour chaque famille : 2 ou 3 mois de ventes au départ, un an en spiritueux. Le minimum d’une référence lente peut durer jusqu’à un an.',
   },
   gammeDestock: {
     titre: 'À déstocker ce mois-ci',
@@ -801,7 +801,7 @@ export const AIDE = {
   gammeReglages: {
     titre: 'Règles de commande',
     quoi: 'Les mêmes pour tous les magasins. Les valeurs de départ conviennent à la plupart des magasins. Les meilleures ventes sont celles qui font 80 % du chiffre d’affaires.',
-    calcul: 'Durée de vie : mois entre l’arrivée et la date, 0 = pas de limite. La date écrite sur le produit passe avant. Saisonnalité : 1 = un mois moyen, 2 = deux fois plus de ventes.',
+    calcul: 'Stock au plus : en mois de ventes, au-delà du minimum en rayon, 0 = pas de limite ; jamais plus que la durée de vie. Durée de vie : mois entre l’arrivée et la date, 0 = pas de limite. La date écrite sur le produit passe avant. Saisonnalité : 1 = un mois moyen, 2 = deux fois plus de ventes.',
   },
 } satisfies Record<string, TexteAide>
 

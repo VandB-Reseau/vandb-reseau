@@ -4,7 +4,7 @@ export interface LigneVente { code: string; nom: string; q: number; v: number; c
 export type Lecture = { type: 'stock'; rows: LigneStock[]; lieu?: 'bar'; neg?: number } | { type: 'ventes'; rows: LigneVente[] } | { type: null }
 
 export type Rayon = 'sol' | 'crem' | 'b75' | 'mini' | 'vin' | 'vinf' | 'spi' | 'sa' | 'soft' | 'epi' | 'cof'
-export interface RegleRayon { n: string; t: [number, number]; lot: number; max: number }
+export interface RegleRayon { n: string; t: [number, number]; lot: number }
 export type Rayons = Record<Rayon, RegleRayon>
 export type NiveauVolume = 'normal' | 'fort' | 'plein' | 'maxi'
 
@@ -36,7 +36,7 @@ export interface UniteBesoin {
 export interface Fut { key: string; nom: string; stk: number; L: number }
 export interface StyleFut { s: string; n: string; stk: number; lit: number; p30: number; tampon: number; L: Fut[] }
 export interface Entree { ub: string; univ: string; r: Rayon; c: RefCoeur; q: number; cu: number; cout: number }
-export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; aj: Entree[]; mix: number; mixG: number }
+export interface Plan { V: Produit[]; G: Produit[]; X: Produit[]; places?: Produit[]; aj: Entree[]; mix: number; mixG: number }
 // Une zone du magasin (sol, crémaillère, meubles) : place prise et disponible, invendus, et signal pour l'agrandir ou la réduire
 export interface ZonePlace { z: string; n: number; cap: number; dort: number; dortVal: number; vite: number; entrer: number; sortir: number; sens: '' | 'ouvrir' | 'reduire'; de: number }
 export interface Analyse {
@@ -92,6 +92,7 @@ declare const E: {
   UNIV: Record<string, Rayon[]>
   VOL: Record<NiveauVolume, Record<Exclude<Rayon, 'cof'>, [number, number]>>
   VIE: Record<string, [string, number]>
+  STOCK: Record<string, number>
   classer: (p: { key?: string; code: string; nom: string; cat?: string; sc?: string }, dico: Record<string, string>, over?: Record<string, string>) => { ub: string | null }
   universOf: (ub: string) => string
   fine: (ub: string, nom: string) => string

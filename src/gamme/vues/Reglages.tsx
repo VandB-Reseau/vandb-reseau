@@ -75,7 +75,7 @@ function ReglesCommande({ depart, signaler }: { depart?: Partial<ReglagesReseau>
       <Carte titre="Stock minimum par rayon" aide="gammeReglages">
         <TableContainer>
           <Table size="small">
-            <TableHead><TableRow><TableCell>Rayon</TableCell><TableCell align="right">Meilleures ventes</TableCell><TableCell align="right">Autres</TableCell><TableCell align="right">Carton de</TableCell><TableCell align="right">Stock maxi (jours)</TableCell></TableRow></TableHead>
+            <TableHead><TableRow><TableCell>Rayon</TableCell><TableCell align="right">Meilleures ventes</TableCell><TableCell align="right">Autres</TableCell><TableCell align="right">Carton de</TableCell></TableRow></TableHead>
             <TableBody>
               {rayons.map((k) => {
                 const r = e.rayons[k]
@@ -85,7 +85,6 @@ function ReglesCommande({ depart, signaler }: { depart?: Partial<ReglagesReseau>
                     <TableCell align="right"><Nombre largeur={76} label={`${r.n} : minimum des meilleures ventes`} valeur={r.t[0]} desactive={non} onChange={(v) => poser((n) => { n.rayons[k].t[0] = v; n.vol = 'perso' })} /></TableCell>
                     <TableCell align="right"><Nombre largeur={76} label={`${r.n} : minimum des autres`} valeur={r.t[1]} desactive={non} onChange={(v) => poser((n) => { n.rayons[k].t[1] = v; n.vol = 'perso' })} /></TableCell>
                     <TableCell align="right"><Nombre largeur={76} label={`${r.n} : carton de`} valeur={r.lot} desactive={non} onChange={(v) => poser((n) => { n.rayons[k].lot = Math.max(1, Math.round(v)) })} /></TableCell>
-                    <TableCell align="right"><Nombre largeur={76} label={`${r.n} : stock maxi en jours`} valeur={r.max} desactive={non} onChange={(v) => poser((n) => { n.rayons[k].max = Math.max(1, v) })} /></TableCell>
                   </TableRow>
                 )
               })}
@@ -93,6 +92,22 @@ function ReglesCommande({ depart, signaler }: { depart?: Partial<ReglagesReseau>
           </Table>
         </TableContainer>
         <FormControlLabel sx={{ minHeight: 48 }} control={<Switch checked={e.lentSansTampon} disabled={non} onChange={(x) => { const v = x.target.checked; poser((n) => { n.lentSansTampon = v }) }} />} label="Pas de minimum pour les bières au sol trop lentes" />
+      </Carte>
+      <Carte titre="Durée de stock par famille, en mois" aide="gammeReglages">
+        <TableContainer>
+          <Table size="small">
+            <TableHead><TableRow><TableCell>Famille</TableCell><TableCell align="right">Stock au plus</TableCell><TableCell align="right">Durée de vie</TableCell></TableRow></TableHead>
+            <TableBody>
+              {Object.entries(E.VIE).map(([k, [nom]]) => (
+                <TableRow key={k}>
+                  <TableCell>{nom}</TableCell>
+                  <TableCell align="right"><Nombre largeur={76} label={`Stock au plus : ${nom}`} valeur={e.stock[k]} desactive={non} onChange={(v) => poser((n) => { n.stock[k] = v })} /></TableCell>
+                  <TableCell align="right"><Nombre largeur={76} label={`Durée de vie : ${nom}`} valeur={e.vie[k]} desactive={non} onChange={(v) => poser((n) => { n.vie[k] = v })} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       </Carte>
       <Repli carte titre="Saisonnalité, mois par mois">
         <TableContainer>
@@ -104,7 +119,6 @@ function ReglesCommande({ depart, signaler }: { depart?: Partial<ReglagesReseau>
           </Table>
         </TableContainer>
       </Repli>
-      <Repli carte titre="Durée de vie en rayon, en mois">{Object.entries(E.VIE).map(([k, [nom]]) => <Ligne key={k} libelle={nom}><Nombre label={`Durée de vie : ${nom}`} valeur={e.vie[k]} desactive={non} onChange={(v) => poser((n) => { n.vie[k] = v })} /></Ligne>)}</Repli>
       {erreur && <Alert severity="error">{erreur}</Alert>}
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <Button disabled={envoi} onClick={() => setE(reglagesDuReseau())} sx={{ minHeight: 48, mr: 'auto' }}>Remettre les valeurs de départ</Button>

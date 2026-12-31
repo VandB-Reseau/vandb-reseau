@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { cartesDe, gestesDe } from '../../../src/gamme/detail'
+import { aVerifier, pointer, ruptures } from '../../../src/gamme/rayon'
 import { reequilibre } from '../../../src/gamme/reequilibre'
 import { cleUb, dire, niveauDe } from '../../../src/gamme/ub'
-import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, referencesParFamille, type Exports } from '../../../src/gamme/etat'
+import { bilan, boissons, poserMeubles, calculer, categoriesManquantes, etatNeuf, exportsVides, lignesCommande, manque, moteur as E, passerCommande, ranger, referencesEnStock, referencesParFamille, stockReel, type Exports } from '../../../src/gamme/etat'
 import { lireListeCoeur, lireReferentiel } from '../../../src/gamme/referentielFichier'
 import { MANQUANT, coeurFictif, exempleFictif, lignesBar, referentielFictif } from '../gamme-fictive'
 
@@ -21,7 +22,7 @@ test('Minimums et maximums de Joseph : bière au sol 24, crémaillère 6, vin 6 
   expect(e.rayons.sol.t[1]).toBe(24)
   expect(e.rayons.crem.t).toEqual([6, 6])
   expect(e.rayons.vin.t).toEqual([6, 2])
-  expect([e.rayons.sol.max, e.rayons.crem.max]).toEqual([90, 90])
+  expect([e.stock.hiver, e.stock.ipa, e.stock.brun]).toEqual([3, 2, 12])
 })
 
 test('Il manque un fichier : pas de calcul, pas d’erreur', () => {
@@ -277,7 +278,52 @@ test('Rééquilibrer : les vins chers qui dorment laissent leur place au niveau 
   expect(reequilibre(A!, garde, 'Vin').arreter.flatMap((c) => c.arreter).map((p) => p.key)).not.toContain(arretes[0].key)
 })
 
-test('Stock visé : jamais plus de 3 mois de ventes, 6 en spiritueux ; le minimum d’une référence lente dure un an au plus', () => {
+test('Aucune règle ne contredit les autres : un produit, un seul conseil, le même dans la gamme, le suivi et la commande', () => {
+  const vin = (code: string, nom: string, pr: number, stk = 3) => ({ code, nom, stk, val: pr * stk, pr, cat: 'VIN', sc: 'ROUGE' }), vente = (p: { code: string; nom: string }, q: number) => ({ code: p.code, nom: p.nom, q, v: 0, ca: q * 7, mb: q * 2 })
+  const chers = PRENOM.map((n, i) => vin(`VBO300${i}`, `Grand cru essai ${n} 75 cl`, 40)), rouges = PRENOM.slice(0, 5).map((n, i) => vin(`VLR100${i}`, `Languedoc essai ${n} 75 cl`, 4, i ? 3 : 1))
+  const ref = { ...referentielFictif(), classement: { ...referentielFictif().classement, ...Object.fromEntries([...chers.map((p) => [p.code, 'Rouge Bordeaux']), ...rouges.map((p) => [p.code, 'Rouge Languedoc-Roussillon'])]) } }
+  const x = { ...exports, stock: [...exports.stock, ...f('s7', [...chers, ...rouges])], cave: [...exports.cave, ...f('c7', [900, 300, 3, 2].map((q, i) => vente(rouges[i], q)))] } as unknown as Exports
+  const { A, etat } = calculer(depart(), x, ref, jour), U = ['Bière', 'Vin', 'Spiritueux', 'Sans alcool et softs'], C = U.flatMap((u) => cartesDe(A!, etat, u))
+  const partent = [...C.flatMap((c) => c.arreter), ...C.flatMap((c) => c.remplacer.map((y) => y.p))], cles = partent.map((p) => p.key), doubles = C.flatMap((c) => c.doubler)
+  expect(partent.length).toBeGreaterThan(0)
+  expect(new Set(cles).size).toBe(cles.length)
+  expect(C.flatMap((c) => c.arreter).some((p) => p.cdg || p.fort)).toBe(false)
+  // La référence jamais vendue de l'unité qui manque de choix laisse sa place
+  expect(C.flatMap((c) => c.arreter).map((p) => p.code)).toContain('VLR1004')
+  const commande = E.besoin(A!, 21).l.filter((l) => !l.p.neuf && !l.p.entre).map((l) => l.p.key), rupture = ruptures(A!, etat, U).map((r) => r.p)
+  for (const k of cles) { expect(doubles.map((p) => p.key), k).not.toContain(k); expect(commande, k).not.toContain(k); expect(rupture.map((p) => p.key), k).not.toContain(k) }
+  // Ce qui s'arrête compte partout, et n'est jamais « à garder »
+  for (const p of C.flatMap((c) => c.arreter)) { expect(p.note?.[0], p.key).toBe('arreter'); expect(A!.plan.X, p.key).toContain(p) }
+  expect(A!.P.filter((p) => p.lent && (p.cdg || p.cl === 'A' || p.cl === 'B'))).toEqual([])
+  expect(rupture.map((p) => p.code)).toContain('VLR1000')
+  expect(commande).toContain(rupture.find((p) => p.code === 'VLR1000')!.key)
+})
+
+test('Avant l’analyse : ruptures des bonnes ventes, et bouteilles seules jamais vendues à pointer', () => {
+  const vin = (code: string, nom: string, stk: number) => ({ code, nom, stk, val: 6 * stk, pr: 6, cat: 'VIN', sc: 'ROUGE' }), seul = vin('VBX3000', 'Bordeaux essai Alba 75 cl', 1), trois = vin('VBX3001', 'Bordeaux essai Boréal 75 cl', 3), vendu = vin('VBX3002', 'Bordeaux essai Cobalt 75 cl', 1)
+  const classement = { ...referentielFictif().classement, VBX3000: 'Rouge Bordeaux', VBX3001: 'Rouge Bordeaux', VBX3002: 'Rouge Bordeaux' }, ref = { ...referentielFictif(), classement }
+  const avec = (stk: number): Exports => ({ ...exports, stock: [...exports.stock, ...f('s6', [{ ...seul, stk, val: 6 * stk }, trois, vendu])], cave: [...exports.cave, ...f('c6', [{ code: vendu.code, nom: vendu.nom, q: 200, v: 0, ca: 2000, mb: 700 }])] }) as unknown as Exports
+  const passer = (e: ReturnType<typeof depart>, x = avec(1)) => { const c = calculer(e, x, ref, jour); return { A: c.A!, etat: c.etat, x } }, liste = (c: ReturnType<typeof passer>) => aVerifier(c.A, c.etat, c.x, ['Vin']).map((p) => p.code)
+  const c = passer(depart())
+  expect(liste(c)).toContain('VBX3000')
+  expect(liste(c)).not.toContain('VBX3001') // trois bouteilles
+  expect(liste(c)).not.toContain('VBX3002') // il se vend
+  // Une bouteille pour vingt ventes par mois : rupture, sauf si le magasin ne la reprend pas
+  const r = ruptures(c.A, c.etat, ['Vin']).find((x) => x.p.code === 'VBX3002')!
+  expect(r.ca).toBeCloseTo((r.p.p30 - 1) * 10, 5)
+  expect(ruptures(c.A, { ...c.etat, stop: { [r.p.key]: 1 } }, ['Vin']).map((x) => x.p.code)).not.toContain('VBX3002')
+  expect(ruptures(c.A, c.etat, ['Bière']).every((x) => x.p.univ === 'Bière')).toBe(true)
+  // Présent : il quitte la liste et reste en stock. Absent : il ne compte plus. Un nouveau stock plus grand annule le pointage
+  const p = c.A.P.find((x) => x.code === 'VBX3000')!, la = structuredClone(c.etat), pasLa = structuredClone(c.etat)
+  pointer(la, p, true); pointer(pasLa, p, false)
+  expect([liste(passer(la)).includes(p.code), passer(la).A.P.find((x) => x.code === p.code)!.stk]).toEqual([false, 1])
+  expect([liste(passer(pasLa)).includes(p.code), passer(pasLa).A.P.find((x) => x.code === p.code)?.stk ?? 0]).toEqual([false, 0])
+  expect(passer(pasLa, avec(2)).A.P.find((x) => x.code === p.code)!.stk).toBe(2)
+  expect(liste(passer(pasLa, avec(2)))).toContain(p.code)
+  expect(stockReel(avec(1), c.etat)).toEqual(avec(1))
+})
+
+test('Stock visé : une durée par famille au-delà du minimum ; le minimum d’une référence lente dure un an au plus', () => {
   const vin = (code: string, nom: string) => ({ code, nom, stk: 3, val: 12, pr: 4, cat: 'VIN', sc: 'ROUGE' }), l = [vin('VLR2000', 'Languedoc essai Alba 75 cl'), vin('VLR2001', 'Languedoc essai Boréal 75 cl')]
   const ventes = [900, 1].map((q, i) => ({ code: l[i].code, nom: l[i].nom, q, v: 0, ca: q * 9, mb: q * 3 })), ref = referentielFictif()
   const { A } = calculer(depart(), { ...exports, stock: [...exports.stock, ...f('s5', l)], cave: [...exports.cave, ...f('c5', ventes)] } as unknown as Exports, { ...ref, classement: { ...ref.classement, VLR2000: 'Rouge Languedoc-Roussillon', VLR2001: 'Rouge Languedoc-Roussillon' } }, jour)
@@ -285,6 +331,11 @@ test('Stock visé : jamais plus de 3 mois de ventes, 6 en spiritueux ; le minimu
     expect(p.tampon, p.key).toBeLessThanOrEqual(Math.max(1, Math.ceil(p.prev(A!.auj, 365))))
     if (p.r === 'vin' && p.tampon > 2) expect(p.tampon, p.key).toBeLessThanOrEqual(p.prev(A!.auj, 90))
   }
+  // La durée se règle par famille : un rouge à 12 mois n'est plus en surstock là où il l'était à 1
+  const garde = (mois: number) => calculer(depart(), exports, { ...referentielFictif(), reglages: { stock: { rouge: mois } } }, jour).A!.P.filter((p) => p.g === 'rouge').reduce((t, p) => t + p.exces, 0)
+  expect(garde(1)).toBeGreaterThan(garde(12))
+  // Un spiritueux vendu au moins 2 fois par an ne rend pas sa place
+  expect(reequilibre(A!, depart(), 'Spiritueux').arreter.flatMap((c) => c.arreter).every((p) => (p.q * 365) / A!.jours < 2)).toBe(true)
   // Un vin qui vend une bouteille en dix mois : 2 en rayon au plus
   expect(A!.P.find((p) => p.code === 'VLR2001')!.tampon).toBeLessThanOrEqual(2)
 })

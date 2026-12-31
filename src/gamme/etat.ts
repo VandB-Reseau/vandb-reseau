@@ -1,4 +1,5 @@
 import E from './moteur/moteur'
+import { reequilibre } from './reequilibre'
 import type { Analyse, Coeur, Destock, Entree, LigneBesoin, Lecture, LigneStock, LigneVente, Mesure, NiveauVolume, Photo, Produit, Rayons, RefCoeur, Suivi, Bascule, Verdict, Besoin } from './moteur/moteur'
 
 // État de l'outil pour un magasin et calcul de l'analyse. Repris de l'outil HTML, mêmes noms. Les exports de la caisse sont rangés à part (lourds, changés seulement au dépôt d'un fichier).
@@ -19,7 +20,7 @@ export interface Etat {
   places: Record<string, number> // place par zone fixée par le magasin (absente : celle d'aujourd'hui)
   meubles: Record<string, Meubles>; solSa: number // meubles du magasin par univers, bières sans alcool posées au sol
   volMagasin?: NiveauVolume // volume en rayon choisi par le magasin ; sinon, celui du réseau
-  vol: string; rayons: Rayons; saisons: Record<string, number[]> | null; vie: Record<string, number>
+  vol: string; rayons: Rayons; saisons: Record<string, number[]> | null; vie: Record<string, number>; stock: Record<string, number>
   promo: Record<string, number>; sans: Record<string, boolean>; stop: Record<string, number>; over: Record<string, string>; lots: Record<string, number>
   fait: Record<string, string>; cdg: Record<string, number>; garde: Record<string, string>; empl: Record<string, number>
   suivi: Record<string, Suivi>; photos: Record<string, Photo>; refus: Record<string, { d: number; n: string; ub: string; eq: string; m: string }>
@@ -27,9 +28,11 @@ export interface Etat {
   dest: { d: number; n: number; l: ProduitDestock[] } | null
   destH: { d: number; fin: number; n: number; cible: number; lib: number }[]
   destNon: Record<string, { m: string; d: number }>
-  plan: { d: number; n0: number | null } | null
+  rayon: Record<string, Verifie>; plan: { d: number; n0: number | null; tout?: boolean } | null
   traj: { k: string; d: number; mix: number; refs: number; x: number }[]
 }
+// Un produit pointé en rayon (Joseph, 31/12/2026) : là ou pas, pour le stock que donnait la caisse ce jour-là
+export interface Verifie { la: boolean; s: number; codes: string[]; n: string; v: number; u: string }
 // Un meuble, ses niveaux et ce qu'on y range (Joseph, 30/12/2026) : le nombre de meubles donne le nombre de références possibles.
 // Vin : 2 à 4 par niveau, plutôt 2 ou 3 dans les anciens meubles ; sans alcool et softs : 5 ; spiritueux : 8 à 10.
 export interface Meubles { n: number; par: number }
@@ -54,18 +57,18 @@ export function etatNeuf(): Etat {
   const e: Etat = {
     region: '', deb: `${new Date().getFullYear()}-01-01`, fin: '', n: 21, franco: 3000, delai: 7, seuil: 5, perte: 7, tamponFut: 20, sec: { A: 30, B: 15 }, promoTx: 20,
     dry: true, lentSansTampon: false, toutTampon: false, bascule: true, maxBasc: 10, report: 100, tolPrix: 15, maxEntre: 10, elast: 17, objMx: 90, destN: 0, places: {}, meubles: {}, solSa: 0,
-    vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])),
-    promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, plan: null, traj: [],
+    vol: 'fort', rayons: structuredClone(E.RAYONS), saisons: null, vie: Object.fromEntries(Object.entries(E.VIE).map(([k, v]) => [k, v[1]])), stock: { ...E.STOCK },
+    promo: {}, sans: {}, stop: {}, over: {}, lots: {}, fait: {}, cdg: {}, garde: {}, empl: {}, suivi: {}, photos: {}, refus: {}, cmds: [], dest: null, destH: [], destNon: {}, rayon: {}, plan: null, traj: [],
   }
   appliquerVolume(e, 'fort')
   return e
 }
-export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'maxEntre', 'destN', 'objMx', 'elast', 'vie', 'vol'] as const
+export const REGLAGES = ['franco', 'delai', 'seuil', 'perte', 'tamponFut', 'sec', 'promoTx', 'rayons', 'saisons', 'lentSansTampon', 'maxBasc', 'tolPrix', 'report', 'maxEntre', 'destN', 'objMx', 'elast', 'vie', 'stock', 'vol'] as const
 // Réglages communs à tous les magasins (Joseph, 29/12/2026) : tenus par le Directeur dans les Réglages de l'app
 export type ReglagesReseau = Pick<Etat, (typeof REGLAGES)[number]>
 export function reglagesDuReseau(poses?: Partial<ReglagesReseau> | null): ReglagesReseau {
   const n = etatNeuf(), r = Object.fromEntries(REGLAGES.map((k) => [k, structuredClone(poses?.[k] ?? n[k])])) as unknown as ReglagesReseau
-  return { ...r, rayons: { ...n.rayons, ...r.rayons }, vie: { ...n.vie, ...r.vie } }
+  return { ...r, rayons: { ...n.rayons, ...r.rayons }, vie: { ...n.vie, ...r.vie }, stock: { ...n.stock, ...r.stock } }
 }
 
 export function appliquerVolume(e: Pick<Etat, 'vol' | 'rayons'>, niveau: NiveauVolume) {
@@ -181,11 +184,25 @@ export function referencesParFamille(x: Exports, classement: Record<string, stri
 export const REPERE_BOISSONS = 1500
 export const boissons = (l: FamilleStock[]) => l.filter((f) => f.nom !== 'Épicerie' && f.nom in E.UNIV).reduce((t, f) => t + f.refs, 0)
 
-export function calculer(depart: Etat, exports: Exports, ref: Referentiel, jour: Date, nouvelleListe = false): Calcul {
+// Le stock tel qu'il est en rayon : un produit pointé absent ne compte plus, tant que la caisse n'en annonce pas davantage
+export function verifies(e: Pick<Etat, 'rayon'>, x: Exports): [string, Verifie][] {
+  const L = Object.entries(e.rayon ?? {})
+  if (!L.length) return []
+  const q: Record<string, number> = {}
+  for (const f of stockCave(x)) for (const l of f.rows) q[l.code] = (q[l.code] ?? 0) + Math.max(0, l.stk)
+  return L.filter(([, v]) => { const n = v.codes.reduce((t, c) => t + (q[c] ?? 0), 0); return n > 0 && n <= v.s })
+}
+export function stockReel(x: Exports, e: Pick<Etat, 'rayon'>): Exports {
+  const absents = new Set(verifies(e, x).flatMap(([, v]) => (v.la ? [] : v.codes)))
+  return absents.size ? { ...x, stock: x.stock.map((f) => (f.lieu === 'bar' ? f : { ...f, rows: f.rows.map((l) => (absents.has(l.code) ? { ...l, stk: 0, val: 0 } : l)) })) } : x
+}
+
+export function calculer(depart: Etat, fichiers: Exports, ref: Referentiel, jour: Date, nouvelleListe = false): Calcul {
   const e = { ...structuredClone(depart), ...reglagesDuReseau(ref.reglages) }
   const ancien = (depart as { solTot?: number }).solTot
   if (ancien && !e.places['Bière au sol']) e.places['Bière au sol'] = ancien // nombre d'emplacements au sol saisi avant le 30/12/2026
   if (e.volMagasin) appliquerVolume(e, e.volMagasin)
+  const exports = stockReel(fichiers, e)
   if (manque({ ...e, region: e.region || '-' }, exports)) return { A: null, etat: e }
   const auj = new Date(jour)
   auj.setHours(0, 0, 0, 0)
@@ -209,8 +226,14 @@ function memoriser(A: Analyse, e: Etat, nouvelleListe: boolean) {
   const plan = e.plan ?? { d: A.auj, n0: null }
   e.plan = plan
   E.plan(A, gardes(A, e))
+  // Une seule liste de ce qui part (Joseph, 31/12/2026 : « aucune règle ne contredit les autres ») : les arrêts de « Ma gamme » valent aussi
+  // pour le suivi, le déstockage, le stock visé et la commande
+  A.plan.places = A.plan.X
+  const arrets = Object.keys(E.UNIV).filter((u) => u !== 'Épicerie').flatMap((u) => reequilibre(A, e, u).arreter.flatMap((c) => c.arreter))
+  for (const p of arrets) p.note = ['arreter', 'Trop de références']
+  A.plan.X = [...A.plan.X, ...arrets]
   if (e.dest?.d === A.auj) e.dest = null
-  if (plan.n0 === null || plan.d === A.auj) plan.n0 = A.plan.X.length
+  if (plan.n0 === null || plan.d === A.auj || !plan.tout) { plan.n0 = A.plan.X.length; plan.tout = true }
   const point = { k, d: A.auj, mix: Math.round(A.plan.mix), refs: A.plan.V.length, x: A.plan.X.length }
   e.traj = e.traj.filter((z) => z.k !== k && z.d !== point.d).concat(point).slice(-60)
   listeDuMois(A, e, nouvelleListe)
@@ -265,7 +288,7 @@ export interface Bilan { refs: number; coeur: number; coeurTotal: number; partCo
 export function bilan(A: Analyse, un: string | null): Bilan {
   const ici = (u: string) => un === null || u === un, P = A.P.filter((p) => ici(p.univ) && p.r !== 'cof'), L = A.C.L.filter((b) => ici(b.p.univ))
   const remplacer = L.filter((b) => b.st === 'now' || b.st === 'tour').sort((a, b) => Number(a.st === 'tour') - Number(b.st === 'tour'))
-  const pris = new Set(remplacer.map((b) => b.p.key)), arrivent = new Set(remplacer.map((b) => b.e.code)), aSortir = new Set(A.plan.X.map((p) => p.key))
+  const pris = new Set(remplacer.map((b) => b.p.key)), arrivent = new Set(remplacer.map((b) => b.e.code)), aSortir = new Set((A.plan.places ?? A.plan.X).map((p) => p.key))
   const sortir = P.filter((p) => p.stk > 0 && !pris.has(p.key) && (aSortir.has(p.key) || p.bas?.st === 'ecoule')).sort((a, b) => Number(!!A.dst?.has(b.key)) - Number(!!A.dst?.has(a.key)) || b.val - a.val)
   const sort = new Set(sortir.map((p) => p.key)), manquants = A.plan.aj.filter((x) => ici(x.univ))
   const coeur = A.C.liste.filter((c) => !c.hors && c.p && c.p.stk > 0 && ici(c.p.univ)).length, ca = P.reduce((t, p) => t + p.cg, 0)

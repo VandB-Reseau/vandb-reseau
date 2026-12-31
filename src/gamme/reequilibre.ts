@@ -24,6 +24,8 @@ function moment(A: Analyse, x: number[]): string {
 // Deux places en linéaire (Joseph, 31/12/2026 : « peut-être mettre 2 des meilleures références en linéaire ») : quand les 2 premières font
 // l'essentiel des ventes de l'unité de besoin, elles passent avant une référence de plus. Jamais en spiritueux, où une bouteille suffit.
 export const DOUBLER = { part: 0.65, parMois: 3, refs: 3 }
+// Un spiritueux vendu 2 fois par an est normal (Joseph, 31/12/2026) : il ne s'arrête pas pour rendre sa place
+const SPI_LENT = 2
 export const surDeux = (e: Etat, p: Produit) => (e.empl[p.key] ?? 1) >= 2
 function meilleures(P: Produit[]): Produit[] {
   const t = P.reduce((s, p) => s + p.cg, 0), l = [...P].sort((a, b) => b.cg - a.cg).slice(0, 2)
@@ -31,7 +33,7 @@ function meilleures(P: Produit[]): Produit[] {
 }
 
 export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
-  const an = 365 / A.jours, el = e.elast / 100, sortants = new Set(A.plan.X.map((p) => p.key))
+  const an = 365 / A.jours, el = e.elast / 100, sortants = new Set((A.plan.places ?? A.plan.X).map((p) => p.key))
   const P = enRayon(A, un)
   const prix = prixDe(P), rang = (p: Produit) => niveauDe(p.ub, p.nom, prix(p))
   const cases = new Map<string, Case>(), zones: Record<string, { n: number; ca: number }> = {}
@@ -61,16 +63,18 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     // Grands crus : chaque région garde au moins le sien, celui qui rapporte le plus
     const garde = new Map<string, Produit>()
     for (const p of P) if (rang(p) === 4) { const x = garde.get(p.ub); if (!x || gain(p) > gain(x) || (gain(p) === gain(x) && p.val < x.val)) garde.set(p.ub, p) }
-    const quitte = trop.flatMap((c) => P.filter((p) => cleUb(p, prix(p)) === c.cle
-      && !p.cdg && !p.fort && garde.get(p.ub) !== p && !p.trop && !sortants.has(p.key) && A.juge(p) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? ''))
+    const partant = (p: Produit) => !p.cdg && !p.fort && garde.get(p.ub) !== p && !p.trop && !sortants.has(p.key) && A.juge(p) && !(p.r === 'spi' && p.q * an >= SPI_LENT) && !estSignature(e, p.key) && !e.destNon[p.key] && !['garde', 'now', 'tour', 'ecoule', 'avis', 'saison'].includes(p.bas?.st ?? '')
+    const quitte = trop.flatMap((c) => P.filter((p) => cleUb(p, prix(p)) === c.cle && partant(p))
       .sort((a, b) => gain(a) - gain(b) || b.val - a.val).slice(0, Math.max(0, c.n - Math.max(1, vise.get(c.cle)!))).map((p) => ({ c, p }))).sort((a, b) => gain(a.p) - gain(b.p) || b.p.val - a.p.val)
     // La part des ventes gagnée par une place de plus : prudente, elle décroît à chaque ajout ; moitié plus de références au plus
     const plus = (c: Case, x: number) => x * (Math.pow((c.n + c.ajouter + 1) / c.n, el) - Math.pow((c.n + c.ajouter) / c.n, el))
     let vides = Math.max(0, cap - zones[zone].n)
     while (peu.length) {
-      const c = peu.filter((x) => x.ajouter < Math.max(2, Math.ceil(x.n / 2)) && x.n + x.ajouter < vise.get(x.cle)!).sort((a, b) => plus(b, b.marge) - plus(a, a.marge))[0]
+      const c = peu.filter((x) => x.ajouter < Math.max(2, Math.ceil(x.n / 2)) && x.n + x.ajouter - x.arreter.length < vise.get(x.cle)!).sort((a, b) => plus(b, b.marge) - plus(a, a.marge))[0]
       if (!c) break
-      if (vides > 0) { vides--; libre++ } else {
+      // D'abord ce qui dort dans la même unité de besoin : une référence jamais vendue y laisse sa place
+      const dort = c.produits.find((p) => p.q <= 0 && partant(p) && !c.arreter.includes(p))
+      if (dort) { c.arreter.push(dort); stock += dort.val } else if (vides > 0) { vides--; libre++ } else {
         const s = quitte[0]
         if (!s || plus(c, c.marge) <= gain(s.p)) break // jamais à perte, même en comptant perdues toutes les ventes du produit arrêté
         quitte.shift(); s.c.arreter.push(s.p); s.c.gca -= s.p.ca * s.p.fs * an; s.c.gm -= gain(s.p)

@@ -226,9 +226,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   6 mois, cœur de gamme complet à 1 an.
 - **Minimum en rayon**, même si ça tourne peu : 24 par bière au sol, 6 en crémaillère, 6 par vin, 2 par vin qui tourne
   peu. Au-delà, 2 à 3 mois de ventes de bière, jamais 5 ou 6. Les meilleures bières peuvent avoir 2 emplacements au sol.
-- **Jamais plus de 3 mois de ventes en stock** (Joseph, 31/12/2026, 8 h 24), plus long possible en spiritueux (6 mois, choix de Claude) ; « certaines
-  références peuvent être à l'année » : le minimum en rayon d'une référence lente peut dépasser 3 mois, jamais un an. Un vin qui vend moins de
-  6 bouteilles en 3 mois a un minimum de 2 et se commande par 2.
+- **Durée du stock par famille** (Joseph, 31/12/2026, 8 h 24 à 8 h 34) : pas de limite unique de 3 mois ; « la durée de vie est à gérer dans les
+  paramètres par famille ». Paramètres, Règles de commande : stock au plus et durée de vie, en mois, pour 19 familles ; remplace le « Stock maxi »
+  par rayon. Départ (Claude) : 2 ou 3 mois de ventes, 12 en spiritueux. Un spiritueux vendu 2 fois par an peut être normal : il ne s'arrête pas
+  pour rendre sa place. Le minimum d'une référence lente dure un an au plus ; un vin qui vend moins de 6 bouteilles en 3 mois a un minimum de 2.
 - **Remplacement** par un produit du cœur de gamme de la même unité de besoin, du même style, à 15 % de prix près, et
   seulement s'il manque dans le magasin ; 10 au plus par commande. Le franchisé peut toujours garder l'ancien, avec un motif.
 - Le franchisé est convaincu par ses gains : CA, marge, trésorerie, volume en rayon. Il ne voit aucune comparaison avec
@@ -310,6 +311,17 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   des noms ne dit pas la région, il suit celui qui la dit. Mêmes mots, même couleur, prix d'achat proches (critères de Claude).
 - **Craft** (Joseph, 31/12/2026, 7 h 55) : une famille à part de la bière en crémaillère, tous styles réunis, en 33 ou en 44 cl (les 50 cl vont
   avec les 44). Un spiritueux rangé avec les bières par la caisse (Old Malt Cask) est reclassé d'après son nom ou son degré.
+- **Quand deux règles se croisent** (Joseph, 31/12/2026, 8 h 35 : « aucune règle ne contredit les autres règles »), la première gagne :
+  1. ne partent jamais pour rendre une place : le cœur de gamme, ce qui se vend bien, « Ta signature », un spiritueux vendu 2 fois par an ;
+  2. la place du magasin fixe le nombre de références ; 3. dans une unité de besoin trop petite, les meilleures prennent 2 places, ce qui n'a
+  jamais été vendu laisse la sienne, puis on ajoute ; 4. le minimum en rayon passe avant la durée de stock de la famille, qui passe avant le
+  carton ; 5. une rupture commande au moins un carton, s'il se vend avant sa date. Une référence sur 2 places a 2 fois le minimum. Ce qui
+  part dans « Ma gamme » part aussi dans le suivi, le déstockage, le stock visé et la commande. Trop lente pour le sol : 24 bouteilles
+  dépassent la durée de sa famille, hors cœur de gamme et bonnes ventes. Remplace « 2 à 3 mois de bière, jamais 5 ou 6 » pour les
+  références tenues par leur minimum, et « rien ne sort sans équivalent » (30/12) par « Rééquilibrer ».
+- **Avant l'analyse** (Joseph, 31/12/2026, 8 h 29) : deux lignes repliées au-dessus de « Ma gamme ». « En rupture ou presque » : au moins 3 ventes par
+  mois et moins de 15 jours de stock, hors craft (seuils de Claude). « À vérifier en rayon » : 1 ou 2 bouteilles sans aucune vente, à pointer présent
+  ou absent ; on peut passer et y revenir. Un absent ne compte plus dans l'analyse, jusqu'à un nouveau stock plus grand.
 - **Doubler avant d'ajouter** (Joseph, 31/12/2026, 8 h 06) : là où les ventes dépassent la part de références, ajouter n'est pas la seule réponse ;
   les meilleures peuvent prendre 2 places en linéaire. Critères de Claude : les 2 premières font au moins 65 % des ventes de l'unité de besoin
   (3 références au moins) et la référence vend au moins 3 bouteilles par mois. Jamais en spiritueux. Une fois fait, elle compte pour deux places.

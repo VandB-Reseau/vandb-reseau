@@ -26,7 +26,7 @@ import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined'
 import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined'
 import { LigneVide } from '../../components/Section'
 import { Pastille } from '../../components/Social'
-import { boissons, deIso, estSignature, libere, moisRestants, moteur as E, parCle, parSemaine, referencesParFamille, remettreAncien, semaine, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
+import { boissons, deIso, estSignature, libere, moisRestants, moteur as E, parCle, parSemaine, referencesParFamille, remettreAncien, semaine, stockReel, vendu, volumeActuel, type Analyse, type ProduitDestock } from '../etat'
 import { telechargerSuivi } from '../exportsExcel'
 import type { FamilleVolume, Mesure, NiveauVolume, Simulation, Tresorerie } from '../moteur/moteur'
 import type { Gamme } from '../useGamme'
@@ -54,7 +54,7 @@ export function Suivi({ g, A, magasin, classement }: { g: Gamme; A: Analyse; mag
 }
 
 function Plan({ g, A, classement, mi, fin }: { g: Gamme; A: Analyse; classement: Record<string, string>; mi: { mix: number }; fin: { reste: number; rem: number } }) {
-  const e = g.calcul.etat, PL = A.plan, coeur = A.C.liste.filter((c) => !c.hors), en = coeur.filter((c) => c.p && c.p.stk > 0).length, refs = boissons(referencesParFamille(g.exports, classement, e.over))
+  const e = g.calcul.etat, PL = A.plan, coeur = A.C.liste.filter((c) => !c.hors), en = coeur.filter((c) => c.p && c.p.stk > 0).length, refs = boissons(referencesParFamille(stockReel(g.exports, e), classement, e.over))
   const depart = Math.max(1, e.plan!.n0 ?? 1), attendu = Math.round(depart * Math.max(0, 1 - (A.auj - e.plan!.d) / (365 * 864e5))), retard = PL.X.length - attendu, nb = e.dest!.l.length
   const libre = PL.V.filter((p) => !p.cdg && p.note?.[0] === 'garder').length
   return (

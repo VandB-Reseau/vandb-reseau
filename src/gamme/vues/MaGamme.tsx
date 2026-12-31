@@ -20,6 +20,7 @@ import { Carte, Element, Liste, Nombre, Repli, Rond, Suite, eur, n0, s } from '.
 import { Actions, type Vue } from './AFaire'
 import { MaPlace } from './Place'
 import { Changements } from './Changements'
+import { AVerifier, Ruptures } from './Rayon'
 import { References } from './References'
 import { Remplacement } from './Remplacement'
 
@@ -38,6 +39,8 @@ export function MaGamme({ g, A, referentiel, univers, ouvrir, aller }: { g: Gamm
         <Tab value={TOUT} label="Tout le magasin" />
         {liste.map((u) => <Tab key={u} value={u} label={u} />)}
       </Tabs>
+      <Ruptures g={g} A={A} univers={vus} commander={() => aller('commande')} />
+      <AVerifier g={g} A={A} univers={vus} />
       <Changements key={cle} g={g} A={A} univers={vus}
         suite={un ? <Univers key={un} g={g} A={A} un={un} /> : <Ensemble g={g} A={A} referentiel={referentiel} aller={aller} />} />
     </Stack>

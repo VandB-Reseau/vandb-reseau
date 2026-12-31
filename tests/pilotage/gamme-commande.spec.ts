@@ -143,9 +143,15 @@ test('Règles de commande dans les Réglages de l’app : le Directeur les chang
   await expect(enregistrer).toBeDisabled()
   await franco.fill('4000')
   await franco.press('Enter')
+  // La durée de stock se règle par famille
+  const ipa = page.getByLabel('Stock au plus : IPA et craft')
+  await expect(ipa).toHaveValue('2')
+  await ipa.fill('1')
+  await ipa.press('Enter')
   await enregistrer.click()
   await expect(page.getByText('Règles de commande enregistrées pour tous les magasins.')).toBeVisible()
   expect((o.gammeReferentiel!.reglages as { franco: number }).franco).toBe(4000)
+  expect((o.gammeReferentiel!.reglages as { stock: Record<string, number> }).stock).toMatchObject({ ipa: 1, brun: 12 })
   // Tous les magasins suivent, même celui qui avait sa propre valeur
   for (const nom of [NOM, 'Annecy Test']) {
     await ouvrir(page, 'commande', nom)
@@ -233,6 +239,39 @@ test('Priorités : cinq au plus à chaque étage, sans case à cocher, puis le d
   await page.getByRole('button', { name: `Garder : ${nom}` }).click()
   await page.getByRole('menuitem', { name: 'Ta signature' }).click()
   await expect(gamme.getByRole('list', { name: /^À remplacer : / }).getByRole('button', { name: nom, exact: true })).toHaveCount(0)
+})
+
+test('Avant l’analyse : les ruptures, puis ce qu’il y a à vérifier en rayon ; on passe, et on reprend où l’on en était', async ({ page }, info) => {
+  const m = enBase(), ref = referentielFictif(), x = m.exports as unknown as Record<'stock' | 'cave', { rows: unknown[] }[]>, noms = ['Alba', 'Boréal', 'Cobalt'].map((n) => `Bordeaux essai ${n} 75 cl`)
+  noms.forEach((nom, i) => x.stock[0].rows.push({ code: `VBX300${i}`, nom, stk: 1, val: 6, pr: 6, cat: 'VIN', sc: 'ROUGE' }))
+  x.cave[0].rows.push({ code: 'VBX3002', nom: noms[2], q: 200, v: 0, ca: 2000, mb: 700 })
+  const o = pret({ gammes: [m], gammeReferentiel: { ...ref, classement: { ...ref.classement, ...Object.fromEntries(noms.map((_, i) => [`VBX300${i}`, 'Rouge Bordeaux'])) } } })
+  await seConnecter(page, o)
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=Vin`)
+  // Repliées : l'analyse est là sans rien pointer
+  const rupture = page.getByRole('button', { name: /^En rupture ou presque \(\d+\)/ }), verifier = page.getByRole('button', { name: /^À vérifier en rayon \(\d+\)/ })
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true })).toBeVisible()
+  for (const b of [rupture, verifier]) await expect(b).toHaveAttribute('aria-expanded', 'false')
+  await rupture.click()
+  await expect(page.getByRole('list', { name: 'En rupture ou presque' }).getByText(noms[2])).toBeVisible()
+  const combien = async () => Number(/\((\d+)\)/.exec((await verifier.textContent())!)![1]), avant = await combien()
+  await verifier.click()
+  expect(await textesTropPetits(page)).toEqual([])
+  if (info.project.name === 'telephone') expect((await zonesTropPetites(page)).filter((z) => !/^INPUT/.test(z))).toEqual([])
+  await page.getByRole('button', { name: `Absent : ${noms[0]}` }).click()
+  await expect.poll(combien).toBe(avant - 1)
+  await expect.poll(() => Object.values((o.gammes![0].suivi as { rayon?: Record<string, { la: boolean }> }).rayon ?? {}).map((v) => v.la)).toEqual([false])
+  // Plus tard : le reste attend, ce qui est pointé aussi
+  await page.reload()
+  await expect.poll(combien).toBe(avant - 1)
+  await verifier.click()
+  await page.getByRole('button', { name: 'Déjà vérifiés (1)' }).click()
+  await expect(page.getByText(/^1 à corriger dans la caisse/)).toBeVisible()
+  await page.getByRole('button', { name: `Revenir dessus : ${noms[0]}` }).click()
+  await expect.poll(combien).toBe(avant)
+  await rupture.click()
+  await page.getByRole('button', { name: 'Voir la commande' }).click()
+  await expect(page.getByRole('tab', { name: /^(Ma commande|Commande)$/ })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('À doubler : la référence qui fait les ventes prend deux places en linéaire, « C’est fait » la range et se reprend', async ({ page }, info) => {
