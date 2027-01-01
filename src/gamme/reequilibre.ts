@@ -81,14 +81,27 @@ function partager(n: Noeud, exact: boolean) {
       m.c.x += sens
     }
   }
-  // Trop : d'abord moins d'ajouts, puis ce qui dépasse sa part, puis le reste. Pas assez : ce qui manque, puis moins
+  // Trop : d'abord ce qui dépasse sa part, puis moins d'ajouts, puis le reste (les ajouts d'une ligne qui en manque passent avant un arrêt évité
+  // chez sa voisine trop fournie ; Joseph, 01/01/2027). Pas assez : ce qui manque, puis moins
   // d'arrêts, puis le reste. Une ligne à sa part ne reçoit rien tant que son étage ne grossit pas (Joseph, 31/12/2026, 12 h 41)
+  bouger(-1, (m) => m.c.x > m.c.avant && m.c.x > m.bas && m.c.x - m.t > 0.5)
+  bouger(-1, (m) => m.c.x > m.bas && m.c.x - m.t > 0.5)
   bouger(-1, (m) => m.c.x > m.c.avant && m.c.x > m.bas)
   bouger(-1, (m) => m.c.x > m.bas)
   bouger(-1, (m) => m.c.x > m.c.bas)
   bouger(1, (m) => m.peu && m.c.x < m.haut && m.t - m.c.x > 0.5)
   if (exact) { bouger(1, (m) => m.c.x < m.haut && m.c.x < m.c.avant); bouger(1, (m) => m.c.x < m.haut && m.t - m.c.x > 0.5); bouger(1, (m) => m.c.x < m.haut); bouger(1, (m) => m.c.x < m.c.haut) }
   for (const c of L) partager(c, true)
+}
+
+// Les unités de besoin qui ont des places à rendre : à un étage de l'arbre, leur ligne a trop de références et une voisine en manque
+function aLiberer(Z: Case[], etages: ((c: Case) => string)[]) {
+  const l = new Set<Case>(), lots = (C: Case[], f: (c: Case) => string) => [...new Set(C.map(f))].map((k) => C.filter((c) => f(c) === k))
+  for (let i = 1; i < etages.length; i++) for (const H of lots(Z, etages[i - 1])) {
+    const n = cumul(H, (c) => c.avant), v = cumul(H, (c) => c.ca), G = lots(H, etages[i]).map((C) => ({ C, sens: v > 0 ? penche(cumul(C, (c) => c.avant), n, cumul(C, (c) => c.ca) / v) : null }))
+    if (G.some((g) => g.sens === 'peu')) for (const g of G) if (g.sens === 'trop') g.C.forEach((c) => l.add(c))
+  }
+  return l
 }
 
 // Le gain vient du mix (Joseph, 31/12/2026, 18 h 39) : « plus tu es proche de ton mix client, plus ton chiffre d'affaires va augmenter ». Un point de
@@ -136,7 +149,11 @@ export function reequilibre(A: Analyse, e: Etat, un: string): Reequilibre {
     const CRANS: ((p: Produit) => boolean)[] = [(p) => partant(p) && (p.q <= 0 || gain(p) < seuil), (p) => partant(p) || (p.stk <= 0 && !p.cdg && p.cl !== 'A' && p.cl !== 'B'), (p) => moyen(p) || (p.stk <= 0 && p.cl !== 'A' && p.cl !== 'B')]
     const cran = (c: Case, p: Produit) => { const k = CRANS.findIndex((f) => f(p)); return k > 0 && muet(c) && cap >= avant ? -1 : k }
     const sorties = new Map(Z.map((c) => [c, c.produits.map((p) => ({ p, k: cran(c, p) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k || Number(a.p.q > 0) - Number(b.p.q > 0) || gain(a.p) - gain(b.p) || b.p.val - a.p.val)]))
-    const partants = (c: Case, max: number) => sorties.get(c)!.filter((x) => x.k <= max).map((x) => x.p), minimum = (max: number) => avant - cumul(Z, (c) => cumul(partants(c, max), (p) => placesDe(e, p)))
+    // Une ligne qui a trop de références libère des places pour sa voisine qui en manque, à chaque étage de l'univers : famille, sous-famille, niveau de prix
+    // (Joseph, 01/01/2027, 23 h 40). Ses moins vendues s'arrêtent alors, même vendues : leurs ventes passent aux voisines
+    const libere = aLiberer(Z, [() => '', (c) => c.groupe, (c) => `${c.groupe}|${c.besoin}`, (c) => c.cle])
+    const sort = (c: Case, x: { p: Produit; k: number }, max: number) => x.k <= max || (libere.has(c) && A.sur(x.p) && !x.p.fort && !(x.p.r === 'spi' && x.p.q * an >= SPI_LENT))
+    const partants = (c: Case, max: number) => sorties.get(c)!.filter((x) => sort(c, x, max)).map((x) => x.p), minimum = (max: number) => avant - cumul(Z, (c) => cumul(sorties.get(c)!.filter((x) => x.k <= max), (x) => placesDe(e, x.p)))
     const max = cap >= avant || minimum(0) <= cap ? 0 : minimum(1) <= cap ? 1 : 2
     const doublables = (c: Case) => meilleures(c.produits).filter((p) => !surDeux(e, p) && !sortants.has(p.key) && !['now', 'tour', 'ecoule'].includes(p.bas?.st ?? ''))
     const feuille = (c: Case, large: boolean): Noeud => {

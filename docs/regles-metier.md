@@ -431,6 +431,11 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   qu'il va correspondre à tes clients ») : un point de plus de gamme qui suit les ventes rapporte 0,5 % du CA cave du rayon (proposé par Claude,
   gardé par Joseph à 18 h 52 plutôt que 0,3 % ; réglable, estimation à mesurer). Il se lit sur les unités de besoin mieux représentées. Les UVC d'un arrêt passent aux voisines.
   Remplace le gain par référence ajoutée (20 %) et par place doublée (17 %).
+- **Une ligne trop fournie rend des places à celle qui en manque** (Joseph, 01/01/2027, 23 h 37 à 23 h 42 : « pas assez de réf mais ils n'en
+  propose pas ? ») : à chaque étage de la structure de l'univers, famille, sous-famille, puis niveau de prix (« région » ne vaut que pour le vin). Ses
+  moins vendues s'arrêtent même si elles se vendent un peu : jamais le cœur de gamme, une bonne vente de son unité de besoin, une signature, un
+  produit récent ni un spiritueux vendu 2 fois par an. Ce qui dépasse sa part se réduit avant que les ajouts soient annulés. Quand il en manque encore,
+  la ligne dit combien et quelle voisine n'a plus de place à rendre.
 - **Des états datés** (Joseph, 31/12/2026, 16 h 04 : « un état à l'instant t, mais qu'on puisse modifier ou en faire un autre à une autre date
   sur le même magasin ») : un par jour et par magasin, tout se calcule à sa date. Un nouvel état reprend la place, les réglages et les choix du
   précédent, jamais ses fichiers ; il s'enregistre au premier geste (Claude). Rien ne se supprime depuis l'app.

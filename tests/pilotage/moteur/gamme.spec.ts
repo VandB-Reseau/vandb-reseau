@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { rangsDe, type Ligne } from '../../../src/gamme/etages'
 import { cartesDe, gestesDe, mix } from '../../../src/gamme/detail'
 import { aVerifier, pointer, ruptures } from '../../../src/gamme/rayon'
 import { recap } from '../../../src/gamme/recap'
@@ -609,6 +610,40 @@ test('Bordeaux à peu près à sa part : le haut de gamme qui dort laisse sa pla
   expect(de(2).arreter.length).toBeGreaterThan(0)
   // Bordeaux ne grossit pas
   expect(C.reduce((t, c) => t + c.ajouter + c.doubler.length - c.arreter.length, 0)).toBeLessThanOrEqual(0)
+})
+
+test('Un niveau de prix ou une sous-famille trop fournie rend des places à celle qui en manque, même si ses vins se vendent un peu', () => {
+  const vin = (code: string, nom: string, pr: number, q: number) => ({ code, nom, stk: 6, val: pr * 6, pr, cat: 'VIN', sc: 'ROUGE', q, v: 0, ca: q * pr * 1.6, mb: q * pr * 0.6 })
+  const serie = (code: string, nom: string, n: number, pr: number, q: (i: number) => number) => Array.from({ length: n }, (_, i) => vin(`${code}${String(i).padStart(3, '0')}`, `${nom} essai ${i} 75 cl`, pr, q(i)))
+  const essai = (l: ReturnType<typeof vin>[]) => {
+    const fich = (rows: unknown[]) => [{ nom: 'b', fam: 'b', sig: 'b', n: rows.length, rows }], x = { stock: fich(l), cave: fich(l), bar: [] } as unknown as Exports
+    const ref = { ...referentielFictif(), classement: Object.fromEntries(l.map((y) => [y.code, y.code.startsWith('VBO') ? 'Rouge Bordeaux' : 'Rouge Loire'])) }, { A, etat } = calculer(depart(), x, ref, jour)
+    return cartesDe(A!, etat, 'Vin').filter((c) => c.famille === 'Vins rouges')
+  }
+  const plus = (C: ReturnType<typeof essai>) => C.reduce((t, c) => t + c.ajouter + c.doubler.length, 0), arretes = (C: ReturnType<typeof essai>) => C.flatMap((c) => c.arreter)
+  // Entre niveaux de prix d'une même région, puis entre deux régions
+  const prix = essai([...serie('VBO4', 'Château entrée', 14, 4, (i) => (i < 7 ? 40 : 28)), ...serie('VBO5', 'Château milieu', 10, 8, () => 60)])
+  const regions = essai([...serie('VBO4', 'Château coteau', 14, 8, (i) => (i < 7 ? 20 : 14)), ...serie('VLO4', 'Domaine rive', 10, 8, () => 60)])
+  for (const [C, trop, peu] of [[prix, prix.filter((c) => c.niveau === 0), prix.filter((c) => c.niveau === 1)], [regions, regions.filter((c) => c.besoin === 'Bordeaux'), regions.filter((c) => c.besoin !== 'Bordeaux')]] as const) {
+    expect(arretes(trop).filter((p) => p.q > 0).length).toBeGreaterThan(0)
+    expect(arretes(trop).some((p) => p.fort || p.cdg)).toBe(false)
+    expect(arretes(peu)).toEqual([])
+    expect(plus(peu)).toBeGreaterThan(0)
+    expect(plus(C)).toBeLessThanOrEqual(arretes(C).length)
+  }
+})
+
+test('« Pas assez de références » dit toujours ce qui est fait, ou ce qui bloque', () => {
+  const x = whiskiesEtRhums()
+  let vus = 0
+  for (const place of [0, 40, 60]) {
+    const c = calculer({ ...depart(), places: place ? { Spiritueux: place } : {} }, x, referentielFictif(), jour)
+    for (const un of ['Vin', 'Spiritueux']) {
+      const voir = (l: Ligne[], etage: number) => { for (const r of rangsDe(l, etage, un)) { if (r.sens === 'peu') { vus++; if (r.m.apres <= r.m.places) expect(r.avis, r.nom).toMatch(/faute de place$|plus de place à rendre$|corrigé par les arrêts à côté$|se réduit$/) } if (etage < 4) voir(r.l, etage + 1) } }
+      voir(cartesDe(c.A!, c.etat, un).map((k) => ({ un, c: k })), 2)
+    }
+  }
+  expect(vus).toBeGreaterThan(0)
 })
 
 test('Le bon mix, de haut en bas : la part des références se rapproche de celle des ventes, et chaque étage est la somme du suivant', () => {
