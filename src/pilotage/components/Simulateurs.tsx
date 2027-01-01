@@ -1,9 +1,9 @@
 import { Children, isValidElement, useEffect, useMemo, useState, type ReactNode } from 'react'
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
-import { brand, styleChiffre } from '../../theme/theme'
+import { brand, styleChiffre, ton } from '../../theme/theme'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import { useReseauSiDispo } from '../../data/ReseauContext'
-import { chiffresDuMagasin } from '../../data/chiffres'
+import { caDe, chiffresDuMagasin } from '../../data/chiffres'
 import IconButton from '@mui/material/IconButton'
 import RemoveOutlined from '@mui/icons-material/RemoveOutlined'
 import RestartAltOutlined from '@mui/icons-material/RestartAltOutlined'
@@ -69,6 +69,10 @@ import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined'
 import HomeWorkOutlined from '@mui/icons-material/HomeWorkOutlined'
 import CompareArrowsOutlined from '@mui/icons-material/CompareArrowsOutlined'
 import PriceChangeOutlined from '@mui/icons-material/PriceChangeOutlined'
+import SpeedOutlined from '@mui/icons-material/SpeedOutlined'
+import { GraphiqueMois } from './GraphiqueMois'
+import { COULEUR_BARRE } from './Tableau'
+import { repartirCA, simulerProductivite, type LigneEquipeSimple, type TonProductivite } from '../moteur/productivite'
 import { Aide } from './Aide'
 import { resumeBilan, TYPES_EVENEMENT } from './BilanEvenement'
 import { lienFiche } from '../../lib/format'
@@ -80,7 +84,7 @@ import { EtatVide } from './EtatVide'
 import { Indicateur } from './Indicateur'
 import { useAuth } from '../auth/AuthContext'
 import { chargerSimulations, garderSimulation, reenregistrerSimulation, retirerSimulation, SimulationPasEncoreGardable, type SimulationGardee, type TypeSimulation } from '../data/pilotage'
-import { categorieLibelle, coutHoraireEquipe, coutHoraireSmic, coutPersonne, type Categorie } from '../moteur/equipe'
+import { CATEGORIES, categorieLibelle, coutHoraireEquipe, coutHoraireSmic, coutPersonne, type Categorie } from '../moteur/equipe'
 import { recommanderRemuneration, rendements, simulerRemuneration, type ScenarioRemuneration, type StatutDirigeant } from '../moteur/remunerationDirigeant'
 import { simulerFormation, type Effectif, type NiveauApprenti, type Puissance } from '../moteur/formation'
 import {
@@ -128,6 +132,7 @@ const DETAILS: Record<TypeSimulation, { icone: ReactNode; aide: SujetAide; budge
   formation: { icone: <SchoolOutlined />, aide: 'simFormation', budget: false },
   loyer: { icone: <HomeWorkOutlined />, aide: 'simLoyer', budget: false },
   mix: { icone: <CompareArrowsOutlined />, aide: 'simMix', budget: false },
+  productivite: { icone: <SpeedOutlined />, aide: 'simProductivite', budget: false },
 }
 const SIMULATEURS = LISTE_SIMULATEURS.map((x) => ({ ...x, ...DETAILS[x.cle] }))
 
@@ -137,7 +142,7 @@ const FAMILLES: [Famille, string][] = [['vendre', 'Vendre plus'], ['evenements',
 const FAMILLE_DE: Record<TypeSimulation, Famille> = {
   levier: 'vendre', vente_additionnelle: 'vendre', reste_a_faire: 'vendre', prix: 'vendre', calculette: 'vendre', mix: 'vendre',
   soiree: 'evenements', exterieur: 'evenements', prix_fut: 'evenements', tireuses: 'evenements', pression: 'evenements', remises_b2b: 'evenements', // Joseph 16/11 : avec le marché extérieur
-  embauche: 'equipe', ouverture: 'equipe', formation: 'equipe',
+  embauche: 'equipe', productivite: 'equipe', ouverture: 'equipe', formation: 'equipe',
   investissement: 'investir', achat: 'investir', tresorerie: 'investir', remuneration: 'investir', loyer: 'investir',
 }
 // Mémoire du navigateur (derniers simulateurs, brouillons) : jamais indispensable, toute erreur est ignorée
@@ -425,6 +430,9 @@ type Etats = {
     consigneFut: number; consigneBouteille: number; bouteilles: number | null; consignesClient: boolean
     saisie: 'ttc' | 'ht' // prix saisis et montrés en TTC (par défaut) ou en HT, calculs en HT (Joseph, 16/12/2026)
   }
+  // Productivité et frais de personnel (Joseph, 01/01/2027) : CA HT des 12 mois, équipe simple, heures d'extras par mois ;
+  // partBar null : celle du budget
+  productivite: { ca: number[]; caAnnuel: number; equipe: LigneEquipeSimple[]; extras: number[]; partBar: number | null; coutHoraire: number; modeHeure: ModeHeure; partSmic: number }
   mix: { mode: 'familles' | 'univers'; univers: 'cave' | 'bar'; gamme: Record<'cave' | 'bar', LigneGamme[]>; caCave: number | null; caBar: number | null; margeCave: number | null; margeBar: number | null; part: number; sens: 'vers_bar' | 'vers_cave'; heures: 'grille' | 'saisie'; heuresSemaine: number; coutHoraire: number; modeHeure: ModeHeure; partSmic: number }
   investissement: { modele: ModeleInvestir; objectifExterieur: number; camion: boolean; libelle: string; cout: number; duree: number; mois: number; ca: number; metres: number; marge: number; demarque: number; charges: number; financement: 'tresorerie' | 'pret'; tauxPret: number; dureePret: number; univers: Univers; fermeture: number; caJour: number | null; margeMagasin: number | null }
 }
@@ -481,7 +489,7 @@ function exempleRealise(b: Budget | null, aujourdhui: Date): number {
 const GARDES_AU_VIDE = new Set(['mois', 'moisDepense', 'moisRetard', 'de', 'a', 'jour', 'jours', 'index', 'salaries', 'coutHoraire', 'partSmic', 'majoration',
   'duree', 'dureePret', 'tauxPret', 'co2', 'prixKm', 'entretien', 'semaines', 'occSaison', 'occHors', 'litres', 'quantite', 'unSur', 'prix.marge', 'prix.payes', 'prix.offerts', 'prix.avant', 'achat.taux', 'calculette.marge',
   'remises_b2b.paliers', 'remises_b2b.plancher', 'majorationSup', 'parts', 'heuresParJour',
-  'prix_fut.dureeTireuse', 'prix_fut.consigneFut', 'prix_fut.consigneBouteille', 'exterieur.nbTireuses', 'exterieur.prixBouteille', 'exterieur.margeBouteille', 'exterieur.consigneBouteille', 'exterieur.consigneFut'])
+  'productivite.arrivee', 'productivite.depart', 'productivite.categorie', 'prix_fut.dureeTireuse', 'prix_fut.consigneFut', 'prix_fut.consigneBouteille', 'exterieur.nbTireuses', 'exterieur.prixBouteille', 'exterieur.margeBouteille', 'exterieur.consigneBouteille', 'exterieur.consigneFut'])
 const TEXTES_AU_VIDE = new Set(['nom', 'poste', 'libelle', 'biere', 'client'])
 function vider(v: unknown, cle: string, sim: string): unknown {
   if (GARDES_AU_VIDE.has(cle) || GARDES_AU_VIDE.has(`${sim}.${cle}`)) return v
@@ -492,6 +500,7 @@ function vider(v: unknown, cle: string, sim: string): unknown {
     // 228 : les familles d'une commande gardent leur nom, sans chiffres
     if (sim === 'remises_b2b' && cle === 'lignes') return v.map((x: LigneBar) => ({ ...(vider(x, '', sim) as LigneBar), libelle: x.libelle }))
     if (sim === 'prix_fut' && cle === 'couts') return v.map((x: { libelle: string; unique?: boolean }) => ({ libelle: x.libelle, montant: 0, unique: x.unique }))
+    if (sim === 'productivite' && (cle === 'ca' || cle === 'extras')) return v.map(() => 0)
     if (sim === 'mix' && (cle === 'cave' || cle === 'bar')) return v.map((x: LigneGamme) => ({ libelle: x.libelle, ca: 0, marge: 0, part: 0 }))
     if (sim === 'remises_b2b' && cle === 'familles') return v.map((x: LigneB2B) => ({ ...(vider(x, '', sim) as LigneB2B), libelle: x.libelle }))
     return [vider(v[0], '', sim)]
@@ -517,6 +526,15 @@ function gammeInitiale(b: Budget | null, u: 'cave' | 'bar'): LigneGamme[] {
   const haut = lignes.reduce((a, x) => (x.marge > a.marge ? x : a), lignes[0]!), bas = lignes.reduce((a, x) => (x.marge < a.marge ? x : a), lignes[0]!)
   if (haut !== bas) { const d = Math.min(0.03, bas.part); bas.part -= d; haut.part += d }
   return lignes
+}
+
+// Équipe du budget en lignes simples pour le simulateur de productivité : sans primes d'équipe ni extras (les extras se
+// saisissent en heures par mois) ; arrivée et départ ramenés aux mois de l'année
+function equipeSimple(h: Hypotheses | null, annee: number): LigneEquipeSimple[] | null {
+  const l = (h?.equipe ?? []).filter((x) => !x.enveloppe && !x.tauxHoraire && !(x.sortie && Number(x.sortie.slice(0, 4)) < annee) && !(x.entree && Number(x.entree.slice(0, 4)) > annee))
+  if (!l.length) return null
+  const mois = (d: string | null, defaut: number) => (!d ? defaut : Number(d.slice(0, 4)) < annee ? 1 : Number(d.slice(0, 4)) > annee ? 12 : Number(d.slice(5, 7)) || defaut)
+  return l.map((x) => ({ poste: x.poste, categorie: x.categorie, heures: x.heuresHebdo, brut: x.brutMensuel, arrivee: mois(x.entree, 1), depart: mois(x.sortie, 12) }))
 }
 
 // tireusesParc : tireuses saisies dans les équipements du magasin (Joseph, 14/11/2026)
@@ -619,6 +637,17 @@ function etatsInitiaux(b: Budget | null, h: Hypotheses | null, p: ParametresRese
       dureeContrat: 3, reversement: 5, nbTireuses: 2, prixTireuse: 750, dureeTireuse: s.exterieur.dureeTireuse || 5,
       livraisons: 6, km: 40, prixKm: s.exterieur.prixKm || 0.6, heuresLivraison: 1.5, heuresSurPlace: 16, coutHoraire: s.coutHoraire, ...HEURE,
       consigneFut: s.exterieur.consigneFut, consigneBouteille: s.exterieur.consigneBouteille, bouteilles: null, consignesClient: false, saisie: 'ttc',
+    },
+    // Productivité : CA HT du budget mois par mois (sinon 360 000 € sur 12 mois égaux), équipe du budget (sinon un gérant
+    // non salarié et deux vendeurs au SMIC), pas d'extras
+    productivite: {
+      ca: b ? b.mois.map((m) => Math.round(m.ca)) : repartirCA(360_000, null), caAnnuel: b ? Math.round(b.ca) : 360_000,
+      equipe: equipeSimple(h, annee) ?? [
+        { poste: 'Gérant', categorie: 'gerant_tns', heures: 45, brut: 2_000, arrivee: 1, depart: 12 },
+        { poste: 'Vendeur 1', categorie: 'employe', heures: 35, brut: Math.round(p.charges.reduction.smicAnnuel / 12), arrivee: 1, depart: 12 },
+        { poste: 'Vendeur 2', categorie: 'employe', heures: 24, brut: Math.round(p.charges.reduction.smicAnnuel / 12 * 24 / 35), arrivee: 1, depart: 12 },
+      ],
+      extras: Array(12).fill(0), partBar: null, coutHoraire: s.coutHoraire, modeHeure: 'smic', partSmic: 1,
     },
     // 292 : 5 % du CA de la cave passe au bar
     mix: { mode: 'familles', univers: 'cave', gamme: { cave: gammeInitiale(b, 'cave'), bar: gammeInitiale(b, 'bar') }, caCave: null, caBar: null, margeCave: null, margeBar: null, part: 0.05, sens: 'vers_bar', heures: s.productivite.length ? 'grille' : 'saisie', heuresSemaine: 2, coutHoraire: s.coutHoraire, ...HEURE },
@@ -2949,6 +2978,135 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
           {r.cpf > 0 && <Indicateur libelle="Reste à charge du collaborateur" valeur={montant(r.participationCollaborateur)} detail={r.participationCollaborateur > 0 ? 'forfait CPF, sauf si le magasin complète' : 'le magasin complète : forfait CPF non dû'} />}
         </Resultats>
         <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>Ordres de grandeur aux règles réglées par le siège : la prise en charge réelle dépend de l’OPCO du magasin et de ses fonds de l’année.</Typography>
+      </Stack>
+    )
+  }
+
+  if (choisi === 'productivite') {
+    const e = etats.productivite
+    const caBarBudget = b ? somme(b.familles.filter((x) => x.univers === 'bar').map((x) => x.objectif)) : 0
+    const partBarBudget = b && b.ca > 0 ? Math.round(caBarBudget / b.ca * 100) / 100 : null
+    const partBar = e.partBar ?? partBarBudget ?? 0
+    const grille = s.productivite.length > 0
+    const cible = grille ? cibleProductivite(s.productivite, partBar) : null
+    const coutExtra = heure(e)
+    const r = simulerProductivite({ ca: e.ca, equipe: e.equipe, extras: e.extras, coutHeureExtra: coutExtra, cible, charges: p.charges, annee })
+    // CA HT de l'an dernier en caisse, mois par mois (null : aucun mois connu)
+    const anDernier = (() => {
+      const l = reseauDispo?.reseau ? chiffresDuMagasin(reseauDispo.reseau, magasin) : []
+      const v = Array.from({ length: 12 }, (_, i) => caDe(l.find((x) => x.mois === `${annee - 1}-${String(i + 1).padStart(2, '0')}`)))
+      return v.some((x) => x !== null) ? v.map((x) => Math.round(x ?? 0)) : null
+    })()
+    const equipeBudget = equipeSimple(h, annee)
+    const ligne = (i: number, v: Partial<LigneEquipeSimple>) => maj('productivite', { equipe: e.equipe.map((x, j) => (j === i ? { ...x, ...v } : x)) })
+    const nomLigne = (l: LigneEquipeSimple, i: number) => l.poste.trim() || `personne ${i + 1}`
+    const TONS: Record<TonProductivite, string> = { bon: ton.bon, surveiller: ton.surveiller, agir: ton.agir, neutre: 'inherit' }
+    saisies = (
+      <Stack spacing={2}>
+        <Bloc titre="1. Le chiffre d’affaires" total={{ libelle: 'CA HT de l’année', valeur: montant(r.ca) }}>
+          <Saisies>
+            {b && <Button variant="outlined" startIcon={<ReplayOutlined />} onClick={() => maj('productivite', { ca: b.mois.map((m) => Math.round(m.ca)) })} sx={{ minHeight: 48 }}>Reprendre le budget {annee}</Button>}
+            {anDernier && <Button variant="outlined" startIcon={<ReplayOutlined />} onClick={() => maj('productivite', { ca: anDernier })} sx={{ minHeight: 48 }}>Reprendre {annee - 1}</Button>}
+            <Montant libelle="CA HT de l’année à répartir" valeur={e.caAnnuel} onChange={(v) => maj('productivite', { caAnnuel: Math.max(0, v) })} />
+            <Button variant="outlined" onClick={() => maj('productivite', { ca: repartirCA(e.caAnnuel, b?.poids) })} sx={{ minHeight: 48 }}>Répartir sur les mois</Button>
+          </Saisies>
+          <Saisies>
+            {MOIS_LONGS.map((m, i) => (
+              <MontantDe key={m} libelle={m} aria={`CA HT de ${m}`} largeur={120} valeur={e.ca[i] ?? 0}
+                onChange={(v) => maj('productivite', { ca: Array.from({ length: 12 }, (_, j) => (j === i ? Math.max(0, v) : e.ca[j] ?? 0)) })} />
+            ))}
+          </Saisies>
+        </Bloc>
+        <Bloc titre="2. L’équipe" total={{ libelle: 'Frais de personnel', ...moins(r.cout - somme(r.mois.map((x) => x.heuresExtras)) * coutExtra) }}>
+          {e.equipe.map((l, i) => (
+            <Saisies key={i}>
+              <Texte libelle="Poste" aria={`Poste ${i + 1}`} valeur={l.poste} onChange={(poste) => ligne(i, { poste })} largeur={150} />
+              <Champ libelle="Catégorie">
+                <TextField select size="small" value={l.categorie} onChange={(x) => ligne(i, { categorie: x.target.value as Categorie })} slotProps={{ htmlInput: { 'aria-label': `Catégorie de ${nomLigne(l, i)}` } }} sx={{ ...champ, width: 180 }}>
+                  {CATEGORIES.map((c) => <MenuItem key={c} value={c}>{categorieLibelle[c]}</MenuItem>)}
+                </TextField>
+              </Champ>
+              <MontantDe libelle="Heures par semaine" aria={`Heures par semaine de ${nomLigne(l, i)}`} unite="h" largeur={110} valeur={l.heures} onChange={(v) => ligne(i, { heures: Math.max(0, v) })} />
+              <MontantDe libelle={l.categorie === 'gerant_tns' ? 'Rémunération par mois' : 'Brut par mois'} aria={`Brut par mois de ${nomLigne(l, i)}`} valeur={l.brut} onChange={(v) => ligne(i, { brut: Math.max(0, v) })} />
+              {(['arrivee', 'depart'] as const).map((k) => (
+                <Champ key={k} libelle={k === 'arrivee' ? 'Arrivée' : 'Dernier mois'}>
+                  <TextField select size="small" value={l[k]} onChange={(x) => ligne(i, { [k]: Number(x.target.value) })} slotProps={{ htmlInput: { 'aria-label': `${k === 'arrivee' ? 'Arrivée' : 'Dernier mois'} de ${nomLigne(l, i)}` } }} sx={{ ...champ, width: 140 }}>
+                    {MOIS_LONGS.map((m, j) => <MenuItem key={m} value={j + 1}>{m}</MenuItem>)}
+                  </TextField>
+                </Champ>
+              ))}
+              <IconButton aria-label={`Retirer ${nomLigne(l, i)}`} onClick={() => maj('productivite', { equipe: e.equipe.filter((_, j) => j !== i) })} sx={{ width: 48, height: 48 }}><DeleteOutlineOutlined /></IconButton>
+            </Saisies>
+          ))}
+          <Saisies>
+            <Button variant="outlined" startIcon={<AddOutlined />} onClick={() => maj('productivite', { equipe: [...e.equipe, { poste: `Vendeur ${e.equipe.length + 1}`, categorie: 'employe', heures: 35, brut: Math.round(p.charges.reduction.smicAnnuel / 12), arrivee: 1, depart: 12 }] })} sx={{ minHeight: 48 }}>Ajouter une personne</Button>
+            {equipeBudget && <Button variant="outlined" startIcon={<ReplayOutlined />} onClick={() => maj('productivite', { equipe: equipeBudget })} sx={{ minHeight: 48 }}>Reprendre l’équipe du budget</Button>}
+          </Saisies>
+        </Bloc>
+        <Bloc titre="3. Extras et renforts" total={{ libelle: 'Heures d’extras', valeur: `${entier(somme(e.extras))} h` }}>
+          <Saisies>
+            {MOIS_LONGS.map((m, i) => (
+              <MontantDe key={m} libelle={m} aria={`Heures d’extras en ${m}`} unite="h" largeur={100} valeur={e.extras[i] ?? 0}
+                onChange={(v) => maj('productivite', { extras: Array.from({ length: 12 }, (_, j) => (j === i ? Math.max(0, v) : e.extras[j] ?? 0)) })} />
+            ))}
+          </Saisies>
+          <Saisies><CoutHeure e={e} valeur={coutExtra} equipeSaisie={heureEquipe !== null} repere={s.coutHoraire > 0} onChange={(v) => maj('productivite', v)} /></Saisies>
+        </Bloc>
+        {grille && (
+          <Bloc titre="4. La cible du réseau">
+            <Saisies>
+              <Taux libelle="Part du bar dans le CA" valeur={partBar} onChange={(v) => maj('productivite', { partBar: Math.min(1, Math.max(0, v)) })} source={e.partBar === null && partBarBudget !== null && 'budget'} />
+              {cible !== null && <Typography color="text.secondary" sx={{ alignSelf: 'center' }}>Cible : {entier(cible)} € de CA HT par heure payée</Typography>}
+            </Saisies>
+          </Bloc>
+        )}
+      </Stack>
+    )
+    nomParDefaut = `Productivité ${annee}`
+    phrase = r.ca > 0
+      ? `${nomParDefaut} : ${montant(r.cout)} de frais de personnel pour ${montant(r.ca)} de CA HT, soit ${taux(r.pctFP ?? 0)}${r.caHeure !== null ? ` ; ${entier(r.caHeure)} € de CA HT par heure` : ''}${r.cible !== null ? ` (cible ${entier(r.cible)} €)` : ''}.${r.moisAgir ? ` ${r.moisAgir} mois sous 90 % de la cible.` : ''}`
+      : `${nomParDefaut} : ${montant(r.cout)} de frais de personnel, sans CA saisi.`
+    const joursTon = (t: TonProductivite) => r.mois.filter((x) => x.ton === t).length
+    resultats = (
+      <Stack spacing={2}>
+        <Resultats>
+          <Indicateur libelle="Frais de personnel de l’année" valeur={montant(r.cout)} detail={`${entier(r.heures)} h payées, ${unChiffre(Math.round(r.etp * 10) / 10)} ETP`} />
+          <Indicateur libelle="% frais de personnel" valeur={r.pctFP !== null ? taux(r.pctFP) : '–'} detail={r.pireMois !== null ? `plus fort en ${MOIS_LONGS[r.pireMois - 1]} (${taux(r.mois[r.pireMois - 1].pctFP ?? 0)})` : undefined} />
+          <Indicateur libelle="CA HT par heure" valeur={r.caHeure !== null ? `${entier(r.caHeure)} €` : '–'} detail={r.cible !== null ? `cible ${entier(r.cible)} € avec ${taux(partBar)} de bar` : undefined} />
+          {r.ecartHeures !== null && r.heures > 0 && (
+            <Indicateur libelle={r.ecartHeures > 0 ? 'Heures au-dessus de la cible' : 'Heures sous la cible'} valeur={`${entier(Math.abs(r.ecartHeures))} h`}
+              detail={`sur l’année, soit ${unChiffre(Math.round(Math.abs(r.ecartHeures) / 52 * 10) / 10)} h par semaine ; ${joursTon('bon')} mois dans la cible, ${joursTon('surveiller')} à surveiller, ${joursTon('agir')} à corriger`} />
+          )}
+        </Resultats>
+        <GraphiqueMois titre="CA HT et frais de personnel par mois" format={montant} formatAxe={(v) => `${entier(v / 1000)} k€`} series={[
+          { nom: 'CA HT', forme: 'barre', couleur: brand.vert, valeurs: r.mois.map((x) => x.ca), couleurs: r.mois.map((x) => (x.ton === 'bon' ? COULEUR_BARRE.favorable : x.ton === 'surveiller' ? COULEUR_BARRE.leger : x.ton === 'agir' ? COULEUR_BARRE.fort : null)) },
+          { nom: 'Frais de personnel', forme: 'ligne', couleur: brand.anthracite, valeurs: r.mois.map((x) => x.cout) },
+        ]} />
+        <Box sx={{ overflowX: 'auto' }}>
+          <Table size="small" aria-label="Productivité mois par mois" sx={{ minWidth: 620, '& td, & th': { fontVariantNumeric: 'tabular-nums' } }}>
+            <TableHead><TableRow><TableCell>Mois</TableCell><TableCell align="right">CA HT</TableCell><TableCell align="right">Heures payées</TableCell><TableCell align="right">Frais de personnel</TableCell><TableCell align="right">% frais de personnel</TableCell><TableCell align="right">CA HT par heure</TableCell></TableRow></TableHead>
+            <TableBody>
+              {r.mois.map((x) => (
+                <TableRow key={x.mois}>
+                  <TableCell>{MOIS_LONGS[x.mois - 1]}</TableCell>
+                  <TableCell align="right">{montant(x.ca)}</TableCell>
+                  <TableCell align="right">{entier(x.heures)} h{x.heuresExtras > 0 ? ` (dont ${entier(x.heuresExtras)} d’extras)` : ''}</TableCell>
+                  <TableCell align="right">{montant(x.cout)}</TableCell>
+                  <TableCell align="right">{x.pctFP !== null ? taux(x.pctFP) : '–'}</TableCell>
+                  <TableCell align="right" data-ton={x.ton} sx={{ color: TONS[x.ton], fontWeight: x.ton === 'neutre' ? 400 : 700 }}>{x.caHeure !== null ? `${entier(x.caHeure)} €` : '–'}</TableCell>
+                </TableRow>
+              ))}
+              <TableRow sx={{ '& td': { fontWeight: 700, borderTop: 1, borderColor: 'divider' } }}>
+                <TableCell>Année</TableCell>
+                <TableCell align="right">{montant(r.ca)}</TableCell>
+                <TableCell align="right">{entier(r.heures)} h</TableCell>
+                <TableCell align="right">{montant(r.cout)}</TableCell>
+                <TableCell align="right">{r.pctFP !== null ? taux(r.pctFP) : '–'}</TableCell>
+                <TableCell align="right">{r.caHeure !== null ? `${entier(r.caHeure)} €` : '–'}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </Box>
       </Stack>
     )
   }

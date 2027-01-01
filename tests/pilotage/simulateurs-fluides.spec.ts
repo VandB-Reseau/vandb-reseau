@@ -40,7 +40,7 @@ test('188-191 et 195 : familles, derniers utilisés, caisse, résultat en vue, b
   await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=simulateurs`)
   // 188 : 15 simulateurs en 4 familles, aucun « dernier utilisé » au départ
   for (const f of ['Vendre plus', 'Événements et extérieur', 'Équipe', 'Investir et trésorerie']) await expect(choix(page).getByRole('region', { name: f })).toBeVisible()
-  await expect(choix(page).getByRole('button')).toHaveCount(20)
+  await expect(choix(page).getByRole('button')).toHaveCount(21)
   // Remises entreprise rangé avec le marché extérieur (Joseph, 16/11/2026)
   await expect(choix(page).getByRole('region', { name: 'Événements et extérieur' }).getByRole('button', { name: /Remises entreprise/ })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Derniers simulateurs utilisés' })).toHaveCount(0)
@@ -84,14 +84,14 @@ test('188-191 et 195 : familles, derniers utilisés, caisse, résultat en vue, b
 // Exemple prérempli et « Effacer » (Joseph, 15/11/2026) : chaque simulateur s'ouvre sur un exemple chiffré, un appui vide
 // les saisies sans jamais afficher de calcul impossible, un autre remet l'exemple
 test('Chaque simulateur : un exemple, Effacer, Revenir à l’exemple', async ({ page }) => {
-  // Vingt simulateurs parcourus dans un seul test : ~22 s en local, au-delà des 30 s par défaut sur la machine de GitHub
+  // Vingt et un simulateurs parcourus dans un seul test : ~22 s en local, au-delà des 30 s par défaut sur la machine de GitHub
   test.setTimeout(60_000)
   await connecter(page, coach, 'coach')
   await page.goto(`./#/magasins/${encodeURIComponent(NOM)}?vue=simulateurs`)
   const carte = page.locator('#carte-simulation')
   const titres = ['Mon meilleur levier', 'Embaucher', 'Promo, prix, remises', 'Coup dur de trésorerie', 'Vente additionnelle', 'Reste à faire du mois', 'Soirée, dégustation',
     'Acheter en volume', 'Investir', 'Contrat extérieur', 'Prix du fût d’un gros marché', 'Parc de tireuses', 'Ma carte pression', 'Prix et marge', 'Dimanche ou jour férié', 'Remises entreprise par paliers',
-    'Me rémunérer', 'Mon loyer', 'Former un collaborateur', 'Mix produit']
+    'Me rémunérer', 'Mon loyer', 'Former un collaborateur', 'Mix produit', 'Productivité et frais de personnel']
   await expect(choix(page).getByRole('button')).toHaveCount(titres.length)
   for (const titre of titres) {
     await choix(page).getByRole('button', { name: titre, exact: true }).click()

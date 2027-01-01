@@ -38,6 +38,10 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **simulateur « Productivité et frais de personnel »** (famille Équipe). CA HT des 12 mois (budget, an dernier
+  en caisse, ou CA annuel réparti), équipe en lignes simples (charges calculées comme au budget), heures d'extras par mois ;
+  4 chiffres de l'année, graphique, tableau mois par mois (% frais de personnel, CA HT par heure coloré face à la cible du
+  réseau selon la part du bar) (Joseph, 01/01/2027). Migration **0075_simulations_productivite** à passer pour l'enregistrer.
 - Sprint 22 : **Gamme : le gain suit le mix client**. Chaque point gagné dans « de la gamme suit les ventes » rapporte 0,5 % du CA cave du rayon, réglable. Arrêter
   là où il y a trop et ajouter là où il manque comptent tous les deux ; un arrêt ne perd aucune vente (Joseph, 31/12/2026). Sans migration.
 - Sprint 22 : **Première ouverture plus rapide**. Les icônes partent en un seul fichier au lieu d'une soixantaine : le budget d'un magasin s'ouvre

@@ -121,6 +121,9 @@ DELETE FROM pilotage.simulations WHERE type = 'formation';
 INSERT INTO pilotage.simulations (store_name, type, nom) VALUES ('Nice', 'prix_fut', 'Festival d''été');
 SELECT pg_temp.attendre('Simulations : prix du fût d''un gros marché accepté', (SELECT count(*) FROM pilotage.simulations WHERE type = 'prix_fut'), 1);
 DELETE FROM pilotage.simulations WHERE type = 'prix_fut';
+INSERT INTO pilotage.simulations (store_name, type, nom) VALUES ('Nice', 'productivite', 'Productivité 2027');
+SELECT pg_temp.attendre('Simulations : productivité et frais de personnel accepté', (SELECT count(*) FROM pilotage.simulations WHERE type = 'productivite'), 1);
+DELETE FROM pilotage.simulations WHERE type = 'productivite';
 -- Réel de l'année : codes caisse et import d'un bloc (ventes et tickets)
 INSERT INTO pilotage.codes_caisse (code, store_name) VALUES ('0101', 'Lille'), ('0102', 'Nice') ON CONFLICT DO NOTHING;
 SELECT pg_temp.attendre('Directeur : importe le réel de tous les magasins', pilotage.remplacer_reel(
