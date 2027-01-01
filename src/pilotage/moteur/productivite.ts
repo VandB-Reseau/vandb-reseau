@@ -1,17 +1,20 @@
-import { masseSalariale, type Categorie, type ParametresCharges, type Personne } from './equipe'
+import { masseSalariale, SEMAINES_PAR_MOIS, type Categorie, type ParametresCharges, type Personne } from './equipe'
 
 // Simulateur « Productivité et frais de personnel » (Joseph, 01/01/2027) : l'Excel de suivi des frais de personnel en
 // très léger. On saisit le CA HT de chaque mois et une équipe simple (poste, catégorie, heures par semaine, brut mensuel,
-// mois d'arrivée et de départ), plus des heures d'extras par mois ; on voit chaque mois les heures, le coût chargé, le % de
+// mois d'arrivée et de départ) ; on voit chaque mois les heures, le coût chargé, le % de
 // frais de personnel (coût ÷ CA HT) et le CA par heure, face à la cible de productivité du réseau.
 // - Coût chargé d'une personne : le moteur de l'équipe du budget (taux de charges par catégorie, réduction générale,
 //   congés payés), sans primes ni hausses ; mois entiers.
-// - Extras : heures × coût d'une heure chargée, ajoutées aux heures et au coût du mois.
+// - Extras (Joseph, 01/01/2027) : des lignes de l'équipe comme les autres, en heures par semaine × taux horaire brut
+//   (congés payés compris, comme les extras de l'équipe du budget), chargées au taux de leur catégorie ; arrivée et
+//   départ pour une saison seulement.
 // - Ton du mois : CA par heure ≥ cible → bon ; ≥ 90 % de la cible → surveiller ; en dessous → agir ; pas de cible ou
 //   pas d'heures → neutre.
 // Fonction pure, testée dans tests/pilotage/moteur/productivite.spec.ts.
 
-export interface LigneEquipeSimple { poste: string; categorie: Categorie; heures: number; brut: number; arrivee: number; depart: number } // mois 1 à 12
+// mois 1 à 12 ; extra : brut = taux horaire brut
+export interface LigneEquipeSimple { poste: string; categorie: Categorie; heures: number; brut: number; arrivee: number; depart: number; extra?: boolean }
 export type TonProductivite = 'bon' | 'surveiller' | 'agir' | 'neutre'
 export interface MoisProductivite { mois: number; ca: number; heures: number; heuresExtras: number; cout: number; pctFP: number | null; caHeure: number | null; ton: TonProductivite }
 export interface EffetProductivite {
@@ -31,7 +34,8 @@ const borne = (m: number) => Math.min(12, Math.max(1, Math.round(m) || 1))
 export function versPersonne(l: LigneEquipeSimple, annee: number): Personne {
   const arrivee = borne(l.arrivee), depart = Math.max(arrivee, borne(l.depart || 12))
   return {
-    poste: l.poste, categorie: l.categorie, heuresHebdo: pos(l.heures), brutMensuel: pos(l.brut), primes: [],
+    poste: l.poste, categorie: l.categorie, heuresHebdo: pos(l.heures), primes: [],
+    ...(l.extra ? { tauxHoraire: pos(l.brut), brutMensuel: pos(l.brut) * pos(l.heures) * SEMAINES_PAR_MOIS } : { brutMensuel: pos(l.brut) }),
     entree: arrivee > 1 ? `${annee}-${deux(arrivee)}` : null, sortie: depart < 12 ? `${annee}-${deux(depart)}` : null,
   }
 }
@@ -42,15 +46,15 @@ export function tonProductivite(caHeure: number | null, cible: number | null): T
 }
 
 export function simulerProductivite(x: {
-  ca: number[]; equipe: LigneEquipeSimple[]; extras: number[]; coutHeureExtra: number; cible: number | null
+  ca: number[]; equipe: LigneEquipeSimple[]; cible: number | null
   charges: ParametresCharges; annee: number
 }): EffetProductivite {
   const m = masseSalariale(x.equipe.map((l) => versPersonne(l, x.annee)), x.charges, x.annee)
+  const extras = m.personnes.filter((p) => p.personne.tauxHoraire)
   const cible = x.cible && x.cible > 0 ? x.cible : null
   const mois = Array.from({ length: 12 }, (_, i): MoisProductivite => {
-    const ca = pos(x.ca[i] ?? 0), heuresExtras = pos(x.extras[i] ?? 0)
-    const heures = m.parMois[i].heures + heuresExtras
-    const cout = m.parMois[i].cout + heuresExtras * pos(x.coutHeureExtra)
+    const ca = pos(x.ca[i] ?? 0), heuresExtras = somme(extras.map((p) => p.heures[i]))
+    const heures = m.parMois[i].heures, cout = m.parMois[i].cout
     const caHeure = heures > 0 && ca > 0 ? ca / heures : null
     return { mois: i + 1, ca, heures, heuresExtras, cout, pctFP: ca > 0 ? cout / ca : null, caHeure, ton: tonProductivite(caHeure, cible) }
   })

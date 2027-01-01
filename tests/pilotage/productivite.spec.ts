@@ -37,10 +37,17 @@ test('Productivité : CA des 12 mois, équipe, extras, cible selon la part du ba
   await page.getByLabel('Part du bar dans le CA').fill('0')
   await page.getByLabel('Part du bar dans le CA').blur()
   await expect(phrase(page)).toContainText(/Productivité \d{4} : .* de frais de personnel pour 240\s000\s€ de CA HT, soit .* € de CA HT par heure \(cible 117\s€\)/)
-  // 10 h d'extras en décembre
-  await page.getByLabel('Heures d’extras en décembre').fill('10')
-  await page.getByLabel('Heures d’extras en décembre').blur()
-  await expect(tableau.getByRole('row').filter({ hasText: 'Décembre' })).toContainText('dont 10 d’extras')
+  // Extras dans l'équipe : 6 h par semaine en décembre seulement (26 h du mois), au taux horaire brut
+  await expect(page.getByLabel('Heures d’extras en décembre')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ajouter des extras' }).click()
+  await page.getByLabel('Heures par semaine de Extras').fill('6')
+  await page.getByLabel('Heures par semaine de Extras').blur()
+  await expect(page.getByLabel('Taux horaire brut de Extras')).not.toHaveValue('')
+  await page.getByLabel('Arrivée de Extras').click()
+  await page.getByRole('option', { name: 'Décembre' }).click()
+  await expect(tableau.getByRole('row').filter({ hasText: 'Décembre' })).toContainText('dont 26 d’extras')
+  await expect(tableau.getByRole('row').filter({ hasText: 'Novembre' })).not.toContainText('extras')
+  await page.getByRole('button', { name: 'Retirer Extras' }).click()
   // Une personne de plus, puis retirée
   const lignes = await page.getByRole('button', { name: /^Retirer / }).count()
   await page.getByRole('button', { name: 'Ajouter une personne' }).click()

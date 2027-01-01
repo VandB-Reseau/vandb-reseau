@@ -40,6 +40,9 @@ rangée sous son sprint quand le sprint se termine.
 
 - Sprint 22 : **Gamme : une famille, une sous-famille ou un niveau de prix trop fourni rend des places à celui qui en manque**, même si ses produits se
   vendent un peu ; « Pas assez de références » dit ce qui est fait ou ce qui bloque (Joseph, 01/01/2027). Sans migration.
+- Sprint 22 : simulateur « Productivité et frais de personnel », les extras se saisissent dans l'équipe (catégorie
+  « Extra », heures par semaine et taux horaire brut, arrivée et dernier mois pour une saison), comme dans l'équipe du
+  budget, dont ils sont repris ; fin du bloc d'heures d'extras mois par mois. Sans migration.
 - Sprint 22 : **simulateur « Productivité et frais de personnel »** (famille Équipe). CA HT des 12 mois (budget, an dernier
   en caisse, ou CA annuel réparti), équipe en lignes simples (charges calculées comme au budget), heures d'extras par mois ;
   4 chiffres de l'année, graphique, tableau mois par mois (% frais de personnel, CA HT par heure coloré face à la cible du
