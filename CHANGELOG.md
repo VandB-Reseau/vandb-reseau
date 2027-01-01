@@ -38,6 +38,9 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : simulateur « Productivité et frais de personnel », les extras se saisissent dans l'équipe (catégorie
+  « Extra », heures par semaine et taux horaire brut, arrivée et dernier mois pour une saison), comme dans l'équipe du
+  budget, dont ils sont repris ; fin du bloc d'heures d'extras mois par mois. Sans migration.
 - Sprint 22 : **simulateur « Productivité et frais de personnel »** (famille Équipe). CA HT des 12 mois (budget, an dernier
   en caisse, ou CA annuel réparti), équipe en lignes simples (charges calculées comme au budget), heures d'extras par mois ;
   4 chiffres de l'année, graphique, tableau mois par mois (% frais de personnel, CA HT par heure coloré face à la cible du

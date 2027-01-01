@@ -430,9 +430,9 @@ type Etats = {
     consigneFut: number; consigneBouteille: number; bouteilles: number | null; consignesClient: boolean
     saisie: 'ttc' | 'ht' // prix saisis et montrés en TTC (par défaut) ou en HT, calculs en HT (Joseph, 16/12/2026)
   }
-  // Productivité et frais de personnel (Joseph, 01/01/2027) : CA HT des 12 mois, équipe simple, heures d'extras par mois ;
-  // partBar null : celle du budget
-  productivite: { ca: number[]; caAnnuel: number; equipe: LigneEquipeSimple[]; extras: number[]; partBar: number | null; coutHoraire: number; modeHeure: ModeHeure; partSmic: number }
+  // Productivité et frais de personnel (Joseph, 01/01/2027) : CA HT des 12 mois, équipe simple, extras compris (lignes
+  // en heures par semaine, même jour) ; partBar null : celle du budget
+  productivite: { ca: number[]; caAnnuel: number; equipe: LigneEquipeSimple[]; partBar: number | null }
   mix: { mode: 'familles' | 'univers'; univers: 'cave' | 'bar'; gamme: Record<'cave' | 'bar', LigneGamme[]>; caCave: number | null; caBar: number | null; margeCave: number | null; margeBar: number | null; part: number; sens: 'vers_bar' | 'vers_cave'; heures: 'grille' | 'saisie'; heuresSemaine: number; coutHoraire: number; modeHeure: ModeHeure; partSmic: number }
   investissement: { modele: ModeleInvestir; objectifExterieur: number; camion: boolean; libelle: string; cout: number; duree: number; mois: number; ca: number; metres: number; marge: number; demarque: number; charges: number; financement: 'tresorerie' | 'pret'; tauxPret: number; dureePret: number; univers: Univers; fermeture: number; caJour: number | null; margeMagasin: number | null }
 }
@@ -500,7 +500,7 @@ function vider(v: unknown, cle: string, sim: string): unknown {
     // 228 : les familles d'une commande gardent leur nom, sans chiffres
     if (sim === 'remises_b2b' && cle === 'lignes') return v.map((x: LigneBar) => ({ ...(vider(x, '', sim) as LigneBar), libelle: x.libelle }))
     if (sim === 'prix_fut' && cle === 'couts') return v.map((x: { libelle: string; unique?: boolean }) => ({ libelle: x.libelle, montant: 0, unique: x.unique }))
-    if (sim === 'productivite' && (cle === 'ca' || cle === 'extras')) return v.map(() => 0)
+    if (sim === 'productivite' && cle === 'ca') return v.map(() => 0)
     if (sim === 'mix' && (cle === 'cave' || cle === 'bar')) return v.map((x: LigneGamme) => ({ libelle: x.libelle, ca: 0, marge: 0, part: 0 }))
     if (sim === 'remises_b2b' && cle === 'familles') return v.map((x: LigneB2B) => ({ ...(vider(x, '', sim) as LigneB2B), libelle: x.libelle }))
     return [vider(v[0], '', sim)]
@@ -528,13 +528,16 @@ function gammeInitiale(b: Budget | null, u: 'cave' | 'bar'): LigneGamme[] {
   return lignes
 }
 
-// Équipe du budget en lignes simples pour le simulateur de productivité : sans primes d'équipe ni extras (les extras se
-// saisissent en heures par mois) ; arrivée et départ ramenés aux mois de l'année
+// Équipe du budget en lignes simples pour le simulateur de productivité : sans primes d'équipe ; extras en heures par
+// semaine au taux horaire brut ; arrivée et départ ramenés aux mois de l'année
 function equipeSimple(h: Hypotheses | null, annee: number): LigneEquipeSimple[] | null {
-  const l = (h?.equipe ?? []).filter((x) => !x.enveloppe && !x.tauxHoraire && !(x.sortie && Number(x.sortie.slice(0, 4)) < annee) && !(x.entree && Number(x.entree.slice(0, 4)) > annee))
+  const l = (h?.equipe ?? []).filter((x) => !x.enveloppe && !(x.sortie && Number(x.sortie.slice(0, 4)) < annee) && !(x.entree && Number(x.entree.slice(0, 4)) > annee))
   if (!l.length) return null
   const mois = (d: string | null, defaut: number) => (!d ? defaut : Number(d.slice(0, 4)) < annee ? 1 : Number(d.slice(0, 4)) > annee ? 12 : Number(d.slice(5, 7)) || defaut)
-  return l.map((x) => ({ poste: x.poste, categorie: x.categorie, heures: x.heuresHebdo, brut: x.brutMensuel, arrivee: mois(x.entree, 1), depart: mois(x.sortie, 12) }))
+  return l.map((x) => ({
+    poste: x.poste, categorie: x.categorie, heures: x.heuresHebdo, brut: x.tauxHoraire || x.brutMensuel, arrivee: mois(x.entree, 1), depart: mois(x.sortie, 12),
+    ...(x.tauxHoraire ? { extra: true } : {}),
+  }))
 }
 
 // tireusesParc : tireuses saisies dans les équipements du magasin (Joseph, 14/11/2026)
@@ -639,7 +642,7 @@ function etatsInitiaux(b: Budget | null, h: Hypotheses | null, p: ParametresRese
       consigneFut: s.exterieur.consigneFut, consigneBouteille: s.exterieur.consigneBouteille, bouteilles: null, consignesClient: false, saisie: 'ttc',
     },
     // Productivité : CA HT du budget mois par mois (sinon 360 000 € sur 12 mois égaux), équipe du budget (sinon un gérant
-    // non salarié et deux vendeurs au SMIC), pas d'extras
+    // non salarié et deux vendeurs au SMIC)
     productivite: {
       ca: b ? b.mois.map((m) => Math.round(m.ca)) : repartirCA(360_000, null), caAnnuel: b ? Math.round(b.ca) : 360_000,
       equipe: equipeSimple(h, annee) ?? [
@@ -647,7 +650,7 @@ function etatsInitiaux(b: Budget | null, h: Hypotheses | null, p: ParametresRese
         { poste: 'Vendeur 1', categorie: 'employe', heures: 35, brut: Math.round(p.charges.reduction.smicAnnuel / 12), arrivee: 1, depart: 12 },
         { poste: 'Vendeur 2', categorie: 'employe', heures: 24, brut: Math.round(p.charges.reduction.smicAnnuel / 12 * 24 / 35), arrivee: 1, depart: 12 },
       ],
-      extras: Array(12).fill(0), partBar: null, coutHoraire: s.coutHoraire, modeHeure: 'smic', partSmic: 1,
+      partBar: null,
     },
     // 292 : 5 % du CA de la cave passe au bar
     mix: { mode: 'familles', univers: 'cave', gamme: { cave: gammeInitiale(b, 'cave'), bar: gammeInitiale(b, 'bar') }, caCave: null, caBar: null, margeCave: null, margeBar: null, part: 0.05, sens: 'vers_bar', heures: s.productivite.length ? 'grille' : 'saisie', heuresSemaine: 2, coutHoraire: s.coutHoraire, ...HEURE },
@@ -2989,8 +2992,8 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
     const partBar = e.partBar ?? partBarBudget ?? 0
     const grille = s.productivite.length > 0
     const cible = grille ? cibleProductivite(s.productivite, partBar) : null
-    const coutExtra = heure(e)
-    const r = simulerProductivite({ ca: e.ca, equipe: e.equipe, extras: e.extras, coutHeureExtra: coutExtra, cible, charges: p.charges, annee })
+    const r = simulerProductivite({ ca: e.ca, equipe: e.equipe, cible, charges: p.charges, annee })
+    const smicHoraire = Math.round(p.charges.reduction.smicAnnuel / 52 / 35 * 100) / 100
     // CA HT de l'an dernier en caisse, mois par mois (null : aucun mois connu)
     const anDernier = (() => {
       const l = reseauDispo?.reseau ? chiffresDuMagasin(reseauDispo.reseau, magasin) : []
@@ -3017,17 +3020,25 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
             ))}
           </Saisies>
         </Bloc>
-        <Bloc titre="2. L’équipe" total={{ libelle: 'Frais de personnel', ...moins(r.cout - somme(r.mois.map((x) => x.heuresExtras)) * coutExtra) }}>
+        <Bloc titre="2. L’équipe" total={{ libelle: 'Frais de personnel', ...moins(r.cout) }}>
           {e.equipe.map((l, i) => (
             <Saisies key={i}>
               <Texte libelle="Poste" aria={`Poste ${i + 1}`} valeur={l.poste} onChange={(poste) => ligne(i, { poste })} largeur={150} />
               <Champ libelle="Catégorie">
-                <TextField select size="small" value={l.categorie} onChange={(x) => ligne(i, { categorie: x.target.value as Categorie })} slotProps={{ htmlInput: { 'aria-label': `Catégorie de ${nomLigne(l, i)}` } }} sx={{ ...champ, width: 180 }}>
+                <TextField select size="small" value={l.extra ? 'extra' : l.categorie}
+                  onChange={(x) => {
+                    const v = x.target.value
+                    if (v === 'extra') ligne(i, { extra: true, categorie: 'employe', brut: smicHoraire })
+                    else ligne(i, { extra: false, categorie: v as Categorie, ...(l.extra ? { brut: Math.round(l.brut * l.heures * 52 / 12) } : {}) })
+                  }} slotProps={{ htmlInput: { 'aria-label': `Catégorie de ${nomLigne(l, i)}` } }} sx={{ ...champ, width: 180 }}>
                   {CATEGORIES.map((c) => <MenuItem key={c} value={c}>{categorieLibelle[c]}</MenuItem>)}
+                  <MenuItem value="extra">Extra</MenuItem>
                 </TextField>
               </Champ>
               <MontantDe libelle="Heures par semaine" aria={`Heures par semaine de ${nomLigne(l, i)}`} unite="h" largeur={110} valeur={l.heures} onChange={(v) => ligne(i, { heures: Math.max(0, v) })} />
-              <MontantDe libelle={l.categorie === 'gerant_tns' ? 'Rémunération par mois' : 'Brut par mois'} aria={`Brut par mois de ${nomLigne(l, i)}`} valeur={l.brut} onChange={(v) => ligne(i, { brut: Math.max(0, v) })} />
+              {l.extra
+                ? <MontantDe libelle="Taux horaire brut" aria={`Taux horaire brut de ${nomLigne(l, i)}`} unite="€ par heure" largeur={160} valeur={l.brut} onChange={(v) => ligne(i, { brut: Math.max(0, v) })} />
+                : <MontantDe libelle={l.categorie === 'gerant_tns' ? 'Rémunération par mois' : 'Brut par mois'} aria={`Brut par mois de ${nomLigne(l, i)}`} valeur={l.brut} onChange={(v) => ligne(i, { brut: Math.max(0, v) })} />}
               {(['arrivee', 'depart'] as const).map((k) => (
                 <Champ key={k} libelle={k === 'arrivee' ? 'Arrivée' : 'Dernier mois'}>
                   <TextField select size="small" value={l[k]} onChange={(x) => ligne(i, { [k]: Number(x.target.value) })} slotProps={{ htmlInput: { 'aria-label': `${k === 'arrivee' ? 'Arrivée' : 'Dernier mois'} de ${nomLigne(l, i)}` } }} sx={{ ...champ, width: 140 }}>
@@ -3040,20 +3051,12 @@ export function Simulateurs({ magasin, budget: b, hypotheses: h, parametres: p, 
           ))}
           <Saisies>
             <Button variant="outlined" startIcon={<AddOutlined />} onClick={() => maj('productivite', { equipe: [...e.equipe, { poste: `Vendeur ${e.equipe.length + 1}`, categorie: 'employe', heures: 35, brut: Math.round(p.charges.reduction.smicAnnuel / 12), arrivee: 1, depart: 12 }] })} sx={{ minHeight: 48 }}>Ajouter une personne</Button>
+            <Button variant="outlined" startIcon={<AddOutlined />} onClick={() => maj('productivite', { equipe: [...e.equipe, { poste: 'Extras', categorie: 'employe', heures: 5, brut: smicHoraire, arrivee: 1, depart: 12, extra: true }] })} sx={{ minHeight: 48 }}>Ajouter des extras</Button>
             {equipeBudget && <Button variant="outlined" startIcon={<ReplayOutlined />} onClick={() => maj('productivite', { equipe: equipeBudget })} sx={{ minHeight: 48 }}>Reprendre l’équipe du budget</Button>}
           </Saisies>
         </Bloc>
-        <Bloc titre="3. Extras et renforts" total={{ libelle: 'Heures d’extras', valeur: `${entier(somme(e.extras))} h` }}>
-          <Saisies>
-            {MOIS_LONGS.map((m, i) => (
-              <MontantDe key={m} libelle={m} aria={`Heures d’extras en ${m}`} unite="h" largeur={100} valeur={e.extras[i] ?? 0}
-                onChange={(v) => maj('productivite', { extras: Array.from({ length: 12 }, (_, j) => (j === i ? Math.max(0, v) : e.extras[j] ?? 0)) })} />
-            ))}
-          </Saisies>
-          <Saisies><CoutHeure e={e} valeur={coutExtra} equipeSaisie={heureEquipe !== null} repere={s.coutHoraire > 0} onChange={(v) => maj('productivite', v)} /></Saisies>
-        </Bloc>
         {grille && (
-          <Bloc titre="4. La cible du réseau">
+          <Bloc titre="3. La cible du réseau">
             <Saisies>
               <Taux libelle="Part du bar dans le CA" valeur={partBar} onChange={(v) => maj('productivite', { partBar: Math.min(1, Math.max(0, v)) })} source={e.partBar === null && partBarBudget !== null && 'budget'} />
               {cible !== null && <Typography color="text.secondary" sx={{ alignSelf: 'center' }}>Cible : {entier(cible)} € de CA HT par heure payée</Typography>}
