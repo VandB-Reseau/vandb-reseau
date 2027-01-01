@@ -851,6 +851,7 @@ export type TypeSimulation = 'embauche' | 'prix' | 'tresorerie' | 'vente_additio
   | 'remuneration' | 'loyer' | 'mix' // 287, 291, 292, migration pilotage 0034
   | 'formation' // Former un collaborateur (Joseph, 18/11/2026), migration pilotage 0035
   | 'prix_fut' // Prix du fût d'un gros marché extérieur (Joseph, 20/11/2026), migration pilotage 0036
+  | 'productivite' // Productivité et frais de personnel (Joseph, 01/01/2027), migration 0075
 // Bilan des événements (Joseph, 29/11/2026, migration 0056) : réalisé, nom de l'événement et année de l'édition s'écrivent
 // après coup ; qui a saisi le réalisé est posé par la base. Avant la migration : lus sans ces colonnes, bilanPossible faux.
 export interface SimulationGardee {

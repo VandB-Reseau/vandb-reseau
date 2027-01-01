@@ -43,7 +43,7 @@ test('franchisé : le menu ouvre les simulateurs de son magasin ; embauche chiff
   }
   await expect(page).toHaveURL(/#\/simulateurs/)
   await expect(page.getByRole('heading', { level: 1, name: 'Simulateurs' })).toBeVisible()
-  await expect(simulateurs(page).getByRole('button')).toHaveCount(20)
+  await expect(simulateurs(page).getByRole('button')).toHaveCount(21)
   // 183 : « Mon meilleur levier » s'ouvre d'office ; puis l'embauche d'un vendeur en janvier : coût, EBE, % de frais de personnel, trésorerie, CA nécessaire
   await expect(page.getByRole('heading', { name: 'Mon meilleur levier' })).toBeVisible()
   await simulateurs(page).getByRole('button', { name: /^Embaucher/ }).click()

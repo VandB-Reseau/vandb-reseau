@@ -4,6 +4,8 @@ import type { TypeSimulation } from '../data/pilotage'
 export const LISTE_SIMULATEURS: { cle: TypeSimulation; titre: string; question: string }[] = [
   { cle: 'levier', titre: 'Mon meilleur levier', question: 'Quel petit effort rapporte le plus ?' },
   { cle: 'embauche', titre: 'Embaucher', question: 'Embauche, départ, heures, primes ?' },
+  // Joseph, 01/01/2027 : l'Excel de suivi des frais de personnel en léger
+  { cle: 'productivite', titre: 'Productivité et frais de personnel', question: 'Avec mon CA et mon équipe, quel % de frais de personnel, quel CA par heure ?' },
   { cle: 'prix', titre: 'Promo, prix, remises', question: 'Combien vendre en plus, mes remises sont-elles dans les repères ?' },
   { cle: 'tresorerie', titre: 'Coup dur de trésorerie', question: 'Et si le CA baisse, si un client paie en retard ?' },
   { cle: 'vente_additionnelle', titre: 'Vente additionnelle', question: 'Un article de plus à un client sur dix ?' },
