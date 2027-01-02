@@ -4,7 +4,8 @@ import GlobalStyles from '@mui/material/GlobalStyles'
 import Typography from '@mui/material/Typography'
 import type { Analyse, Etat } from '../etat'
 import { GESTES, type GesteRecap, type LigneRecap, type RecapUnivers } from '../recap'
-import { Barres, Bilan, court, gains, gestes, nomCourt, phrase, plafond, rangsDe, total, vers, type Ligne, type Rang } from './Changements'
+import { court, gestes, phrase, rangsDe, total, type Ligne, type Rang } from '../etages'
+import { Barres, Bilan, gains, nomCourt, plafond, vers } from './Changements'
 import { Petit, Repli, eur, jourMois, pc, s } from '../ui'
 
 // La fiche d'un univers (Joseph, 31/12/2026, 14 h 03) : ce qu'il faut faire et pourquoi, dans le même ordre et avec les mêmes chiffres que « Ma
@@ -15,7 +16,7 @@ const GRAS = { fontWeight: 700, breakAfter: 'avoid' } as const
 
 // « Trop de références : 37 % des références pour 27 % des ventes »
 const ecart = (x: Rang) => (x.part ? `${pc(x.part.pr)} des références pour ${pc(x.part.pc)} des ventes` : '')
-const raison = (x: Rang) => (x.sens ? `${x.sens === 'trop' ? 'Trop de références' : 'Pas assez de références'} : ${ecart(x)}` : x.avis && x.part && x.part.pr < 1 ? `${x.avis} : ${ecart(x)}` : '')
+const raison = (x: Rang) => (x.sens ? `${x.sens === 'trop' ? 'Trop de références' : 'Pas assez de références'} : ${ecart(x)}${x.suite}` : x.avis && x.part && x.part.pr < 1 ? `${x.avis} : ${ecart(x)}` : '')
 const Pourquoi = ({ x }: { x: Rang }) => raison(x) ? <Typography sx={{ fontSize: '0.9375rem', fontWeight: x.sens ? 700 : 400, color: x.sens === 'trop' ? 'warning.dark' : x.sens === 'peu' ? 'success.dark' : 'text.secondary', breakAfter: 'avoid' }}>{raison(x)}</Typography> : null
 
 export function Fiche({ x, papier }: { x: RecapUnivers; papier?: boolean }) {
