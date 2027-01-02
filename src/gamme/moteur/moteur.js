@@ -1007,7 +1007,8 @@ const E = (() => {
   }
   const TVA = (u) => (/^(Sans alcool et softs|Épicerie)$/.test(u) ? 1.055 : 1.2) // boissons sans alcool et épicerie à emporter : 5,5 %
   const FETE = /NOEL|CHRISTMAS|OKTOBER|CALENDRIER|WINTER|NOUVEAU/
-  // gain annuel d'un remplacement, à prix et marges du magasin : t = part des ventes reprises par le nouveau
+  // gain annuel d'un remplacement, à prix et marges du magasin : t = part des ventes reprises par le nouveau. Un cœur de gamme vend plus que la
+  // référence qu'il remplace (Joseph, 02/01/2027 : « le volume fera le reste ») : `volCoeur` % de ventes à la cave en plus
   function gainB(A, p, c, t) {
     const M = A.moyM,
       q = c.p && c.p.cout && c.p.pvc ? c.p : null,
@@ -1017,8 +1018,9 @@ const E = (() => {
       co = q ? q.cout : pv * (1 - m[1] / m[0]),
       bar = p.cout ? Math.max(0, p.cab - p.mb) / p.cout : 0,
       an = (365 / A.jours) * (p.fs || 1),
-      brut = p.qc * (pv - co) + p.cab - bar * co
-    return { ca: (t * (p.qc * pv + p.cab) - p.ca) * an, m: (t * brut - p.marge) * an, seuil: brut > 0 ? Math.max(0, p.marge / brut) : 9 }
+      qc = p.qc * (1 + (A.R.volCoeur || 0) / 100),
+      brut = qc * (pv - co) + p.cab - bar * co
+    return { ca: (t * (qc * pv + p.cab) - p.ca) * an, m: (t * brut - p.marge) * an, seuil: brut > 0 ? Math.max(0, p.marge / brut) : 9 }
   }
   // Unités de besoin qui mêlent plusieurs styles : sans style reconnu des deux côtés, pas d'équivalent (Joseph, 30/12/2026).
   // Pour les bières, le nom passe avant le détail du référentiel, qui range une blonde de 75 cl en IPA.
@@ -1221,14 +1223,14 @@ const E = (() => {
     const Z0 = zones(A),
       room = (A.room = {})
     for (const z in Z0) room[z] = Math.max(0, capDe(A, z, Z0[z].n) - Z0[z].n)
-    // Un échange qui coûte de la marge ne se propose pas (Joseph, 30/12/2026) ; à décider, il doit en faire gagner
+    // Un échange qui coûte de la marge ne se propose pas, volume en plus compris (Joseph, 30/12/2026 et 02/01/2027) ; à décider, il doit en faire gagner
     L.filter((b) => !b.choisi && ['now', 'ecoule', 'avis'].includes(b.st))
       .sort((a, b) => (a.st === 'avis') - (b.st === 'avis') || a.p.cg - b.p.cg || (b.st === 'now') - (a.st === 'now'))
       .forEach((b) => {
         const l = [b.e, ...b.autres],
           x = l
             .filter((c) => !enR(c) && !pris.has(c.code) && (b.st === 'avis' || Math.abs(Math.log(c.pvc / b.p.pvc)) <= tol))
-            .filter((c) => gainB(A, b.p, c, ta).m > (b.st === 'avis' ? 5 : -5))
+            .filter((c) => gainB(A, b.p, c, ta).m > (b.st === 'avis' ? 5 : -1e-9))
             .sort((x, y) => gainB(A, b.p, y, ta).m - gainB(A, b.p, x, ta).m)[0]
         // Produit récent : on attend. Période courte : on ne remplace pas ce qui s'est vendu
         if (!x || !(b.p.q > 0 ? A.sur(b.p) : A.juge(b.p)) || !(places[rang(b.p, b.p.pvc)] > 0)) {

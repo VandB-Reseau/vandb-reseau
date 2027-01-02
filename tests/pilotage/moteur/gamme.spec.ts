@@ -100,15 +100,18 @@ test('Échanges proposés : même style seulement, remplaçant absent du magasin
   // Dix 75 cl vendues, dont deux faibles : une blonde et une au style inconnu ; le cœur de gamme a une blonde, une IPA et une blanche absentes
   const l = [...Array.from({ length: 8 }, (_, i) => biere(`BBO75${i}`, `Forte triple ${PRENOM[i]} 75 cl`, 7, 200 + i, 6)), biere('BBO758', 'Pré vert blonde 75 cl', 7, 20, 6), biere('BBO759', 'Mystère du moulin 75 cl', 7, 20, 6)]
   const stock = l.map((p) => ({ code: p.code, nom: p.nom, stk: p.stk, val: p.stk * 4, pr: 4, cat: 'BIERE', sc: 'CREMAILLERE' })), cave = l.map((p) => ({ code: p.code, nom: p.nom, q: p.q, v: 0, ca: (p.q * p.pvc) / 1.2, mb: p.q * (p.pvc / 1.2 - 4) }))
-  const passer = (prix: number, enStock: string[] = []) => {
+  const passer = (prix: number, enStock: string[] = [], volCoeur = 20) => {
     const coeur = { maj: '', l: [['BBO901', 'Colline blonde 75 cl', 'Bouteilles 75 cl', prix, 'ipa'], ['BBO902', 'Torrent IPA 75 cl', 'Bouteilles 75 cl', 7.1, 'ipa'], ['BBO903', 'Nuée blanche 75 cl', 'Bouteilles 75 cl', 7.1, 'blanche']] as [string, string, string, number, string][] }
     const plus = enStock.map((code) => ({ code, nom: 'Colline blonde 75 cl', stk: 6, val: 24, pr: 4, cat: 'BIERE', sc: 'CREMAILLERE' }))
     const f = (rows: unknown[]) => [{ nom: 'x', fam: 'x', sig: 'x', n: 1, rows }]
-    const A = calculer(depart(), { stock: f([...stock, ...plus]), cave: f(cave), bar: [] } as unknown as Exports, { classement: Object.fromEntries(l.map((p) => [p.code, 'Bouteilles 75 cl'])), coeur }, jour).A!
+    const A = calculer(depart(), { stock: f([...stock, ...plus]), cave: f(cave), bar: [] } as unknown as Exports, { classement: Object.fromEntries(l.map((p) => [p.code, 'Bouteilles 75 cl'])), coeur, reglages: { volCoeur } }, jour).A!
     return A.C.L.filter((b) => ['now', 'tour', 'ecoule', 'avis'].includes(b.st)).map((b) => [b.p.nom, b.e.nom, b.autres.length])
   }
   expect(passer(7.4)).toEqual([['Pré vert blonde 75 cl', 'Colline blonde 75 cl', 0]])
   expect(passer(5.4)).toEqual([])
+  // Un peu moins cher : à volume égal il perdrait 1 ou 2 € par an, mais un cœur de gamme vend plus que ce qu'il remplace
+  expect(passer(6.9, [], 0)).toEqual([])
+  expect(passer(6.9)).toEqual([['Pré vert blonde 75 cl', 'Colline blonde 75 cl', 0]])
   expect(passer(7.4, ['BBO901'])).toEqual([])
 })
 

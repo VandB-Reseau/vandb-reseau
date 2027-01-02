@@ -436,6 +436,10 @@ Décisions de Joseph des 28 et 29/12/2026, reprises de l'outil HTML des franchis
   moins vendues s'arrêtent même si elles se vendent un peu : jamais le cœur de gamme, une bonne vente de son unité de besoin, une signature, un
   produit récent ni un spiritueux vendu 2 fois par an. Ce qui dépasse sa part se réduit avant que les ajouts soient annulés. Quand il en manque encore,
   la ligne dit combien et quelle voisine n'a plus de place à rendre.
+- **Un cœur de gamme vend plus que ce qu'il remplace** (Joseph, 02/01/2027, 11 h 20 : « on est censé gagner en marge car le volume fera le reste ») :
+  20 % de ventes à la cave en plus que l'ancien produit (calage prudent de Claude, réglable, à mesurer). S'il perd encore de la marge avec ce volume, il
+  n'est pas proposé (5 € de perte par an étaient tolérés) ; le magasin peut toujours le choisir.
+- **Une place saisie compte tout de suite** (Joseph, 02/01/2027, 11 h 22) : dès que la frappe s'arrête, et même si on change d'onglet sans sortir du champ.
 - **Des états datés** (Joseph, 31/12/2026, 16 h 04 : « un état à l'instant t, mais qu'on puisse modifier ou en faire un autre à une autre date
   sur le même magasin ») : un par jour et par magasin, tout se calcule à sa date. Un nouvel état reprend la place, les réglages et les choix du
   précédent, jamais ses fichiers ; il s'enregistre au premier geste (Claude). Rien ne se supprime depuis l'app.
