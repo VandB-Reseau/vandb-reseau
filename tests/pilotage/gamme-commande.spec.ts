@@ -442,6 +442,22 @@ test('Ma place : le nombre de meubles donne les références possibles, et ce qu
   await expect(page.getByRole('region', { name: 'Ma gamme', exact: true }).getByText(/à arrêter/).first()).toBeVisible()
 })
 
+test('Ma place : la saisie compte dès que la frappe s’arrête, et ne se perd pas en changeant d’onglet', async ({ page }) => {
+  await seConnecter(page, pret())
+  await page.goto(`./#/gamme?magasin=${encodeURIComponent(NOM)}&univers=${encodeURIComponent('Bière')}`)
+  await deplier(page)
+  const place = page.getByRole('region', { name: 'Ma place en magasin' }), crem = place.getByLabel('Place disponible : Bière en crémaillère'), ligne = place.locator('tr, li').filter({ hasText: 'Bière en crémaillère' })
+  await crem.fill('40')
+  await expect(ligne.getByText(/^\d+ places libres$/)).toBeVisible()
+  await expect(crem).toBeFocused()
+  // Un changement d'onglet qui ne fait pas sortir du champ, comme sur certains téléphones, juste après la frappe
+  await crem.fill('60')
+  await page.getByRole('tab', { name: /gamme$/i }).first().evaluate((x: HTMLElement) => x.click())
+  await expect(page.getByRole('region', { name: 'Ma gamme', exact: true })).toBeVisible()
+  await deplier(page)
+  await expect(crem).toHaveValue('60')
+})
+
 test('Magasin d’exemple : tout s’essaie, rien ne s’enregistre, on en sort d’un geste', async ({ page, isMobile }, info) => {
   const o = pret({ gammes: [] }), ecritures = await seConnecter(page, o)
   await ouvrir(page)

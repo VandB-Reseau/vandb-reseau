@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
 import Card from '@mui/material/Card'
@@ -157,19 +157,22 @@ export function Jauge({ part, libelle, alerte }: { part: number; libelle: string
   )
 }
 
-// Nombre pris en compte en quittant le champ ou avec Entrée, pas à chaque frappe (tout le calcul repart)
+// Nombre pris en compte dès que la frappe s'arrête, sans avoir à sortir du champ, et jamais perdu en changeant d'onglet (Joseph, 02/01/2027 :
+// « quand je mets à jour la place, ça met pas à jour la gamme »). Pas à chaque chiffre : tout le calcul repart
+const PAUSE = 600
 export function Nombre({ valeur, onChange, label, largeur = 96, desactive, max, visible }: { valeur: number; onChange: (v: number) => void; label: string; largeur?: number; desactive?: boolean; max?: number; visible?: boolean }) {
-  const [texte, setTexte] = useState(String(valeur).replace('.', ','))
-  useEffect(() => setTexte(String(valeur).replace('.', ',')), [valeur])
-  const valider = () => {
-    const v = Number(texte.replace(/\s/g, '').replace(',', '.'))
-    if (texte.trim() === '' || !Number.isFinite(v) || v < 0) return setTexte(String(valeur).replace('.', ','))
-    const borne = max === undefined ? v : Math.min(max, v)
-    if (borne !== valeur) onChange(borne)
-    setTexte(String(borne).replace('.', ','))
-  }
+  const ecrit = (v: number) => String(v).replace('.', ','), [texte, setTexte] = useState(ecrit(valeur))
+  const attente = useRef<{ texte: string; minuteur: number } | null>(null), prendre = useRef<(t: string) => number>(() => valeur)
+  // Ce qui est saisi, ou la valeur d'avant si ce n'est pas un nombre
+  const lire = (t: string) => { const v = Number(t.replace(/\s/g, '').replace(',', '.')); return t.trim() === '' || !Number.isFinite(v) || v < 0 ? valeur : max === undefined ? v : Math.min(max, v) }
+  useEffect(() => { prendre.current = (t) => { const v = lire(t); if (v !== valeur) onChange(v); return v } })
+  useEffect(() => { if (!attente.current) setTexte((t) => (lire(t) === valeur && t.trim() !== '' ? t : ecrit(valeur))) }, [valeur]) // eslint-disable-line react-hooks/exhaustive-deps
+  const arreter = () => { const a = attente.current; if (a) window.clearTimeout(a.minuteur); attente.current = null; return a }
+  useEffect(() => () => { const a = arreter(); if (a) prendre.current(a.texte) }, [])
+  const saisir = (t: string) => { arreter(); setTexte(t); attente.current = { texte: t, minuteur: window.setTimeout(() => { attente.current = null; prendre.current(t) }, PAUSE) } }
+  const valider = () => { arreter(); setTexte(ecrit(prendre.current(texte))) }
   return (
-    <TextField value={texte} disabled={desactive} label={visible ? label : undefined} onChange={(e) => setTexte(e.target.value)} onBlur={valider} onFocus={(e) => e.target.select()}
+    <TextField value={texte} disabled={desactive} label={visible ? label : undefined} onChange={(e) => saisir(e.target.value)} onBlur={valider} onFocus={(e) => e.target.select()}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLElement).blur() }}
       slotProps={{ htmlInput: { inputMode: 'decimal', 'aria-label': label, style: { textAlign: visible ? 'left' : 'right' } } }}
       sx={{ width: largeur, '& .MuiInputBase-root': { minHeight: { xs: 48, md: visible ? 48 : 40 } }, '& input': { py: 0.75, px: 1.25, height: { xs: 48, md: visible ? 48 : 40 }, boxSizing: 'border-box' } }} />

@@ -38,6 +38,8 @@ c'est aujourd'hui), ses demandes de fusion et ses migrations.
 Chaque nouvelle demande de fusion ajoute ici sa ligne (avec la migration à passer s'il y en a une) ; la ligne est
 rangée sous son sprint quand le sprint se termine.
 
+- Sprint 22 : **Gamme : la place saisie change la gamme tout de suite**, sans sortir du champ ni risquer de la perdre en changeant d'onglet. Un cœur de gamme
+  vend 20 % de plus que le produit qu'il remplace, réglable ; celui qui perdrait encore de la marge n'est plus proposé (Joseph, 02/01/2027). Sans migration.
 - Sprint 22 : **Gamme : une famille, une sous-famille ou un niveau de prix trop fourni rend des places à celui qui en manque**, même si ses produits se
   vendent un peu ; « Pas assez de références » dit ce qui est fait ou ce qui bloque (Joseph, 01/01/2027). Sans migration.
 - Sprint 22 : simulateur « Productivité et frais de personnel », les extras se saisissent dans l'équipe (catégorie
